@@ -147,10 +147,10 @@ _HF_MODEL_NAMES = frozenset({"mobilenet_v2_hf", "vit-base-patch16-224"})
 def _model_specs_for_run() -> List[ModelSpec]:
     try:
         import transformers  # noqa: F401
-    except ModuleNotFoundError:
+    except ImportError as error:  # not installed, or installed with incompatible dependencies
         skipped = [name for name, _, _ in MODEL_SPECS if name in _HF_MODEL_NAMES]
         if skipped:
-            logger.warning("transformers not installed; skipping HF models: %s", skipped)
+            logger.warning("transformers cannot be imported (%s); skipping HF models: %s", error, skipped)
         return [spec for spec in MODEL_SPECS if spec[0] not in _HF_MODEL_NAMES]
     return MODEL_SPECS
 

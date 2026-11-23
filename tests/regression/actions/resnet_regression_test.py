@@ -92,6 +92,7 @@ def _generate_only_shrink_actions(gm: fx.GraphModule) -> List[Action]:
 
 if __name__ == "__main__":
     args = parse_regression_cli()
+    failed = False
 
     model = _load_pretrained_resnet18()
     gm = fx.symbolic_trace(model)
@@ -145,6 +146,7 @@ if __name__ == "__main__":
                 norms=norms,
                 parameter_amounts=parameter_amounts,
             )
+            failed = True
             break
 
         dn = float(torch.norm(output_initial - output_final))
@@ -170,3 +172,5 @@ if __name__ == "__main__":
 
     if not args.save_output:
         clear_regression_folder()
+    if failed:
+        sys.exit(1)

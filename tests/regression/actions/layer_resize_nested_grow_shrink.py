@@ -151,3 +151,5 @@ if __name__ == "__main__":
 
     if not args.save_output:
         clear_regression_folder()
+    if not ok:
+        sys.exit(1)

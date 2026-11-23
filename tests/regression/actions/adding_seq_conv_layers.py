@@ -31,6 +31,7 @@ from tests.regression.regression_utils import (
 )
 if __name__ == "__main__":
     args = parse_regression_cli()
+    failed = False
     model = ModelFactory.complex_residual_conv_many_widths()
     gm = fx.symbolic_trace(model)
     executed_actions = []
@@ -61,6 +62,7 @@ if __name__ == "__main__":
                 "Error executing action %s",
                 actions[idx],
             )
+            failed = True
             break
 
         dn = float(torch.norm(y - output_final))
@@ -72,3 +74,5 @@ if __name__ == "__main__":
 
     if not args.save_output:
         clear_regression_folder()
+    if failed:
+        sys.exit(1)
