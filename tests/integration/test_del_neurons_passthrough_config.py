@@ -1,8 +1,9 @@
 """
 Integration: DelNeurons.generate_all_actions then execute on a residual model with norms.
 
-Uses live ``PASSTHROUGH_MODULES`` from config (no monkeypatch). Fails if BatchNorm is listed
-as passthrough while neuron shrink must resize BatchNorm along the graph path.
+Each branch passes its width through a different activation, pooling or norm module; neuron
+shrink must find from their behaviour which of them hold per-feature parameters (BatchNorm) and
+resize those along the graph path.
 """
 
 import sys
@@ -18,7 +19,7 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from growingnn.actions.delete_neurons import DelNeurons
-from growingnn.utils.fx import ModuleResolver, NodeWidthAnalyser
+from growingnn.utils.fx import ModuleResolver
 from growingnn.utils.fx_graph_drawer import draw_filtered_fx_graph, draw_torch_fx_graph
 from tests.regression.regression_utils import FOLDER_NAME, clear_regression_folder, parse_regression_cli
 from growingnn.core.traced_model import TracedModel
@@ -33,7 +34,7 @@ class _PassthroughForkResidual(nn.Module):
     """
     in -> hidden1 -> [passthrough -> hidden] x N branches -> add -> output.
 
-    Each branch uses its own Linear hidden layer then a different PASSTHROUGH_MODULES type.
+    Each branch uses its own Linear hidden layer then a different width-carrying module.
     All branch outputs are summed, then mapped to the output layer.
     """
 

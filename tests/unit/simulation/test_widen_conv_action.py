@@ -207,12 +207,13 @@ def _with_trained_batchnorm_statistics(traced):
     return traced
 
 
-def test_every_convolution_is_offered_including_those_feeding_batchnorm_and_residual_sums():
+def test_every_width_is_offered_once_including_those_feeding_batchnorm_and_residual_sums():
+    """seq_conv_0 and res_conv__0 meet in a residual sum, so they share one width and one action."""
     traced = _starter_with_residual_after_conv1()
 
     offered = {tuple(action.params[:2]) for action in WidenConv.generate_all_actions(traced)}
 
-    assert offered == {(name, width) for name in ('conv1', 'seq_conv_0', 'res_conv__0') for width in (16, 32)}
+    assert offered == {(name, width) for name in ('conv1', 'seq_conv_0') for width in (16, 32)}
 
 
 @pytest.mark.parametrize('mode', ['eval', 'train'])
@@ -221,7 +222,7 @@ def test_widening_keeps_outputs_exactly_through_batchnorm_residual_sum_and_class
     import copy
 
     traced = _with_trained_batchnorm_statistics(_starter_with_residual_after_conv1())
-    action = next(a for a in WidenConv.generate_all_actions(traced) if a.params[:2] == [name, 16])
+    action = WidenConv([name, 16, 0])
     reference = copy.deepcopy(traced.gm)
     getattr(reference, mode)()
     inputs = torch.randn(8, 3, 32, 32)
@@ -268,12 +269,12 @@ def test_convolution_before_a_windowed_pool_and_flatten_is_not_offered():
 
 
 def test_width_of_a_functional_pool_is_its_input_channel_count():
-    from growingnn.utils.fx import NodeWidthAnalyser
-
     traced = TracedModel.create(TinyCifar10Starter(), (1, 3, 32, 32))
-    pool = next(n for n in traced.gm.graph.nodes if n.name == 'adaptive_avg_pool2d')
 
-    assert NodeWidthAnalyser.node_output_width(traced.gm, pool) == 8
+    group = traced.layer_output_group('conv1')
+
+    assert group.size == 8
+    assert {param.name for param in group.absorbers} == {'linear2.weight'}
 
 
 class SpatialFlattenNet(torch.nn.Module):

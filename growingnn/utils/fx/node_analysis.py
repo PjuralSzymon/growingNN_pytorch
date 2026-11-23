@@ -1,8 +1,6 @@
-"""Per-node queries: module resolution, type checks, and feature-width analysis."""
+"""Per-node queries: module resolution and type checks."""
 
 from __future__ import annotations
-
-from enum import Enum
 
 import torch
 import torch.nn as nn
@@ -10,36 +8,6 @@ import torch.nn.functional as F
 import torch.fx as fx
 
 from growingnn.utils.fx.sum_nodes import is_sum_node
-
-from growingnn.core.config import (
-    PASSTHROUGH_MODULES,
-    PASSTHROUGH_MODULES_TO_UPDATE,
-    PASSTHROUGH_FUNCTIONS,
-    PROPAGATION_RESIZABLE_MODULES,
-)
-
-
-# Operations that move or merge the feature dimension, so a new width changes what they compute.
-RESHAPING_OPERATIONS = frozenset({torch.cat, torch.concat, torch.reshape, torch.permute, torch.transpose,
-                                  torch.split, torch.chunk, torch.ops.aten.view.default,
-                                  "view", "reshape", "permute", "transpose", "split", "chunk"})
-
-
-class PropagationVerdict(Enum):
-    """Whether a new layer width can be propagated through the rest of the graph."""
-
-    SAFE = "safe"
-    UNKNOWN = "unknown"  # the width reaches an operation the rules do not know
-    BLOCKED = "blocked"
-
-
-class _WidthStep(Enum):
-    """How an operation treats a new width on its input."""
-
-    ABSORBS = "absorbs"  # reads it with resizable weights; its own output keeps its width
-    CARRIES = "carries"  # passes it on unchanged
-    BLOCKS = "blocks"
-    UNKNOWN = "unknown"
 
 
 class ModuleResolver:
@@ -89,13 +57,6 @@ class ModuleResolver:
 
 class NodeTypeChecker:
     """Boolean queries about a single FX node's role in the graph."""
-
-    @staticmethod
-    def is_passthrough(gm: fx.GraphModule, n: fx.Node) -> bool:
-        """True for nodes that forward tensors without changing their shape."""
-        return (n.op == "call_function" and n.target in PASSTHROUGH_FUNCTIONS) or \
-               (n.op == "call_module" and isinstance(ModuleResolver.get_layer_module(n.target, gm), PASSTHROUGH_MODULES)) or \
-                (n.op == "call_method" and n.target in PASSTHROUGH_FUNCTIONS)
 
     @staticmethod
     def is_fork(n: fx.Node) -> bool:
@@ -164,156 +125,31 @@ class NodeTypeChecker:
         return None
 
 
-class NodeWidthAnalyser:
-    """Feature-width queries and propagation safety checks on FX graph nodes."""
+# Inputs tried when the activation shape a module receives is not known.
+_GENERIC_SHAPES = ((2, 16), (2, 4, 16), (2, 4, 8, 8), (2, 4, 4, 4, 4))
 
-    @staticmethod
-    def node_output_width(gm: fx.GraphModule, n: fx.Node) -> int | None:
-        """Output channel width reading live module attributes, walking through passthroughs and adds."""
-        if n.op == "call_module":
-            m = ModuleResolver.get_layer_module(n.target, gm)
-            if isinstance(m, nn.Linear):
-                return m.out_features
-            if isinstance(m, nn.Conv2d):
-                return m.out_channels
-            if isinstance(m, PASSTHROUGH_MODULES_TO_UPDATE):
-                return m.num_features
-            if isinstance(m, nn.LayerNorm):
-                shape = m.normalized_shape
-                return int(shape[-1]) if isinstance(shape, tuple) and shape else int(shape)
-            if isinstance(m, nn.Sequential):
-                # Residual Sequential (e.g. zero-conv + pool + flatten): use last Conv/Linear width.
-                width = None
-                for child in m.modules():
-                    if isinstance(child, nn.Conv2d):
-                        width = child.out_channels
-                    elif isinstance(child, nn.Linear):
-                        width = child.out_features
-                return width
-        # Flatten keeps the width only when nothing spatial is left: after global pooling, or on
-        # (batch, features) input. After other pooling its width is channels x height x width.
-        if NodeTypeChecker.is_flatten_node(n, gm) and n.all_input_nodes:
-            source = n.all_input_nodes[0]
-            if NodeTypeChecker.is_global_pool(source, gm):
-                return NodeWidthAnalyser.node_output_width(gm, source)
-            if source.op == "call_module" and isinstance(ModuleResolver.get_layer_module(source.target, gm), nn.Linear):
-                return NodeWidthAnalyser.node_output_width(gm, source)
-            return None
-        # 2-D pooling keeps the channel count.
-        if (NodeTypeChecker.is_passthrough(gm, n) or NodeTypeChecker.is_add(n)
-                or NodeTypeChecker.is_pool_node(n, gm)) and n.all_input_nodes:
-            return NodeWidthAnalyser.node_output_width(gm, n.all_input_nodes[0])
-        return None
 
-    @staticmethod
-    def inputs_match_width(gm: fx.GraphModule, n: fx.Node, w: int) -> bool:
-        """True when every input to node n has output width w."""
-        return bool(n.all_input_nodes) and all(
-            NodeWidthAnalyser.node_output_width(gm, i) == w for i in n.all_input_nodes
-        )
-
-    @staticmethod
-    def all_sites_match_width(gm: fx.GraphModule, module_name: str, w: int) -> bool:
-        """True when every call_module site for module_name has all inputs at width w."""
-        return all(NodeWidthAnalyser.inputs_match_width(gm, n, w)
-                   for n in gm.graph.nodes if n.op == "call_module" and n.target == module_name)
-
-    @staticmethod
-    def _sequential_branch_resizable(mod: nn.Module) -> bool:
-        if isinstance(mod, PROPAGATION_RESIZABLE_MODULES) or isinstance(mod, PASSTHROUGH_MODULES_TO_UPDATE):
-            return True
-        if isinstance(mod, PASSTHROUGH_MODULES):
-            return False
-        if isinstance(mod, nn.Sequential):
-            return any(NodeWidthAnalyser._sequential_branch_resizable(c) for c in mod.children())
+def acts_as_dropout(module: nn.Module | None, shape: tuple[int, ...] | None = None) -> bool:
+    """True for a module that passes its input through unchanged in evaluation mode and changes it
+    at random in training mode, whatever its class is called. *shape* is the input it receives;
+    without it a few small inputs of different ranks are tried."""
+    if module is None or any(p.requires_grad for p in module.parameters()):
         return False
+    return any(_is_identity_only_in_evaluation(module, example_shape)
+               for example_shape in ((shape,) if shape else _GENERIC_SHAPES))
 
-    @staticmethod
-    def _width_step(gm: fx.GraphModule, node: fx.Node) -> _WidthStep:
-        """How *node* treats a new width on its input."""
-        if node.op == "output":
-            return _WidthStep.ABSORBS
-        if NodeTypeChecker.is_flatten_node(node, gm):
-            source = node.all_input_nodes[0]
-            keeps_width = NodeTypeChecker.is_global_pool(source, gm) or (
-                source.op == "call_module"
-                and isinstance(ModuleResolver.get_layer_module(source.target, gm), nn.Linear))
-            return _WidthStep.CARRIES if keeps_width else _WidthStep.BLOCKS
-        if node.op == "call_module":
-            mod = ModuleResolver.get_layer_module(node.target, gm)
-            if isinstance(mod, PROPAGATION_RESIZABLE_MODULES):
-                return _WidthStep.ABSORBS
-            if isinstance(mod, nn.Sequential):
-                return _WidthStep.ABSORBS if NodeWidthAnalyser._sequential_branch_resizable(mod) else _WidthStep.BLOCKS
-            if isinstance(mod, (PASSTHROUGH_MODULES, PASSTHROUGH_MODULES_TO_UPDATE)):
-                return _WidthStep.CARRIES
-            return _WidthStep.BLOCKS
-        if (NodeTypeChecker.is_add(node) or NodeTypeChecker.is_pool_node(node, gm)
-                or NodeTypeChecker.is_passthrough(gm, node)):
-            return _WidthStep.CARRIES
-        if node.target in RESHAPING_OPERATIONS:
-            return _WidthStep.BLOCKS
-        return _WidthStep.UNKNOWN
 
-    @staticmethod
-    def _queue_resized_partner(gm: fx.GraphModule, partner: fx.Node, pending: list[fx.Node]) -> PropagationVerdict:
-        """Walk up from a sum input to the layers that must be resized to match it, queueing every node
-        whose width changes with them."""
-        stack, seen = [partner], set()
-        while stack:
-            node = stack.pop()
-            if node in seen:
-                continue
-            seen.add(node)
-            if node.op == "placeholder":
-                return PropagationVerdict.BLOCKED
-            step = NodeWidthAnalyser._width_step(gm, node)
-            if step is _WidthStep.BLOCKS:
-                return PropagationVerdict.BLOCKED
-            if step is _WidthStep.UNKNOWN:
-                return PropagationVerdict.UNKNOWN
-            pending.append(node)
-            if step is _WidthStep.CARRIES:
-                stack.extend(node.all_input_nodes)
-        return PropagationVerdict.SAFE
-
-    @staticmethod
-    def propagation_verdict(gm: fx.GraphModule, start_node: fx.Node) -> PropagationVerdict:
-        """Whether a new output width of *start_node* can be propagated through the graph.
-
-        The width travels through operations that keep it (activations, BatchNorm, pooling, sums) and
-        stops at the convolutions and linear layers that read it. A sum also resizes its other inputs,
-        whose other readers are checked the same way.
-        """
-        verdict = PropagationVerdict.SAFE
-        pending, seen = [start_node], set()
-        while pending:
-            node = pending.pop()
-            if node in seen:
-                continue
-            seen.add(node)
-            for user in node.users:
-                step = NodeWidthAnalyser._width_step(gm, user)
-                if step is _WidthStep.BLOCKS:
-                    return PropagationVerdict.BLOCKED
-                if step is _WidthStep.UNKNOWN:
-                    verdict = PropagationVerdict.UNKNOWN
-                    continue
-                if step is _WidthStep.ABSORBS:
-                    continue
-                if NodeTypeChecker.is_add(user):
-                    for partner in user.all_input_nodes:
-                        if partner is node:
-                            continue
-                        partner_verdict = NodeWidthAnalyser._queue_resized_partner(gm, partner, pending)
-                        if partner_verdict is PropagationVerdict.BLOCKED:
-                            return partner_verdict
-                        if partner_verdict is PropagationVerdict.UNKNOWN:
-                            verdict = partner_verdict
-                pending.append(user)
-        return verdict
-
-    @staticmethod
-    def propagation_hits_unsizable(gm: fx.GraphModule, start_node: fx.Node) -> bool:
-        """True unless the rules show that a new width of *start_node* propagates safely."""
-        return NodeWidthAnalyser.propagation_verdict(gm, start_node) is not PropagationVerdict.SAFE
+def _is_identity_only_in_evaluation(module: nn.Module, shape: tuple[int, ...]) -> bool:
+    was_training = module.training
+    example = torch.rand(shape) + 0.5
+    try:
+        with torch.no_grad():
+            module.eval()
+            if not torch.equal(module(example), example):
+                return False
+            module.train()
+            return not torch.equal(module(example), example)
+    except Exception:  # noqa: BLE001 - a module that cannot take this input is not a dropout
+        return False
+    finally:
+        module.train(was_training)

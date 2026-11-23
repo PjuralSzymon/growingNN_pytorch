@@ -13,7 +13,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[4]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from growingnn.utils.fx import ModuleResolver, NodeTypeChecker, NodeWidthAnalyser
+from growingnn.utils.fx import ModuleResolver, NodeTypeChecker
 from tests.model_factory import ModelFactory
 
 
@@ -105,21 +105,6 @@ def test_unique_call_module_name_avoids_existing_targets():
     assert name == "seq_linear_1"
 
 
-def test_is_passthrough_true_for_relu_call_module():
-    """
-    is_passthrough should recognize nn.ReLU call_module nodes from PASSTHROUGH_MODULES.
-    """
-    # Arrange
-    gm = fx.symbolic_trace(ModelFactory.simple_chain_3_with_activation())
-    act_node = next(
-        n for n in gm.graph.nodes
-        if n.op == "call_module" and n.target == "act"
-    )
-
-    # Act / Assert
-    assert NodeTypeChecker.is_passthrough(gm, act_node) is True
-
-
 def test_is_fork_true_when_node_has_multiple_users():
     """
     is_fork should be true when a node feeds more than one successor.
@@ -145,90 +130,6 @@ def test_is_add_true_for_operator_add_node():
 
     # Act / Assert
     assert NodeTypeChecker.is_add(add_node) is True
-
-
-def test_node_output_width_reads_linear_out_features():
-    """
-    node_output_width should return out_features for a Linear call_module node.
-    """
-    # Arrange
-    gm = fx.symbolic_trace(ModelFactory.simple_chain_2())
-    l1 = next(n for n in gm.graph.nodes if n.target == "l1")
-
-    # Act
-    width = NodeWidthAnalyser.node_output_width(gm, l1)
-
-    # Assert
-    assert width == 4
-
-
-def test_inputs_match_width_checks_all_inputs():
-    """
-    inputs_match_width should be true only when every input shares the same width.
-    """
-    # Arrange
-    gm = fx.symbolic_trace(ModelFactory.residual_skip())
-    add_node = next(
-        n for n in gm.graph.nodes
-        if n.op == "call_function" and n.target == operator.add
-    )
-
-    # Act
-    match = NodeWidthAnalyser.inputs_match_width(gm, add_node, 4)
-
-    # Assert
-    assert match is True
-
-
-def test_all_sites_match_width_for_single_call_site():
-    """
-    all_sites_match_width should be true when the only call site inputs match width.
-    """
-    # Arrange
-    gm = fx.symbolic_trace(ModelFactory.simple_chain_2())
-
-    # Act / Assert
-    assert NodeWidthAnalyser.all_sites_match_width(gm, "l2", 4) is True
-
-
-def test_propagation_hits_unsizable_false_when_add_has_conv_sibling():
-    """
-    propagation_hits_unsizable should be false when conv sibling can be width-synced.
-    """
-    # Arrange
-    class LinearConvAdd(nn.Module):
-        def __init__(self):
-            super().__init__()
-            self.conv = nn.Conv2d(3, 10, 3, padding=1)
-            self.pool = nn.AdaptiveAvgPool2d(1)
-            self.linear_hidden = nn.Linear(10, 10)
-            self.fc = nn.Linear(10, 5)
-
-        def forward(self, x):
-            conv_out = self.pool(self.conv(x)).flatten(1)
-            lin_out = self.linear_hidden(conv_out)
-            return self.fc(lin_out + conv_out)
-
-    gm = fx.symbolic_trace(LinearConvAdd())
-    node = ModuleResolver.find_call_module(list(gm.graph.nodes), "linear_hidden")
-
-    # Act
-    hits = NodeWidthAnalyser.propagation_hits_unsizable(gm, node)
-
-    # Assert
-    assert hits is False
-
-
-def test_propagation_hits_unsizable_false_for_plain_linear_chain():
-    """
-    propagation_hits_unsizable should be false on a simple linear chain middle layer.
-    """
-    # Arrange
-    gm = fx.symbolic_trace(ModelFactory.simple_chain_3())
-    l2 = ModuleResolver.find_call_module(list(gm.graph.nodes), "l2")
-
-    # Act / Assert
-    assert NodeWidthAnalyser.propagation_hits_unsizable(gm, l2) is False
 
 
 def test_is_flatten_node_true_for_module_and_function_forms():

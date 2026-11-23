@@ -1,38 +1,21 @@
 from typing import List
 
-import torch
-from torch import fx, nn
-
-from growingnn.core.traced_model import TracedModel
-from growingnn.utils.fx import ModuleResolver
-from growingnn.actions.utils.dry_run import output_shapes
-from growingnn.actions.utils.layer_resize import can_resize_linear_output, resize_layer_output
+from growingnn.actions.utils.group_resize import can_resize_group, resize_group, scaled_width
 from growingnn.core import config
+from growingnn.core.traced_model import TracedModel
 from .action import Action
 
 
-def shrink_layer_output(gm: nn.Module | fx.GraphModule, layer_id: str, ratio: float,
-                        probe: torch.Tensor | None = None) -> fx.GraphModule:
-    """Shrink a Linear layer's output by ratio and propagate shapes."""
-    gm = gm if isinstance(gm, fx.GraphModule) else fx.symbolic_trace(gm)
-    mod = ModuleResolver.get_layer_module(layer_id, gm)
-    if not isinstance(mod, nn.Linear):
-        raise TypeError(f"{layer_id} is not nn.Linear")
-    new = max(1, int(mod.out_features * ratio))
-    if not can_resize_linear_output(gm, layer_id, new, probe):
-        return gm
-    return resize_layer_output(gm, layer_id, new)
-
-
 class DelNeurons(Action):
+    """params: [layer, ratio]. Shrink the width the layer produces, everywhere that width is used."""
+
     def _execute(self, traced: TracedModel):
         layer_id = self.params[0]
         ratio = self.params[1] if len(self.params) > 1 else config.DEFAULT_NEURONS_SHRINK_RATIO
-        probe = traced.probe()
-        expected = output_shapes(traced.gm, probe)
-        shrink_layer_output(traced.gm, layer_id, ratio, probe)
-        if output_shapes(traced.gm, probe) != expected:
-            raise RuntimeError(f"{self} changed the network's output shape")
+        group = traced.layer_output_group(layer_id)
+        if group is None:
+            raise ValueError(f"{layer_id} produces no single width group")
+        resize_group(traced.gm, group, scaled_width(group.size, ratio))
 
     def can_be_infulenced(self, by_action):
         return False
@@ -42,18 +25,9 @@ class DelNeurons(Action):
         traced: TracedModel,
         ratio: float = config.DEFAULT_NEURONS_SHRINK_RATIO,
     ) -> List[Action]:
-        gm = traced.gm
-        probe = traced.probe()
-        actions: List[Action] = []
-        for layer_id in traced.hidden_modules():
-            mod = ModuleResolver.get_layer_module(layer_id, gm)
-            if not isinstance(mod, nn.Linear):
-                continue
-            new_out = max(1, int(mod.out_features * ratio))
-            if not can_resize_linear_output(gm, layer_id, new_out, probe):
-                continue
-            actions.append(DelNeurons([layer_id, ratio]))
-        return actions
+        """One action per resizable width group, named after the first layer producing it."""
+        return [DelNeurons([layer_id, ratio]) for layer_id, group in traced.resizable_layers().items()
+                if can_resize_group(traced.gm, group, scaled_width(group.size, ratio))]
 
     def __str__(self):
         return " ( Delete Neurons Action: " + str(self.params) + " ) "

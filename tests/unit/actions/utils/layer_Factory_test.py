@@ -66,36 +66,6 @@ def test_create_eye_linear_has_identity_like_square_weights():
     assert torch.allclose(torch.diag(layer.weight), torch.ones(4))
 
 
-def test_create_linear_with_rescaled_neurons_changes_out_features():
-    """
-    create_linear_with_rescaled_neurons should build a layer with fewer outputs.
-    """
-    # Arrange
-    src = LinearFactory.create_random_linear(6, 8)
-
-    # Act
-    dst = LinearFactory.create_linear_with_rescaled_neurons(src, 4)
-
-    # Assert
-    assert dst.out_features == 4
-    assert dst.in_features == 6
-
-
-def test_create_linear_with_rescaled_connections_changes_in_features():
-    """
-    create_linear_with_rescaled_connections should build a layer with fewer inputs.
-    """
-    # Arrange
-    src = LinearFactory.create_random_linear(8, 6)
-
-    # Act
-    dst = LinearFactory.create_linear_with_rescaled_connections(src, 4)
-
-    # Assert
-    assert dst.in_features == 4
-    assert dst.out_features == 6
-
-
 def test_create_zero_conv_has_zero_kernel_and_bias():
     """
     create_zero_conv should zero-initialize conv weights and bias.
@@ -140,36 +110,6 @@ def test_create_conv_raises_for_random_type():
     # Arrange / Act / Assert
     with pytest.raises(ValueError, match="Unsupported layer type"):
         ConvFactory.create_conv(3, 3, 3, 1, 1, Layer_Type.RANDOM)
-
-
-def test_create_conv_with_rescaled_output_channels_changes_out_channels():
-    """
-    create_conv_with_rescaled_output_channels should build a conv with fewer outputs.
-    """
-    # Arrange
-    src = ConvFactory.create_zero_conv(3, 8, kernel_size=3, stride=1, padding=1)
-
-    # Act
-    dst = ConvFactory.create_conv_with_rescaled_output_channels(src, 4)
-
-    # Assert
-    assert dst.out_channels == 4
-    assert dst.in_channels == 3
-
-
-def test_create_conv_with_rescaled_input_channels_changes_in_channels():
-    """
-    create_conv_with_rescaled_input_channels should build a conv with fewer inputs.
-    """
-    # Arrange
-    src = ConvFactory.create_zero_conv(8, 6, kernel_size=3, stride=1, padding=1)
-
-    # Act
-    dst = ConvFactory.create_conv_with_rescaled_input_channels(src, 4)
-
-    # Assert
-    assert dst.in_channels == 4
-    assert dst.out_channels == 6
 
 
 def test_create_zero_conv_before_linear_returns_sequential():

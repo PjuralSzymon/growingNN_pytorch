@@ -5,15 +5,16 @@ from __future__ import annotations
 import torch.fx as fx
 import torch.nn as nn
 
-from growingnn.actions.utils.layer_resize import _find_head_linear_name
 from growingnn.core.logger import logger
 from growingnn.utils.fx_graph_drawer import draw_filtered_fx_graph, draw_torch_fx_graph
 from tests.regression.regression_utils import FOLDER_NAME, log_regression_action_error
 
 
 def find_head_linear_name(gm: fx.GraphModule) -> str | None:
-    """Name of the Linear layer that produces the network output (the class count is pinned there)."""
-    return _find_head_linear_name(gm)
+    """Name of the layer whose result the network returns (the class count is pinned there)."""
+    output = next(node for node in gm.graph.nodes if node.op == "output")
+    source = output.all_input_nodes[0]
+    return str(source.target) if source.op == "call_module" else None
 
 
 def log_linear_widths(gm: fx.GraphModule, *, tag: str) -> None:
