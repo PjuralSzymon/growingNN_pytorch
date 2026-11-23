@@ -18,13 +18,20 @@ Work left after moving graph capture to `torch.export` (see `growingNN/Utils/tor
 
 ## Graph analysis (generalization)
 
-- [ ] **Sequential pairs walk through reshapes.** `module_sequential_pairs` skips every non-editable node, including `view`/`reshape`, so `DelLayer` offers `k_proj`/`v_proj` although the head reshape after them needs their width (strict xfail test in `traced_model_llm_test.py`).
-- [ ] **Feature axis.** Shape checks assume features on dimension 1 (`linear_feature_dim` requires 2-D, `conv_channels` 4-D, the regularization factory 2-D or 4-D). Transformers keep features on the last axis of 3-D tensors, so AddResLinear, AddSeqLinear and dropout find no candidates there.
-- [ ] **One registry of operation roles** instead of the lists in `config.py` (`EDITABLE_MODULES`, `PASSTHROUGH_*`, `PROPAGATION_RESIZABLE_MODULES`, `DROPOUT_TYPES`), `RESHAPING_OPERATIONS`, `_SUM_TARGETS` and the per-action lists in `residual_block.py` and `add_normalization.py`.
-- [ ] Width propagation through `aten.mul` (SwiGLU gate × up) and other operations that stay low-level after the export.
+Operation roles (`utils/fx/op_roles.py`), width groups (`utils/fx/width_groups.py`) and the generic resize (`actions/utils/group_resize.py`) are in place; see [[generalization-analysis]] for the design.
+
+- [x] **Sequential pairs walk through reshapes.** `DelLayer` now offers a layer that changes the width only when its output width group is neither blocked nor pinned, so `k_proj`/`v_proj` are no longer offered (the strict xfail test passes).
+- [x] **Feature axis for linear layers and dropout.** AddSeqLinear and AddResLinear use the axis the layers read and create (`TracedModel.read_axis`/`made_axis`), so they work on `(batch, length, features)`. Dropout fits every rank.
+- [ ] **Feature axis for convolutions.** AddSeqConv, AddResConv and the conv→linear bridge still build `nn.Conv2d` and check for rank-4 shapes (`conv_channels`, `find_equal_conv_output_shapes`, `create_zero_conv_before_linear`), so Conv1d/Conv3d networks get no convolution insertions. Proposed fix: insert a copy of the group's own layer, initialized to identity along its read/made axes.
+- [ ] **Remaining hand-kept lists**: `_SUM_TARGETS` (`sum_nodes.py`), `NORMALIZATION_TYPES` and the norm choice per class (`add_normalization.py`), the activation/norm/weight lists in `residual_block.py`, `_TORCH_FUNCTIONS` (`model_export.py`). Removed: `EDITABLE_MODULES`, `DROPOUT_TYPES`, `PASSTHROUGH_*`, `PROPAGATION_RESIZABLE_MODULES`, `RESHAPING_OPERATIONS`.
+- [x] Width propagation through `aten.mul` (SwiGLU gate × up): the MLP width of the Qwen-like model is one resizable group.
 - [ ] Quasi-identity initialization for custom norms (RMSNorm), so the residual block duplicate works on Qwen-like blocks. It is not offered there for now.
-- [ ] The output layer is found by name (`output`, `head`, `fc`, `classifier`) in `layer_resize._find_head_linear_name`.
-- [ ] `ModuleClassifier.is_hidden_module` compares the string `"placeholder"` with nodes, which is always false.
+- [x] The output layer is no longer found by name: a width that reaches the model output is pinned.
+- [x] `ModuleClassifier.is_hidden_module` compared the string `"placeholder"` with nodes; fixed.
+- [ ] Growing a width that a norm averages over (LayerNorm, RMSNorm, e.g. the Qwen residual stream) changes the output: the norm's statistics include the new features. Every other grow tested keeps the output exactly.
+- [ ] `WidenConv` now widens any layer (it uses the same width groups), so it overlaps `AddNeurons` with ratio 2.0. Decide whether to keep both.
+- [ ] Layers written as functions on parameters (`get_attr` + `matmul`, not a module call) are resized by the neuron actions but not offered to insertion or delete actions, which work on `call_module` nodes.
+- [ ] Role analysis runs real operations on the probe input. It is cached per operation signature (a 24-layer decoder costs about one layer), but every action execution analyses the graph again. Running the probes on `meta` tensors would make each run cheaper.
 
 ## Regression scripts
 
@@ -34,7 +41,14 @@ Work left after moving graph capture to `torch.export` (see `growingNN/Utils/tor
 
 ## Scale (large language models)
 
-- [ ] `DelLayer`, `AddNeurons` and `DelNeurons` candidate generation grows faster than linearly: about 6 s each on a 24-layer model. `get_input_layers`/`get_output_layers` rebuild all sequential pairs per layer, and the neuron actions test every unknown case on a copy of the whole model.
+Found by Experiment 019 (`experiments/llm_exp019_action_census.py`) on GPT-2, Qwen2.5-0.5B, Qwen3.5-0.8B and LFM3-1.7B:
+
+- [ ] **Candidates grow with the square of the depth.** A sequential pair walks along the residual stream past every later layer, so a 24-layer model gets thousands of AddSeqLinear/AddSeqDropout candidates and tens of thousands of AddResLinear candidates. Decide which pairs are meaningful (next layer only, or one per block).
+- [ ] **Action generation builds every candidate's new layer at once.** With the size limit removed this does not fit in memory (Qwen2.5-0.5B crashed). Build the layer when the action is executed.
+- [ ] DelLayer on the last module of a residual branch (GPT-2's `resid_dropout`) removes the whole branch from the sum. This is intended for branch layers but the action is named after the module, which reads like "delete a dropout".
+- [x] `torch.export` reuses one `x.size()` across module calls (GPT-2's `Conv1D`), which stopped those calls from being turned back into modules, so every GPT-2 width was blocked. Sizes are no longer counted as inputs or outputs of a call.
+
+- [ ] `DelLayer` candidate generation grows faster than linearly: `get_input_layers`/`get_output_layers` rebuild all sequential pairs per layer. (The neuron actions no longer try resizes on a copy; they read the width groups.)
 - [ ] Every simulation candidate deep-copies the whole model. Copy only the modules an action changes.
 - [ ] Group candidates over repeated blocks: N identical decoder layers should give one action applied to all of them.
 - [ ] Size limits are absolute (`MAX_ADD_SEQ_LAYER_WEIGHT_MATRIX_SIZE = 1_000_000` blocks every LLM-sized linear layer).

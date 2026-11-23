@@ -72,14 +72,14 @@ For each action, a unit test that:
 3. runs a fixed random batch before and after the action, in **evaluation and training mode**;
 4. asserts the outputs match (`torch.allclose`, tight tolerance), and that the parameter count grew.
 
-## State of the actions in this repository (2026-11-22)
+## State of the actions in this repository (2026-11-23)
 
 | Action | Enters by | Current initialization | Preserves output |
 | --- | --- | --- | --- |
 | Residual conv / linear | addition | zero (`create_zero_conv`) | yes |
 | Sequential conv / linear | composition | identity (`create_eye_conv`, `Layer_Type.EYE`) | yes, except with BatchNorm after it |
-| Add neurons | addition | quasi-identity rescaling of old weights | **no** (output change about the size of the output) |
-| Widen conv | addition | old weights kept, new channels random, zero weights where they are read (`resize_conv_output`) | yes, in both modes |
+| Add neurons, widen conv | addition | old weights kept; new entries random on the producing axes, zero on the reading axes, identity values for per-feature parameters such as BatchNorm (`group_resize.resize_group`) | yes, in both modes, except where a norm averages over the grown width (LayerNorm, RMSNorm) |
+| Delete neurons | removal | quasi-identity re-projection of every axis in the width group | no (removal cannot preserve the output) |
 | Add normalization (`AddNormalization`) | composition | PyTorch default (BatchNorm: weight 1, bias 0, running mean 0, variance 1; LayerNorm: weight 1, bias 0) | BatchNorm: in evaluation mode only; LayerNorm: no |
 
 **Add normalization is a deliberate exception.** The user chose plain default initialization so the
@@ -89,15 +89,14 @@ or calibrated weight and bias without asking.
 
 ### To do
 
-- **Add neurons:** replace the quasi-identity rescaling with random new rows and zero new columns,
-  as in widen conv.
 - **Check every other action's initialization** with the test recipe above: sequential conv/linear
   with BatchNorm after the identity layer, residual layers, dropout, delete layer, delete neurons.
   For each, confirm the output is preserved and that the new weights get a non-zero gradient (one
   side must be non-zero, or the new part never learns).
 
-Widen conv is the reference implementation: `can_resize_conv_output` offers every convolution whose
-new width is absorbed by convolutions or linear layers, and `_keep_old_weights_and_zero_new_inputs`
-initializes every layer the propagation grew. On the Experiment 018 Phase 12 network all 20
-widenings left the output exactly unchanged; the earlier quasi-identity rescaling changed it by up
-to 1.07 (mean output 0.83).
+`group_resize.resize_group` is the reference implementation. The width groups
+(`utils/fx/width_groups.py`) say which parameter axes create a width, which read it and which hold one
+value per feature, whatever the layers are called, and the resize initializes each by that role. On
+the Experiment 018 Phase 12 network, the convolution-only code it replaced, which used the same
+initialization, left the output exactly unchanged in all 20 widenings; the earlier quasi-identity
+rescaling changed it by up to 1.07 (mean output 0.83).
