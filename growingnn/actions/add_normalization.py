@@ -6,7 +6,6 @@ import torch.fx as fx
 from torch import nn
 
 from growingnn.actions.action import Action
-from growingnn.core import config
 from growingnn.core.traced_model import TracedModel
 from growingnn.utils.fx import ModuleResolver
 from growingnn.utils.fx.graph_editor import _align_new_module_to_graph
@@ -96,9 +95,9 @@ class AddNormalization(Action):
         for node in gm.graph.nodes:
             if node.op != 'call_module':
                 continue
-            module = ModuleResolver.get_layer_module(node, gm)
-            if not isinstance(module, tuple(config.EDITABLE_MODULES)):
+            if str(node.target) not in traced.layers():
                 continue
+            module = ModuleResolver.get_layer_module(node, gm)
             tail = output_tail(node)
             if tail is None or any(user.op == 'output' or _is_normalization(user, gm) for user in tail.users):
                 continue

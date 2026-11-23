@@ -15,6 +15,7 @@ from growingnn.utils.fx.graph_analysis import (
 )
 from growingnn.utils.fx.node_analysis import ModuleResolver
 from growingnn.utils.fx.node_editor import NodeEditor
+from growingnn.utils.fx.op_roles import analyse_graph_roles, layer_modules
 from growingnn.utils.fx.sum_nodes import connect_residual_branch, is_merge_branch_layer, is_sum_node, remove_layer_from_sums
 
 
@@ -294,11 +295,12 @@ class ModelStructureEditor:
             n for n in gm.graph.nodes
             if n.op == "call_module" and n.target == layer_id
         )
-        input_layers = GraphStructureQuery.get_input_layers(layer_id, gm)
-        output_layers = GraphStructureQuery.get_output_layers(layer_id, gm)
-        output_shapes, input_shapes = LayerShapeAnalyser.collect_layer_shapes(
-            gm, example, input_shape=input_shape
-        )
+        if example is None:
+            example = LayerShapeAnalyser.make_probe(gm, input_shape)
+        layers = layer_modules(gm, analyse_graph_roles(gm, example))
+        input_layers = GraphStructureQuery.get_input_layers(layer_id, gm, layers)
+        output_layers = GraphStructureQuery.get_output_layers(layer_id, gm, layers)
+        output_shapes, input_shapes = LayerShapeAnalyser.collect_layer_shapes(gm, example)
         if is_merge_branch_layer(layer_node):
             remove_layer_from_sums(gm, layer_node)
         else:

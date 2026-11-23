@@ -71,12 +71,12 @@ def test_graph_analysis_scales_to_a_deep_model():
 
 def test_generated_actions_keep_the_network_running():
     """
-    Every generated action except the known delete-layer gap should execute and keep the
-    network running on new batch sizes and lengths.
+    Every generated action should execute and keep the network running on new batch sizes and
+    lengths.
     """
     # Arrange
     traced = _traced()
-    actions = [action for action in _actions(traced) if not isinstance(action, DelLayer)]
+    actions = _actions(traced)
 
     # Act / Assert
     assert actions
@@ -100,10 +100,6 @@ def test_duplicate_is_not_offered_for_blocks_with_norms_it_cannot_initialize():
     assert kinds == {"remove"}
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "TODO: sequential pairs walk through view/reshape, so DelLayer offers k_proj/v_proj "
-    "although the head reshape after them needs their width"
-))
 def test_every_delete_layer_candidate_keeps_the_network_running():
     """
     Deleting a layer must not break a reshape that reads its output.

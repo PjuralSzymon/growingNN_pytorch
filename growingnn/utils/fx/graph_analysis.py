@@ -7,9 +7,10 @@ import torch.nn as nn
 import torch.fx as fx
 from torch.fx.passes.shape_prop import ShapeProp
 
-from growingnn.core.config import DROPOUT_TYPES, EDITABLE_MODULES
+from collections.abc import Collection
+
 from growingnn.core.logger import logger
-from growingnn.utils.fx.node_analysis import ModuleResolver, NodeTypeChecker
+from growingnn.utils.fx.node_analysis import ModuleResolver, NodeTypeChecker, acts_as_dropout
 
 
 class ModuleClassifier:
@@ -22,7 +23,7 @@ class ModuleClassifier:
             return False
         if any(user.op == "output" for user in node.users):
             return False
-        if "placeholder" in node.all_input_nodes:
+        if any(inp.op == "placeholder" for inp in node.all_input_nodes):
             return False
         if len(node.all_input_nodes) == 1:
             inp = node.all_input_nodes[0]
@@ -33,14 +34,9 @@ class ModuleClassifier:
         return True
 
     @staticmethod
-    def is_editable_module(node: fx.Node, gm: fx.GraphModule) -> bool:
-        """True when the node is a call_module whose resolved type is in EDITABLE_MODULES."""
-        if node.op != "call_module":
-            return False
-        module = ModuleResolver.get_layer_module(node, gm)
-        if module is None:
-            return False
-        return any(isinstance(module, t) for t in EDITABLE_MODULES)
+    def is_layer(node: fx.Node, layers: Collection[str]) -> bool:
+        """True for a call of one of *layers* (module paths, see ``op_roles.layer_modules``)."""
+        return node.op == "call_module" and str(node.target) in layers
 
     @staticmethod
     def is_at_least_one_hidden_module(n1: fx.Node, n2: fx.Node) -> bool:
@@ -71,12 +67,12 @@ class GraphStructureQuery:
         return nodes
 
     @staticmethod
-    def module_dependency_pairs(model: nn.Module | fx.GraphModule) -> list[tuple[str, str]]:
+    def module_dependency_pairs(model: nn.Module | fx.GraphModule, layers: Collection[str]) -> list[tuple[str, str]]:
         """All (ancestor, descendant) pairs where the descendant is a hidden module reachable forward."""
         gm = model if isinstance(model, fx.GraphModule) else fx.symbolic_trace(model)
         edges: list[tuple[str, str]] = []
         for n in gm.graph.nodes:
-            if not ModuleClassifier.is_editable_module(n, gm):
+            if not ModuleClassifier.is_layer(n, layers):
                 continue
             src = str(n.target)
             stack, seen = list(n.users), set()
@@ -85,19 +81,19 @@ class GraphStructureQuery:
                 if cur in seen:
                     continue
                 seen.add(cur)
-                if ModuleClassifier.is_editable_module(cur, gm) and ModuleClassifier.is_edge_into_hidden_module(n, cur):
+                if ModuleClassifier.is_layer(cur, layers) and ModuleClassifier.is_edge_into_hidden_module(n, cur):
                     edges.append((src, str(cur.target)))
                 stack.extend(cur.users)
         logger.debug("number of dependency pairs: %s", len(edges))
         return list(dict.fromkeys(edges))
 
     @staticmethod
-    def module_sequential_pairs(model: nn.Module | fx.GraphModule) -> list[tuple[str, str]]:
-        """All (ancestor, descendant) editable pairs on the forward path (boundaries allowed)."""
+    def module_sequential_pairs(model: nn.Module | fx.GraphModule, layers: Collection[str]) -> list[tuple[str, str]]:
+        """All (ancestor, descendant) layer pairs on the forward path (boundaries allowed)."""
         gm = model if isinstance(model, fx.GraphModule) else fx.symbolic_trace(model)
         edges: list[tuple[str, str]] = []
         for n in gm.graph.nodes:
-            if not ModuleClassifier.is_editable_module(n, gm):
+            if not ModuleClassifier.is_layer(n, layers):
                 continue
             src = str(n.target)
             stack, seen = list(n.users), set()
@@ -106,7 +102,7 @@ class GraphStructureQuery:
                 if cur in seen:
                     continue
                 seen.add(cur)
-                if ModuleClassifier.is_editable_module(cur, gm):
+                if ModuleClassifier.is_layer(cur, layers):
                     edges.append((src, str(cur.target)))
                     continue
                 stack.extend(cur.users)
@@ -139,15 +135,15 @@ class GraphStructureQuery:
         return GraphStructureQuery._sum_graph_module_parameters(gm)
 
     @staticmethod
-    def get_input_layers(layer_id: str, model: nn.Module | fx.GraphModule) -> list[str]:
-        """Predecessor editable modules of *layer_id*."""
-        pred, _ = GraphStructureQuery._sequential_adj(model)
+    def get_input_layers(layer_id: str, model: nn.Module | fx.GraphModule, layers: Collection[str]) -> list[str]:
+        """Predecessor layers of *layer_id*."""
+        pred, _ = GraphStructureQuery._sequential_adj(model, layers)
         return list(pred.get(layer_id, []))
 
     @staticmethod
-    def get_output_layers(layer_id: str, model: nn.Module | fx.GraphModule) -> list[str]:
-        """Successor editable modules of *layer_id*."""
-        _, succ = GraphStructureQuery._sequential_adj(model)
+    def get_output_layers(layer_id: str, model: nn.Module | fx.GraphModule, layers: Collection[str]) -> list[str]:
+        """Successor layers of *layer_id*."""
+        _, succ = GraphStructureQuery._sequential_adj(model, layers)
         return list(succ.get(layer_id, []))
 
     @staticmethod
@@ -222,19 +218,17 @@ class GraphStructureQuery:
         if path is None:
             return False
         for node in path[1:-1]:
-            if node.op != "call_module":
-                continue
-            module = ModuleResolver.get_layer_module(node, gm)
-            if module is not None and isinstance(module, DROPOUT_TYPES):
+            if node.op == "call_module" and acts_as_dropout(
+                    ModuleResolver.get_layer_module(node, gm), LayerShapeAnalyser.node_shape(node)):
                 return True
         return False
 
     @staticmethod
-    def _sequential_adj(model: nn.Module | fx.GraphModule) -> tuple[dict[str, list[str]], dict[str, list[str]]]:
+    def _sequential_adj(model: nn.Module | fx.GraphModule, layers: Collection[str]) -> tuple[dict[str, list[str]], dict[str, list[str]]]:
         """Build predecessor and successor adjacency dicts from sequential pairs."""
         pred: dict[str, list[str]] = {}
         succ: dict[str, list[str]] = {}
-        for a, b in dict.fromkeys(GraphStructureQuery.module_sequential_pairs(model)):
+        for a, b in dict.fromkeys(GraphStructureQuery.module_sequential_pairs(model, layers)):
             pred.setdefault(b, []).append(a)
             succ.setdefault(a, []).append(b)
         return pred, succ
@@ -501,34 +495,6 @@ class LayerBridgeFinder:
         return channels if channels > 0 else None
 
     @staticmethod
-    def find_bridge_linear_sizes(
-        from_output_shape: tuple[int, ...] | None,
-        to_input_shape: tuple[int, ...] | None,
-    ) -> tuple[int, int] | None:
-        """(in_features, out_features) for a bridge Linear between two layers."""
-        if from_output_shape is None or to_input_shape is None:
-            return None
-        in_f = LayerBridgeFinder.linear_feature_dim(from_output_shape)
-        out_f = LayerBridgeFinder.linear_feature_dim(to_input_shape)
-        if in_f is None or out_f is None:
-            return None
-        return in_f, out_f
-
-    @staticmethod
-    def find_bridge_res_linear_sizes(
-        from_output_shape: tuple[int, ...] | None,
-        to_output_shape: tuple[int, ...] | None,
-    ) -> tuple[int, int] | None:
-        """(in_features, out_features) for a residual bridge Linear."""
-        if from_output_shape is None or to_output_shape is None:
-            return None
-        in_f = LayerBridgeFinder.linear_feature_dim(from_output_shape)
-        out_f = LayerBridgeFinder.linear_feature_dim(to_output_shape)
-        if in_f is None or out_f is None:
-            return None
-        return in_f, out_f
-
-    @staticmethod
     def find_equal_conv_output_shapes(
         from_output_shape: tuple[int, ...] | None,
         to_output_shape: tuple[int, ...] | None,
@@ -581,19 +547,6 @@ class LayerBridgeFinder:
         return LayerBridgeFinder.find_conv_before_linear_sizes(
             conv_output_shape, linear_input_shape, for_residual=False,
         )
-
-    @staticmethod
-    def find_seq_linear_after_conv_sizes(
-        conv_output_shape: tuple[int, ...] | None,
-        linear_input_shape: tuple[int, ...] | None,
-    ) -> tuple[int, int] | None:
-        """(in_features, out_features) for a linear on conv->...->linear path."""
-        if LayerBridgeFinder.conv_channels(conv_output_shape) is None:
-            return None
-        linear_in = LayerBridgeFinder.linear_feature_dim(linear_input_shape)
-        if linear_in is None:
-            return None
-        return linear_in, linear_in
 
     @staticmethod
     def find_seq_conv_bridge_channels(

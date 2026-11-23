@@ -13,7 +13,13 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from growingnn.utils.fx import LayerBridgeFinder, LayerShapeAnalyser, ModuleClassifier, GraphStructureQuery, GraphConnectivity
+from growingnn.core.traced_model import TracedModel
 from tests.model_factory import ModelFactory
+
+
+def _layers(gm: fx.GraphModule, input_shape: tuple[int, ...]) -> frozenset[str]:
+    """Modules the role analysis recognizes as layers."""
+    return TracedModel.create(gm, input_shape).layers()
 
 
 def _linear_params(in_features: int, out_features: int, *, bias: bool = True) -> int:
@@ -50,30 +56,6 @@ def test_uniform_activation_shape_returns_shared_shape_when_all_match():
 
     # Assert
     assert shape == (1, 8)
-
-
-def test_find_bridge_linear_sizes_maps_rank2_output_to_rank2_input():
-    """
-    find_bridge_linear_sizes should use the feature dim (last axis) for (batch, features).
-    """
-
-    # Arrange / Act
-    sizes = LayerBridgeFinder.find_bridge_linear_sizes((1, 8), (1, 16))
-
-    # Assert
-    assert sizes == (8, 16)
-
-
-def test_find_bridge_res_linear_sizes_uses_rank2_outputs():
-    """
-    find_bridge_res_linear_sizes should read feature dims from both output tensors.
-    """
-
-    # Arrange / Act
-    sizes = LayerBridgeFinder.find_bridge_res_linear_sizes((2, 4), (2, 8))
-
-    # Assert
-    assert sizes == (4, 8)
 
 
 def test_find_conv_before_linear_sizes_sequential_keeps_channel_width():
@@ -113,35 +95,6 @@ def test_find_equal_conv_output_shapes_requires_matching_rank4():
     assert LayerBridgeFinder.find_equal_conv_output_shapes((1, 8), (1, 8)) is False
 
 
-def test_find_bridge_linear_sizes_returns_none_for_conv_shapes():
-    """
-    find_bridge_linear_sizes should reject 4D conv activations, not flatten them.
-    """
-
-    # Arrange / Act / Assert
-    assert LayerBridgeFinder.find_bridge_linear_sizes((1, 512, 7, 7), (1, 512, 7, 7)) is None
-
-
-def test_find_bridge_linear_sizes_returns_none_when_shape_missing():
-    """
-    find_bridge_linear_sizes should return None if either shape is None.
-    """
-
-    # Arrange / Act / Assert
-    assert LayerBridgeFinder.find_bridge_linear_sizes(None, (1, 4)) is None
-    assert LayerBridgeFinder.find_bridge_linear_sizes((1, 4), None) is None
-
-
-def test_find_bridge_res_linear_sizes_returns_none_when_shape_missing():
-    """
-    find_bridge_res_linear_sizes should return None if either output shape is None.
-    """
-
-    # Arrange / Act / Assert
-    assert LayerBridgeFinder.find_bridge_res_linear_sizes(None, (1, 8)) is None
-    assert LayerBridgeFinder.find_bridge_res_linear_sizes((1, 4), None) is None
-
-
 def test_find_equal_conv_output_shapes_returns_false_when_shape_is_none():
     """
     find_equal_conv_output_shapes should be false when either argument is None.
@@ -178,15 +131,6 @@ def test_find_res_conv_before_linear_sizes_maps_channels_to_linear_output():
 
     # Assert
     assert sizes == (8, 32)
-
-
-def test_find_seq_linear_after_conv_sizes_returns_none_for_invalid_shapes():
-    """
-    find_seq_linear_after_conv_sizes should return None when conv or linear shape is not usable.
-    """
-
-    # Arrange / Act / Assert
-    assert LayerBridgeFinder.find_seq_linear_after_conv_sizes((1, 8), (1, 64)) is None
 
 
 def test_find_seq_conv_bridge_channels_returns_channel_count_when_shapes_match():
@@ -260,7 +204,7 @@ def test_module_dependency_pairs_linear_chain():
     gm = fx.symbolic_trace(ModelFactory.simple_chain_3())
 
     # Act
-    pairs = set(GraphStructureQuery.module_dependency_pairs(gm))
+    pairs = set(GraphStructureQuery.module_dependency_pairs(gm, _layers(gm, (1, 4))))
 
     # Assert
     assert pairs == {("l1", "l2")}
@@ -274,7 +218,8 @@ def test_module_dependency_pairs_linear_chain_with_activation():
     gm = fx.symbolic_trace(ModelFactory.simple_chain_3_with_activation())
 
     # Act
-    pairs = set(GraphStructureQuery.module_dependency_pairs(gm))
+    # The model cannot run (its pool shrinks the features to one), so its layers are given.
+    pairs = set(GraphStructureQuery.module_dependency_pairs(gm, {"l1", "l2", "l3"}))
 
     # Assert
     assert pairs == {("l1", "l2")}
@@ -288,7 +233,7 @@ def test_module_dependency_pairs_deeply_nested_submodules():
     gm = fx.symbolic_trace(ModelFactory.deeply_nested_submodules())
 
     # Act
-    pairs = set(GraphStructureQuery.module_dependency_pairs(gm))
+    pairs = set(GraphStructureQuery.module_dependency_pairs(gm, _layers(gm, (1, 4))))
 
     # Assert
     assert len(pairs) == 10
@@ -303,8 +248,8 @@ def test_avoid_dependency_pairs_with_activation():
     gm_activations = fx.symbolic_trace(ModelFactory.complex_residual_many_widths_with_activation())
 
     # Act
-    pairs_normal = set(GraphStructureQuery.module_dependency_pairs(gm_normal))
-    pairs_activations = set(GraphStructureQuery.module_dependency_pairs(gm_activations))
+    pairs_normal = set(GraphStructureQuery.module_dependency_pairs(gm_normal, _layers(gm_normal, (1, 4))))
+    pairs_activations = set(GraphStructureQuery.module_dependency_pairs(gm_activations, _layers(gm_activations, (1, 4))))
 
     # Assert
     assert len(pairs_normal) == len(pairs_activations)
@@ -318,7 +263,7 @@ def test_module_dependency_pairs_with_residual_skip():
     gm = fx.symbolic_trace(ModelFactory.residual_skip())
 
     # Act
-    pairs = set(GraphStructureQuery.module_dependency_pairs(gm))
+    pairs = set(GraphStructureQuery.module_dependency_pairs(gm, _layers(gm, (1, 4))))
 
     # Assert
     assert pairs == {
@@ -337,7 +282,7 @@ def test_module_sequential_pairs_linear_chain():
     gm = fx.symbolic_trace(ModelFactory.simple_chain_3())
 
     # Act / Assert
-    assert set(GraphStructureQuery.module_sequential_pairs(gm)) == {("l1", "l2"), ("l2", "l3")}
+    assert set(GraphStructureQuery.module_sequential_pairs(gm, _layers(gm, (1, 4)))) == {("l1", "l2"), ("l2", "l3")}
 
 
 def test_module_sequential_pairs_include_boundary_conv_to_linear():
@@ -349,7 +294,7 @@ def test_module_sequential_pairs_include_boundary_conv_to_linear():
     gm = fx.symbolic_trace(ModelFactory.simple_mnist_cnn())
 
     # Act
-    pairs = set(GraphStructureQuery.module_sequential_pairs(gm))
+    pairs = set(GraphStructureQuery.module_sequential_pairs(gm, _layers(gm, (1, 1, 28, 28))))
 
     # Assert
     assert pairs == {("conv1", "linear")}
@@ -363,7 +308,7 @@ def test_module_sequential_pairs_with_residual_skip():
     gm = fx.symbolic_trace(ModelFactory.residual_skip())
 
     # Act / Assert
-    assert set(GraphStructureQuery.module_sequential_pairs(gm)) == {
+    assert set(GraphStructureQuery.module_sequential_pairs(gm, _layers(gm, (1, 4)))) == {
         ("l1", "l2"),
         ("l1", "l4"),
         ("l2", "l3"),
@@ -430,16 +375,32 @@ def test_get_all_hidden_modules_returns_only_hidden_conv_chain_modules():
     assert result == ["c2", "pool", "l1"]
 
 
-def test_is_editable_module_true_for_linear_call_module():
+def test_linear_layers_and_home_made_layers_are_layers_and_activations_are_not():
     """
-    is_editable_module should accept nn.Linear call_module nodes on a traced graph.
+    Layers are recognized by what they do (their parameters create a width), not by their class.
     """
     # Arrange
-    gm = fx.symbolic_trace(ModelFactory.simple_chain_2())
-    l1 = next(n for n in gm.graph.nodes if n.op == "call_module" and n.target == "l1")
+    class HomeMadeDense(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.w = nn.Parameter(torch.randn(4, 4))
 
-    # Act / Assert
-    assert ModuleClassifier.is_editable_module(l1, gm) is True
+        def forward(self, x):
+            return x @ self.w
+
+    class Net(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.l1, self.act, self.dense = nn.Linear(4, 4), nn.ReLU(), HomeMadeDense()
+
+        def forward(self, x):
+            return self.dense(self.act(self.l1(x)))
+
+    # Act
+    layers = TracedModel.create(Net(), (1, 4)).layers()
+
+    # Assert
+    assert layers == {"l1", "dense"}
 
 
 def test_is_at_least_one_hidden_module_when_one_endpoint_is_hidden():
@@ -670,8 +631,8 @@ def test_get_input_layers_and_output_layers_for_middle_layer():
     gm = fx.symbolic_trace(ModelFactory.simple_chain_3())
 
     # Act
-    inputs = GraphStructureQuery.get_input_layers("l2", gm)
-    outputs = GraphStructureQuery.get_output_layers("l2", gm)
+    inputs = GraphStructureQuery.get_input_layers("l2", gm, _layers(gm, (1, 4)))
+    outputs = GraphStructureQuery.get_output_layers("l2", gm, _layers(gm, (1, 4)))
 
     # Assert
     assert inputs == ["l1"]
@@ -780,17 +741,6 @@ def test_find_seq_conv_before_linear_sizes_matches_sequential_path():
 
     # Assert
     assert sizes == (8, 8)
-
-
-def test_find_seq_linear_after_conv_sizes_returns_feature_dims():
-    """
-    find_seq_linear_after_conv_sizes should return (F, F) when conv 4D and linear 2D are valid.
-    """
-    # Arrange / Act
-    sizes = LayerBridgeFinder.find_seq_linear_after_conv_sizes((1, 8, 4, 4), (1, 64))
-
-    # Assert
-    assert sizes == (64, 64)
 
 
 def test_uniform_activation_shape_returns_none_when_shapes_differ():

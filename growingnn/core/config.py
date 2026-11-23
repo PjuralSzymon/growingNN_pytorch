@@ -5,7 +5,6 @@ from typing import Any
 
 import numpy as np
 import torch
-import torch.nn.functional as F
 from torch import nn
 from torch.utils.data import DataLoader
 
@@ -28,25 +27,6 @@ RESHEPERS_CACHE_ENABLE_MONITORING = True
 ADDING_RES_LAYERS_WEIGHT_INITIALIZATION_RANGE = (0.0, 0.01)
 RES_CONV_TO_LINEAR_GLOBAL_POOL_TYPE = "max"  # "avg" | "max"
 
-# Properties for neuron deletion action
-EDITABLE_MODULES = [nn.Linear, nn.Conv2d, nn.Conv1d, nn.Conv3d]
-DROPOUT_TYPES = (nn.Dropout, nn.Dropout2d)
-PASSTHROUGH_MODULES = (nn.Dropout, nn.Dropout2d, nn.Identity, nn.ReLU, nn.LeakyReLU,
-                       nn.GELU, nn.SiLU, nn.Tanh, nn.ELU, nn.Sigmoid,
-                       nn.Flatten,
-                       nn.MaxPool2d, nn.AvgPool2d,
-                       nn.AdaptiveAvgPool2d, nn.AdaptiveMaxPool2d,
-                       nn.MaxPool1d, nn.AvgPool1d,
-                       nn.AdaptiveAvgPool1d, nn.AdaptiveMaxPool1d)
-PASSTHROUGH_MODULES_TO_UPDATE = (nn.BatchNorm1d, nn.BatchNorm2d, nn.BatchNorm3d)
-PASSTHROUGH_FUNCTIONS = frozenset({
-    F.relu, F.gelu, F.silu, F.tanh, F.elu, F.sigmoid,
-    torch.relu, torch.sigmoid, torch.tanh,
-    torch.squeeze, torch.unsqueeze, torch.flatten,
-    "squeeze", "unsqueeze", "flatten",
-})
-# Modules neuron add/delete may resize during width propagation (not direct action targets).
-PROPAGATION_RESIZABLE_MODULES = (nn.Linear, nn.Conv2d)
 
 MINIMUM_MATRIX_SIZE_FOR_NEURONS_REMOVAL = 5
 MAX_ADD_SEQ_LAYER_WEIGHT_MATRIX_SIZE = 1_000_000
