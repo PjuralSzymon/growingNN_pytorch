@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import torch
 import torch.fx as fx
 import torch.nn as nn
 import torch.nn.functional as F
@@ -183,8 +184,8 @@ def prune_unreachable_nodes(gm: fx.GraphModule) -> list[str]:
         gm.graph.erase_node(node)
     live_targets = {str(node.target) for node in gm.graph.nodes if node.op == "call_module"}
     for name in dict.fromkeys(removed_modules):
-        if hasattr(gm, name) and name not in live_targets:
-            delattr(gm, name)
+        if name not in live_targets:
+            gm.delete_submodule(name)  # handles nested names such as "layer1.0.bn2"
     if removed_modules:
         gm.graph.lint()
         gm.recompile()
@@ -283,8 +284,12 @@ class ModelStructureEditor:
         gm: fx.GraphModule,
         layer_id: str,
         input_shape: tuple[int, ...] | None = None,
+        example: torch.Tensor | None = None,
     ) -> fx.GraphModule:
-        """Remove *layer_id* and wire shape-compatible predecessor branches to successors only."""
+        """Remove *layer_id* and wire shape-compatible predecessor branches to successors only.
+
+        Shapes come from running *example*, or a random input of *input_shape* without one.
+        """
         layer_node = next(
             n for n in gm.graph.nodes
             if n.op == "call_module" and n.target == layer_id
@@ -292,7 +297,7 @@ class ModelStructureEditor:
         input_layers = GraphStructureQuery.get_input_layers(layer_id, gm)
         output_layers = GraphStructureQuery.get_output_layers(layer_id, gm)
         output_shapes, input_shapes = LayerShapeAnalyser.collect_layer_shapes(
-            gm, input_shape=input_shape
+            gm, example, input_shape=input_shape
         )
         if is_merge_branch_layer(layer_node):
             remove_layer_from_sums(gm, layer_node)
@@ -310,8 +315,7 @@ class ModelStructureEditor:
                 _rewire_layer_users(gm, layer_node, matching, output_layers)
 
         gm.graph.erase_node(layer_node)
-        if hasattr(gm, layer_id):
-            delattr(gm, layer_id)
+        gm.delete_submodule(layer_id)  # handles nested names such as "layer1.0.bn2"
 
         prune_unreachable_nodes(gm)
         gm.graph.lint()

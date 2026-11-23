@@ -21,7 +21,8 @@ from growingnn.core.config import (
 
 # Operations that move or merge the feature dimension, so a new width changes what they compute.
 RESHAPING_OPERATIONS = frozenset({torch.cat, torch.concat, torch.reshape, torch.permute, torch.transpose,
-                                  "view", "reshape", "permute", "transpose"})
+                                  torch.split, torch.chunk, torch.ops.aten.view.default,
+                                  "view", "reshape", "permute", "transpose", "split", "chunk"})
 
 
 class PropagationVerdict(Enum):
@@ -132,6 +133,8 @@ class NodeTypeChecker:
             size = ModuleResolver.get_layer_module(node, gm).output_size
         else:
             size = node.args[1] if len(node.args) > 1 else node.kwargs.get("output_size")
+        if isinstance(size, list):  # exported graphs write sizes as lists
+            size = tuple(size)
         return size in (1, (1, 1))
 
     @staticmethod

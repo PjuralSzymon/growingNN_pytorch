@@ -865,5 +865,44 @@ def test_prune_unreachable_nodes_removes_dangling_branch():
     assert GraphConnectivity.live_module_ids(gm) == ["stem", "head"]
 
 
+
+class _ManyResidualSums(nn.Module):
+    """Forty residual sums in a row: 2**40 paths from the last layer back to the first."""
+
+    def __init__(self, blocks: int = 40):
+        super().__init__()
+        self.first = nn.Linear(4, 4)
+        self.blocks = nn.ModuleList(nn.Linear(4, 4) for _ in range(blocks))
+        self.last = nn.Linear(4, 4)
+
+    def forward(self, x):
+        x = self.first(x)
+        for block in self.blocks:
+            x = x + block(x)
+        return self.last(x)
+
+
+def test_path_search_stays_fast_with_many_residual_sums():
+    """
+    path_dst_to_src should visit each node once instead of trying every path through the sums.
+    """
+    # Arrange
+    gm = fx.symbolic_trace(_ManyResidualSums())
+    nodes = list(gm.graph.nodes)
+    first = next(n for n in nodes if n.target == "first")
+    last = next(n for n in nodes if n.target == "last")
+    unreachable = next(n for n in nodes if n.op == "placeholder")
+
+    # Act
+    path = LayerBridgeFinder.path_dst_to_src(last, first)
+    no_path = LayerBridgeFinder.path_dst_to_src(first, last)
+
+    # Assert
+    assert path[0] is last and path[-1] is first
+    assert all(later in earlier.all_input_nodes for earlier, later in zip(path, path[1:]))
+    assert no_path is None
+    assert LayerBridgeFinder.path_dst_to_src(unreachable, unreachable) == [unreachable]
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

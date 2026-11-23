@@ -2,6 +2,8 @@ import copy
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+import torch
+
 from growingnn.simulation.simulation_algorithms import montecarlo_alg_2 as search
 
 
@@ -19,6 +21,7 @@ class Model:
     def __init__(self):
         self.gm = []
         self.input_shape = (1,)
+        self.input_dtype = None
 
 
 class Action:
@@ -395,3 +398,18 @@ def test_measuring_again_uses_the_same_number_of_scoring_runs(monkeypatch):
     _, twice = _search_with_recorded_draws(monkeypatch, measurements=2, calls=6)
 
     assert len(once) == len(twice) == 6
+
+
+def test_trained_model_keeps_the_input_dtype(monkeypatch):
+    model = Model()
+    model.input_dtype = torch.long
+    config = SimpleNamespace(experiment_board=None, simulation_score=MarkingScore())
+    monkeypatch.setattr(search, 'generate_all_actions', lambda model, cfg: [Action('x')])
+    monkeypatch.setattr(search.project_config, 'MCTS_ROLLOUT_DEPTH', 0)
+    monkeypatch.setattr(search.project_config, 'MCTS_MEASUREMENTS_BEFORE_EXPAND', 1)
+    root = search.TreeNode(None, None, model, config)
+    root.expand()
+
+    search._simulate(root)
+
+    assert root.child_nodes[0].trained.input_dtype is torch.long

@@ -360,14 +360,24 @@ class LayerShapeAnalyser:
         return None
 
     @staticmethod
-    def make_probe(gm: fx.GraphModule, input_shape: tuple[int, ...]) -> torch.Tensor:
-        """Build a random probe tensor for ShapeProp."""
+    def make_probe(
+        gm: nn.Module,
+        input_shape: tuple[int, ...],
+        input_dtype: torch.dtype = torch.float32,
+    ) -> torch.Tensor:
+        """Build a probe tensor for ShapeProp on the model's device.
+
+        A floating-point probe is random and takes the parameters' dtype. An integer probe, such
+        as token ids, is all zeros, which every embedding accepts.
+        """
         try:
             p0 = next(gm.parameters())
-            device, dtype = p0.device, p0.dtype
+            device, float_dtype = p0.device, p0.dtype
         except StopIteration:
-            device, dtype = torch.device("cpu"), torch.float32
-        return torch.randn(*input_shape, device=device, dtype=dtype)
+            device, float_dtype = torch.device("cpu"), torch.float32
+        if not input_dtype.is_floating_point:
+            return torch.zeros(input_shape, device=device, dtype=input_dtype)
+        return torch.randn(*input_shape, device=device, dtype=float_dtype)
 
     @staticmethod
     def input_shape_for_layer(node: fx.Node) -> tuple[int, ...] | None:
@@ -437,24 +447,27 @@ class LayerBridgeFinder:
     """From activation shapes, decide if a bridge layer fits and what sizes it needs."""
 
     @staticmethod
-    def path_dst_to_src(
-        dst: fx.Node,
-        src: fx.Node,
-        seen: set[fx.Node] | None = None,
-    ) -> list[fx.Node] | None:
-        """Return FX path from *dst* back to *src* as [dst, ..., src], or None if unreachable."""
+    def path_dst_to_src(dst: fx.Node, src: fx.Node) -> list[fx.Node] | None:
+        """Return FX path from *dst* back to *src* as [dst, ..., src], or None if unreachable.
+
+        Depth-first over each node's inputs in argument order. A node that cannot reach *src* is
+        explored only once, so the search stays linear in the graph size (residual graphs have
+        exponentially many paths) and needs no recursion on deep graphs.
+        """
         if dst is src:
             return [src]
-        if seen is None:
-            seen = set()
-        if dst in seen:
-            return None
-        seen.add(dst)
-        for pred in dst.all_input_nodes:
-            tail = LayerBridgeFinder.path_dst_to_src(pred, src, seen)
-            if tail is not None:
-                return [dst] + tail
-        seen.discard(dst)
+        path, pending_inputs = [dst], [iter(dst.all_input_nodes)]
+        cannot_reach_src: set[fx.Node] = set()
+        while path:
+            node = next(pending_inputs[-1], None)
+            if node is None:
+                cannot_reach_src.add(path.pop())
+                pending_inputs.pop()
+            elif node is src:
+                return path + [src]
+            elif node not in cannot_reach_src:
+                path.append(node)
+                pending_inputs.append(iter(node.all_input_nodes))
         return None
 
     @staticmethod

@@ -107,7 +107,7 @@ def test_duplicate_is_inserted_after_the_block_relu_with_its_own_relu():
     nodes = {node.name: node for node in traced.gm.graph.nodes}
     copied_conv = next(node for node in traced.gm.graph.nodes if str(node.target).startswith("block_conv_block"))
     assert copied_conv.args[0] is nodes["relu_1"]
-    assert sum(1 for n in traced.gm.graph.nodes if n.target is F.relu) == 3
+    assert sum(1 for n in traced.gm.graph.nodes if n.target in (F.relu, torch.relu)) == 3
 
 
 def test_duplicate_uses_quasi_identity_weights():

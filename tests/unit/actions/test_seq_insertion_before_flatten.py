@@ -97,9 +97,9 @@ def test_get_flatten_feature_count_with_adaptive_pool_after_insert_uses_out_chan
     assert feature_count == 8
 
 
-def test_medium_path_has_pools_and_method_flatten():
+def test_medium_path_has_pools_and_flatten():
     """
-    MediumMnistNet path conv1→linear should expose pools before method flatten.
+    MediumMnistNet path conv1→linear should expose pools before flatten.
     """
     # Arrange
     traced = TracedModel.create(MediumMnistNet(), (1, 1, 28, 28))
@@ -115,7 +115,7 @@ def test_medium_path_has_pools_and_method_flatten():
 
     # Assert
     assert flatten_node is not None
-    assert flatten_node.op == "call_method" and flatten_node.target == "flatten"
+    assert NodeTypeChecker.is_flatten_node(flatten_node, gm)
     assert len(pools) >= 1
     assert any(NodeTypeChecker.two_d_pool_kind(p, gm) == "adaptive_avg" for p in pools)
 

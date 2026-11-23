@@ -83,3 +83,20 @@ def test_action_execute_invalidates_traced_model_cache():
     # Assert
     assert traced._out_shapes is None
     assert traced._in_shapes is None
+
+
+def test_probe_follows_the_declared_input_dtype():
+    """
+    A float input gives a random probe in the parameters' dtype; token ids give an all-zero long probe.
+    """
+    # Arrange
+    gm = fx.symbolic_trace(ModelFactory.simple_chain_2())
+
+    # Act
+    float_probe = TracedModel(gm, (1, 4)).probe()
+    token_probe = TracedModel(gm, (2, 5), torch.long).probe()
+
+    # Assert
+    assert float_probe.dtype == torch.float32 and float_probe.shape == (1, 4)
+    assert token_probe.dtype == torch.long and token_probe.shape == (2, 5)
+    assert not token_probe.any()

@@ -106,7 +106,7 @@ def _discover(traced: TracedModel) -> list[tuple[fx.Node, fx.Node, set[fx.Node],
     order = {node: i for i, node in enumerate(gm.graph.nodes)}
     shapes = LayerShapeAnalyser
     # Populate ShapeProp metadata once. node_shape reads the metadata directly.
-    shapes.collect_layer_shapes(gm, input_shape=traced.input_shape)
+    shapes.collect_layer_shapes(gm, traced.probe())
     found = []
     for add in gm.graph.nodes:
         if not is_sum_node(add):
@@ -157,6 +157,21 @@ def _reset_norm(module: nn.Module) -> None:
         batches = getattr(module, "num_batches_tracked", None)
         if batches is not None:
             batches.zero_()
+
+
+def _supports_quasi_identity(module: nn.Module) -> bool:
+    """True when ``_initialize_duplicate_module`` knows how to initialize *module*."""
+    if isinstance(module, (nn.Linear, nn.Conv1d, nn.Conv2d, nn.Conv3d, *_NORM_TYPES)):
+        return True
+    children = list(module.children())
+    if children:
+        return all(_supports_quasi_identity(child) for child in children)
+    return not any(True for _ in module.parameters(recurse=True))
+
+
+def _region_supports_quasi_identity(gm: fx.GraphModule, members: set[fx.Node]) -> bool:
+    return all(_supports_quasi_identity(gm.get_submodule(str(node.target)))
+               for node in members if node.op == "call_module")
 
 
 def _initialize_duplicate_module(module: nn.Module) -> None:
@@ -443,7 +458,7 @@ class ResidualBlockAction(Action):
                 logger.debug("ResidualBlock skip %s: %s", exit_node.name, reason)
                 continue
             valid.append((entry, exit_node, members))
-            if grow:
+            if grow and _region_supports_quasi_identity(traced.gm, members):
                 actions.append(ResidualBlockAction(["duplicate", entry.name, exit_node.name]))
         if not shrink:
             return actions
