@@ -365,9 +365,10 @@ class RandomGrowth(LongRunMonteCarlo2):
     """Phase 17b: the Phase 17 candidates, but one picked at random (a type first, then an action of it)."""
 
     def get_action(self, traced, config):
-        self.deadline = self.deadline or time.time() + 3600 * self.search_hours
-        if time.time() > self.deadline:
-            return None, 0, 0
+        if self.search_hours is not None:
+            self.deadline = self.deadline or time.time() + 3600 * self.search_hours
+            if time.time() > self.deadline:
+                return None, 0, 0
         config.update_shrink_actions(False)
         config.ACTIONS_ENABLE_ADD_SEQ_DROPOUT_01 = False
         config.ACTIONS_ENABLE_ADD_SEQ_DROPOUT_02 = False

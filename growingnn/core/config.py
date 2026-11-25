@@ -64,6 +64,10 @@ MCTS_ROLLOUT_WEIGHT_DECAY = 0.5
 # Monte Carlo 2: measurements of a node's own score (each with a new training seed) before the
 # search expands it; the node's value is their average. 1 measures once.
 MCTS_MEASUREMENTS_BEFORE_EXPAND = 2
+# Monte Carlo 2: after the search, the best MCTS_FINALISTS candidates are measured again with new training
+# seeds on the whole validation set, and the best mean of these measurements is chosen. 0 finalists skips it.
+MCTS_FINALISTS = 4
+MCTS_FINALIST_MEASUREMENTS = 2
 MCTS_ROLLOUT_EPOCHS = 1
 MCTS_ROLLOUT_LR = ActionLearningRateScheduler(ScheduleMode.CONSTANT, alpha=0.0001)
 #TODO: To be reaserched:
@@ -151,6 +155,8 @@ class RunningConfig:
         self.ACTIONS_ENABLE_ADD_SEQ_DROPOUT_05 = True
         self.ACTIONS_ENABLE_WIDEN_CONV = True
         self.ACTIONS_ENABLE_ADD_NORMALIZATION = True
+
+        self.finalist_val_loader: DataLoader | None = None  # None: finalists use the simulation validation set
 
     def set_simulation_loaders(self, sim_train_loader: DataLoader, sim_val_loader: DataLoader):
         self.sim_train_loader = sim_train_loader
