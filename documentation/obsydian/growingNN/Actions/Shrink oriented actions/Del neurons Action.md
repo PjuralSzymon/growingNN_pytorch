@@ -1,5 +1,7 @@
 [[Actions]]
 
+> **Update 2026-11-26.** From the registry this action now offers one candidate per layer: it removes the least important neurons, as many as keep the loss on the calibration batch within 5%, and the kept neurons keep their weights exactly (`prune_layer_output`, `params[2]` = kept indices). See [[Action amounts]]. The ratio-and-blending path described below is used only when no calibration batch of at least 500 samples is available, or when the action is built as `DelNeurons([layer, ratio])`.
+
 This page is about `growingnn/actions/delete_neurons.py` and the class `DelNeurons`.
 
 It shrinks the output width of one hidden `nn.Linear` layer and propagates the new shape through the FX graph. It does not erase graph nodes. Work is delegated to `growingnn/actions/utils/layer_resize.py` (`shrink_layer_output`, `resize_layer_output`, `fix_graph_widths`). Width projection uses `LinearFactory.create_linear_with_rescaled_neurons` in `layer_Factory.py` and `get_reshsper` from `quaziIdentity.py`.

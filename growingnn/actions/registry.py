@@ -37,6 +37,8 @@ def generate_all_actions(traced: TracedModel, config: RunningConfig) -> list[Act
                 or config.ACTIONS_ENABLE_LOW_RANK_FACTORIZE)
     calibration = Calibration.from_config(config) if measured else None
     statistics = safe_layer_statistics(traced.gm, calibration)
+    # A small batch still describes how full a layer is, but a cut fitted to it does not hold.
+    cut_calibration = calibration if calibration is not None and calibration.enough_to_measure_cuts() else None
     if config.ACTIONS_ENABLE_WIDEN_CONV:
         actions.extend(WidenConv.generate_all_actions(
             traced, ratios=(growingnn_config.DEFAULT_WIDEN_CONV_RATIO,), statistics=statistics))
@@ -81,7 +83,7 @@ def generate_all_actions(traced: TracedModel, config: RunningConfig) -> list[Act
         actions.extend(DelLayer.generate_all_actions(traced))
     if del_neurons:
         actions.extend(DelNeurons.generate_all_actions(
-            traced, calibration=calibration, statistics=statistics))
+            traced, calibration=cut_calibration, statistics=statistics))
     if config.ACTIONS_ENABLE_LOW_RANK_FACTORIZE:
-        actions.extend(LowRankFactorize.generate_all_actions(traced, calibration=calibration))
+        actions.extend(LowRankFactorize.generate_all_actions(traced, calibration=cut_calibration))
     return actions

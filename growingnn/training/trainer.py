@@ -42,6 +42,7 @@ def train_generations(
             train_loader, val_loader, config.simulation_set_size
         )
     config.set_simulation_loaders(sim_train_loader, sim_val_loader)
+    config.set_calibration_loader(train_loader)
 
     generation_val_acc: list[float] = []
     combined: dict[str, list[Any]] = {

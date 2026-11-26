@@ -17,6 +17,7 @@ import torch
 from torch import fx, nn
 
 from growingnn.actions.utils.amount import Calibration, smallest_passing
+from growingnn.actions.utils.dry_run import output_shapes
 from growingnn.core import config
 from growingnn.core.traced_model import TracedModel
 from growingnn.utils.fx import ModuleResolver
@@ -156,7 +157,11 @@ class LowRankFactorize(Action):
     """params: [layer name, rank]."""
 
     def _execute(self, traced: TracedModel):
+        probe = traced.probe()
+        expected = output_shapes(traced.gm, probe)
         factorize_layer(traced.gm, self.params[0], self.params[1])
+        if output_shapes(traced.gm, probe) != expected:
+            raise RuntimeError(f"{self} changed the network's output shape")
 
     def can_be_infulenced(self, by_action):
         return False

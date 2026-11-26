@@ -43,7 +43,8 @@ class WidenConv(Action):
             elif factor < config.GROW_MIN_FACTOR:
                 continue
             else:
-                widths = [math.ceil(module.out_channels * factor)]
+                # A convolution that should grow past the cap grows up to the cap.
+                widths = [min(math.ceil(module.out_channels * factor), max_channels)]
             for width in widths:
                 if module.out_channels < width <= max_channels:
                     actions.append(WidenConv([name, width, random.randrange(2**32)]))

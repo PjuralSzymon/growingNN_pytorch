@@ -1,5 +1,7 @@
 [[Actions]]
 
+> **Update 2026-11-26.** This action now keeps the network's function: old weights stay, new neurons get random incoming weights, and every layer that reads them starts from zero weights (`grow_layer_output`). From the registry it offers one candidate per layer, with the width from the fullness formula in [[Action amounts]] (`params[2]` = new width); a layer with room left gets none. Executing an action whose width is not allowed raises instead of doing nothing. Text below that describes rescaling of old weights or the three fixed ratios is out of date.
+
 This page is about `growingnn/actions/add_neurons.py` and the class `AddNeurons`.
 
 It grows the output width of one hidden `nn.Linear` layer by a ratio and propagates shapes through the FX graph. Uses `expand_layer_output`, `can_resize_linear_output`, and `resize_layer_output` in `growingnn/actions/utils/layer_resize.py`.

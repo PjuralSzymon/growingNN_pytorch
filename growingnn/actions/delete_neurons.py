@@ -1,4 +1,5 @@
 import copy
+import zlib
 from typing import List
 
 import torch
@@ -119,5 +120,8 @@ class DelNeurons(Action):
 
     def __str__(self):
         if len(self.params) > 2 and self.params[2] is not None:
-            return f" ( Delete Neurons Action: [{self.params[0]!r}, keep {len(self.params[2])} neurons] ) "
+            # The checksum identifies which neurons are kept, so a recorded description names one action.
+            kept = zlib.crc32(",".join(map(str, self.params[2])).encode())
+            return (f" ( Delete Neurons Action: [{self.params[0]!r}, keep {len(self.params[2])} neurons, "
+                    f"set {kept:08x}] ) ")
         return " ( Delete Neurons Action: " + str(self.params) + " ) "

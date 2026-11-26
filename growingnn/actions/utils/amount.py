@@ -42,8 +42,11 @@ class Calibration:
 
     @staticmethod
     def from_config(running_config) -> "Calibration | None":
-        """Batch from the simulation training loader; None when there is no loader or criterion."""
-        loader = getattr(running_config, "sim_train_loader", None)
+        """Batch from the calibration loader (the training data), else from the simulation training
+        loader; None when there is no loader or criterion."""
+        loader = getattr(running_config, "calibration_loader", None)
+        if loader is None:
+            loader = getattr(running_config, "sim_train_loader", None)
         criterion = getattr(running_config, "criterion", None)
         if loader is None or criterion is None:
             return None
@@ -63,6 +66,10 @@ class Calibration:
         calibration = Calibration(torch.cat(inputs)[:limit], torch.cat(targets)[:limit], criterion)
         running_config._calibration_cache = (loader, calibration)
         return calibration
+
+    def enough_to_measure_cuts(self) -> bool:
+        """True when the batch is large enough to pick a shrink amount from its loss."""
+        return len(self.inputs) >= config.AMOUNT_MIN_CALIBRATION_SAMPLES
 
     def chunks(self, device: torch.device):
         for start in range(0, len(self.inputs), _CHUNK):

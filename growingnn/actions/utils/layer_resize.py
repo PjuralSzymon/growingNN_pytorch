@@ -496,6 +496,31 @@ def resize_layer_output(gm: nn.Module | fx.GraphModule, layer_id: str, new_width
     return gm
 
 
+def largest_linear_output(mod: nn.Linear) -> int:
+    """Largest output width `can_resize_linear_output` accepts for *mod* (weight matrix size limit)."""
+    limit = config.MAX_ADD_SEQ_LAYER_WEIGHT_MATRIX_SIZE
+    return min(int(limit ** 0.5), limit // mod.in_features)
+
+
+def grow_layer_output(gm: nn.Module | fx.GraphModule, layer_id: str, new_width: int) -> fx.GraphModule:
+    """Widen a Linear layer's output, propagate the width, and keep the network's function.
+
+    As in `resize_conv_output`: old weights keep their values and positions, new neurons get the
+    default random incoming weights, and every layer that reads them starts from zero weights.
+    """
+    gm = gm if isinstance(gm, fx.GraphModule) else fx.symbolic_trace(gm)
+    mod = ModuleResolver.get_layer_module(layer_id, gm)
+    if not isinstance(mod, nn.Linear):
+        raise TypeError(f"{layer_id} is {type(mod).__name__}, not nn.Linear")
+    if new_width <= mod.out_features:
+        raise ValueError("growing must increase the neuron count")
+    before = {name: copy.deepcopy(module) for name, module in gm.named_modules()
+              if isinstance(module, (nn.Conv2d, nn.Linear, *PASSTHROUGH_MODULES_TO_UPDATE))}
+    resize_layer_output(gm, layer_id, new_width)
+    _keep_old_weights_and_zero_new_inputs(gm, before)
+    return gm
+
+
 def _width_is_absorbed(gm: fx.GraphModule, node: fx.Node) -> bool:
     """True when every path from *node* reaches a convolution or linear layer through channel-wise operations.
 

@@ -4,7 +4,9 @@ Code: `growingnn/actions/utils/amount.py`, used by `growingnn/actions/registry.p
 
 Actions that have an amount (how many neurons, which rank, how many channels) compute it when they are generated and offer **one amount per layer**, so the search scores one candidate per (action, layer) instead of one per ratio.
 
-Both rules measure on a **calibration batch**: up to `config.AMOUNT_CALIBRATION_SAMPLES` (1000) samples from `RunningConfig.sim_train_loader`, with `RunningConfig.criterion`. The batch is cached on the config. Measurements run in evaluation mode and leave the model unchanged.
+Both rules measure on a **calibration batch**: up to `config.AMOUNT_CALIBRATION_SAMPLES` (1000) samples from `RunningConfig.calibration_loader`, with `RunningConfig.criterion`. `train_generations` sets that loader to the training loader; without it the simulation training loader is used. The batch is cached on the config. Measurements run in evaluation mode and leave the model unchanged.
+
+**Shrink amounts need at least `config.AMOUNT_MIN_CALIBRATION_SAMPLES` (500) samples.** With fewer, the cut fits the batch and not the data, so `DelNeurons` and `LowRankFactorize` use their default amount. Measured on four trained CIFAR-10 networks, 4 draws per size, worst test-accuracy change of a `DelNeurons` action: −3.84 pp at 64 samples, −2.52 pp at 128, −2.08 pp at 256, −1.36 pp at 512, −0.85 pp at 1000. This is why the batch comes from the training data and not from the simulation set, whose default size is 32.
 
 ## Shrinking: loss tolerance
 
@@ -25,7 +27,7 @@ found by binary search (`smallest_passing`), assuming a deeper cut never lowers 
 
 ## Growing: fullness
 
-`AddNeurons` and `WidenConv` are function-preserving, so the loss does not change and cannot pick the amount. The factor comes from how full the layer is:
+`AddNeurons` and `WidenConv` are function-preserving (old weights kept, new units random, zero weights where they are read), so the loss does not change and cannot pick the amount. The factor comes from how full the layer is:
 
 ```text
 fullness F = effective_rank(layer outputs) / width
@@ -34,7 +36,7 @@ pressure P = (‖gradient‖ / ‖weights‖ of this layer) / (mean of that rati
 factor = min(GROW_MAX_FACTOR, 1 + max(0, F / GROW_TARGET_FULLNESS − 1) · min(1, P))
 ```
 
-Defaults: target 0.5, maximum ×2, offered only from ×1.1 (`GROW_MIN_FACTOR`). The effective rank is the exponential of the entropy of the variance spectrum of the layer's outputs, taken after the normalization and activation that follow the layer. Units are neurons for a dense layer and channels for a convolution (every spatial position is an observation). With fewer observations than twice the width there is no estimate and the default factor is used.
+Defaults: target 0.5, maximum ×2, offered only from ×1.1 (`GROW_MIN_FACTOR`). The effective rank is the exponential of the entropy of the variance spectrum of the layer's outputs, taken after the normalization and activation that follow the layer. Units are neurons for a dense layer and channels for a convolution (every spatial position is an observation). With fewer observations than twice the width there is no estimate and the default factor is used. A layer whose factor leads past a size limit grows up to the limit: the weight matrix limit `MAX_ADD_SEQ_LAYER_WEIGHT_MATRIX_SIZE` for `AddNeurons` (stored as an integer width in `params[2]`), `max_channels` for `WidenConv`.
 
 ## Without a calibration batch
 

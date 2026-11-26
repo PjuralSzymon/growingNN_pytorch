@@ -264,7 +264,7 @@ def test_grow_actions_use_fullness():
     full = {"l2": LayerStatistics(32, 0.9, 1.0, importance)}
     actions = AddNeurons.generate_all_actions(traced, statistics=full)
     assert [a.params[0] for a in actions] == ["l2"]
-    assert actions[0].params[1] == pytest.approx(1.8)
+    assert actions[0].params[1:] == [round(57 / 32, 3), 57]  # int(32 * 1.8) neurons, as an integer
     actions[0].execute(traced)
     assert traced.gm.l2.out_features == 57
 
@@ -273,12 +273,15 @@ def test_grow_actions_use_fullness():
         conv, statistics={"stem": LayerStatistics(8, 0.75, 1.0, importance),
                           "block": LayerStatistics(8, 0.2, 1.0, importance)})
     assert {a.params[0]: a.params[1] for a in widened} == {"stem": 12}
+    capped = WidenConv.generate_all_actions(
+        conv, max_channels=10, statistics={"stem": LayerStatistics(8, 0.75, 1.0, importance)})
+    assert [a.params[1] for a in capped] == [10]  # grows up to the cap instead of being dropped
     # Without statistics: one width per ratio, as before.
     assert len(WidenConv.generate_all_actions(conv, ratios=(2, 4))) == 4
 
 
 def test_registry_offers_one_amount_per_layer():
-    x, y = _data()
+    x, y = _data(600)
     torch.manual_seed(0)
     model = _train(Chain(width=32), x, y)
     traced = TracedModel.create(fx.symbolic_trace(model), (1, 12))
@@ -295,3 +298,85 @@ def test_registry_offers_one_amount_per_layer():
         assert counts and max(counts.values()) == 1
     assert any(isinstance(a, DelNeurons) and len(a.params) == 3 for a in measured)
     assert all(len(a.params) == 2 for a in plain if isinstance(a, DelNeurons))
+
+
+def test_small_batch_does_not_pick_shrink_amounts():
+    x, y = _data(config.AMOUNT_MIN_CALIBRATION_SAMPLES - 1)
+    torch.manual_seed(0)
+    traced = TracedModel.create(fx.symbolic_trace(_train(Chain(width=32), x, y)), (1, 12))
+    cfg = RunningConfig(generations=1, epochs=1, criterion=nn.CrossEntropyLoss())
+    loader = DataLoader(TensorDataset(x, y), batch_size=64)
+    cfg.set_simulation_loaders(loader, loader)
+
+    actions = generate_all_actions(traced, cfg)
+
+    assert not Calibration.from_config(cfg).enough_to_measure_cuts()
+    assert all(len(a.params) == 2 for a in actions if isinstance(a, DelNeurons))
+
+
+def test_calibration_prefers_the_calibration_loader():
+    x, y = _data(64)
+    big_x, big_y = _data(700)
+    cfg = RunningConfig(generations=1, epochs=1, criterion=nn.CrossEntropyLoss())
+    small = DataLoader(TensorDataset(x, y), batch_size=16)
+    cfg.set_simulation_loaders(small, small)
+    cfg.set_calibration_loader(DataLoader(TensorDataset(big_x, big_y), batch_size=100))
+    calibration = Calibration.from_config(cfg)
+    assert len(calibration.inputs) == 700 and calibration.enough_to_measure_cuts()
+
+
+@pytest.mark.parametrize("mode", ["eval", "train"])
+def test_add_neurons_keeps_the_network_function(mode):
+    torch.manual_seed(0)
+    model = Mlp(width=24)
+    with torch.no_grad():
+        model.bn.weight.uniform_(0.5, 1.5)
+        model.bn.bias.uniform_(-0.2, 0.2)
+        model.bn.running_mean.uniform_(-0.3, 0.3)
+        model.bn.running_var.uniform_(0.5, 2.0)
+    traced = TracedModel.create(fx.symbolic_trace(model), (1, 12))
+    x = torch.randn(16, 12)
+    getattr(traced.gm, mode)()
+    with torch.no_grad():
+        before = traced.gm(x)
+    old_l2 = traced.gm.l2.weight.detach().clone()
+
+    AddNeurons(["l2", 1.5]).execute(traced)
+
+    getattr(traced.gm, mode)()
+    with torch.no_grad():
+        after = traced.gm(x)
+    assert traced.gm.l2.out_features == 36
+    assert torch.allclose(before, after, atol=1e-5)
+    # Old neurons are untouched, new ones start random with zero weights where they are read.
+    assert torch.equal(traced.gm.l2.weight[:24, :24], old_l2)
+    assert traced.gm.l2.weight[24:, :24].abs().sum() > 0
+    assert traced.gm.head.weight[:, 24:].abs().sum() == 0
+
+
+def test_add_neurons_grows_up_to_the_matrix_limit_and_never_silently_skips():
+    importance = torch.zeros(1)
+
+    class Wide(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.l1 = nn.Linear(8, 5000)
+            self.l2 = nn.Linear(5000, 150)
+            self.head = nn.Linear(150, 3)
+
+        def forward(self, x):
+            return self.head(torch.relu(self.l2(torch.relu(self.l1(x)))))
+
+    traced = TracedModel.create(fx.symbolic_trace(Wide()), (1, 8))
+    limit = config.MAX_ADD_SEQ_LAYER_WEIGHT_MATRIX_SIZE // 5000  # 200 neurons
+    actions = AddNeurons.generate_all_actions(traced, statistics={"l2": LayerStatistics(150, 1.0, 1.0, importance)})
+    assert [a.params[2] for a in actions if a.params[0] == "l2"] == [limit]
+    with pytest.raises(RuntimeError, match="did not grow"):
+        AddNeurons(["l2", 2.0]).execute(traced)
+
+
+def test_del_neurons_description_names_the_kept_neurons():
+    first = str(DelNeurons(["l2", 0.5, [0, 1, 2, 3]]))
+    assert first == str(DelNeurons(["l2", 0.5, [0, 1, 2, 3]]))
+    assert first != str(DelNeurons(["l2", 0.5, [0, 1, 2, 4]]))
+    assert "keep 4 neurons" in first
