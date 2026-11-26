@@ -595,3 +595,68 @@ def resize_conv_output(gm: fx.GraphModule, layer_id: str, new_width: int) -> fx.
     _keep_old_weights_and_zero_new_inputs(gm, before)
     gm.recompile()
     return gm
+
+
+_INDEXED_MODULES = (nn.Conv2d, nn.Linear, nn.LayerNorm, *PASSTHROUGH_MODULES_TO_UPDATE)
+
+
+def _keep_selected_units(gm: fx.GraphModule, before: dict[str, nn.Module], keep: torch.Tensor,
+                         old_width: int) -> None:
+    """Give every shrunk layer the old values of the kept units, in their old order.
+
+    The width propagation resized each layer that reads or carries the units. Here each of them
+    gets its old weights back, restricted to *keep*: rows for layers that produce the units,
+    columns for layers that read them, entries for normalization layers.
+    """
+    def select(tensor: torch.Tensor, dim: int, new_size: int, name: str) -> torch.Tensor:
+        if tensor.shape[dim] == new_size:
+            return tensor
+        if tensor.shape[dim] != old_width or new_size != len(keep):
+            raise RuntimeError(
+                f"{name} changed from {tensor.shape[dim]} to {new_size}, not by the removed units")
+        return tensor.index_select(dim, keep.to(tensor.device))
+
+    with torch.no_grad():
+        for name, mod in gm.named_modules():
+            old = before.get(name)
+            if old is None or type(old) is not type(mod):
+                continue
+            if isinstance(mod, (nn.Conv2d, nn.Linear)):
+                if old.weight.shape == mod.weight.shape:
+                    continue
+                weight = select(old.weight, 0, mod.weight.shape[0], name)
+                weight = select(weight, 1, mod.weight.shape[1], name)
+                mod.weight.copy_(weight)
+                if mod.bias is not None:
+                    mod.bias.copy_(select(old.bias, 0, mod.bias.shape[0], name))
+                continue
+            for attr in ("weight", "bias", "running_mean", "running_var", "num_batches_tracked"):
+                value, target = getattr(old, attr, None), getattr(mod, attr, None)
+                if value is None or target is None:
+                    continue
+                if value.dim() == 0:
+                    target.copy_(value)
+                else:
+                    target.copy_(select(value.reshape(-1), 0, target.numel(), name).reshape(target.shape))
+
+
+def prune_layer_output(gm: fx.GraphModule, layer_id: str, keep) -> fx.GraphModule:
+    """Remove a Linear layer's output neurons except *keep* (indices), and propagate the new width.
+
+    The kept neurons and everything that reads them keep their weights exactly, so the network
+    computes what it did before minus the removed neurons' contribution.
+    """
+    mod = ModuleResolver.get_layer_module(layer_id, gm)
+    if not isinstance(mod, nn.Linear):
+        raise TypeError(f"{layer_id} is {type(mod).__name__}, not nn.Linear")
+    keep = torch.as_tensor(sorted({int(index) for index in keep}), dtype=torch.long)
+    old_width = mod.out_features
+    if len(keep) == 0 or int(keep[-1]) >= old_width or int(keep[0]) < 0:
+        raise ValueError(f"keep must name between 1 and {old_width} existing neurons")
+    if len(keep) == old_width:
+        return gm
+    before = {name: copy.deepcopy(module) for name, module in gm.named_modules()
+              if isinstance(module, _INDEXED_MODULES)}
+    resize_layer_output(gm, layer_id, len(keep))
+    _keep_selected_units(gm, before, keep, old_width)
+    return gm

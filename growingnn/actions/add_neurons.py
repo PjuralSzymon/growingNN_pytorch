@@ -6,6 +6,7 @@ from torch import fx, nn
 from growingnn.core.traced_model import TracedModel
 from growingnn.utils.fx import ModuleResolver
 from growingnn.actions.utils.dry_run import output_shapes
+from growingnn.actions.utils.amount import LayerStatistics, grow_factor
 from growingnn.actions.utils.layer_resize import can_resize_linear_output, resize_layer_output
 from growingnn.core import config
 from .action import Action
@@ -41,18 +42,29 @@ class AddNeurons(Action):
     def generate_all_actions(
         traced: TracedModel,
         ratio: float = config.DEFAULT_NEURONS_GROW_RATIO,
+        statistics: dict[str, LayerStatistics] | None = None,
     ) -> List[Action]:
+        """At most one action per hidden Linear layer.
+
+        With layer statistics the factor comes from how full the layer is (`grow_factor`), and a
+        layer with room left gets no action. Without them every layer grows by *ratio*.
+        """
         gm = traced.gm
         probe = traced.probe()
         actions: List[Action] = []
-        for layer_id in traced.hidden_modules():
+        for layer_id in dict.fromkeys(traced.hidden_modules()):
             mod = ModuleResolver.get_layer_module(layer_id, gm)
             if not isinstance(mod, nn.Linear):
                 continue
-            new_out = max(1, int(mod.out_features * ratio))
+            factor = grow_factor((statistics or {}).get(layer_id))
+            if factor is None:
+                factor = ratio
+            elif factor < config.GROW_MIN_FACTOR:
+                continue
+            new_out = max(1, int(mod.out_features * factor))
             if not can_resize_linear_output(gm, layer_id, new_out, probe):
                 continue
-            actions.append(AddNeurons([layer_id, ratio]))
+            actions.append(AddNeurons([layer_id, factor]))
         return actions
 
     def __str__(self):

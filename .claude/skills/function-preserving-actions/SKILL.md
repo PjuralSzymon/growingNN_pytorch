@@ -80,6 +80,7 @@ For each action, a unit test that:
 | Sequential conv / linear | composition | identity (`create_eye_conv`, `Layer_Type.EYE`) | yes, except with BatchNorm after it |
 | Add neurons | addition | quasi-identity rescaling of old weights | **no** (output change about the size of the output) |
 | Widen conv | addition | old weights kept, new channels random, zero weights where they are read (`resize_conv_output`) | yes, in both modes |
+| Low-rank factorize (`LowRankFactorize`, shrink) | replaces `W` by `B·A` | truncated SVD, `A = √Σ_r V_rᵀ`, `B = U_r √Σ_r`, bias on `B` | exactly at full rank; otherwise best rank-r approximation (error = discarded spectrum) |
 | Add normalization (`AddNormalization`) | composition | PyTorch default (BatchNorm: weight 1, bias 0, running mean 0, variance 1; LayerNorm: weight 1, bias 0) | BatchNorm: in evaluation mode only; LayerNorm: no |
 
 **Add normalization is a deliberate exception.** The user chose plain default initialization so the

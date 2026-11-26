@@ -54,6 +54,26 @@ DEFAULT_NEURONS_SHRINK_RATIO = 0.5
 DEFAULT_NEURONS_GROW_RATIO = 1.5
 DEFAULT_DROPOUT_RATE = 0.2
 
+# Amounts computed when actions are generated, from a batch of simulation training data
+# (growingnn/actions/utils/amount.py). Each action offers one amount per layer.
+AMOUNT_CALIBRATION_SAMPLES = 1000
+# Shrinking (DelNeurons, LowRankFactorize): the largest cut whose loss on the batch stays within
+# this relative rise.
+SHRINK_LOSS_TOLERANCE = 0.05
+# DelNeurons is offered only if at least this share of the layer's neurons can go.
+DEL_NEURONS_MIN_SAVING = 0.05
+# LowRankFactorize (W ~ B @ A by truncated SVD) is offered only if it removes at least this share
+# of the layer's parameters. Without a batch it keeps this share of the squared singular values.
+LOW_RANK_MIN_PARAM_SAVING = 0.2
+LOW_RANK_FALLBACK_ENERGY = 0.99
+# Growing (AddNeurons, WidenConv): factor = 1 + max(0, fullness / target - 1) * min(1, pressure),
+# capped at the maximum and offered only from the minimum. Fullness is the effective rank of the
+# layer's outputs over its width. Without a batch the default factors below are used.
+GROW_TARGET_FULLNESS = 0.5
+GROW_MAX_FACTOR = 2.0
+GROW_MIN_FACTOR = 1.1
+DEFAULT_WIDEN_CONV_RATIO = 2
+
 TIME_EFFICIENCY_WEIGHT = 1.0
 WEIGHT_COUNT_WEIGHT = 1e-6
 
@@ -143,6 +163,7 @@ class RunningConfig:
         self.ACTIONS_ENABLE_DEL_NEURONS_01 = True
         self.ACTIONS_ENABLE_DEL_NEURONS_05 = True
         self.ACTIONS_ENABLE_DEL_NEURONS_09 = True
+        self.ACTIONS_ENABLE_LOW_RANK_FACTORIZE = True
         self.ACTIONS_ENABLE_ADD_NEURONS_11 = True
         self.ACTIONS_ENABLE_ADD_NEURONS_15 = True
         self.ACTIONS_ENABLE_ADD_NEURONS_20 = True
@@ -177,3 +198,4 @@ class RunningConfig:
         self.ACTIONS_ENABLE_DEL_NEURONS_01 = is_enabled
         self.ACTIONS_ENABLE_DEL_NEURONS_05 = is_enabled
         self.ACTIONS_ENABLE_DEL_NEURONS_09 = is_enabled
+        self.ACTIONS_ENABLE_LOW_RANK_FACTORIZE = is_enabled
