@@ -19,6 +19,7 @@ from growingnn.training.lr_scheduler_action import (
     LearningRateScheduler,
     ScheduleMode,
 )
+from growingnn.simulation.sim_action_filters import SimActionFilter
 from growingnn.training.stoppers import StopperMode, TrainingStopper
 
 RESHEPERS_CACHE_MAX_SIZE = 10
@@ -114,6 +115,7 @@ class RunningConfig:
         weight_decay: float = 0.0,
         max_grad_norm: float | None = None,
         seq_conv_insert_before_global_pool: bool = True,
+        sim_action_filter: SimActionFilter | None = None,
     ):
         self.generations = generations
         self.epochs = epochs
@@ -133,6 +135,9 @@ class RunningConfig:
         self.weight_decay = float(weight_decay)
         self.max_grad_norm = None if max_grad_norm is None else float(max_grad_norm)
         self.seq_conv_insert_before_global_pool = bool(seq_conv_insert_before_global_pool)
+        # None searches every root action. One filter object serves the whole run, so it can
+        # carry state from one simulation to the next; the trainer passes it to simulation_alg.
+        self.sim_action_filter = sim_action_filter
         self.ACTIONS_ENABLE_ADD_SEQ_LAYER = True
         self.ACTIONS_ENABLE_ADD_RES_LAYER = True
         self.ACTIONS_ENABLE_ADD_SEQ_CONV_LAYER = True

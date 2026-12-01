@@ -129,7 +129,13 @@ def train_generations(
             quiet=config.quiet,
             generations=config.generations,
         ):
-            action, _, _ = config.simulation_alg.get_action(copy.deepcopy(traced), config)
+            # Passed only when set: algorithms without filter support keep their call, and setting a
+            # filter on one of them raises TypeError instead of being silently ignored.
+            filter_kwargs = {}
+            if config.sim_action_filter is not None:
+                filter_kwargs["action_filter"] = config.sim_action_filter
+            action, _, _ = config.simulation_alg.get_action(
+                copy.deepcopy(traced), config, **filter_kwargs)
             if action is None:
                 logger.warning("Generation %s no action executed", generation)
                 continue

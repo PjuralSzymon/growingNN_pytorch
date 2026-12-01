@@ -181,6 +181,7 @@ class ExperimentBoard:
         val_acc_before: float | None = None,
         candidates: list[dict[str, Any]] | None = None,
         search_tree: dict[str, Any] | None = None,
+        action_filter: dict[str, Any] | None = None,
     ) -> None:
         chosen = str(action) if action is not None else None
         chosen_entry = next((c for c in (candidates or []) if c.get("chosen")), None)
@@ -212,6 +213,8 @@ class ExperimentBoard:
             "candidates": candidates or [],
             "searchTree": search_tree,
         }
+        if action_filter is not None:
+            payload["actionFilter"] = action_filter
         _safe_write_json(self.root / "simulations" / f"simulation_gen_{generation}.json", payload)
         self._last_simulation = {
             "generation": generation,
