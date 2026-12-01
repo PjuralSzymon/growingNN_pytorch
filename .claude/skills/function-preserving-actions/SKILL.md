@@ -78,9 +78,9 @@ For each action, a unit test that:
 | --- | --- | --- | --- |
 | Residual conv / linear | addition | zero (`create_zero_conv`) | yes |
 | Sequential conv / linear | composition | identity (`create_eye_conv`, `Layer_Type.EYE`) | yes, except with BatchNorm after it |
-| Add neurons | addition | old weights kept, new neurons random, zero weights where they are read (`grow_layer_output`) | yes, in both modes |
+| Add neurons | addition | quasi-identity rescaling of old weights | **no** (output change about the size of the output) |
 | Widen conv | addition | old weights kept, new channels random, zero weights where they are read (`resize_conv_output`) | yes, in both modes |
-| Low-rank factorize (`LowRankFactorize`, shrink) | replaces `W` by `B·A` | truncated SVD, `A = √Σ_r V_rᵀ`, `B = U_r √Σ_r`, bias on `B` | exactly at full rank; otherwise best rank-r approximation (error = discarded spectrum) |
+| Low-rank factorize (`LowRankFactorize`, shrink) | replaces `W` by `B·A` | truncated SVD, split evenly (`√S` on each side) | exactly at full rank; otherwise the smallest weight error |
 | Add normalization (`AddNormalization`) | composition | PyTorch default (BatchNorm: weight 1, bias 0, running mean 0, variance 1; LayerNorm: weight 1, bias 0) | BatchNorm: in evaluation mode only; LayerNorm: no |
 
 **Add normalization is a deliberate exception.** The user chose plain default initialization so the
@@ -90,6 +90,11 @@ or calibrated weight and bias without asking.
 
 ### To do
 
+- **Add neurons:** replace the quasi-identity rescaling with random new rows and zero new columns,
+  as in widen conv.
+  **On hold (2026-12-01, the user's decision):** Experiment 019 found that rescaling ended higher
+  than the function-preserving version at ×1.1 (+0.67 pp) and ×1.5 (+1.33 pp), lower only at ×2.0
+  (−0.44 pp). Keep the rescaling unless the user asks to change it.
 - **Check every other action's initialization** with the test recipe above: sequential conv/linear
   with BatchNorm after the identity layer, residual layers, dropout, delete layer, delete neurons.
   For each, confirm the output is preserved and that the new weights get a non-zero gradient (one

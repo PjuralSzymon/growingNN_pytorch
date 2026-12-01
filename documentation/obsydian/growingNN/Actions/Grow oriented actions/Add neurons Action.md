@@ -1,6 +1,6 @@
 [[Actions]]
 
-> **Update 2026-11-26.** This action now keeps the network's function: old weights stay, new neurons get random incoming weights, and every layer that reads them starts from zero weights (`grow_layer_output`). From the registry it offers one candidate per layer, with the width from the fullness formula in [[Action amounts]] (`params[2]` = new width); a layer with room left gets none. Executing an action whose width is not allowed raises instead of doing nothing. Text below that describes rescaling of old weights or the three fixed ratios is out of date.
+> **Update 2026-12-01.** From the registry this action offers one candidate per layer instead of one per ratio (×1.1, ×1.5, ×2.0). The ratio is a point in `config.ADD_NEURONS_FACTOR_RANGE` (1.1 to 2.0) chosen by the factor finder from how much of its width the layer uses; see [[Action amounts]]. How the layer grows is unchanged (rescaling with `resize_layer_output`).
 
 This page is about `growingnn/actions/add_neurons.py` and the class `AddNeurons`.
 

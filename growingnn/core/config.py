@@ -54,29 +54,30 @@ DEFAULT_NEURONS_SHRINK_RATIO = 0.5
 DEFAULT_NEURONS_GROW_RATIO = 1.5
 DEFAULT_DROPOUT_RATE = 0.2
 
-# Amounts computed when actions are generated, from a batch of simulation training data
-# (growingnn/actions/utils/amount.py). Each action offers one amount per layer.
-AMOUNT_CALIBRATION_SAMPLES = 1000
-# Shrink amounts are measured only with at least this many samples; with fewer the cut fits the
-# batch and not the data (measured on CIFAR-10: worst test drop -3.8 pp at 64 samples, -1.4 pp at
-# 512, -0.85 pp at 1000), so the default amount is used instead.
-AMOUNT_MIN_CALIBRATION_SAMPLES = 500
-# Shrinking (DelNeurons, LowRankFactorize): the largest cut whose loss on the batch stays within
-# this relative rise.
-SHRINK_LOSS_TOLERANCE = 0.05
-# DelNeurons is offered only if at least this share of the layer's neurons can go.
-DEL_NEURONS_MIN_SAVING = 0.05
-# LowRankFactorize (W ~ B @ A by truncated SVD) is offered only if it removes at least this share
-# of the layer's parameters. Without a batch it keeps this share of the squared singular values.
-LOW_RANK_MIN_PARAM_SAVING = 0.2
-LOW_RANK_FALLBACK_ENERGY = 0.99
-# Growing (AddNeurons, WidenConv): factor = 1 + max(0, fullness / target - 1) * min(1, pressure),
-# capped at the maximum and offered only from the minimum. Fullness is the effective rank of the
-# layer's outputs over its width. Without a batch the default factors below are used.
-GROW_TARGET_FULLNESS = 0.5
-GROW_MAX_FACTOR = 2.0
-GROW_MIN_FACTOR = 1.1
-DEFAULT_WIDEN_CONV_RATIO = 2
+# One size per layer for the actions that change a layer's size (growingnn/actions/utils/factor_finder.py).
+# Each of them offers one candidate per layer instead of one per fixed ratio. A value in [0, 1] from
+# how much of the layer's width its outputs use is mapped into the action's range:
+#     size = low + value * (high - low)
+# Growing: the fuller the layer, the larger the factor. Shrinking: the less of its width the layer
+# uses, the less it keeps. Without data the value is 0.5, the middle of the range.
+# New width / old width. Main offered x1.1, x1.5 and x2.0.
+ADD_NEURONS_FACTOR_RANGE = (1.1, 2.0)
+# New channels / old channels. Main offered x2 and x4.
+WIDEN_CONV_FACTOR_RANGE = (2.0, 4.0)
+# Share of the layer's neurons kept. Main offered 0.1, 0.5 and 0.9.
+DEL_NEURONS_KEEP_RANGE = (0.1, 0.9)
+# Share of the layer's parameters the two factorized layers keep (LowRankFactorize).
+LOW_RANK_KEEP_RANGE = (0.25, 0.75)
+# LowRankFactorize is offered only if it removes at least this share of the whole network's
+# parameters (a 3 -> 32 input convolution saves a few hundred weights; such candidates only cost
+# search time).
+LOW_RANK_MIN_MODEL_SAVING = 0.01
+# Measuring: one forward pass over this many training images. Usage = the share of the layer's
+# width needed to keep FACTOR_FINDER_ENERGY of the variance of its (standardized) outputs. For a
+# convolution, FACTOR_FINDER_POSITIONS random pixel positions per image are used.
+FACTOR_FINDER_SAMPLES = 512
+FACTOR_FINDER_POSITIONS = 8
+FACTOR_FINDER_ENERGY = 0.99
 
 TIME_EFFICIENCY_WEIGHT = 1.0
 WEIGHT_COUNT_WEIGHT = 1e-6
@@ -182,7 +183,10 @@ class RunningConfig:
         self.sim_val_loader = sim_val_loader
 
     def set_calibration_loader(self, loader: DataLoader):
-        """Loader the action amounts are measured on (the training data, not the small simulation set)."""
+        """Training data the factor finder samples to size actions (actions/utils/factor_finder.py).
+
+        The simulation set is often too small (32 to 128 images) to describe a dense layer's outputs.
+        """
         self.calibration_loader = loader
 
     def update_grow_actions(self, is_enabled: bool):

@@ -1,6 +1,6 @@
 [[Actions]]
 
-> **Update 2026-11-26.** From the registry this action now offers one candidate per layer: it removes the least important neurons, as many as keep the loss on the calibration batch within 5%, and the kept neurons keep their weights exactly (`prune_layer_output`, `params[2]` = kept indices). See [[Action amounts]]. The ratio-and-blending path described below is used only when no calibration batch of at least 500 samples is available, or when the action is built as `DelNeurons([layer, ratio])`.
+> **Update 2026-12-01.** From the registry this action offers one candidate per layer instead of one per ratio (0.1, 0.5, 0.9). The ratio (share of neurons kept) is a point in `config.DEL_NEURONS_KEEP_RANGE` (0.1 to 0.9) chosen by the factor finder: lower for a layer whose outputs use less of their width; see [[Action amounts]]. How the layer shrinks is unchanged (blending with `resize_layer_output`).
 
 This page is about `growingnn/actions/delete_neurons.py` and the class `DelNeurons`.
 

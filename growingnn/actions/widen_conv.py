@@ -1,13 +1,12 @@
 """Widen an ungrouped convolution without changing the network's outputs."""
 
-import math
 import random
 
 import torch
 from torch import nn
 
 from growingnn.actions.action import Action
-from growingnn.actions.utils.amount import grow_factor
+from growingnn.actions.utils.factor_finder import grow_factor, scaled_width, valid_range
 from growingnn.actions.utils.layer_resize import can_resize_conv_output, resize_conv_output
 from growingnn.core import config
 
@@ -26,25 +25,30 @@ class WidenConv(Action):
             resize_conv_output(traced.gm, name, channels)
 
     @staticmethod
-    def generate_all_actions(traced, ratios=(2, 4), max_channels=256, statistics=None):
+    def valid_factor_range(module, max_channels=256, factor_range=config.WIDEN_CONV_FACTOR_RANGE):
+        """The part of *factor_range* this convolution can use: it must gain at least one channel
+        and stay within *max_channels*. None when no part of the range is allowed."""
+        width = module.out_channels
+        return valid_range(factor_range, (width + 1) / width, max_channels / width)
+
+    @staticmethod
+    def generate_all_actions(traced, ratios=None, max_channels=256, usage=None,
+                             factor_range=config.WIDEN_CONV_FACTOR_RANGE):
         """Offer each widening whose new width the following layers can absorb.
 
-        With layer statistics each convolution gets at most one width, from how full it is
-        (`grow_factor`); a convolution with room left gets none. Without them it gets one width per
-        entry of *ratios*.
+        One width per convolution: the factor finder's point in the layer's valid part of
+        *factor_range* for its *usage* (the middle without one). With *ratios*, one width per ratio.
         """
         actions = []
         for name, module in traced.gm.named_modules():
             if not isinstance(module, nn.Conv2d) or not can_resize_conv_output(traced.gm, name):
                 continue
-            factor = grow_factor((statistics or {}).get(name))
-            if factor is None:
+            if ratios is not None:
                 widths = [module.out_channels * ratio for ratio in ratios]
-            elif factor < config.GROW_MIN_FACTOR:
-                continue
             else:
-                # A convolution that should grow past the cap grows up to the cap.
-                widths = [min(math.ceil(module.out_channels * factor), max_channels)]
+                valid = WidenConv.valid_factor_range(module, max_channels, factor_range)
+                widths = [] if valid is None else [
+                    scaled_width(module.out_channels, grow_factor((usage or {}).get(name), valid))]
             for width in widths:
                 if module.out_channels < width <= max_channels:
                     actions.append(WidenConv([name, width, random.randrange(2**32)]))
