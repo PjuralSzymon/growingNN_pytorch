@@ -3,12 +3,24 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from itertools import takewhile
 from typing import Any
 
 
-def action_group(action: object) -> str:
-    """Group key of an action: its class name, e.g. 'AddSeqConvLayerAction'."""
+def action_type(action: object) -> str:
+    """An action's type: its class name, e.g. 'WidenConv'."""
     return type(action).__name__
+
+
+def action_group(action: object) -> str:
+    """Group key of an action: its type and the place it acts on, e.g. 'WidenConv conv1'.
+
+    The place is the action's leading name parameters (the layers it works on). The variants of one
+    change at one place (two widths, with and without batch norm) share a group, so a low group score
+    means: the network does not need this change at this place now.
+    """
+    place = takewhile(lambda p: isinstance(p, str), getattr(action, "params", ()))
+    return " ".join([type(action).__name__, *place])
 
 
 class SimActionFilter(ABC):

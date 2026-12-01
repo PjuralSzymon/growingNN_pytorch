@@ -6,7 +6,8 @@ Monte Carlo 2 searches faster without making the grown model worse?
 
 Arms (same starter, data order and seeds; only the filter differs):
 - mc2: Monte Carlo 2, every root action searched.
-- mc2_group_ban_50: Monte Carlo 2 with GroupBanFilter(ban_fraction=0.5, aggregate="mean").
+- mc2_group_ban_50: Monte Carlo 2 with GroupBanFilter(ban_fraction=0.5, aggregate="mean"), grouped by
+  action type, each ban lasting one search.
 
 One unit is one (arm, seed) training run. After every unit the script writes
 runs/<arm>/seed_<seed>/result.json, rewrites progress.json and summary.json, and a rerun skips
@@ -43,7 +44,7 @@ from experiments.train_mnist_exp002_initial_architectures import Medium1Conv2Lin
 from growingnn.board import ExperimentBoard
 from growingnn.core.config import RunningConfig
 from growingnn.simulation.score_functions.simulation_score import SimulationScore
-from growingnn.simulation.sim_action_filters import GroupBanFilter
+from growingnn.simulation.sim_action_filters import GroupBanFilter, action_type
 import growingnn.simulation.simulation_algorithms.montecarlo_alg_2 as montecarlo_alg_2
 from growingnn.simulation.simulation_schedulers import AlwaysSimulationScheduler
 from growingnn.simulation.simulation_set import sample_loaders
@@ -53,6 +54,7 @@ from growingnn.utils.fx import GraphStructureQuery
 from growingnn.utils.seed import seed_all
 
 OUTPUT = train_mnist.RUNS_DIR / "exp019_group_ban_filter" / "v1"
+EXPERIMENT = "019_group_ban_filter"
 
 # Small on purpose, 6 runs in total. CPU only, so both arms time their searches on the same device.
 DEVICE = "cpu"
@@ -71,7 +73,8 @@ SCORE_WEIGHT_COUNTW = 0.1
 # Each arm builds a fresh filter for every run, so no state leaks between runs.
 ARMS: dict[str, Callable[[], Any]] = {
     "mc2": lambda: None,
-    "mc2_group_ban_50": lambda: GroupBanFilter(ban_fraction=0.5, aggregate="mean"),
+    "mc2_group_ban_50": lambda: GroupBanFilter(ban_fraction=0.5, aggregate="mean", ban_searches=1,
+                                               max_banned_fraction=None, group_by=action_type, rank_within=None),
 }
 
 SETTINGS = {
@@ -118,24 +121,24 @@ def _searches(board_dir: Path) -> list[dict[str, Any]]:
     return rows
 
 
-def train_one(arm: str, seed: int, run_dir: Path, data: train_mnist.MNISTData,
-              device: torch.device) -> dict[str, Any]:
+def train_one(arm: str, seed: int, run_dir: Path, data: train_mnist.MNISTData, device: torch.device,
+              arms=ARMS, generations: int = GENERATIONS, experiment: str = EXPERIMENT) -> dict[str, Any]:
     """Train one (arm, seed) run and return its result row."""
     shutil.rmtree(run_dir / "board", ignore_errors=True)  # left over by an interrupted attempt
     seed_all(seed)
     gm = fx.symbolic_trace(Medium1Conv2LinearMnistNet(channels=4, hidden_linear_size=16))
     params_before = GraphStructureQuery.get_amount_of_parameters(gm)
-    board = ExperimentBoard(run_dir / "board", experiment_name=f"MNIST exp019 {arm} seed {seed}",
+    board = ExperimentBoard(run_dir / "board", experiment_name=f"MNIST exp{experiment[:3]} {arm} seed {seed}",
                             dataset="MNIST", device=str(device))
     config = RunningConfig(
-        generations=GENERATIONS, epochs=EPOCHS_PER_GENERATION, device=device,
+        generations=generations, epochs=EPOCHS_PER_GENERATION, device=device,
         lr_scheduler=ActionLearningRateScheduler(ScheduleMode.CONSTANT, alpha=LR),
         momentum=MOMENTUM, simulation_alg=montecarlo_alg_2,
         simulation_scheduler=AlwaysSimulationScheduler(simulation_time=SIMULATION_TIME_SEC,
                                                        simulation_epochs=SIMULATION_EPOCHS),
         simulation_score=SimulationScore(weight_acc=SCORE_WEIGHT_ACC, weight_countW=SCORE_WEIGHT_COUNTW),
         simulation_set_size=SIMULATION_SET_SIZE, criterion=nn.CrossEntropyLoss(), quiet=True,
-        enable_experiment_board=True, experiment_board=board, sim_action_filter=ARMS[arm](),
+        enable_experiment_board=True, experiment_board=board, sim_action_filter=arms[arm](),
     )
     train_loader, val_loader, clean_train_loader = data.loaders(BATCH_SIZE)
     sim_train, sim_val = sample_loaders(clean_train_loader, val_loader, SIMULATION_SET_SIZE, seed=seed)
@@ -163,10 +166,11 @@ def _mean(values: list[float]) -> float | None:
     return statistics.fmean(values) if values else None
 
 
-def build_summary(results: list[dict[str, Any]], status: str, total: int) -> dict[str, Any]:
+def build_summary(results: list[dict[str, Any]], status: str, total: int, arm_names=tuple(ARMS),
+                  settings=SETTINGS, experiment: str = EXPERIMENT) -> dict[str, Any]:
     """Per-arm means over the finished runs, each with the number of runs it used."""
     arms = {}
-    for arm in ARMS:
+    for arm in arm_names:
         rows = [r for r in results if r["arm"] == arm]
         generated = sum(r["actions_generated"] for r in rows)
         arms[arm] = {
@@ -180,8 +184,8 @@ def build_summary(results: list[dict[str, Any]], status: str, total: int) -> dic
             "actions_searched": sum(r["actions_searched"] for r in rows),
             "share_cut": None if not generated else 1 - sum(r["actions_searched"] for r in rows) / generated,
         }
-    return {"experiment": "019_group_ban_filter", "status": status, "done": len(results),
-            "total": total, "updated_at": _now(), "settings": SETTINGS, "arms": arms, "runs": results}
+    return {"experiment": experiment, "status": status, "done": len(results),
+            "total": total, "updated_at": _now(), "settings": settings, "arms": arms, "runs": results}
 
 
 def run_experiment(output: Path, seeds=SEEDS, arms=tuple(ARMS), run_one=None) -> dict[str, Any]:

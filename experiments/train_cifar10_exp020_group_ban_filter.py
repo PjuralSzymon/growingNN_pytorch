@@ -11,7 +11,8 @@ MINIMUM_SECONDS..MAXIMUM_SECONDS, so a search that measures fewer actions gets l
 
 Arms (same starter, data and seeds; only the filter differs):
 - mc2: Monte Carlo 2, every root action searched.
-- mc2_group_ban_50: Monte Carlo 2 with GroupBanFilter(ban_fraction=0.5, aggregate="mean").
+- mc2_group_ban_50: Monte Carlo 2 with GroupBanFilter(ban_fraction=0.5, aggregate="mean"), grouped by
+  action type, each ban lasting one search.
 
 GPU only. Before every run and every search the script checks free GPU memory (free plus PyTorch's own
 unused cache); below MIN_FREE_GPU_MB, or on a CUDA out-of-memory error, it publishes status
@@ -46,11 +47,12 @@ from experiments import train_cifar10_exp010_mcts_meta as exp010
 from experiments import train_cifar10_exp014_action_replay as exp014
 from experiments.train_cifar10_exp009_best_reference import get_datasets
 from growingnn.actions.registry import generate_all_actions
-from growingnn.simulation.sim_action_filters import GroupBanFilter, SimActionFilter
+from growingnn.simulation.sim_action_filters import GroupBanFilter, SimActionFilter, action_type
 from growingnn.simulation.simulation_algorithms import montecarlo_alg_2
 from growingnn.simulation.simulation_sets import CcsSimulationSet
 
 OUTPUT = _REPO_ROOT / "experiments/output/train_cifar10/runs/exp020_group_ban_filter/v1"
+EXPERIMENT = "020_group_ban_filter"
 
 SEEDS = (1, 2)
 GENERATIONS = 10
@@ -65,7 +67,8 @@ MIN_FREE_GPU_MB = 1536
 # Each arm builds a fresh filter for every run, so no state leaks between runs.
 ARMS: dict[str, Callable[[], SimActionFilter | None]] = {
     "mc2": lambda: None,
-    "mc2_group_ban_50": lambda: GroupBanFilter(ban_fraction=0.5, aggregate="mean"),
+    "mc2_group_ban_50": lambda: GroupBanFilter(ban_fraction=0.5, aggregate="mean", ban_searches=1,
+                                               max_banned_fraction=None, group_by=action_type, rank_within=None),
 }
 
 SETTINGS = {
@@ -160,19 +163,20 @@ def _searches(board_dir: Path) -> list[dict[str, Any]]:
     return rows
 
 
-def train_one(arm: str, seed: int, run_dir: Path, data) -> dict[str, Any]:
+def train_one(arm: str, seed: int, run_dir: Path, data, arms=ARMS, experiment: str = EXPERIMENT) -> dict[str, Any]:
     """Train one (arm, seed) run with the Experiment 010 runner and return its result row."""
+    number = experiment.split("_")[0]
     shutil.rmtree(run_dir, ignore_errors=True)  # left over by an interrupted attempt
     require_gpu_memory("before a run")
     exp010.EPOCHS = EPOCHS_PER_GENERATION
-    exp010.montecarlo_alg = FilteredGrowthSearch(ARMS[arm]())
+    exp010.montecarlo_alg = FilteredGrowthSearch(arms[arm]())
     exp010.sample_loaders = CcsSimulationSet().sample_loaders
     exp010.initial_graph = lambda dataset="cifar10": exp014.ResidualStemStarter()
     start = time.time()
     run = exp010.run_candidate(
         "cifar10", seed, "method", arm, SETTINGS["mcts_values"], data, run_dir, generations=GENERATIONS,
-        phase_name="exp020", experiment_label="020_group_ban_filter",
-        experiment_name=f"Experiment 020 CIFAR-10 {arm} seed {seed}", experiment_id_prefix=f"exp020_{arm}",
+        phase_name=f"exp{number}", experiment_label=experiment,
+        experiment_name=f"Experiment {number} CIFAR-10 {arm} seed {seed}", experiment_id_prefix=f"exp{number}_{arm}",
         scoring_epochs=SCORING_EPOCHS)
     history = torch.load(run_dir / "history.pt", weights_only=False)
     searches = _searches(run_dir / "board")
@@ -194,11 +198,11 @@ def _mean(values: list[float]) -> float | None:
     return statistics.fmean(values) if values else None
 
 
-def build_summary(results: list[dict[str, Any]], status: str, total: int,
-                  stop_reason: str | None = None) -> dict[str, Any]:
+def build_summary(results: list[dict[str, Any]], status: str, total: int, stop_reason: str | None = None,
+                  arm_names=tuple(ARMS), settings=SETTINGS, experiment: str = EXPERIMENT) -> dict[str, Any]:
     """Per-arm means over the finished runs, each with the number of runs it used."""
     arms = {}
-    for arm in ARMS:
+    for arm in arm_names:
         rows = [r for r in results if r["arm"] == arm]
         generated = sum(r["actions_generated"] for r in rows)
         arms[arm] = {
@@ -212,21 +216,22 @@ def build_summary(results: list[dict[str, Any]], status: str, total: int,
             "actions_searched": sum(r["actions_searched"] for r in rows),
             "share_cut": None if not generated else 1 - sum(r["actions_searched"] for r in rows) / generated,
         }
-    return {"experiment": "020_group_ban_filter", "status": status, "stop_reason": stop_reason,
-            "done": len(results), "total": total, "updated_at": _now(), "settings": SETTINGS,
+    return {"experiment": experiment, "status": status, "stop_reason": stop_reason,
+            "done": len(results), "total": total, "updated_at": _now(), "settings": settings,
             "arms": arms, "runs": results}
 
 
-def run_experiment(output: Path, seeds=SEEDS, arms=tuple(ARMS), run_one=None) -> dict[str, Any]:
+def run_experiment(output: Path, seeds=SEEDS, arms=tuple(ARMS), run_one=None, settings=SETTINGS,
+                   experiment: str = EXPERIMENT) -> dict[str, Any]:
     """Run every missing (arm, seed); publish progress and summary after each one.
 
     Raises GpuMemoryError (also for a CUDA out-of-memory error) after publishing "stopped_gpu_memory".
     """
     units = [(arm, seed) for seed in seeds for arm in arms]  # arms alternate, so partial results compare
     manifest = output / "manifest.json"
-    if manifest.exists() and json.loads(manifest.read_text(encoding="utf-8")) != SETTINGS:
+    if manifest.exists() and json.loads(manifest.read_text(encoding="utf-8")) != settings:
         raise ValueError(f"Settings differ from {manifest}; use a new output directory")
-    write_json(manifest, SETTINGS)
+    write_json(manifest, settings)
     started, t0 = _now(), time.time()
 
     def publish(status: str, current: str | None, stop_reason: str | None = None) -> dict[str, Any]:
@@ -236,7 +241,7 @@ def run_experiment(output: Path, seeds=SEEDS, arms=tuple(ARMS), run_one=None) ->
             "status": status, "stop_reason": stop_reason, "done": len(results), "total": len(units),
             "current": current, "started_at": started, "updated_at": _now(),
             "elapsed_sec": round(time.time() - t0, 1)})
-        summary = build_summary(results, status, len(units), stop_reason)
+        summary = build_summary(results, status, len(units), stop_reason, arms, settings, experiment)
         write_json(output / "summary.json", summary)
         return summary
 

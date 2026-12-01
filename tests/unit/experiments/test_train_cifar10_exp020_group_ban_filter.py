@@ -82,8 +82,8 @@ def test_search_budget_counts_only_the_actions_left_after_the_filter(monkeypatch
     exp020.FilteredGrowthSearch(None).get_action(None, config)
     assert config.simulation_scheduler.simulation_time == 20 * exp020.SECONDS_PER_CANDIDATE and seen == {}
 
-    f = GroupBanFilter()
-    f.banned = {"Conv"}
+    f = GroupBanFilter(rank_within=None)
+    f.banned = {"Conv": 1}
     exp020.FilteredGrowthSearch(f).get_action(None, config)
     assert config.simulation_scheduler.simulation_time == exp020.MINIMUM_SECONDS  # 8 x 30 s < 300 s
     assert seen == {"action_filter": f}
