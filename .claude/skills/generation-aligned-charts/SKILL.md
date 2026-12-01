@@ -60,3 +60,8 @@ when epochs are plotted as `globalEpoch + 1`.
 Look at the rendered chart: the gray lines must fall exactly where the curves jump after an action,
 the ticks must be multiples of the generation length, and the caption must say how many epochs a
 generation has.
+
+## Train and validation lines
+
+When a chart shows both, **training is the bold solid line** (about 2.2 pt) and **validation is a thin dotted,
+less visible line** (`ls=':'`, about 1 pt, alpha about .7), in the same color per run. Say so in the legend.

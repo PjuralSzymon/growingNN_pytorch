@@ -1,6 +1,6 @@
 % Part 1 report (02.11.2026 - 30.11.2026). Compile from this folder:
 %   pdflatex -interaction=nonstopmode progress-report-01.tex   (twice, for references)
-\documentclass[runningheads]{llncs}
+\documentclass{llncs}
 
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
@@ -17,7 +17,7 @@
 
 \title{Development of GrowingNN Architecture Search Algorithms in PyTorch\\
 Results Report, Part 1 (02.11.2026 -- 30.11.2026)\thanks{This work was carried out under agreement no.~UMO-2024/53/B/ST6/00021 with the National Science Centre, Poland (Narodowe Centrum Nauki).}}
-\titlerunning{GrowingNN Architecture Search -- Part 1}
+\titlerunning{GrowingNN Architecture Search, Part 1}
 \author{Szymon Świderski}
 \authorrunning{S. Świderski}
 \institute{}
@@ -30,9 +30,9 @@ This report presents the experiments that turned the PyTorch implementation of G
 
 \section{Introduction}
 
-GrowingNN~\cite{growingnn_original} trains a neural network in \emph{generations}. After each generation a search algorithm may apply one change to the architecture, for example adding a convolution or a residual branch, and training continues with the changed network. To choose the change, the search briefly trains a copy of the network with each candidate change on a small \emph{simulation set} and compares the results. The earlier implementation reports described how these actions and the training loop were rebuilt in PyTorch with \texttt{torch.fx}. This report presents the experiments that tuned and tested the search.
+GrowingNN~\cite{growingnn_original} trains a neural network in generations. After each generation a search algorithm may apply one change to the architecture, for example adding a convolution or a residual branch. To choose it, the search briefly trains a copy of the network with each candidate change on a small simulation set. This report presents the experiments that tuned and tested the search. All of the implementation, and its current state, is open source at~\cite{growingnn_repo}.
 
-Three accuracies are used. \emph{Training accuracy} is measured on the images used to update the weights, \emph{validation accuracy} on held-out images that the search may use, and \emph{official test accuracy} on the separate CIFAR test set of 10{,}000 images, which the search never sees.
+Three accuracies are used. Training accuracy is measured on the images used to update the weights, validation accuracy on held-out images that the search may use, and official test accuracy on the separate CIFAR test set of 10{,}000 images, which the search never sees.
 
 \section{When and What the Search Can Change (MNIST)}
 
@@ -40,11 +40,11 @@ All MNIST runs start from a very small convolutional network of a few hundred pa
 
 \subsection{When the search runs}
 
-Running the search while the network is still learning quickly wastes the gain of the current architecture. A \emph{slope threshold} lets the search run only when the training curve has flattened, and after each change the learning rate warms up again to its target. Experiment 000 compared two thresholds and three warm-up curves (Fig.~\ref{fig:000}).
+Running the search while the network is still learning quickly wastes the gain of the current architecture. A slope threshold lets the search run only when the training curve has flattened, and after each change the learning rate warms up again to its target. Experiment 000 compared two thresholds and three warm-up curves (Fig.~\ref{fig:000}).
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=0.78\textwidth]{figures/000-final-accuracy.png}
+\includegraphics[width=0.6\textwidth]{figures/000-final-accuracy.png}
 \caption{When to search: mean final training (blue) and validation (green) accuracy for each slope threshold and warm-up curve, two seeds each.}
 \label{fig:000}
 \end{figure}
@@ -57,7 +57,7 @@ With the \(3^\circ\) setting, three starting depths were compared. The largest s
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=0.7\textwidth]{figures/001-final-accuracy.png}
+\includegraphics[width=0.55\textwidth]{figures/001-final-accuracy.png}
 \caption{Starting depth: mean final accuracy for the big, medium and very small starters.}
 \label{fig:001}
 \end{figure}
@@ -78,12 +78,12 @@ The original search is Monte Carlo tree search (MCTS). It can look several chang
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=\textwidth]{figures/005-final-accuracy-combined.png}
+\includegraphics[width=0.9\textwidth]{figures/005-final-accuracy-combined.png}
 \caption{Search algorithms: final training and validation accuracy for each algorithm, on the big and medium starters.}
 \label{fig:005}
 \end{figure}
 
-Four look-ahead algorithms were kept: sequential halving with a beam, UGapE with deepening, best-first search and beam search. MCTS, greedy and random search remained as references, and six algorithms were dropped. MNIST turned out to be easy: greedy search was already near the top, so this comparison was a filter before harder tasks, not a final ranking.
+Four look-ahead algorithms were kept: sequential halving with a beam~\cite{karnin2013}, UGapE with deepening~\cite{gabillon2012}, best-first search~\cite{dechter1985} and beam search~\cite{lowerre1976}. MCTS, greedy and random search remained as references, and six algorithms were dropped. MNIST turned out to be easy: greedy search was already near the top, so this comparison was a filter before harder tasks, not a final ranking.
 
 \section{Making Growth Work on CIFAR-10}
 
@@ -116,7 +116,7 @@ Two changes were tested separately and together with five seeds: a global learni
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=\textwidth]{figures/cifar-summary-training-convolution-histories.png}
+\includegraphics[width=0.85\textwidth]{figures/cifar-summary-training-convolution-histories.png}
 \caption{Five-seed mean training, official test and validation. Green combines the new learning rate and the new convolution insertion; gray changes neither, blue only the learning rate, orange only the convolution.}
 \label{fig:lrconv}
 \end{figure}
@@ -127,14 +127,14 @@ With every action available to the search and 15 generations of 10 epochs, all t
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=0.75\textwidth]{figures/cifar-summary-generation-count-histories.png}
+\includegraphics[width=0.6\textwidth]{figures/cifar-summary-generation-count-histories.png}
 \caption{All actions available, 10, 12, 15 and 20 generations (rows): training, official test and validation, three seeds each. With 15 generations every seed reaches about 90\%.}
 \label{fig:gencount}
 \end{figure}
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=\textwidth]{figures/cifar-summary-final-training-curves.png}
+\includegraphics[width=0.85\textwidth]{figures/cifar-summary-final-training-curves.png}
 \caption{Growth by sequential convolutions, 12 generations of 10 epochs: training (left), official test (middle) and validation (right) for three seeds.}
 \label{fig:reference}
 \end{figure}
@@ -161,7 +161,7 @@ Finally, the method ran with every action available for 20 generations of 10 epo
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=\textwidth]{figures/009-small20-test-by-generation.png}
+\includegraphics[width=0.85\textwidth]{figures/009-small20-test-by-generation.png}
 \caption{Official test accuracy after each generation on the three datasets; colors are seeds. The dashed CIFAR-10 line is the 91.21\% sequential-convolution result.}
 \label{fig:009}
 \end{figure}
@@ -185,22 +185,37 @@ CIFAR-10 was stable across seeds, with a spread of 0.78 points. All grown networ
 
 \begin{figure}[!htbp]
 \centering
-\includegraphics[width=\textwidth]{figures/009-small20-action-types-by-dataset.png}
+\includegraphics[width=0.85\textwidth]{figures/009-small20-action-types-by-dataset.png}
 \caption{Change in training (blue) and validation (green) accuracy over the generation after each action, by action type and dataset.}
 \label{fig:009-actions}
 \end{figure}
 
 \section{Summary}
 
-The search in the PyTorch implementation of GrowingNN now grows networks that keep learning: on CIFAR-10 the grown networks finished above 91\% official test on all three seeds, up from runs that stalled near 67\% or memorized the training set. On MNIST we fixed when the search runs (a \(3^\circ\) slope threshold with logistic warm-up), made sequential convolutions available so that small networks can grow, and selected four look-ahead search algorithms with MCTS as reference. With every action available, the method reached 96.3\%, 86.4\% and 62.8\% on MNIST, CIFAR-10 and CIFAR-100 with compact networks.
+The grown networks now keep learning: on CIFAR-10 all three seeds finished above 91\% official test, up from runs that stalled near 67\% or memorized the training set. On MNIST the search runs at a \(3^\circ\) slope threshold with logistic warm-up, and four look-ahead algorithms were kept. With every action available, the method reached 96.3\%, 86.4\% and 62.8\% on MNIST, CIFAR-10 and CIFAR-100.
 
-Two limits remain. The best result restricts the search to one action type; with all actions available, it sometimes chooses changes that slow learning. How the search grades candidates, and which images it uses for that, is therefore the subject of the next part of the work.
+Two limits remain. The best result restricts the search to one action type, while with all actions available it sometimes chooses changes that slow learning. The next part will study how each action is scored, what the score function should be, how the simulation set is generated, and what the final form of the simulation algorithm should be.
+
+This part also overcame several problems, including the cause of the overfitting, and gave an overview of the simulation algorithms. The next part will focus on the simulation algorithm, and the path to improving it is now clear. The report also shows that a lot of work remains: several issues and errors were identified, and they will be fixed and described in the next report.
 
 \subsubsection*{Acknowledgments.} The results presented in this report were obtained under agreement no.~UMO-2024/53/B/ST6/00021 with the National Science Centre, Poland (Narodowe Centrum Nauki, NCN).
 
-\begin{thebibliography}{1}
+\begin{thebibliography}{6}
 \bibitem{growingnn_original}
-Świderski, S., Jastrzębska, A.: Dynamic Growing and Shrinking of Neural Networks with Monte Carlo Tree Search. In: Computational Science -- ICCS 2024. LNCS, vol. 14832. Springer (2024). \url{https://doi.org/10.1007/978-3-031-63749-0_25}
+Świderski, S., Jastrzębska, A.: Dynamic Growing and Shrinking of Neural Networks with Monte Carlo Tree Search. In: Computational Science, ICCS 2024. LNCS, vol. 14832. Springer (2024). \url{https://doi.org/10.1007/978-3-031-63749-0_25}
+\bibitem{growingnn_repo}
+Świderski, S.: growingNN\_pytorch: PyTorch implementation of GrowingNN. GitHub repository (2026). \url{https://github.com/PjuralSzymon/growingNN_pytorch}
+\bibitem{karnin2013}
+Karnin, Z., Koren, T., Somekh, O.: Almost optimal exploration in multi-armed bandits. In: Proceedings of the 30th International Conference on Machine Learning (ICML), PMLR vol. 28, pp. 1238--1246 (2013).
+
+\bibitem{gabillon2012}
+Gabillon, V., Ghavamzadeh, M., Lazaric, A.: Best arm identification: a unified approach to fixed budget and fixed confidence. In: Advances in Neural Information Processing Systems 25 (NIPS 2012), pp. 3212--3220 (2012).
+
+\bibitem{dechter1985}
+Dechter, R., Pearl, J.: Generalized best-first search strategies and the optimality of A*. Journal of the ACM 32(3), 505--536 (1985).
+
+\bibitem{lowerre1976}
+Lowerre, B.T.: The HARPY speech recognition system. PhD thesis, Carnegie Mellon University (1976).
 \end{thebibliography}
 
 \end{document}
