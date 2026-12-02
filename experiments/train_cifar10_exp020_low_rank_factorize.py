@@ -1,4 +1,4 @@
-"""Experiment 021: how LowRankFactorize should split a layer, and how much.
+"""Experiment 020: how LowRankFactorize should split a layer, and how much.
 
 All measurements use trained CIFAR-10 networks and the code in growingnn/actions.
 
@@ -25,7 +25,7 @@ are rewritten after every unit):
   test accuracy after each epoch. Arms: no change; truncated SVD and data-aware at 50% layer
   saving; data-aware unbalanced split at 50%; data-aware at 70% and 85%.
 
-Run:  python -u experiments/train_cifar10_exp021_low_rank_factorize.py [--phases decomposition rule finetune]
+Run:  python -u experiments/train_cifar10_exp020_low_rank_factorize.py [--phases decomposition rule finetune]
 """
 
 from __future__ import annotations
@@ -63,7 +63,7 @@ from growingnn.actions.utils.amount import Calibration, layer_statistics  # noqa
 from growingnn.core.traced_model import TracedModel  # noqa: E402
 
 DATA_DIR = ROOT / "experiments/data/cifar10"
-OUT = ROOT / "experiments/output/train_cifar10/runs/exp021_low_rank_factorize"
+OUT = ROOT / "experiments/output/train_cifar10/runs/exp020_low_rank_factorize"
 EXP011 = ROOT / "experiments/output/train_cifar10/runs/exp011_grown_arch_standard_train"
 MEAN, STD = (0.4914, 0.4822, 0.4465), (0.2023, 0.1994, 0.2010)
 SAVINGS = (0.2, 0.35, 0.5, 0.65, 0.8, 0.9)
@@ -392,7 +392,7 @@ def main() -> None:
 
     def publish(status: str, current: str | None) -> None:
         units = [json.loads(unit_path(*u).read_text(encoding="utf-8")) for u in plan if unit_path(*u).exists()]
-        summary = {"experiment": "021-low-rank-factorize", "status": status, "done": len(units), "total": len(plan),
+        summary = {"experiment": "020-low-rank-factorize", "status": status, "done": len(units), "total": len(plan),
                    "updated_at": now(), "savings": SAVINGS, "finetune_epochs": EPOCHS, "finetune_lr": LR,
                    "decomposition": [u for u in units if u.get("phase") == "decomposition"],
                    "rule": [u for u in units if u.get("phase") == "rule"],

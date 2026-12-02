@@ -1,4 +1,4 @@
-# Experiment 021: LowRankFactorize — how to split a layer, and how much
+# Experiment 020: LowRankFactorize — how to split a layer, and how much
 
 ## Purpose
 
@@ -10,7 +10,7 @@
 
 ## Setup
 
-Script: `experiments/train_cifar10_exp021_low_rank_factorize.py`. Run data: `experiments/output/train_cifar10/runs/exp021_low_rank_factorize/` (`units/`, `summary.json`). Snapshot: `documentation/website/data/experiments/experiment-021-low-rank-factorize.json`.
+Script: `experiments/train_cifar10_exp020_low_rank_factorize.py`. Run data: `experiments/output/train_cifar10/runs/exp020_low_rank_factorize/` (`units/`, `summary.json`). Snapshot: `documentation/website/data/experiments/experiment-020-low-rank-factorize.json`.
 
 | | |
 | --- | --- |
@@ -24,7 +24,7 @@ Data-aware decomposition, with `z = W x` the layer's output without bias on the 
 
 ## 1. Which rank-r map
 
-![Accuracy change at equal rank](/assets/experiments/021-decomposition-at-equal-rank.png)
+![Accuracy change at equal rank](/assets/experiments/020-decomposition-at-equal-rank.png)
 
 > [!CAPTION] Figure 1. Test accuracy change when one layer is replaced by its factorization, without training, by the share of the layer's parameters removed. Median over layers; left the convolutions, right the dense layers (including the classifiers).
 
@@ -41,7 +41,7 @@ Data-aware decomposition, with `z = W x` the layer's output without bias on the 
 
 ## 2. How much: the rule that picks the rank
 
-![Selection measures against the accuracy cost](/assets/experiments/021-selection-measures.png)
+![Selection measures against the accuracy cost](/assets/experiments/020-selection-measures.png)
 
 > [!CAPTION] Figure 2. Every trial cut of Question 1 (data-aware), measured on the 1000 training calibration images (x, log scale) against its test accuracy change (y). Left: relative rise of the training loss, the old rule's measure. Right: mean KL divergence from the original predictions.
 
@@ -53,7 +53,7 @@ Data-aware decomposition, with `z = W x` the layer's output without bias on the 
 
 > [!CAPTION] Table 2. Rank correlation (Spearman) between the measure and the test accuracy cost, over all 156 data-aware trial cuts.
 
-![Parameters removed against accuracy cost for each rule](/assets/experiments/021-rule-frontier.png)
+![Parameters removed against accuracy cost for each rule](/assets/experiments/020-rule-frontier.png)
 
 > [!CAPTION] Figure 3. Each line is one rule over a range of thresholds: for every layer, the largest cut of the sweep (20, 35, 50, 65, 80, 90%) that the measure allows. x: parameters removed per network, summed over its layers (one candidate per layer, so this is what the search could remove, not one action). y: mean test accuracy change of the chosen cuts. Square: the old rule (SVD, loss rise ≤ 5%). Diamond: the new rule (data-aware, KL ≤ 0.005 nats).
 
@@ -117,7 +117,7 @@ The action code with its defaults (data-aware, KL ≤ 0.005 nats, at least 20% o
 
 ## 3. Training after the cut
 
-![Test accuracy while training after the cut](/assets/experiments/021-training-after-the-cut.png)
+![Test accuracy while training after the cut](/assets/experiments/020-training-after-the-cut.png)
 
 > [!CAPTION] Figure 4. Test accuracy before training (epoch 0) and after each epoch of training after the change. One seed. The first epoch at learning rate 0.02 lowers every arm, including no change.
 

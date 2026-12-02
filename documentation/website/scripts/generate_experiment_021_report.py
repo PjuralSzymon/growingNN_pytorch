@@ -1,14 +1,15 @@
-"""Build the Experiment 021 report (LowRankFactorize: decomposition, amount rule, training after).
+"""Build the Experiment 021 report (one action type at a time, before and after the branch's changes).
 
 Reads only the run's ``summary.json``, so it also works while the run is going (partial report).
-Writes the charts, a data snapshot and the report page.
+Writes the charts, a data snapshot and the report page. It never imports the experiment script.
+
+Usage: python documentation/website/scripts/generate_experiment_021_report.py [--run RUN_DIR]
 """
 
 from __future__ import annotations
 
+import argparse
 import json
-import statistics as st
-from collections import defaultdict
 from pathlib import Path
 
 import matplotlib
@@ -17,56 +18,25 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 ROOT = Path(__file__).resolve().parents[3]
-RUN = ROOT / "experiments/output/train_cifar10/runs/exp021_low_rank_factorize"
+RUN = ROOT / "experiments/output/train_cifar10/runs/exp021_action_sizing"
 ASSETS = ROOT / "documentation/website/app/public/assets/experiments"
-SNAPSHOT = ROOT / "documentation/website/data/experiments/experiment-021-low-rank-factorize.json"
-PAGE = ROOT / "documentation/website/content/experiments/experiment-021-low-rank-factorize.md"
+SNAPSHOT = ROOT / "documentation/website/data/experiments/experiment-021-action-sizing.json"
+PAGE = ROOT / "documentation/website/content/experiments/experiment-021-action-sizing.md"
+SCRIPT = "experiments/train_cifar10_exp021_action_sizing.py"
+RUN_PATH = "experiments/output/train_cifar10/runs/exp021_action_sizing/"
 INK, MUTED, GRID = "#0b0b0b", "#6b6a66", "#e4e3df"
-METHOD_COLORS = {"svd": "#eb6834", "data_unweighted": "#8a8984", "data": "#2a78d6"}
-METHOD_LABELS = {"svd": "truncated SVD (before)", "data_unweighted": "data-aware, no BatchNorm weighting",
-                 "data": "data-aware (now)"}
-NET_COLORS = {"vgg_s1": "#2a78d6", "vgg_s2": "#6fa8e8", "starter_deep": "#eb6834", "top01": "#1baf7a",
-              "top05": "#eda100"}
-ARM_COLORS = {"none": "#0b0b0b", "svd_50": "#eb6834", "data_50": "#2a78d6", "data_50_unbalanced": "#9bc1ee",
-              "data_70": "#6250d6", "data_85": "#e34948"}
-ARM_LABELS = {"none": "no change", "svd_50": "SVD, 50% of the layer", "data_50": "data-aware, 50%",
-              "data_50_unbalanced": "data-aware, 50%, unbalanced split", "data_70": "data-aware, 70%",
-              "data_85": "data-aware, 85%"}
-OLD_RULE, NEW_RULE = ("svd", "train_rel_loss", 0.05), ("data", "train_kl", 0.005)
+ARM_COLORS = {"none": "#0b0b0b", "lowrank": "#6250d6", "del_new": "#eb6834", "del_old": "#f2b28f",
+              "add_new": "#2a78d6", "add_old": "#9bc1ee", "widen_new": "#1baf7a", "widen_old": "#8fd9bd"}
+ARM_LABELS = {"none": "no action", "lowrank": "LowRankFactorize", "del_new": "DelNeurons new",
+              "del_old": "DelNeurons old", "add_new": "AddNeurons new", "add_old": "AddNeurons old",
+              "widen_new": "WidenConv new", "widen_old": "WidenConv old"}
+BEFORE_AFTER = (("DelNeurons", "shrink", "del_new - del_old"), ("AddNeurons", "grow", "add_new - add_old"),
+                ("WidenConv", "grow", "widen_new - widen_old"))
+CHARTS = {"shrink_history": "021-shrink-history.png", "shrink_frontier": "021-shrink-accuracy-vs-parameters.png",
+          "grow_history": "021-grow-history.png", "before_after": "021-before-after.png"}
 
 # Written after reading the complete results; shown only for a complete run.
-CONCLUSIONS = """
-1. **The data-aware decomposition is the better rank-r map for a trained network.** At the same rank it lost
-   less test accuracy in 23–24 of 26 layers for cuts up to 65% of the layer (median at 50%: −1.54 pp against
-   −3.91 pp for the truncated SVD). The BatchNorm weighting matters little in these networks. The action now
-   uses it whenever a calibration batch exists.
-2. **The amount rule now uses KL divergence instead of the relative loss rise.** The relative loss rise ranks
-   cuts poorly (Spearman 0.81) because it depends on how well the network fits its training data: the two VGG
-   networks have a training loss of 0.015, so 5% of it allowed none of their eight convolutions to be
-   factorized. KL from the original predictions puts all five networks on one curve (0.98, Figure 2), on
-   training and held-out images alike. With the default of 0.005 nats, 17 of 26 layers are offered and 31% of
-   each network's parameters can go, at a mean immediate cost of −0.14 pp (worst −0.46 pp). The old rule
-   offered 6 layers and 12%. Removing the same share of parameters, the new rule costs less immediate
-   accuracy at every level (Figure 3).
-3. **Training does not erase the cut.** After three epochs a 50% cut stayed 0.6–0.8 pp below the unchanged
-   network, which also kept improving, and larger cuts cost more (70%: 1.3–1.9 pp, 85%: 1.9–3.9 pp). At the
-   same rank the data-aware and SVD splits ended equal (difference 0.00 and 0.02 pp). The data-aware split's
-   gain is the smaller immediate damage, which is what the rule and a short simulation see. Over longer
-   training, what a cut costs depends on how much it removes; the score must decide whether that is worth
-   it.
-4. **The split between the two layers matters for training.** The balanced split (√S on each side) ended
-   0.34 and 1.32 pp above the split that puts all of the scale in one layer, so the action uses it for both
-   methods.
-
-Next experiments:
-
-- Run growth with the action on and a score that rewards fewer parameters (`weight_countW > 0`), to see how
-  often the search picks it and what it does to the final accuracy-per-parameter.
-- Repeat the training-after-the-cut comparison with more seeds and longer training, and on half-trained
-  networks during growth.
-- Input-side factorization of convolutions with few output and many input channels (`conv2` of the
-  Experiment 011 networks), which the output-side form cannot shrink.
-"""
+CONCLUSIONS = ""
 
 plt.rcParams.update({
     "axes.spines.top": False, "axes.spines.right": False, "axes.edgecolor": MUTED, "axes.labelcolor": INK,
@@ -75,392 +45,319 @@ plt.rcParams.update({
 })
 
 
-def _save(fig, name: str) -> None:
-    ASSETS.mkdir(parents=True, exist_ok=True)
-    fig.savefig(ASSETS / name, dpi=170, bbox_inches="tight", facecolor="white")
+def fmt(value, spec="+.2f", empty="—") -> str:
+    return empty if value is None else format(value, spec)
+
+
+def fmt_stats(s: dict | None, spec="+.2f", scale=1.0) -> str:
+    """mean [CI low, CI high] (n), or the mean alone for one value."""
+    if not s:
+        return "—"
+    mean = s["mean"] * scale
+    if s.get("ci"):
+        return f"{mean:{spec}} [{s['ci'][0] * scale:{spec}}, {s['ci'][1] * scale:{spec}}] (n={s['n']})"
+    return f"{mean:{spec}} (n={s['n']})"
+
+
+def _label(arm: dict) -> str:
+    return f"{ARM_LABELS.get(arm['arm'], arm['arm'])} (n={len(arm['seeds'])})"
+
+
+def _save(fig, assets: Path, key: str) -> None:
+    assets.mkdir(parents=True, exist_ok=True)
+    fig.savefig(assets / CHARTS[key], dpi=170, bbox_inches="tight", facecolor="white")
     plt.close(fig)
-
-
-def is_conv(unit) -> bool:
-    return unit["layer"].startswith("conv")
-
-
-def spearman(xs, ys) -> float | None:
-    if len(xs) < 3:
-        return None
-
-    def ranks(v):
-        order = sorted(range(len(v)), key=lambda i: v[i])
-        r = [0.0] * len(v)
-        for k, i in enumerate(order):
-            r[i] = float(k)
-        return r
-
-    a, b = ranks(xs), ranks(ys)
-    ma, mb = st.fmean(a), st.fmean(b)
-    num = sum((x - ma) * (y - mb) for x, y in zip(a, b))
-    den = (sum((x - ma) ** 2 for x in a) * sum((y - mb) ** 2 for y in b)) ** 0.5
-    return num / den if den else None
-
-
-def measure_key(method: str, measure: str) -> str:
-    return measure if method == "data" else f"svd_{measure}"
-
-
-def apply_rule(units, method: str, measure: str, threshold: float):
-    """Per layer: the largest swept saving whose measure (and every smaller one's) is within the threshold."""
-    chosen = []
-    for unit in units:
-        best = None
-        for row in sorted(unit["rows"], key=lambda r: r["saving"]):
-            value = row.get(measure_key(method, measure))
-            if value is None or value > threshold:
-                break
-            best = row
-        if best is not None:
-            chosen.append((unit, best))
-    return chosen
-
-
-def rule_outcome(units, rule) -> dict | None:
-    method, measure, threshold = rule
-    chosen = apply_rule(units, method, measure, threshold)
-    nets = sorted({u["net"] for u in units})
-    if not chosen:
-        return {"layers": 0, "convs": 0, "model_saving": 0.0, "mean": None, "worst": None}
-    per_net = [sum(r["model_saving"] for u, r in chosen if u["net"] == n) for n in nets]
-    accs = [r[f"{method}_d_acc"] for _, r in chosen]
-    return {"layers": len(chosen), "convs": sum(is_conv(u) for u, _ in chosen),
-            "model_saving": st.fmean(per_net), "mean": st.fmean(accs), "worst": min(accs)}
 
 
 # ----------------------------------------------------------------------------- charts
 
 
-def chart_decomposition(units) -> None:
-    fig, axes = plt.subplots(1, 2, figsize=(10, 3.8), sharey=True)
-    for ax, convs, title in ((axes[0], True, "convolutions"), (axes[1], False, "dense layers")):
-        group = [u for u in units if is_conv(u) == convs]
-        for method in ("svd", "data_unweighted", "data"):
-            savings = sorted({r["saving"] for u in group for r in u["rows"]})
-            medians = [st.median([r[f"{method}_d_acc"] for u in group for r in u["rows"] if r["saving"] == s])
-                       for s in savings]
-            ax.plot([100 * s for s in savings], medians, marker="o", color=METHOD_COLORS[method],
-                    label=METHOD_LABELS[method], linewidth=1.8)
-        ax.axhline(0, color=INK, linewidth=0.8)
-        ax.set_title(f"{title} (n={len(group)} layers)")
-        ax.set_xlabel("parameters removed from the layer (%)")
+def _history(axes, arms: list[dict], epochs: int) -> None:
+    """Validation accuracy (top) and parameters (bottom) by epoch; dotted lines where an action can run."""
+    top, bottom = axes
+    length = 0
+    for arm in arms:
+        val, params = arm["mean_val_by_epoch"], arm["mean_params_by_epoch"]
+        start = arm.get("start", {})
+        xs = list(range(len(val) + 1))
+        color = ARM_COLORS.get(arm["arm"], INK)
+        top.plot(xs, [start.get("val", val[0])] + val, color=color, lw=1.4, label=_label(arm))
+        bottom.plot(xs, [start.get("params", params[0])] + params, color=color, lw=1.4)
+        length = max(length, len(val))
+    for ax in (top, bottom):
+        for boundary in range(epochs, length, epochs):
+            ax.axvline(boundary, color=GRID, lw=0.8, ls=":")
         ax.grid(axis="y")
-    axes[0].set_ylabel("test accuracy change, median over layers (pp)")
-    axes[1].legend(loc="lower left", fontsize=8)
-    _save(fig, "021-decomposition-at-equal-rank.png")
+    top.set_ylabel("validation accuracy (%)")
+    bottom.set_ylabel("parameters")
+    bottom.set_xlabel("epoch after pretraining")
 
 
-def chart_criteria(units) -> dict:
-    fig, axes = plt.subplots(1, 2, figsize=(10, 3.8), sharey=True)
-    correlations = {}
-    for ax, measure, label in ((axes[0], "train_rel_loss", "relative training-loss rise"),
-                               (axes[1], "train_kl", "KL from the original predictions (nats)")):
-        xs, ys = [], []
-        for unit in units:
-            for row in unit["rows"]:
-                value = row[measure]
-                xs.append(value)
-                ys.append(row["data_d_acc"])
-                ax.scatter(max(value, 1e-5), row["data_d_acc"], s=12, alpha=0.75,
-                           color=NET_COLORS.get(unit["net"], MUTED))
-        rho = spearman(xs, [-y for y in ys])
-        correlations[measure] = rho
-        ax.set_xscale("log")
-        ax.set_xlabel(f"{label}, 1000 training images")
-        ax.set_title(f"rank correlation with the cost {rho:.2f}" if rho is not None else label)
+def chart_shrink_history(part: dict, settings: dict, assets: Path) -> bool:
+    arms = [a for a in part["arms"] if a["mean_val_by_epoch"]]
+    if not arms:
+        return False
+    fig, axes = plt.subplots(2, 1, figsize=(7.0, 6.4), sharex=True)
+    _history(axes, arms, settings["shrink_epochs"])
+    axes[0].legend(fontsize=8)
+    fig.tight_layout()
+    _save(fig, assets, "shrink_history")
+    return True
+
+
+def chart_shrink_frontier(part: dict, assets: Path) -> bool:
+    arms = [a for a in part["arms"] if a.get("mean_rounds")]
+    if not arms:
+        return False
+    fig, ax = plt.subplots(figsize=(6.6, 4.4))
+    for arm in arms:
+        points = [arm["start"]] + arm["mean_rounds"]
+        ax.plot([p["params"] for p in points], [p["val"] for p in points], marker="o", ms=3.5, lw=1.3,
+                color=ARM_COLORS.get(arm["arm"], INK), label=_label(arm))
+    ax.set_xscale("log")
+    ax.set_xlabel("parameters (log scale)")
+    ax.set_ylabel("validation accuracy (%)")
+    ax.grid(True)
+    ax.legend(fontsize=8)
+    fig.tight_layout()
+    _save(fig, assets, "shrink_frontier")
+    return True
+
+
+def chart_grow_history(part: dict, settings: dict, assets: Path) -> bool:
+    groups = [("AddNeurons", ("none", "add_old", "add_new")), ("WidenConv", ("none", "widen_old", "widen_new"))]
+    by = {a["arm"]: a for a in part["arms"] if a["mean_val_by_epoch"]}
+    panels = [(title, [by[n] for n in names if n in by]) for title, names in groups]
+    panels = [(title, arms) for title, arms in panels if any(a["arm"] != "none" for a in arms)]
+    if not panels:
+        return False
+    fig, axes = plt.subplots(2, len(panels), figsize=(5.2 * len(panels), 6.2), sharex=True, squeeze=False)
+    for col, (title, arms) in enumerate(panels):
+        _history((axes[0][col], axes[1][col]), arms, settings["grow_epochs"])
+        axes[0][col].set_title(title)
+        axes[0][col].legend(fontsize=8)
+    fig.tight_layout()
+    _save(fig, assets, "grow_history")
+    return True
+
+
+def chart_before_after(parts: dict, assets: Path) -> bool:
+    metrics = (("final_val", "final validation (pp)", 1.0), ("param_change", "parameter change (pp of start)", 100.0),
+               ("change_at_action", "accuracy change at an action (pp)", 1.0),
+               ("candidates_per_search", "candidates per search", 1.0), ("search_seconds", "search time per run (s)", 1.0))
+    rows = []
+    for action, part, compare in BEFORE_AFTER:
+        entry = next((p for p in parts[part]["paired"] if p["compare"] == compare), None)
+        if entry and entry["final_val"]:
+            rows.append((action, entry))
+    if not rows:
+        return False
+    fig, axes = plt.subplots(1, len(metrics), figsize=(3.0 * len(metrics), 3.4))
+    for ax, (key, title, scale) in zip(axes, metrics):
+        for i, (action, entry) in enumerate(rows):
+            s = entry[key]
+            if not s:
+                continue
+            ax.bar(i, s["mean"] * scale, color="#2a78d6", width=0.6)
+            if s.get("ci"):
+                ax.plot([i, i], [s["ci"][0] * scale, s["ci"][1] * scale], color=INK, lw=1.2)
+        ax.axhline(0, color=MUTED, lw=0.8)
+        ax.set_xticks(range(len(rows)))
+        ax.set_xticklabels([r[0] for r in rows], fontsize=8, rotation=20)
+        ax.set_title(title, fontsize=9)
         ax.grid(axis="y")
-    axes[0].set_ylabel("test accuracy change (pp)")
-    for net, color in NET_COLORS.items():
-        axes[1].scatter([], [], color=color, label=net, s=14)
-    axes[1].legend(loc="lower left", fontsize=8)
-    _save(fig, "021-selection-measures.png")
-    return correlations
-
-
-def chart_frontier(units) -> None:
-    sweeps = {"train_rel_loss": [0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.4],
-              "train_kl": [0.0005, 0.001, 0.0025, 0.005, 0.01, 0.02, 0.05]}
-    fig, ax = plt.subplots(figsize=(6.4, 4))
-    for method, measure, color, label in (("svd", "train_rel_loss", "#eb6834", "SVD + loss rise (before)"),
-                                          ("data", "train_rel_loss", "#9bc1ee", "data-aware + loss rise"),
-                                          ("svd", "train_kl", "#f2b48e", "SVD + KL"),
-                                          ("data", "train_kl", "#2a78d6", "data-aware + KL (now)")):
-        points = [rule_outcome(units, (method, measure, t)) for t in sweeps[measure]]
-        points = [p for p in points if p["layers"]]
-        ax.plot([100 * p["model_saving"] for p in points], [p["mean"] for p in points], marker="o",
-                color=color, label=label, linewidth=1.8)
-    for rule, marker in ((OLD_RULE, "s"), (NEW_RULE, "D")):
-        p = rule_outcome(units, rule)
-        if p["layers"]:
-            ax.scatter([100 * p["model_saving"]], [p["mean"]], marker=marker, s=70, color=INK, zorder=4)
-    ax.axhline(0, color=INK, linewidth=0.8)
-    ax.set_xlabel("parameters removed per network, summed over its layers (%)")
-    ax.set_ylabel("test accuracy change, mean over chosen cuts (pp)")
-    ax.grid(axis="y")
-    ax.legend(loc="lower left", fontsize=8)
-    _save(fig, "021-rule-frontier.png")
-
-
-def chart_finetune(units) -> None:
-    pairs = sorted({(u["net"], u["layer"]) for u in units})
-    fig, axes = plt.subplots(1, len(pairs), figsize=(4.4 * len(pairs), 3.8), squeeze=False)
-    for ax, (net, layer) in zip(axes[0], pairs):
-        for unit in sorted((u for u in units if (u["net"], u["layer"]) == (net, layer)),
-                           key=lambda u: list(ARM_COLORS).index(u["arm"])):
-            accs = unit["test_acc_by_epoch"]
-            ax.plot(range(len(accs)), accs, marker="o", color=ARM_COLORS[unit["arm"]],
-                    label=ARM_LABELS[unit["arm"]], linewidth=1.6)
-        ax.set_title(f"{net} {layer}")
-        ax.set_xlabel("epochs of training after the change")
-        ax.set_xticks(range(len(accs)))
-        ax.grid(axis="y")
-    axes[0][0].set_ylabel("test accuracy (%)")
-    handles, labels = axes[0][0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="lower center", ncol=3, fontsize=8, bbox_to_anchor=(0.5, -0.12))
-    _save(fig, "021-training-after-the-cut.png")
+    fig.suptitle("new − old, mean over seeds with 95% interval", fontsize=10)
+    fig.tight_layout()
+    _save(fig, assets, "before_after")
+    return True
 
 
 # ----------------------------------------------------------------------------- page
 
 
-def fmt(value, spec="+.2f", empty="—"):
-    return empty if value is None else format(value, spec)
+def _partial(done: int, total: int, updated: str) -> list[str]:
+    return [] if done >= total else [f"Partial: {done} of {total} units in this part, updated {updated}.", ""]
 
 
-def page(summary: dict, correlations: dict) -> str:
-    units = summary["decomposition"]
-    rules = summary["rule"]
-    tunes = summary["finetune"]
-    complete = summary["status"] == "complete"
-    lines = ["# Experiment 021: LowRankFactorize — how to split a layer, and how much", ""]
-    if not complete:
+def _image(made: bool, key: str, alt: str, caption: str) -> list[str]:
+    if not made:
+        return ["Pending: no finished run in this part yet.", ""]
+    return [f"![{alt}](/assets/experiments/{CHARTS[key]})", "", f"> [!CAPTION] {caption}", ""]
+
+
+def _pretrain_table(part: dict, target: str) -> list[str]:
+    if not part["pretrain"]:
+        return []
+    lines = ["| Seed | Epochs | " + target + " | Validation (%) | Test (%) | Parameters |",
+             "| ---: | ---: | --- | ---: | ---: | ---: |"]
+    for unit in part["pretrain"]:
+        reached = unit.get("reached_at_epoch")
+        lines.append(f"| {unit['seed']} | {len(unit['epochs'])} | "
+                     f"{'—' if target == '—' else ('epoch ' + str(reached) if reached else 'not reached')} | "
+                     f"{unit['val']:.2f} | {unit['test']:.2f} | {unit['params']:,} |")
+    return lines + [""]
+
+
+def _arms_table(part: dict) -> list[str]:
+    lines = ["| Arm | Runs | Final validation (%) | Final test (%) | Final parameters | Parameter change | "
+             "Accuracy change at an action (pp) | Candidates per search | Actions chosen |",
+             "| --- | ---: | --- | --- | --- | --- | --- | --- | --- |"]
+    for arm in part["arms"]:
+        chosen = ", ".join(f"{k} {v}" for k, v in sorted(arm["actions_chosen"].items(), key=lambda kv: -kv[1]))
+        if arm["no_action"]:
+            chosen += f"{', ' if chosen else ''}no candidate {arm['no_action']}"
+        lines.append(f"| {ARM_LABELS.get(arm['arm'], arm['arm'])} | {len(arm['seeds'])} | "
+                     f"{fmt_stats(arm['final_val'], '.2f')} | {fmt_stats(arm['final_test'], '.2f')} | "
+                     f"{fmt_stats(arm['final_params'], ',.0f')} | {fmt_stats(arm['param_change'], '+.1f', 100.0)}% | "
+                     f"{fmt_stats(arm['change_at_action'])} | {fmt_stats(arm['candidates_per_search'], '.1f')} | "
+                     f"{chosen or '—'} |")
+    return lines + [""]
+
+
+def _paired_table(part: dict) -> list[str]:
+    lines = ["| Comparison | Pairs | Final validation (pp) | Final test (pp) | Parameter change (pp of start) | "
+             "Search time per run (s) |", "| --- | ---: | --- | --- | --- | --- |"]
+    for p in part["paired"]:
+        lines.append(f"| {p['compare']} | {len(p['seeds'])} | {fmt_stats(p['final_val'])} | "
+                     f"{fmt_stats(p['final_test'])} | {fmt_stats(p['param_change'], '+.1f', 100.0)} | "
+                     f"{fmt_stats(p['search_seconds'], '+.0f')} |")
+    return lines + [""]
+
+
+def _lowrank_log(part: dict) -> list[str]:
+    runs = [r for r in part["runs"] if r["arm"] == "lowrank"]
+    if not runs:
+        return []
+    lines = ["| Seed | After generation | Action | Parameters | Validation before → right after → end of next "
+             "generation (%) |", "| ---: | ---: | --- | --- | --- |"]
+    for run in runs:
+        for d in run["decisions"]:
+            params = f"{d['params_before']:,} → {fmt(d.get('params_after'), ',')}"
+            lines.append(f"| {run['seed']} | {d['generation']} | {d['action'] or 'no candidate'} | {params} | "
+                         f"{fmt(d.get('val_before'), '.2f')} → {fmt(d.get('val_after'), '.2f')} → "
+                         f"{fmt(d.get('val_end_of_next_generation'), '.2f')} |")
+    return lines + ["", "> [!CAPTION] Table 4. Every LowRankFactorize step: the parameters it removed, the "
+                    "accuracy right after it, and what one more generation of training won back.", ""]
+
+
+def shrink_section(summary: dict, made: dict) -> list[str]:
+    part, s = summary["parts"]["shrink"], summary["settings"]
+    lines = ["## Question 1: can LowRankFactorize shrink a trained network?", ""]
+    if not part["total"]:
+        return lines + ["Not part of this run.", ""]
+    lines += _partial(part["done"], part["total"], summary["updated_at"])
+    lines += [f"The Experiment 011 `top05` architecture (grown by the Experiment 009 search) with fresh weights, "
+              f"trained with a constant learning rate of {s['lr']} until it classified {s['pretrain_train_acc']:g}% of "
+              f"{s['clean_check']:,} clean training images correctly. Every arm of a seed continues from that "
+              f"network: {s['shrink_generations']} generations of {s['shrink_epochs']} epochs (cosine learning rate), "
+              "and after each generation but the last the search applies one action of the arm's kind.", ""]
+    lines += _pretrain_table(part, "80% clean training accuracy")
+    lines += _image(made.get("shrink_history"), "shrink_history", "Shrinking: training history",
+                    "Figure 1. Mean validation accuracy (top) and parameters (bottom) after pretraining, per arm. "
+                    "Dotted lines: generation ends, where the search applies an action.")
+    lines += _image(made.get("shrink_frontier"), "shrink_frontier", "Accuracy against parameters",
+                    "Figure 2. Validation accuracy against parameters: the pretrained network (first point) and "
+                    "the end of each generation, mean over seeds. A curve further left at the same height keeps "
+                    "the accuracy with fewer parameters.")
+    lines += _arms_table(part)
+    lines += ["> [!CAPTION] Table 1. Mean over seeds with the 95% confidence interval. Test accuracy is only "
+              "reported; comparisons use validation.", ""]
+    lines += _paired_table(part)
+    lines += ["> [!CAPTION] Table 2. Differences on the same seed (same pretrained network).", ""]
+    return lines + _lowrank_log(part)
+
+
+def grow_section(summary: dict, made: dict) -> list[str]:
+    part, s = summary["parts"]["grow"], summary["settings"]
+    lines = ["## Question 2: what did the new sizing change for each action?", ""]
+    lines += ["`AddNeurons`, `WidenConv` and `DelNeurons` now offer one size per layer from the factor finder "
+              "(new) instead of main's fixed ratios (old); their weight initialization did not change. "
+              "`DelNeurons` is compared in the shrink part above.", ""]
+    if not part["total"]:
+        return lines + ["The grow part is not part of this run.", ""]
+    lines += _partial(part["done"], part["total"], summary["updated_at"])
+    lines += [f"`MinimalCifarNet` ({s['grow_channels']} channels, {s['grow_hidden']} hidden neurons) trained for "
+              f"{s['grow_pretrain_epochs']} epochs, then {s['grow_generations']} generations of {s['grow_epochs']} "
+              "epochs with one action of the arm's kind after each generation but the last.", ""]
+    lines += _pretrain_table(part, "—")
+    lines += _image(made.get("grow_history"), "grow_history", "Growing: training history",
+                    "Figure 3. Mean validation accuracy (top) and parameters (bottom) per arm, old against new "
+                    "sizing, with no action as the reference.")
+    lines += _arms_table(part)
+    lines += ["> [!CAPTION] Table 3. Mean over seeds with the 95% confidence interval.", ""]
+    lines += _paired_table(part)
+    lines += ["> [!CAPTION] Table 5. Differences on the same seed (same pretrained network).", ""]
+    return lines
+
+
+def page(summary: dict, made: dict) -> str:
+    s = summary["settings"]
+    lines = ["# Experiment 021: one action type at a time, before and after", ""]
+    if summary["status"] != "complete":
         lines += [f"Partial: {summary['done']} of {summary['total']} units, status `{summary['status']}`, "
                   f"updated {summary['updated_at']}.", ""]
     lines += [
-        "## Purpose",
-        "",
-        "`LowRankFactorize` replaces a layer by two smaller ones (`Linear(in → r) → Linear(r → out)`, or a "
-        "`k×k` convolution to `r` channels followed by a `1×1` convolution). This experiment checks each choice "
-        "the action makes, on trained networks:",
-        "",
-        "1. **Which rank-r map**: the truncated SVD of the weights, or a data-aware decomposition that keeps the "
-        "directions in which the layer's outputs vary?",
-        "2. **How much**: which measure on a calibration batch should decide the rank? Until now: the largest cut "
-        "whose training loss rises by at most 5%.",
-        "3. **Training after the cut**: do the cut networks recover, and does the split between the two layers "
-        "matter?",
-        "",
-        "## Setup",
-        "",
-        "Script: `experiments/train_cifar10_exp021_low_rank_factorize.py`. Run data: "
-        "`experiments/output/train_cifar10/runs/exp021_low_rank_factorize/` (`units/`, `summary.json`). Snapshot: "
-        "`documentation/website/data/experiments/experiment-021-low-rank-factorize.json`.",
-        "",
-        "| | |",
-        "| --- | --- |",
-        "| Networks | `vgg_s1`, `vgg_s2`: four 3×3 convolutions with BatchNorm (32-64-128-128 channels), dense "
-        "2048→256→256→10, 20 epochs (SGD with Nesterov momentum, one-cycle learning rate up to 0.1, flips; seeds 1, "
-        "2). `vgg_s1` was trained by this run; `vgg_s2` by the exploration script with the same recipe and loaded "
-        "from `networks/` to save GPU time (`networks/README.txt`). `starter_deep`, `top01`, `top05`: grown networks "
-        "from Experiment 011 (two convolutions, one large dense layer) |",
-        "| Layers | every `Linear` and ungrouped `Conv2d` of each network |",
-        "| Calibration | 1000 CIFAR-10 training images (seed 0), as `train_generations` uses; for comparison 1000 "
-        "held-out images (from the first 5000 test images) |",
-        "| Measurement | test accuracy on the last 5000 test images, which nothing else uses; no training unless "
-        "stated |",
-        f"| Training after the cut | {summary['finetune_epochs']} epochs, SGD with momentum 0.9, weight decay 5e-4, "
-        f"learning rate {summary['finetune_lr']} with cosine decay to 0, fresh optimizer; every arm sees the same "
-        "batches; one seed |",
-        "",
-        "Data-aware decomposition, with `z = W x` the layer's output without bias on the calibration batch and `D` "
-        "the scale of a following BatchNorm (`|γ| / sqrt(running_var + eps)`, identity without one): keep the top-r "
-        "eigenvectors `U` of `D · Cov(z) · D`, set `W' = D⁻¹ U Uᵀ D W`, and move the mean of the dropped part into "
-        "the second layer's bias. Both methods split the product evenly between the two layers.",
-        "",
-    ]
-
-    # ---------------- question 1
-    lines += ["## 1. Which rank-r map", ""]
-    if units:
-        lines += [
-            "![Accuracy change at equal rank](/assets/experiments/021-decomposition-at-equal-rank.png)",
-            "",
-            "> [!CAPTION] Figure 1. Test accuracy change when one layer is replaced by its factorization, without "
-            "training, by the share of the layer's parameters removed. Median over layers; left the convolutions, "
-            "right the dense layers (including the classifiers).",
-            "",
-            "| Parameters removed from the layer | Layers | SVD: median (pp) | Data-aware: median (pp) | Layers where "
-            "data-aware is better |",
-            "| --- | --- | --- | --- | --- |",
-        ]
-        for saving in summary["savings"]:
-            rows = [r for u in units for r in u["rows"] if r["saving"] == saving]
-            better = sum(r["data_d_acc"] > r["svd_d_acc"] for r in rows)
-            lines.append(f"| {100 * saving:.0f}% | {len(rows)} | {st.median(r['svd_d_acc'] for r in rows):+.2f} | "
-                         f"{st.median(r['data_d_acc'] for r in rows):+.2f} | {better} of {len(rows)} |")
-        lines += ["", "> [!CAPTION] Table 1. Test accuracy change at equal rank (same parameter count).", ""]
-    else:
-        lines += ["Pending.", ""]
-
-    # ---------------- question 2
-    lines += ["## 2. How much: the rule that picks the rank", ""]
-    if units:
-        rows = [r for u in units for r in u["rows"]]
-        cost = [-r["data_d_acc"] for r in rows]
-        lines += [
-            "![Selection measures against the accuracy cost](/assets/experiments/021-selection-measures.png)",
-            "",
-            "> [!CAPTION] Figure 2. Every trial cut of Question 1 (data-aware), measured on the 1000 training "
-            "calibration images (x, log scale) against its test accuracy change (y). Left: relative rise of the "
-            "training loss, the old rule's measure. Right: mean KL divergence from the original predictions.",
-            "",
-            "| Measure on the calibration batch | Training images | Held-out images |",
-            "| --- | --- | --- |",
-        ]
-        for measure, label in (("rel_loss", "relative loss rise"), ("kl", "KL from the original predictions"),
-                               ("changed", "share of changed predictions")):
-            cells = [fmt(spearman([r[f"{src}_{measure}"] for r in rows], cost), ".3f") for src in ("train", "held")]
-            lines.append(f"| {label} | {cells[0]} | {cells[1]} |")
-        lines += [
-            "",
-            "> [!CAPTION] Table 2. Rank correlation (Spearman) between the measure and the test accuracy cost, over "
-            f"all {len(rows)} data-aware trial cuts.",
-            "",
-            "![Parameters removed against accuracy cost for each rule](/assets/experiments/021-rule-frontier.png)",
-            "",
-            "> [!CAPTION] Figure 3. Each line is one rule over a range of thresholds: for every layer, the largest "
-            "cut of the sweep (20, 35, 50, 65, 80, 90%) that the measure allows. x: parameters removed per network, "
-            "summed over its layers (one candidate per layer, so this is what the search could remove, not one "
-            "action). y: mean test accuracy change of the chosen cuts. Square: the old rule (SVD, loss rise ≤ 5%). "
-            "Diamond: the new rule (data-aware, KL ≤ 0.005 nats).",
-            "",
-            "| Rule | Layers offered | Convolutions offered | Removed per network | Mean accuracy change | Worst |",
-            "| --- | --- | --- | --- | --- | --- |",
-        ]
-        for label, rule in (("SVD, loss rise ≤ 5% (before)", OLD_RULE),
-                            ("data-aware, loss rise ≤ 5%", ("data", "train_rel_loss", 0.05)),
-                            ("SVD, KL ≤ 0.005", ("svd", "train_kl", 0.005)),
-                            ("data-aware, KL ≤ 0.005 (now)", NEW_RULE)):
-            o = rule_outcome(units, rule)
-            lines.append(f"| {label} | {o['layers']} of {len(units)} | {o['convs']} of "
-                         f"{sum(is_conv(u) for u in units)} | {100 * o['model_saving']:.1f}% | "
-                         f"{fmt(o['mean'])} pp | {fmt(o['worst'])} pp |")
-        lines += [
-            "",
-            "> [!CAPTION] Table 3. The rules on the swept cuts (coarser than the action's binary search over ranks). "
-            "Parameters removed are counted for the data-aware split, which adds a bias where the layer had none. The "
-            "action's minimum of 1% of the network is not applied here, so tiny layers such as `conv1` are counted.",
-            "",
-            "| Network | Training loss on the calibration batch | Training accuracy | Test accuracy |",
-            "| --- | --- | --- | --- |",
-        ]
-        seen = set()
-        for unit in units:
-            if unit["net"] in seen:
-                continue
-            seen.add(unit["net"])
-            lines.append(f"| `{unit['net']}` | {unit['calibration_loss']:.3f} | {unit['calibration_acc']:.1f}% | "
-                         f"{unit['base_acc']:.2f}% |")
-        lines += ["", "> [!CAPTION] Table 4. How well each network fits its training data. A 5% rise of a loss of "
-                  "0.02 is 0.001 nats.", ""]
-    else:
-        lines += ["Pending.", ""]
-
-    lines += ["### The implemented rule on each network", ""]
-    if rules:
-        lines += [
-            "The action code with its defaults (data-aware, KL ≤ 0.005 nats, at least 20% of the layer and 1% of "
-            "the network) and, for comparison, `DelNeurons` with the same budget and mean compensation. Each "
-            "candidate is executed alone on the trained network.",
-            "",
-            "| Network | Action | Layer | Rank or neurons kept | Removed from the network | Test accuracy change |",
-            "| --- | --- | --- | --- | --- | --- |",
-        ]
-        for unit in rules:
-            for a in unit["actions"]:
-                amount = f"rank {a['rank']} of {a['width']}" if "rank" in a else f"{a['kept']} of {a['width']}"
-                lines.append(f"| `{unit['net']}` | {a['action']} | `{a['layer']}` | {amount} | "
-                             f"{100 * a['model_saving']:.1f}% | {a['d_acc']:+.2f} pp |")
-        lines += ["", "> [!CAPTION] Table 5. Candidates generated by the current code, one per layer and action.", "",
-                  "| Network | Generation time, LowRankFactorize | DelNeurons |", "| --- | --- | --- |"]
-        for unit in rules:
-            g = unit["generation_seconds"]
-            lines.append(f"| `{unit['net']}` | {g['LowRankFactorize']:.1f} s | {g['DelNeurons']:.1f} s |")
-        lines += ["", "> [!CAPTION] Table 6. Time to generate the candidates once (GPU shared with other runs).", ""]
-    else:
-        lines += ["Pending.", ""]
-
-    # ---------------- question 3
-    lines += ["## 3. Training after the cut", ""]
-    if tunes:
-        lines += [
-            "![Test accuracy while training after the cut](/assets/experiments/021-training-after-the-cut.png)",
-            "",
-            "> [!CAPTION] Figure 4. Test accuracy before training (epoch 0) and after each epoch of training "
-            "after the change. One seed. The first epoch at learning rate 0.02 lowers every arm, including no "
-            "change.",
-            "",
-            "| Network, layer | Arm | Parameters | Epoch 0 | Final | Final − no change |",
-            "| --- | --- | --- | --- | --- | --- |",
-        ]
-        by_pair = defaultdict(dict)
-        for u in tunes:
-            by_pair[(u["net"], u["layer"])][u["arm"]] = u
-        for (net, layer), arms in by_pair.items():
-            none = arms.get("none")
-            for arm in ARM_COLORS:
-                u = arms.get(arm)
-                if u is None:
-                    continue
-                diff = None if none is None else u["test_acc_by_epoch"][-1] - none["test_acc_by_epoch"][-1]
-                lines.append(f"| `{net}` `{layer}` | {ARM_LABELS[arm]} | {u['params']:,} | "
-                             f"{u['test_acc_by_epoch'][0]:.2f}% | {u['test_acc_by_epoch'][-1]:.2f}% | "
-                             f"{fmt(diff)} pp |")
-        lines += ["", "> [!CAPTION] Table 7. Test accuracy after training. Differences below about 0.3 pp are "
-                  "within what one seed can show.", ""]
-    else:
-        lines += ["Pending.", ""]
-
+        "## Purpose", "",
+        "1. Does the new `LowRankFactorize` work: can it shrink an already trained network without losing much "
+        "accuracy, and does it do better than `DelNeurons`?",
+        "2. What did the branch's changes do to each action it changed (`AddNeurons`, `WidenConv`, "
+        "`DelNeurons`: one factor-finder size per layer instead of main's fixed ratios)?", "",
+        "Method: train a network, then let the search use only one kind of action and follow the training "
+        "history. Arms of the same seed start from the same trained network.", "",
+        "## Setup", "",
+        f"Script: `{SCRIPT}`. Run data: `{RUN_PATH}` (`shrink/units/`, `grow/units/`, `summary.json`). "
+        "Snapshot: `documentation/website/data/experiments/experiment-021-action-sizing.json`.", "",
+        "| | |", "| --- | --- |",
+        "| Dataset | CIFAR-10: 45,000 training images (crops and flips), 5,000 held-out validation images used for "
+        "every decision and comparison, the 10,000 test images only reported |",
+        f"| Training | SGD, momentum {s['momentum']}, weight decay {s['weight_decay']}, batch {s['batch_size']}, "
+        f"learning rate {s['lr']} |",
+        f"| Search | `montecarlo_alg_2`, accuracy only, {s['simulation_time']:g} s budget, every root candidate "
+        f"scored, {s['simulation_epochs']} epochs on {s['simulation_set_size']} images per score; the arm's "
+        "candidates only, also in rollouts |",
+        "| Old sizes | `AddNeurons` ×1.1/×1.5/×2.0, `WidenConv` ×2/×4, `DelNeurons` keep 10/50/90%, one candidate "
+        "per layer and ratio, as main listed them |",
+        "| New sizes | one candidate per layer, sized by the factor finder (ranges in `growingnn/core/config.py`) |",
+        f"| Seeds | {s['seeds']} |", ""]
+    lines += shrink_section(summary, made)
+    lines += grow_section(summary, made)
+    lines += ["## Before and after", ""]
+    lines += _image(made.get("before_after"), "before_after", "New minus old per action",
+                    "Figure 4. New sizing minus old sizing on the same seed, per action: final validation accuracy, "
+                    "parameter change, accuracy change at each action, candidates per search and search time.")
     lines += [
-        "## Limitations",
-        "",
-        "- Five networks, all CIFAR-10, all trained to the end; the action also runs on half-trained networks "
-        "during growth, which this experiment does not test.",
-        "- The rule comparison (Table 3, Figure 3) uses six swept cuts per layer; the action searches all ranks.",
-        "- Training after the cut: one seed, three epochs, one learning rate.",
-        "- The thresholds (KL 0.005 nats) were chosen from exploration runs on the same kind of networks before "
-        "this run; this run confirms them but is not an independent test set of networks.",
-        "- A search with `SimulationScore(weight_countW=0.0)` still chooses a shrink only when it raises the "
-        "short-run score; this experiment says nothing about how often the search picks the action.",
-        "",
-        "## Conclusions",
-        "",
-        CONCLUSIONS.strip() if complete and CONCLUSIONS.strip() else
-        "Conclusions need the complete run; they are written when it ends.",
-        "",
-    ]
+        "## Limitations", "",
+        "- One dataset and one start network per part; three seeds.",
+        "- Every round applies one action of the arm's kind (accuracy-only score); the experiment does not show "
+        "how often the full search would choose these actions among all others.",
+        "- The pretrained shrink network is still improving at 80% training accuracy; the no-action arm is the "
+        "reference for that.", ""]
+    lines += ["## Conclusions", ""]
+    if summary["status"] == "complete" and CONCLUSIONS.strip():
+        lines += [CONCLUSIONS.strip(), ""]
+    else:
+        lines += ["Written once the run is complete; the numbers above are what the run has measured so far.", ""]
     return "\n".join(lines)
 
 
-def main() -> None:
-    summary = json.loads((RUN / "summary.json").read_text(encoding="utf-8"))
-    correlations = {}
-    if summary["decomposition"]:
-        chart_decomposition(summary["decomposition"])
-        correlations = chart_criteria(summary["decomposition"])
-        chart_frontier(summary["decomposition"])
-    if summary["finetune"]:
-        chart_finetune(summary["finetune"])
-    SNAPSHOT.parent.mkdir(parents=True, exist_ok=True)
-    SNAPSHOT.write_text(json.dumps(summary, indent=1), encoding="utf-8")
-    PAGE.write_text(page(summary, correlations), encoding="utf-8", newline="\n")
-    print(f"status {summary['status']}: {summary['done']} of {summary['total']} units -> {PAGE.relative_to(ROOT)}")
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--run", type=Path, default=RUN)
+    parser.add_argument("--page", type=Path, default=PAGE)
+    parser.add_argument("--snapshot", type=Path, default=SNAPSHOT)
+    parser.add_argument("--assets", type=Path, default=ASSETS)
+    args = parser.parse_args(argv)
+    summary = json.loads((args.run / "summary.json").read_text(encoding="utf-8"))
+    parts, settings = summary["parts"], summary["settings"]
+    made = {"shrink_history": chart_shrink_history(parts["shrink"], settings, args.assets),
+            "shrink_frontier": chart_shrink_frontier(parts["shrink"], args.assets),
+            "grow_history": chart_grow_history(parts["grow"], settings, args.assets),
+            "before_after": chart_before_after(parts, args.assets)}
+    args.snapshot.parent.mkdir(parents=True, exist_ok=True)
+    args.snapshot.write_text(json.dumps(summary, indent=1), encoding="utf-8")
+    args.page.parent.mkdir(parents=True, exist_ok=True)
+    args.page.write_text(page(summary, made), encoding="utf-8", newline="\n")
+    print(f"status {summary['status']}: {summary['done']} of {summary['total']} units -> {args.page}")
 
 
 if __name__ == "__main__":
