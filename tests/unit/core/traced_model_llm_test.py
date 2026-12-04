@@ -65,7 +65,7 @@ def test_graph_analysis_scales_to_a_deep_model():
     # Assert
     hidden_linears = [name for name in hidden if name.startswith("layers.")]
     assert len([name for name in hidden_linears if name.endswith("_proj")]) == num_layers * LINEARS_PER_LAYER
-    assert len(regions) == 2 * num_layers - 1  # attention and MLP sums; the first sum has no block entry
+    assert len(regions) == 2 * num_layers  # one attention and one MLP block per layer
     assert isinstance(seq_linear_actions, list)
 
 

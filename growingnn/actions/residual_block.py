@@ -73,9 +73,12 @@ def _ancestors(node: fx.Node) -> set[fx.Node]:
 def _region_for_add(add: fx.Node, order: dict[fx.Node, int]) -> tuple[fx.Node, set[fx.Node]] | None:
     """Infer a closed one-entry region ending at a binary add.
 
-    The body may also read nodes that lie before the entry (a side input from
-    an earlier layer into the block). Those nodes stay outside the region;
-    everything else must enter through the entry.
+    The body may also read nodes that do not depend on the entry: a side input
+    from an earlier layer, or tables computed once for every block (rotary
+    position tables, attention masks in language models). Those stay outside
+    the region; everything that depends on the entry must be inside it. A region
+    without parameters is not a block (the steps of a recurrence unrolled by
+    the export are sums too).
     """
     if len(add.all_input_nodes) != 2:
         return None
@@ -86,19 +89,44 @@ def _region_for_add(add: fx.Node, order: dict[fx.Node, int]) -> tuple[fx.Node, s
     if not common:
         return None
     entry = max(common, key=order.__getitem__)
-    ancestors = _ancestors(add)
-    entry_ancestors = _ancestors(entry) | {entry}
-    members = (ancestors - entry_ancestors) | {add}
-    if not members or any(n.op in ("placeholder", "output") for n in members):
+    from_entry = _descendants(entry)
+    members = (_ancestors(add) - _ancestors(entry) - {entry}) | {add}
+    # Inputs that do not depend on the entry belong to the block only while nothing else
+    # reads them: a side branch into this block does, tables shared by every block do not.
+    changed = True
+    while changed:
+        shared = {node for node in members - from_entry
+                  if any(user not in members for user in node.users)}
+        members -= shared
+        changed = bool(shared)
+    if any(n.op in ("placeholder", "output") for n in members):
         return None
-    # The entry and earlier layers are the only permitted external inputs;
-    # the add is the only exit.
+    # Everything that depends on the entry is inside; the add is the only exit.
     for node in members:
-        if any(parent not in members and parent not in entry_ancestors for parent in node.all_input_nodes):
+        if any(parent not in members and parent in from_entry for parent in node.all_input_nodes):
             return None
         if any(user not in members and node is not add for user in node.users):
             return None
+    parameters = {parent for node in members for parent in node.all_input_nodes if parent.op == "get_attr"}
+    if not parameters and not any(node.op == "call_module" and _has_parameters(node) for node in members):
+        return None
     return entry, members
+
+
+def _descendants(node: fx.Node) -> set[fx.Node]:
+    result: set[fx.Node] = set()
+    stack = list(node.users)
+    while stack:
+        current = stack.pop()
+        if current not in result:
+            result.add(current)
+            stack.extend(current.users)
+    return result
+
+
+def _has_parameters(node: fx.Node) -> bool:
+    module = node.graph.owning_module.get_submodule(str(node.target))
+    return any(True for _ in module.parameters())
 
 
 def _discover(traced: TracedModel) -> list[tuple[fx.Node, fx.Node, set[fx.Node], str | None]]:

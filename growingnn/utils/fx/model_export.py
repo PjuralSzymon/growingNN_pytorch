@@ -81,8 +81,12 @@ class _LeafModuleCall:
                 if node.op == "get_attr" and str(node.target).startswith(f"{self.path}.")}
 
     def tensor_inputs(self) -> list[fx.Node]:
+        """Tensors the call reads from outside. Sizes read from outside (the export reuses one
+        ``x.size()`` across calls, as in GPT-2's Conv1D) are left out: the module computes them
+        again when it is called."""
         own = self.own_attributes()
-        return [node for node in self._external_inputs() if node not in own]
+        return [node for node in self._external_inputs()
+                if node not in own and isinstance(node.meta.get("val"), torch.Tensor)]
 
     def outputs(self) -> list[fx.Node]:
         """Nodes whose result is used outside the call."""
@@ -111,6 +115,7 @@ def export_graph_module(model: nn.Module, example: torch.Tensor) -> fx.GraphModu
         _remove_input_guards(graph)
         _restore_leaf_module_calls(graph, model, exported)
         _restore_torch_functions(graph)
+        graph.eliminate_dead_code()  # e.g. a recurrent state the model computes and discards
         _remove_unused_attributes(graph)
         _remove_shape_metadata(graph)
         graph.lint()
@@ -128,9 +133,13 @@ def _every_dimension_may_change(example: torch.Tensor) -> dict[int, object]:
 
 
 def _remove_input_guards(graph: fx.Graph) -> None:
-    """Drop the export's input-shape check; ShapeProp probes use a batch of one."""
-    for node in list(graph.nodes):
-        if node.op == "call_module" and not node.users and str(node.target).startswith("_guards"):
+    """Drop the export's checks: the input-shape guard (ShapeProp probes use a batch of one) and
+    the operations that only assert metadata (they compute nothing, read values inside residual
+    blocks, and go stale once a width changes)."""
+    for node in reversed(list(graph.nodes)):
+        guard = node.op == "call_module" and str(node.target).startswith("_guards")
+        assertion = node.op == "call_function" and "val" in node.meta and node.meta["val"] is None
+        if not node.users and (guard or assertion):
             graph.erase_node(node)
 
 
@@ -143,6 +152,7 @@ def _restore_leaf_module_calls(graph: fx.Graph, model: nn.Module, exported: nn.M
         with graph.inserting_before(outputs[0]):
             module_node = graph.call_module(call.path, args=(inputs[0],))
         module_node.meta["nn_module_stack"] = outputs[0].meta.get("nn_module_stack", {})
+        module_node.meta["val"] = outputs[0].meta.get("val")  # later calls read it as their input
         outputs[0].replace_all_uses_with(module_node)
         for node in reversed(call.nodes):
             graph.erase_node(node)
@@ -158,6 +168,9 @@ def _leaf_module_calls(graph: fx.Graph, model: nn.Module) -> list[_LeafModuleCal
             current_key = None
             continue
         key, path = owner
+        inside = calls[-1].nodes if key == current_key else []
+        if not isinstance(node.meta.get("val"), torch.Tensor) and not any(arg in inside for arg in node.all_input_nodes):
+            continue  # a size read from outside the call: it stays, later calls may reuse it
         if key != current_key:
             calls.append(_LeafModuleCall(path, []))
             current_key = key
@@ -222,8 +235,17 @@ def _remove_shape_metadata(graph: fx.Graph) -> None:
 
 
 def _check_same_output(model: nn.Module, gm: fx.GraphModule, example: torch.Tensor) -> None:
-    """Fail loudly when the rebuilt graph computes something other than the model."""
+    """Fail loudly when the rebuilt graph computes something other than the model.
+
+    The export may reorder floating-point sums, so the tolerance grows with the size of the
+    output: on Qwen3.5-0.8B logits of about 18 differ by 1.5e-5 in torch.export's own graph.
+    """
     gm.eval()
     with torch.no_grad():
         expected, actual = model(example), gm(example)
+    if isinstance(expected, torch.Tensor) and expected.is_floating_point() and expected.numel():
+        tolerance = 1e-5 * max(1.0, float(expected.abs().max()))
+        torch.testing.assert_close(actual, expected, rtol=1.3e-6, atol=tolerance,
+                                   msg="Exported graph does not match the model's output")
+        return
     torch.testing.assert_close(actual, expected, msg="Exported graph does not match the model's output")
