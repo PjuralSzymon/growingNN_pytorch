@@ -68,3 +68,23 @@ def test_sample_loaders_uses_stratified_indices():
     assert len(sim_train.dataset) >= 3
     assert len(torch.unique(train_labels)) == 3
     assert len(val_labels) >= 1
+
+
+def test_moderate_is_the_default_simulation_set():
+    """
+    The trainer config, sample_loaders and the method lookup should all default to Moderate.
+    """
+    # Arrange
+    import inspect
+
+    from growingnn.core.config import RunningConfig
+    from growingnn.simulation.simulation_set import DEFAULT_SIMULATION_SET, simulation_set_algorithm
+    from growingnn.simulation.simulation_sets import ModerateSimulationSet
+
+    # Act
+    config_default = inspect.signature(RunningConfig).parameters["simulation_set"].default
+    loaders_default = inspect.signature(sample_loaders).parameters["method"].default
+
+    # Assert
+    assert DEFAULT_SIMULATION_SET == config_default == loaders_default == "moderate"
+    assert isinstance(simulation_set_algorithm(), ModerateSimulationSet)

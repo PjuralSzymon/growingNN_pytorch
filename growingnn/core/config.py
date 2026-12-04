@@ -108,6 +108,7 @@ class RunningConfig:
         simulation_scheduler: SimulationScheduler = NeverSimulationScheduler(),
         simulation_score: Any | None = None,
         simulation_set_size: int = 32,
+        simulation_set: str = "moderate",
         criterion: nn.Module | None = None,
         quiet: bool = False,
         print_every: int = 1,
@@ -127,6 +128,7 @@ class RunningConfig:
         self.simulation_scheduler = simulation_scheduler
         self.simulation_score = simulation_score
         self.simulation_set_size = simulation_set_size
+        self.simulation_set = simulation_set  # simulation-set method, see growingnn.simulation.simulation_set
         self.criterion = criterion
         self.quiet = quiet
         self.print_every = print_every
