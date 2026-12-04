@@ -194,7 +194,7 @@ def test_backprop_keeps_true_mean_values(monkeypatch):
 
 
 def test_chosen_row_matches_selected_action_when_board_sorts_rows(monkeypatch):
-    from experiments.train_cifar10_exp014_action_replay import Phase3Board
+    from experiments.train_cifar10_exp013_action_replay import Phase3Board
     from growingnn.core.config import RunningConfig
 
     class SortingBoard(Phase3Board):
@@ -226,7 +226,8 @@ def test_chosen_row_matches_selected_action_when_board_sorts_rows(monkeypatch):
 
 
 def test_search_skips_root_rollout_and_covers_each_root_action_once(monkeypatch):
-    from experiments.train_cifar10_exp014_action_replay import Phase3Board
+    monkeypatch.setattr(search.project_config, 'MCTS_FINALISTS', 0)
+    from experiments.train_cifar10_exp013_action_replay import Phase3Board
     from growingnn.core.config import RunningConfig
 
     scored = []
@@ -275,6 +276,7 @@ def test_random_follow_up_picks_action_type_uniformly(monkeypatch):
 
 
 def test_every_scoring_run_in_a_search_uses_the_same_training_seed(monkeypatch):
+    monkeypatch.setattr(search.project_config, 'MCTS_FINALISTS', 0)
     import torch
     from growingnn.core.config import RunningConfig
 
@@ -395,3 +397,44 @@ def test_measuring_again_uses_the_same_number_of_scoring_runs(monkeypatch):
     _, twice = _search_with_recorded_draws(monkeypatch, measurements=2, calls=6)
 
     assert len(once) == len(twice) == 6
+
+
+def test_finalists_are_measured_again_on_the_whole_validation_set(monkeypatch):
+    used = []
+
+    def score(gm, cfg):
+        used.append((gm[0], cfg.sim_val_loader))
+        return {'a': 0.1, 'b': 0.9}[gm[0]]
+
+    config = SimpleNamespace(simulation_score=FakeScore(score), sim_val_loader='small',
+                             finalist_val_loader='whole')
+    monkeypatch.setattr(search.project_config, 'MCTS_FINALISTS', 2)
+    monkeypatch.setattr(search.project_config, 'MCTS_FINALIST_MEASUREMENTS', 2)
+    root = search.TreeNode(None, None, Model(), config)
+    root.search_seed = 1
+    for name, value in (('a', 0.6), ('b', 0.5), ('c', 0.2)):
+        model = Model()
+        model.gm.append(name)
+        child = search.TreeNode(root, Action(name), model, config)
+        child.value, child.visit_counter = value, 1
+        root.child_nodes.append(child)
+
+    scores = search._finalist_scores(root, config)
+
+    assert {child.action.name: values for child, values in scores.items()} == {'a': [0.1, 0.1], 'b': [0.9, 0.9]}
+    assert {loader for _, loader in used} == {'whole'}
+    assert config.sim_val_loader == 'small'
+
+
+def test_finalist_measurements_decide_the_chosen_action(monkeypatch):
+    actions = [Action('a'), Action('b')]
+    by_loader = {'small': {'a': 0.6, 'b': 0.5}, 'whole': {'a': 0.1, 'b': 0.9}}
+    config = SimpleNamespace(simulation_score=FakeScore(lambda gm, cfg: by_loader[cfg.sim_val_loader][gm[0]]),
+                             sim_val_loader='small', finalist_val_loader='whole', experiment_board=None,
+                             simulation_scheduler=SimpleNamespace(simulation_time=0.0))
+    monkeypatch.setattr(search, 'generate_all_actions', lambda model, cfg: [] if model.gm else actions)
+    monkeypatch.setattr(search.project_config, 'MCTS_ROLLOUT_DEPTH', 0)
+
+    action, _, _ = search.get_action(Model(), config)
+
+    assert action.name == 'b'
