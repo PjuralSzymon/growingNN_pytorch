@@ -11,6 +11,7 @@ import torch.nn as nn
 from torch.utils.data import DataLoader
 
 from growingnn.training.lr_scheduler_action import MIN_LEARNING_RATE, LearningRateScheduler
+from growingnn.training.task import ClassificationTask, Task
 
 if TYPE_CHECKING:
     from growingnn.board.experiment_board import ExperimentBoard
@@ -55,23 +56,27 @@ def _evaluate(
     loader: DataLoader[Any],
     criterion: nn.Module,
     device: torch.device,
+    task: Task | None = None,
 ) -> tuple[float, float]:
+    task = task or ClassificationTask()
     model.eval()
     running_loss = 0.0
     correct = 0
     total = 0
+    weight_total = 0
     with torch.no_grad():
         for inputs, targets in loader:
             inputs, targets = inputs.to(device), targets.to(device)
-            outputs = model(inputs.float())
-            loss = criterion(outputs, targets)
-            running_loss += loss.item() * inputs.size(0)
-            _, predicted = outputs.max(dim=1)
-            total += targets.size(0)
-            correct += (predicted == targets).sum().item()
-    if total == 0:
+            outputs = model(task.model_inputs(inputs))
+            weight = task.weight(targets)
+            running_loss += task.loss(outputs, targets, criterion).item() * weight
+            hits, count = task.correct(outputs, targets)
+            weight_total += weight
+            total += count
+            correct += hits
+    if weight_total == 0:
         return 0.0, 0.0
-    return running_loss / total, correct / total
+    return running_loss / weight_total, correct / total if total else 0.0
 
 
 def gradient_descent(
@@ -91,7 +96,9 @@ def gradient_descent(
     experiment_board: ExperimentBoard | None = None,
     generation: int = 0,
     max_grad_norm: float | None = None,
+    task: Task | None = None,
 ) -> tuple[nn.Module | fx.GraphModule, dict[str, list[float]]]:
+    task = task or ClassificationTask()
     if epochs <= 0:
         raise ValueError("Number of epochs must be positive")
     if lr_scheduler is None:
@@ -118,11 +125,14 @@ def gradient_descent(
         running_loss = 0.0
         correct = 0
         total = 0
+        weight_total = 0
         for inputs, targets in train_loader:
             inputs, targets = inputs.to(device), targets.to(device)
             optimizer.zero_grad()
-            outputs = model(inputs.float())
-            loss = criterion(outputs, targets)
+            outputs = model(task.model_inputs(inputs))
+            loss = task.loss(outputs, targets, criterion)
+            weight = task.weight(targets)
+            weight_total += weight
             if not torch.isfinite(loss):
                 optimizer.zero_grad(set_to_none=True)
                 continue
@@ -130,14 +140,14 @@ def gradient_descent(
             if max_grad_norm is not None:
                 torch.nn.utils.clip_grad_norm_(model.parameters(), max_grad_norm)
             optimizer.step()
-            running_loss += loss.item() * inputs.size(0)
-            _, predicted = outputs.max(dim=1)
-            total += targets.size(0)
-            correct += (predicted == targets).sum().item()
+            running_loss += loss.item() * weight
+            hits, count = task.correct(outputs, targets)
+            total += count
+            correct += hits
 
-        train_loss = running_loss / len(train_loader.dataset)
+        train_loss = running_loss / weight_total if weight_total else 0.0
         train_acc = correct / total if total else 0.0
-        val_loss, val_acc = _evaluate(model, val_loader, criterion, device)
+        val_loss, val_acc = _evaluate(model, val_loader, criterion, device, task)
         applied_lr = _optimizer_lr(optimizer)
 
         history["train_loss"].append(train_loss)

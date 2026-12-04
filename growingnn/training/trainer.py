@@ -15,6 +15,7 @@ from growingnn.core.traced_model import TracedModel
 from growingnn.core.logger import logger
 from growingnn.simulation.simulation_set import sample_loaders
 from growingnn.training.gradient_descent import _evaluate, gradient_descent
+from growingnn.training.task import ClassificationTask, Task
 from growingnn.utils.quaziIdentity import clear_reshepers_cache
 
 
@@ -27,11 +28,13 @@ def train_generations(
     sim_train_loader: DataLoader | None = None,
     sim_val_loader: DataLoader | None = None,
     test_loader: DataLoader | None = None,
+    task: Task | None = None,
 ) -> tuple[nn.Module | fx.GraphModule, dict[str, list[Any]]]:
     logger.info("Training generations started")
 
     inputs, _ = next(iter(train_loader))
-    traced = TracedModel.create(model, tuple(int(x) for x in inputs[0:1].shape))
+    task = task or config.task or ClassificationTask()
+    traced = TracedModel.create(model, tuple(int(x) for x in inputs[0:1].shape), task.input_dtype)
 
     board = config.experiment_board
     if board is not None:
@@ -39,7 +42,7 @@ def train_generations(
 
     if sim_train_loader is None or sim_val_loader is None:
         sim_train_loader, sim_val_loader = sample_loaders(
-            train_loader, val_loader, config.simulation_set_size
+            train_loader, val_loader, config.simulation_set_size, task=task, model=traced.gm
         )
     config.set_simulation_loaders(sim_train_loader, sim_val_loader)
 
@@ -84,6 +87,7 @@ def train_generations(
             momentum=config.momentum,
             weight_decay=config.weight_decay,
             max_grad_norm=config.max_grad_norm,
+            task=task,
         )
         val_acc = history["val_acc"][-1]
         generation_val_acc.append(val_acc)
@@ -101,6 +105,7 @@ def train_generations(
                 test_loader,
                 config.criterion,
                 torch.device(config.device),
+                task,
             )
             combined["test_loss"].append(test_loss)
             combined["test_acc"].append(test_acc)
@@ -137,10 +142,10 @@ def train_generations(
             pre_acc = None
             post_acc = None
             if config.criterion is not None:
-                _, pre_acc = _evaluate(traced.gm, val_loader, config.criterion, eval_device)
+                _, pre_acc = _evaluate(traced.gm, val_loader, config.criterion, eval_device, task)
             action.execute(traced)
             if config.criterion is not None:
-                _, post_acc = _evaluate(traced.gm, val_loader, config.criterion, eval_device)
+                _, post_acc = _evaluate(traced.gm, val_loader, config.criterion, eval_device, task)
             config.lr_scheduler.structure_changed()
             params = list(getattr(action, "params", []) or [])
             action_from = params[0] if params else ""

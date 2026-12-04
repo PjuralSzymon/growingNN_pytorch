@@ -8,8 +8,11 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader
 
+from torch import nn
+
 from growingnn.simulation.simulation_sets.base import dataset_labels
 from growingnn.simulation.simulation_sets.stratified_random import StratifiedRandomSimulationSet
+from growingnn.training.task import Task
 
 _CURRENT = StratifiedRandomSimulationSet()
 
@@ -48,9 +51,12 @@ def sample_loaders(
     val_loader: DataLoader,
     size: int,
     seed: int = 0,
+    task: Task | None = None,
+    model: nn.Module | None = None,
 ) -> tuple[DataLoader, DataLoader]:
-    """Build simulation loaders with the current stratified sampler."""
-    return _CURRENT.sample_loaders(train_loader, val_loader, size, seed)
+    """Build simulation loaders with the current stratified sampler for *task* (classification
+    when omitted). *model* is needed by tasks whose examples are scored by the network."""
+    return _CURRENT.sample_loaders(train_loader, val_loader, size, seed, task=task, model=model)
 
 
 __all__ = [

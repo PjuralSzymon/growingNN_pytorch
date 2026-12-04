@@ -19,6 +19,7 @@ from growingnn.training.lr_scheduler_action import (
     ScheduleMode,
 )
 from growingnn.training.stoppers import StopperMode, TrainingStopper
+from growingnn.training.task import Task
 
 RESHEPERS_CACHE_MAX_SIZE = 10
 RESHEPERS_CACHE_MAX_MEMORY_MB = 100
@@ -94,6 +95,7 @@ class RunningConfig:
         weight_decay: float = 0.0,
         max_grad_norm: float | None = None,
         seq_conv_insert_before_global_pool: bool = True,
+        task: Task | None = None,
     ):
         self.generations = generations
         self.epochs = epochs
@@ -112,6 +114,7 @@ class RunningConfig:
         self.momentum = float(momentum)
         self.weight_decay = float(weight_decay)
         self.max_grad_norm = None if max_grad_norm is None else float(max_grad_norm)
+        self.task = task  # None: classification (see growingnn.training.task)
         self.seq_conv_insert_before_global_pool = bool(seq_conv_insert_before_global_pool)
         self.ACTIONS_ENABLE_ADD_SEQ_LAYER = True
         self.ACTIONS_ENABLE_ADD_RES_LAYER = True

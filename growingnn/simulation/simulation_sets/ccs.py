@@ -23,11 +23,11 @@ class CcsSimulationSet(SimulationSetAlgorithm):
         self.hard_cutoff = min(max(float(hard_cutoff), 0.0), 1.0)
         self._difficulty = El2nSimulationSet(epochs=epochs)
 
-    def bind_train(self, dataset, seed: int):
-        return self._difficulty.bind_train(dataset, seed)
+    def bind_train(self, dataset, seed: int, task=None, model=None):
+        return self._difficulty.bind_train(dataset, seed, task, model)
 
-    def bind_val(self, dataset, seed: int):
-        return self._difficulty.bind_val(dataset, seed)
+    def bind_val(self, dataset, seed: int, task=None, model=None):
+        return self._difficulty.bind_val(dataset, seed, task, model)
 
     def _select_class(
         self,
