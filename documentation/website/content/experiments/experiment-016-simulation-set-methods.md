@@ -24,7 +24,7 @@ The search scores every candidate action by a short training on a small simulati
 | Search | Monte Carlo 2, 8 searches of 75 s per candidate, 10 scoring epochs |
 | Seeds | 1, 2 and 3 for every method |
 
-> [!CAPTION] Table 2. The fixed setup, the same as CIFAR-100 in Experiment 014 version 2. Seed 1 CCS is the Experiment 014 version 2 run; seed 1 Moderate and EL2N are Experiment 016 version 1; seeds 2 and 3 are version 2. The code did not change between them.
+> [!CAPTION] Table 2. The fixed setup, the same as CIFAR-100 in Experiment 014 version 2. Seed 1 CCS is the Experiment 014 version 2 run; the other eight runs were trained by this experiment.
 
 ## Part 2: training per seed
 
@@ -109,4 +109,4 @@ Moderate widened to 64 channels after generation 1 in two of three seeds, CCS in
 
 **Room for improvement:** three seeds per method cannot separate a 2.9 pp difference from 5–6 pp seed variation. The search is limited by time, so the same seed and method does not repeat exactly, and the EL2N seeds 2 and 3 ran while other jobs shared the GPU, so they had fewer rollouts per search. Seed 1 CCS comes from an earlier run of the same code. Next: switch the default simulation set to Moderate, run more seeds of Moderate against CCS, and test whether forcing an early widening to 64 channels removes most of the gap between methods.
 
-**Data:** runs in `experiments/output/train_cifar10/runs/exp016_simulation_set_methods` (`v1` for seed 1, `v2` for seeds 2 and 3, `v2/summary.json` for all nine runs) and `exp014_bigger_datasets/v2/mc2/cifar100/seed_1` for seed 1 CCS; scripts `experiments/queued/train_cifar100_exp016_simulation_set_methods.py` and `experiments/queued/train_cifar100_exp016_v2_seeds.py`; snapshot `documentation/website/data/experiments/experiment-016-simulation-set-methods.json`; charts `documentation/website/scripts/generate_experiment_016_charts.py`.
+**Data:** runs in `experiments/output/train_cifar10/runs/exp016_simulation_set_methods` (one folder per method and seed, `summary.json` for all nine runs) and `exp014_bigger_datasets/v2/mc2/cifar100/seed_1` for seed 1 CCS; script `experiments/train_cifar100_exp016_simulation_set_methods.py`; snapshot `documentation/website/data/experiments/experiment-016-simulation-set-methods.json`; charts `documentation/website/scripts/generate_experiment_016_charts.py`.

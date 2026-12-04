@@ -1,5 +1,5 @@
 {
-  "source": "experiments/output/train_cifar10/runs/exp016_simulation_set_methods/v2/summary.json",
+  "source": "experiments/output/train_cifar10/runs/exp016_simulation_set_methods/summary.json",
   "means": [
     {
       "method": "moderate",
@@ -51,7 +51,7 @@
     {
       "method": "moderate",
       "seed": 1,
-      "folder": "experiments/output/train_cifar10/runs/exp016_simulation_set_methods/v1/moderate/cifar100/seed_1",
+      "folder": "experiments/output/train_cifar10/runs/exp016_simulation_set_methods/moderate/cifar100/seed_1",
       "test_pct": 60.9,
       "train_pct": 80.5,
       "validation_pct": 62.2,
@@ -72,7 +72,7 @@
     {
       "method": "moderate",
       "seed": 2,
-      "folder": "experiments/output/train_cifar10/runs/exp016_simulation_set_methods/v2/moderate/cifar100/seed_2",
+      "folder": "experiments/output/train_cifar10/runs/exp016_simulation_set_methods/moderate/cifar100/seed_2",
       "test_pct": 53.4,
       "train_pct": 56.6,
       "validation_pct": 53.2,
@@ -93,7 +93,7 @@
     {
       "method": "moderate",
       "seed": 3,
-      "folder": "experiments/output/train_cifar10/runs/exp016_simulation_set_methods/v2/moderate/cifar100/seed_3",
+      "folder": "experiments/output/train_cifar10/runs/exp016_simulation_set_methods/moderate/cifar100/seed_3",
       "test_pct": 51.5,
       "train_pct": 52.9,
       "validation_pct": 51.1,
@@ -135,7 +135,7 @@
     {
       "method": "ccs",
       "seed": 2,
-      "folder": "experiments/output/train_cifar10/runs/exp016_simulation_set_methods/v2/ccs/cifar100/seed_2",
+      "folder": "experiments/output/train_cifar10/runs/exp016_simulation_set_methods/ccs/cifar100/seed_2",
       "test_pct": 50.0,
       "train_pct": 51.5,
       "validation_pct": 50.2,
@@ -156,7 +156,7 @@
     {
       "method": "ccs",
       "seed": 3,
-      "folder": "experiments/output/train_cifar10/runs/exp016_simulation_set_methods/v2/ccs/cifar100/seed_3",
+      "folder": "experiments/output/train_cifar10/runs/exp016_simulation_set_methods/ccs/cifar100/seed_3",
       "test_pct": 59.4,
       "train_pct": 75.5,
       "validation_pct": 58.9,
@@ -177,7 +177,7 @@
     {
       "method": "el2n",
       "seed": 1,
-      "folder": "experiments/output/train_cifar10/runs/exp016_simulation_set_methods/v1/el2n/cifar100/seed_1",
+      "folder": "experiments/output/train_cifar10/runs/exp016_simulation_set_methods/el2n/cifar100/seed_1",
       "test_pct": 51.0,
       "train_pct": 61.2,
       "validation_pct": 51.2,
@@ -198,7 +198,7 @@
     {
       "method": "el2n",
       "seed": 2,
-      "folder": "experiments/output/train_cifar10/runs/exp016_simulation_set_methods/v2/el2n/cifar100/seed_2",
+      "folder": "experiments/output/train_cifar10/runs/exp016_simulation_set_methods/el2n/cifar100/seed_2",
       "test_pct": 42.7,
       "train_pct": 43.5,
       "validation_pct": 42.4,
@@ -219,7 +219,7 @@
     {
       "method": "el2n",
       "seed": 3,
-      "folder": "experiments/output/train_cifar10/runs/exp016_simulation_set_methods/v2/el2n/cifar100/seed_3",
+      "folder": "experiments/output/train_cifar10/runs/exp016_simulation_set_methods/el2n/cifar100/seed_3",
       "test_pct": 52.9,
       "train_pct": 57.7,
       "validation_pct": 53.6,

@@ -27,11 +27,9 @@ def pct(value):
 
 
 def folder(method, seed):
-    if seed == 1:
-        if method == 'ccs':
-            return RUNS / 'exp014_bigger_datasets/v2/mc2/cifar100/seed_1'
-        return RUNS / f'exp016_simulation_set_methods/v1/{method}/cifar100/seed_1'
-    return RUNS / f'exp016_simulation_set_methods/v2/{method}/cifar100/seed_{seed}'
+    if (method, seed) == ('ccs', 1):
+        return RUNS / 'exp014_bigger_datasets/v2/mc2/cifar100/seed_1'
+    return RUNS / f'exp016_simulation_set_methods/{method}/cifar100/seed_{seed}'
 
 
 def action_name(text):
@@ -175,7 +173,7 @@ def widening(runs):
 def main():
     OUTPUT.mkdir(parents=True, exist_ok=True)
     runs = {(m, s): load(m, s) for m in METHODS for s in SEEDS}
-    summary = json.loads((RUNS / 'exp016_simulation_set_methods/v2/summary.json').read_text(encoding='utf-8'))
+    summary = json.loads((RUNS / 'exp016_simulation_set_methods/summary.json').read_text(encoding='utf-8'))
     means = {m['method']: m for m in summary['means']}
     for seed in SEEDS:
         history(seed, runs)
@@ -184,7 +182,7 @@ def main():
     widening(runs)
     keep = ('method', 'seed', 'folder', 'test_pct', 'train_pct', 'validation_pct', 'parameters', 'actions',
             'widest_channels', 'first_widen_to_64_after_generation')
-    DATA.write_text(json.dumps({'source': 'experiments/output/train_cifar10/runs/exp016_simulation_set_methods/v2/summary.json',
+    DATA.write_text(json.dumps({'source': 'experiments/output/train_cifar10/runs/exp016_simulation_set_methods/summary.json',
                                 'means': summary['means'], 'runs': [{k: r[k] for k in keep} for r in runs.values()]},
                                indent=2), encoding='utf-8')
     print('\n'.join(f"{m} {s}: {r['test_pct']} first64 {r['first_widen_to_64_after_generation']}"

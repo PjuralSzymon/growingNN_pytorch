@@ -1,20 +1,13 @@
-import importlib.util
 import json
-from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[3]
-_spec = importlib.util.spec_from_file_location(
-    'exp016_simulation_set_methods', ROOT / 'experiments/queued/train_cifar100_exp016_simulation_set_methods.py')
-exp016 = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(exp016)
+from experiments import train_cifar100_exp016_simulation_set_methods as exp016
 
 
 def finished(folder, test, parameters=1000):
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / 'run.json').write_text(json.dumps({'final_test_accuracy': test, 'final_validation_accuracy': test,
-                                                 'simulation_train_size_actual': 4500}), encoding='utf-8')
+    (folder / 'run.json').write_text(json.dumps({'final_test_accuracy': test}), encoding='utf-8')
     (folder / 'board/metrics').mkdir(parents=True)
     (folder / 'board/metrics/training.json').write_text(json.dumps({'epochs': [{'paramCount': parameters}]}),
                                                         encoding='utf-8')
@@ -22,59 +15,50 @@ def finished(folder, test, parameters=1000):
 
 def test_only_the_simulation_set_differs_from_the_experiment_014_run():
     reference = exp016.exp014.spec('cifar100', 'mc2')
+    same = ('generations', 'epochs', 'scoring_epochs', 'overrides', 'search_budget', 'starter_name')
     for method in exp016.METHODS:
         values = exp016.spec(method)
         assert values['simulation_set'] == method and method in exp016.exp013.GRID_SIMULATION_SETS
         assert values['folder'] == f'{method}/cifar100'
-        same = ('generations', 'epochs', 'scoring_epochs', 'overrides', 'search_budget', 'starter_name')
         assert {key: values[key] for key in same} == {key: reference[key] for key in same}
+    assert exp016.units((1, 2), ('moderate', 'ccs')) == [(1, 'moderate'), (1, 'ccs'), (2, 'moderate'), (2, 'ccs')]
 
 
 @pytest.fixture
 def fake(monkeypatch, tmp_path):
-    state = {'ran': [], 'fail': None, 'stop': None, 'reference': tmp_path / 'exp014'}
-    finished(state['reference'] / 'cifar100/seed_1', .479, 116224)
+    state = {'ran': [], 'fail': None, 'output': tmp_path / 'exp016'}
+    monkeypatch.setattr(exp016, 'REFERENCE', tmp_path / 'exp014')
+    finished(tmp_path / 'exp014/cifar100/seed_1', .48)
+    tests = {(1, 'moderate'): .61, (1, 'el2n'): .51, (2, 'moderate'): .58, (2, 'ccs'): .50, (2, 'el2n'): .45}
 
     def growth(output, seeds, spec):
-        if state['stop'] == spec['simulation_set']:
-            raise KeyboardInterrupt
-        state['ran'].append(spec['simulation_set'])
-        if state['fail'] == spec['simulation_set']:
+        key = (seeds[0], spec['simulation_set'])
+        state['ran'].append(key)
+        if state['fail'] == key:
             raise RuntimeError('out of memory')
-        finished(output / spec['folder'] / f'seed_{seeds[0]}', {'moderate': .52, 'el2n': .45}[spec['simulation_set']])
+        finished(output / spec['folder'] / f'seed_{seeds[0]}', tests[key])
 
     monkeypatch.setattr(exp016.exp013, 'run_full_growth', growth)
-    monkeypatch.setattr(exp016, 'REFERENCE', state['reference'])
     monkeypatch.setattr(exp016, 'same_source_as_reference', lambda: True)
-    state['output'] = tmp_path / 'exp016'
-    state['read'] = lambda name: json.loads((state['output'] / name).read_text(encoding='utf-8'))
+    state['read'] = lambda: json.loads((state['output'] / 'summary.json').read_text(encoding='utf-8'))
     return state
 
 
-def test_moderate_runs_first_and_the_summary_compares_with_the_ccs_run(fake):
-    exp016.run(output=fake['output'])
-    assert fake['ran'] == ['moderate', 'el2n']
-    summary = fake['read']('summary.json')
-    assert (summary['status'], summary['done'], summary['total']) == ('complete', 2, 2)
-    rows = {row['method']: row for row in summary['methods']}
-    assert rows['ccs']['final_parameters'] == 116224 and rows['ccs']['test_minus_ccs_pp'] == 0
-    assert rows['moderate']['test_minus_ccs_pp'] == pytest.approx(4.1)
-    assert rows['el2n']['test_minus_ccs_pp'] == pytest.approx(-2.9)
+def test_ccs_seed_1_is_read_and_the_summary_gives_means_and_same_seed_differences(fake):
+    exp016.run(seeds=(1, 2), output=fake['output'])
+    assert fake['ran'] == [(1, 'moderate'), (1, 'el2n'), (2, 'moderate'), (2, 'ccs'), (2, 'el2n')]
+    summary = fake['read']()
+    assert (summary['status'], summary['done'], summary['total']) == ('complete', 6, 6)
+    means = {row['method']: row for row in summary['means']}
+    assert means['moderate']['mean_test_pct'] == pytest.approx(59.5)
+    assert means['ccs']['mean_test_pct'] == pytest.approx(49.0)
+    assert means['moderate']['mean_test_minus_ccs_same_seed_pp'] == pytest.approx(10.5)
 
 
-def test_a_stopped_run_has_already_published_the_finished_method(fake):
-    fake['stop'] = 'el2n'
-    with pytest.raises(KeyboardInterrupt):
-        exp016.run(output=fake['output'])
-    summary = fake['read']('summary.json')
-    assert (summary['status'], summary['done']) == ('stopped', 1)
-    rows = {row['method']: row for row in summary['methods']}
-    assert rows['moderate']['final_test_accuracy'] == .52 and rows['el2n'].get('final_test_accuracy') is None
-
-
-def test_a_failed_training_does_not_stop_the_other(fake):
-    fake['fail'] = 'moderate'
-    progress = exp016.run(output=fake['output'])
-    assert fake['ran'] == ['moderate', 'el2n']
-    assert progress['status'] == 'failed' and progress['failed'] == ['moderate/cifar100/seed_1']
-    assert progress['finished'] == ['el2n/cifar100/seed_1']
+def test_a_rerun_skips_finished_trainings_and_a_failure_does_not_stop_the_rest(fake):
+    fake['fail'] = (2, 'ccs')
+    progress = exp016.run(seeds=(1, 2), output=fake['output'])
+    assert progress['status'] == 'failed' and progress['failed'] == ['ccs/cifar100/seed_2']
+    fake['fail'], fake['ran'] = None, []
+    progress = exp016.run(seeds=(1, 2), output=fake['output'])
+    assert fake['ran'] == [(2, 'ccs')] and progress['status'] == 'complete' and len(progress['skipped']) == 5
