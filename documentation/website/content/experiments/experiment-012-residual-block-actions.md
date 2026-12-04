@@ -71,7 +71,7 @@ When a block is duplicated, the new copy needs starting weights. Three ways were
 - **Quasi-identity:** every convolution and linear layer in the copy is set to pass its input straight through (1 on the channel diagonal at the kernel centre, 0 elsewhere, biases 0), and BatchNorm statistics are reset. The copy starts close to doing nothing, so the network's output changes only a little, and the block then learns from there.
 - **Residual-zero:** a residual block computes `x + F(x)`. The copy's branch `F` gets copied weights, but its last layer is set to zero, so `F(x) = 0` and the new block passes its input through unchanged: the network's output is exactly the same right after insertion. During training the zero layer moves away from zero and the branch gradually switches on, reusing the copied features.
 
-![Residual-block candidate scores by initializer](/assets/experiments/013-block-grades-by-initialization.png)
+![Residual-block candidate scores by initializer](/assets/experiments/012-1-block-grades-by-initialization.png)
 
 > [!CAPTION] Figure 4. Simulation scores of residual-block candidates by initializer (triangles: means, orange: medians). Copied weights score clearly lower on both datasets (on CIFAR-10 about 0.29 against about 0.45 for the two identity-style starts). Scores include up to two random rollout actions.
 
@@ -79,7 +79,7 @@ When a block is duplicated, the new copy needs starting weights. Three ways were
 
 Next we looked at what happened in the runs where the search actually applied a duplicate. Nothing was forced: in each of the 18 runs with block actions, the search was free to pick any action after every generation, and in only 3 runs did it pick a duplicate. All three happened early, after generation 1 or 2, because the starter already contains one residual block, so a duplicate is offered from the first search on. For each of them we compare training and validation accuracy at the end of the generation before the duplicate and at the end of the generation after it.
 
-![Training and validation around the three applied duplicates](/assets/experiments/013-block-duplicate-impact.png)
+![Training and validation around the three applied duplicates](/assets/experiments/012-1-block-duplicate-impact.png)
 
 > [!CAPTION] Figure 5. The three runs in which the search chose a duplicate on its own: CIFAR-10 with quasi-identity (seed 1, after generation 1), CIFAR-10 with residual-zero (seed 1, after generation 1) and CIFAR-100 with residual-zero (seed 1, after generation 2). The vertical line marks the duplicate and the shaded area the following 5-epoch generation. Training accuracy rose afterwards, validation did not; the change also includes ordinary continued training.
 
@@ -91,7 +91,7 @@ Only three applied duplicates is too few to say whether the action helps, so we 
 
 Figure 6 shows the final test accuracy of every run, grouped by dataset and by arm: the three initializers with block actions on, and a control group with block actions off. Each dot is one seed and the black mark is the mean of the three seeds. If one initializer made the runs better, its dots would sit clearly above the others.
 
-![Final test accuracy by initializer and dataset](/assets/experiments/013-initialization-test-comparison.png)
+![Final test accuracy by initializer and dataset](/assets/experiments/012-1-initialization-test-comparison.png)
 
 > [!CAPTION] Figure 6. Final test accuracy per seed; black marks are means. Quasi-identity leads CIFAR-10 by 0.6 pp, residual-zero leads CIFAR-100; both within seed noise.
 
@@ -111,7 +111,7 @@ Script: `experiments/train_cifar10_exp012_1_residual_block_action_grading.py`.
 
 We then let the search run longer (up to 30 generations of 10 epochs) from the residual starter, with quasi-identity duplicates, on MNIST, CIFAR-10, CIFAR-100 and Tiny ImageNet. The question was simple: given more time and harder datasets, does the search start using the block actions?
 
-![Simulation scores of residual-block candidates](/assets/experiments/014-block-candidate-scores.png)
+![Simulation scores of residual-block candidates](/assets/experiments/012-2-block-candidate-scores.png)
 
 > [!CAPTION] Figure 7. Simulation scores of every duplicate and remove candidate the search considered, per dataset; bars are means. The actions were scored in every dataset but selected only twice, both times on Tiny ImageNet.
 
@@ -135,13 +135,13 @@ Each version keeps all the changes of the versions above it, so `+after_relu` me
 - **+scale** (gentler start): the copy's branch output is multiplied by a factor ε when it is inserted. With ε = 0 the copy adds nothing at first and the network is unchanged; with ε = 1 the copy starts at full strength.
 - **+merge** (softer shrinking): when two identical blocks sit next to each other, shrinking merges them into one block (averaging their weights) instead of deleting one outright.
 
-![Validation gain over unchanged training for each duplicate design](/assets/experiments/015-paired-ladder.png)
+![Validation gain over unchanged training for each duplicate design](/assets/experiments/012-3-paired-ladder.png)
 
 > [!CAPTION] Figure 8. Validation gain over the unchanged network after one generation, for each version. Bars are two-seed means; markers are seeds. Left: plain network. Right: a network whose block has an extra input from an earlier layer.
 
 **Answer: inserting the copy after the ReLU works best, +4.2 pp over doing nothing, against +1.9 pp for the original version.** The gain appears only later: right after insertion accuracy dips by about 4.4 pp, recovers after one epoch and pulls ahead by the end of the generation. Removing or merging a block costs 9–13 pp.
 
-![Validation gain at different residual scales](/assets/experiments/015-scale-sweep.png)
+![Validation gain at different residual scales](/assets/experiments/012-3-scale-sweep.png)
 
 > [!CAPTION] Figure 9. Gain over the unchanged network for five values of the scale ε, measured right after insertion, after one epoch and after one generation.
 
@@ -151,13 +151,13 @@ Each version keeps all the changes of the versions above it, so `+after_relu` me
 
 Each version from Part A was put back into normal growing runs (CIFAR-10, 30 generations of 10 epochs, seeds 1 and 2, with the older search settings: 8 s and 128 simulation images). **What we check: whether the search now picks the duplicate more often.** We count how often a duplicate was offered, ranked in the top 5, and chosen.
 
-![How often the duplicate is offered, ranked in the top 5, and chosen](/assets/experiments/015-duplicate-selection.png)
+![How often the duplicate is offered, ranked in the top 5, and chosen](/assets/experiments/012-3-duplicate-selection.png)
 
 > [!CAPTION] Figure 10. Over 58 searches per step: how often a duplicate was offered, ranked in the top 5, and chosen. Side-input support doubled availability but not selection.
 
 Only six block actions were applied in ten enabled growing runs; no merge was applied. More opportunities did not produce a comparable increase in selections. We therefore compare the duplicate's score with unchanged training and with the winning candidate.
 
-![Duplicate score compared with no change and with the winner](/assets/experiments/015-score-gaps.png)
+![Duplicate score compared with no change and with the winner](/assets/experiments/012-3-score-gaps.png)
 
 > [!CAPTION] Figure 11. Best duplicate's score minus the no-change score (left) and minus the winner's score (right), per search. The gray band is ±1 standard deviation of score noise. The duplicate scores near no change; selecting the maximum among roughly 150 noisy candidates can favor an unusually high measurement.
 

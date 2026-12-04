@@ -16,9 +16,9 @@ import matplotlib.pyplot as plt
 
 ROOT = Path(__file__).resolve().parents[3]
 # Completed and partial runs stayed in the exp012 folder when this study was renumbered to 013.
-RUNS = ROOT / "experiments/output/train_cifar10/runs/exp012_residual_block_multidataset"
+RUNS = ROOT / "experiments/output/train_cifar10/runs/exp012_2_residual_block_multidataset"
 ASSETS = ROOT / "documentation/website/app/public/assets/experiments"
-SNAPSHOT = ROOT / "documentation/website/data/experiments/experiment-014-residual-block-multidataset.json"
+SNAPSHOT = ROOT / "documentation/website/data/experiments/experiment-012-2-residual-block-multidataset.json"
 DATASETS = ("mnist", "cifar10", "cifar100", "tiny_imagenet")
 ARMS = ("block_actions_on", "block_actions_off")
 SEEDS = (1, 2, 3)
@@ -133,7 +133,7 @@ def _plot_training(records: list[dict]) -> None:
     fig.suptitle("Experiment 014: training and validation accuracy", fontsize=15)
     fig.text(0.5, 0.006, "Solid=train, dashed=validation. Colors identify seeds; × marks the latest point of an incomplete run. A run stops at 90% validation or 300 epochs.", ha="center", fontsize=9)
     fig.tight_layout(rect=(0, 0.025, 1, 0.97))
-    fig.savefig(ASSETS / "014-training-histories.png", dpi=170, bbox_inches="tight")
+    fig.savefig(ASSETS / "012-2-training-histories.png", dpi=170, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -156,7 +156,7 @@ def _plot_parameters(records: list[dict]) -> None:
         ax.legend(fontsize=7, frameon=False)
     fig.suptitle("Experiment 014: parameter count during training", fontsize=15)
     fig.tight_layout(rect=(0, 0, 1, 0.95))
-    fig.savefig(ASSETS / "014-parameter-histories.png", dpi=170, bbox_inches="tight")
+    fig.savefig(ASSETS / "012-2-parameter-histories.png", dpi=170, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -181,7 +181,7 @@ def _plot_test_accuracy(records: list[dict]) -> None:
     fig.suptitle("Experiment 014: final official test accuracy for completed runs")
     fig.text(0.5, 0.01, "Dots are individual seeds; horizontal marks are means. Tiny ImageNet currently has one completed enabled seed and no completed disabled control.", ha="center", fontsize=9)
     fig.tight_layout(rect=(0, 0.08, 1, 0.92))
-    fig.savefig(ASSETS / "014-final-test-accuracy.png", dpi=170, bbox_inches="tight")
+    fig.savefig(ASSETS / "012-2-final-test-accuracy.png", dpi=170, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -208,7 +208,7 @@ def _plot_candidate_scores(candidates: list[dict]) -> None:
     fig.suptitle("Experiment 014: residual-block candidate scores in enabled arms")
     fig.text(0.5, 0.01, "Points are recorded candidate scores from simulation JSON. Tiny ImageNet includes the partial enabled seed 2 run.", ha="center", fontsize=9)
     fig.tight_layout(rect=(0, 0.06, 1, 0.92))
-    fig.savefig(ASSETS / "014-block-candidate-scores.png", dpi=170, bbox_inches="tight")
+    fig.savefig(ASSETS / "012-2-block-candidate-scores.png", dpi=170, bbox_inches="tight")
     plt.close(fig)
 
 

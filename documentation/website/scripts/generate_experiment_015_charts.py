@@ -1,4 +1,4 @@
-"""Charts and data snapshot of Experiment 016 (simulation-set method on CIFAR-100, 3 seeds), read from the run boards."""
+"""Charts and data snapshot of Experiment 015 (simulation-set method on CIFAR-100, 3 seeds), read from the run boards."""
 
 import json
 import re
@@ -14,7 +14,7 @@ from matplotlib.ticker import FuncFormatter, MultipleLocator
 ROOT = Path(__file__).resolve().parents[3]
 RUNS = ROOT / 'experiments/output/train_cifar10/runs'
 OUTPUT = ROOT / 'documentation/website/app/public/assets/experiments'
-DATA = ROOT / 'documentation/website/data/experiments/experiment-016-simulation-set-methods.json'
+DATA = ROOT / 'documentation/website/data/experiments/experiment-015-simulation-set-methods.json'
 METHODS = {'moderate': ('Moderate', '#eb6834'), 'ccs': ('CCS', '#2a78d6'), 'el2n': ('EL2N', '#1baf7a')}
 SEEDS = (1, 2, 3)
 EPOCHS_PER_GENERATION, GENERATIONS = 30, 10
@@ -29,7 +29,7 @@ def pct(value):
 def folder(method, seed):
     if (method, seed) == ('ccs', 1):
         return RUNS / 'exp014_bigger_datasets/v2/mc2/cifar100/seed_1'
-    return RUNS / f'exp016_simulation_set_methods/{method}/cifar100/seed_{seed}'
+    return RUNS / f'exp015_simulation_set_methods/{method}/cifar100/seed_{seed}'
 
 
 def action_name(text):
@@ -78,7 +78,7 @@ def mark_generations(axes):
 
 
 def save(figure, name):
-    figure.savefig(OUTPUT / f'016-{name}.png', dpi=160)
+    figure.savefig(OUTPUT / f'015-{name}.png', dpi=160)
     plt.close(figure)
 
 
@@ -173,7 +173,7 @@ def widening(runs):
 def main():
     OUTPUT.mkdir(parents=True, exist_ok=True)
     runs = {(m, s): load(m, s) for m in METHODS for s in SEEDS}
-    summary = json.loads((RUNS / 'exp016_simulation_set_methods/summary.json').read_text(encoding='utf-8'))
+    summary = json.loads((RUNS / 'exp015_simulation_set_methods/summary.json').read_text(encoding='utf-8'))
     means = {m['method']: m for m in summary['means']}
     for seed in SEEDS:
         history(seed, runs)
@@ -182,7 +182,7 @@ def main():
     widening(runs)
     keep = ('method', 'seed', 'folder', 'test_pct', 'train_pct', 'validation_pct', 'parameters', 'actions',
             'widest_channels', 'first_widen_to_64_after_generation')
-    DATA.write_text(json.dumps({'source': 'experiments/output/train_cifar10/runs/exp016_simulation_set_methods/summary.json',
+    DATA.write_text(json.dumps({'source': 'experiments/output/train_cifar10/runs/exp015_simulation_set_methods/summary.json',
                                 'means': summary['means'], 'runs': [{k: r[k] for k in keep} for r in runs.values()]},
                                indent=2), encoding='utf-8')
     print('\n'.join(f"{m} {s}: {r['test_pct']} first64 {r['first_widen_to_64_after_generation']}"

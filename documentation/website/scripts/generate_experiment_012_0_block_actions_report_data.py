@@ -15,7 +15,7 @@ import torch
 
 ROOT = Path(__file__).resolve().parents[3]
 # Completed runs stayed in the exp010 folder when this study was renumbered to 011.
-RUNS = ROOT / "experiments/output/train_cifar10/runs/exp010_residual_block_actions"
+RUNS = ROOT / "experiments/output/train_cifar10/runs/exp012_0_residual_block_actions"
 SNAPSHOT = ROOT / "documentation/website/data/experiments/experiment-012-residual-block-actions.json"
 ASSETS = ROOT / "documentation/website/app/public/assets/experiments"
 DATASETS = ("mnist", "cifar10", "cifar100")

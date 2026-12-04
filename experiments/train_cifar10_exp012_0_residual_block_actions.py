@@ -36,7 +36,7 @@ from growingnn.training.trainer import train_generations
 from growingnn.utils.seed import seed_all
 
 # Folder name stays exp010 so completed histories remain attached after the renumber.
-RUNS_DIR = ROOT / "experiments" / "output" / "train_cifar10" / "runs" / "exp010_residual_block_actions"
+RUNS_DIR = ROOT / "experiments" / "output" / "train_cifar10" / "runs" / "exp012_0_residual_block_actions"
 DATASETS = ("mnist", "cifar10", "cifar100")
 SEEDS = (1, 2)
 ARMS = ("block_actions_on", "block_actions_off")

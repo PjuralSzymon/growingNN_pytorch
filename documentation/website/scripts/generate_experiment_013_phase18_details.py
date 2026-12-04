@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 from documentation.website.scripts.generate_experiment_013_origin_action_scores import group_key  # noqa: E402
 
-BOARD = ROOT / 'experiments/output/train_cifar10/runs/exp014_action_replay/v1/mc_comparison_mc2/seed_1/board'
+BOARD = ROOT / 'experiments/output/train_cifar10/runs/exp013_action_replay/v1/mc_comparison_mc2/seed_1/board'
 OUTPUT = ROOT / 'documentation/website/app/public/assets/experiments'
 EPOCHS_PER_GENERATION = 30
 REPORT_EPOCHS = 300  # the report shows the first 300 epochs (10 generations)

@@ -50,8 +50,8 @@ def test_score_fix_phase_writes_separate_output_with_same_recipe(tmp_path, monke
         assert args[4]['MCTS_ROLLOUT_DEPTH'] == 0
         assert args[4]['MCTS_PROPAGATE_ROLLOUT_VALUE'] is True
         assert kwargs['phase_name'] == 'phase7'
-        assert kwargs['experiment_label'] == '014_full_growth_score_fix'
-        assert kwargs['experiment_id_prefix'] == 'exp014_score_fix'
+        assert kwargs['experiment_label'] == '013_full_growth_score_fix'
+        assert kwargs['experiment_id_prefix'] == 'exp013_score_fix'
         assert kwargs['scoring_epochs'] == 5
 
 

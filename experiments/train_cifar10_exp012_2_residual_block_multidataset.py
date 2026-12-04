@@ -43,7 +43,7 @@ from growingnn.training.trainer import train_generations
 from growingnn.utils.seed import seed_all
 
 # Folder name stays exp012 so histories saved before the renumber are reused.
-EXPERIMENT_ID = "exp012_residual_block_multidataset"
+EXPERIMENT_ID = "exp012_2_residual_block_multidataset"
 RUNS_DIR = ROOT / "experiments" / "output" / "train_cifar10" / "runs" / EXPERIMENT_ID
 DATASETS = ("mnist", "cifar10", "cifar100", "tiny_imagenet")
 ARMS = ("block_actions_on", "block_actions_off")

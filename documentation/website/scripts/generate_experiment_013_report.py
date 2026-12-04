@@ -12,16 +12,16 @@ from matplotlib.ticker import MultipleLocator
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
-RUN = ROOT / 'experiments/output/train_cifar10/runs/exp014_action_replay/v1'
+RUN = ROOT / 'experiments/output/train_cifar10/runs/exp013_action_replay/v1'
 REPORT = ROOT / 'documentation/website/content/experiments/experiment-013-monte-carlo-2.md'
 DETAILS_HEADING = '## Phase details'
 COMPARISON_REPORT_EPOCHS = 300  # Phase 18 charts show the first 300 epochs (10 generations)
 SUMMARY_HEADING = '## Summary'
 NEWLINE = chr(10)
-CHART = ROOT / 'documentation/website/app/public/assets/experiments/018-action-replay-validation.png'
-SCORING_CHART = ROOT / 'documentation/website/app/public/assets/experiments/018-scoring-epochs.png'
-MCTS_CHART = ROOT / 'documentation/website/app/public/assets/experiments/018-montecarlo2-epochs.png'
-TIME_CHART = ROOT / 'documentation/website/app/public/assets/experiments/018-montecarlo2-time.png'
+CHART = ROOT / 'documentation/website/app/public/assets/experiments/013-action-replay-validation.png'
+SCORING_CHART = ROOT / 'documentation/website/app/public/assets/experiments/013-scoring-epochs.png'
+MCTS_CHART = ROOT / 'documentation/website/app/public/assets/experiments/013-montecarlo2-epochs.png'
+TIME_CHART = ROOT / 'documentation/website/app/public/assets/experiments/013-montecarlo2-time.png'
 LABELS = {'control': 'Unchanged', 'candidate_1': 'Widen to 256', 'candidate_2': 'Widen to 128',
           'candidate_3': 'Add linear', 'candidate_4': 'Conv without BN/ReLU',
           'candidate_5': 'A08: conv + BN + ReLU'}
@@ -62,7 +62,7 @@ def scoring_section():
     note = ('These simulation scores use different data and training budgets than the full-training results above.'
             if values else 'Run the experiment script with `--phase scoring`, then regenerate this report.')
     if values:
-        lines += ['', '![Simulation accuracy by scoring epochs and action](/assets/experiments/018-scoring-epochs.png)']
+        lines += ['', '![Simulation accuracy by scoring epochs and action](/assets/experiments/013-scoring-epochs.png)']
     return lines + ['', note, '']
 
 
@@ -106,7 +106,7 @@ def montecarlo2_section():
         MCTS_CHART.parent.mkdir(parents=True, exist_ok=True)
         fig.savefig(MCTS_CHART, dpi=150)
         plt.close(fig)
-        lines += ['', '![Monte Carlo 2 search values by scoring epochs](/assets/experiments/018-montecarlo2-epochs.png)']
+        lines += ['', '![Monte Carlo 2 search values by scoring epochs](/assets/experiments/013-montecarlo2-epochs.png)']
     lines += ['', 'A run uses one nominal seed; differences may reflect search order, randomness and '
               'unequal visit counts as well as scoring epochs.', '',
               '### What `MCTS_PROPAGATE_ROLLOUT_VALUE` means', '',
@@ -183,7 +183,7 @@ def time_budget_section():
         TIME_CHART.parent.mkdir(parents=True, exist_ok=True)
         fig.savefig(TIME_CHART, dpi=150)
         plt.close(fig)
-        lines += ['', '![Monte Carlo 2 search values by time budget](/assets/experiments/018-montecarlo2-time.png)']
+        lines += ['', '![Monte Carlo 2 search values by time budget](/assets/experiments/013-montecarlo2-time.png)']
     return lines + ['', 'Each setting uses one nominal seed. Greater budgets may allow deeper exploration, '
                     'but do not guarantee equal visits or identical random trajectories.', '']
 
@@ -394,10 +394,10 @@ def sim_fixes_growth_section():
             axis.axvline(boundary + .5, color='#bbbbbb', ls=':', lw=.8)
     acc.legend(loc='lower right', fontsize=8)
     size.legend(loc='upper left', fontsize=8)
-    fig.savefig(ASSET_DIR / '018-sim-fixes-training.png', dpi=150, bbox_inches='tight')
+    fig.savefig(ASSET_DIR / '013-sim-fixes-training.png', dpi=150, bbox_inches='tight')
     plt.close(fig)
 
-    lines += ['', '![Phase 12 against the best Phase 10 cell](/assets/experiments/018-sim-fixes-training.png)', '',
+    lines += ['', '![Phase 12 against the best Phase 10 cell](/assets/experiments/013-sim-fixes-training.png)', '',
               'Solid lines are validation accuracy, dashed lines training accuracy.', '']
 
     columns = {'Phase 10, C = 1.0, CCS': (ref_metrics, ref_searches),
@@ -601,10 +601,10 @@ def _decision_replay_histories(control, arms, real_ranks, sim_ranks):
     for axis in (val, gap, train):
         axis.grid(alpha=.25)
     val.legend(loc='lower right', fontsize=8)
-    fig.savefig(ASSET_DIR / '018-decision-replay-training.png', dpi=150, bbox_inches='tight')
+    fig.savefig(ASSET_DIR / '013-decision-replay-training.png', dpi=150, bbox_inches='tight')
     plt.close(fig)
     note = ' One candidate holds more than one role.' if len(highlighted) < 3 else ''
-    return ['', '![Phase 13 training histories](/assets/experiments/018-decision-replay-training.png)', '',
+    return ['', '![Phase 13 training histories](/assets/experiments/013-decision-replay-training.png)', '',
             'Every line starts from the same model and training seed and differs only in the action applied '
             'before epoch 1. The dashed black line is the control without an action. The middle panel '
             'subtracts the control, so a line above zero is ahead of it at that epoch.' + note, '']
@@ -655,9 +655,9 @@ def _widening_training_chart(runs):
             axis.axvline(boundary + .5, color='#bbbbbb', ls=':', lw=.8)
     acc.legend(loc='lower right', fontsize=8)
     size.legend(loc='upper left', fontsize=8)
-    fig.savefig(ASSET_DIR / '018-widening-training.png', dpi=150, bbox_inches='tight')
+    fig.savefig(ASSET_DIR / '013-widening-training.png', dpi=150, bbox_inches='tight')
     plt.close(fig)
-    return ['', '![Phase 14 training history](/assets/experiments/018-widening-training.png)', '',
+    return ['', '![Phase 14 training history](/assets/experiments/013-widening-training.png)', '',
             'Solid lines are validation accuracy, dashed lines training accuracy; dotted vertical lines mark '
             'generation boundaries, where the selected action is applied. The letters at the bottom name the '
             'action applied at each boundary (W widen convolution, SC sequential convolution with BN + ReLU, '
@@ -826,9 +826,9 @@ def normalization_section():
                      xticks=[row['generation'] for row in rows])
             axis.grid(alpha=.25)
             axis.legend(loc='lower right', fontsize=8)
-            fig.savefig(ASSET_DIR / f'018-normalization-{part}-scores.png', dpi=150, bbox_inches='tight')
+            fig.savefig(ASSET_DIR / f'013-normalization-{part}-scores.png', dpi=150, bbox_inches='tight')
             plt.close(fig)
-            lines += ['', f'![Phase {part} candidate scores](/assets/experiments/018-normalization-{part}-scores.png)',
+            lines += ['', f'![Phase {part} candidate scores](/assets/experiments/013-normalization-{part}-scores.png)',
                       '', 'Each dot is one measured candidate of one search; normalization candidates are magenta and '
                       'the selected candidate has a black ring.', '']
     if not runs:
@@ -848,9 +848,9 @@ def normalization_section():
     axis.set(xlabel='Training epoch', ylabel='Accuracy (%)', title='Phase 16 against the same epochs of Phase 14')
     axis.grid(alpha=.25)
     axis.legend(loc='lower right', fontsize=8)
-    fig.savefig(ASSET_DIR / '018-normalization-training.png', dpi=150, bbox_inches='tight')
+    fig.savefig(ASSET_DIR / '013-normalization-training.png', dpi=150, bbox_inches='tight')
     plt.close(fig)
-    lines += ['### Training', '', '![Phase 16 training history](/assets/experiments/018-normalization-training.png)', '',
+    lines += ['### Training', '', '![Phase 16 training history](/assets/experiments/013-normalization-training.png)', '',
               'Solid lines are validation accuracy, dashed lines training accuracy.', '',
               '| Run | Epochs | Validation at the last epoch | Test | Parameters |', '| --- | ---: | ---: | ---: | ---: |']
     for label, curve, _ in curves:
@@ -933,9 +933,9 @@ def long_run_section():
     for axis in (acc, size):
         axis.grid(alpha=.25)
     acc.legend(loc='lower right', fontsize=8)
-    fig.savefig(ASSET_DIR / '018-long-run-training.png', dpi=150, bbox_inches='tight')
+    fig.savefig(ASSET_DIR / '013-long-run-training.png', dpi=150, bbox_inches='tight')
     plt.close(fig)
-    lines += ['', '![Phase 17 training history](/assets/experiments/018-long-run-training.png)', '',
+    lines += ['', '![Phase 17 training history](/assets/experiments/013-long-run-training.png)', '',
               'Solid lines are seed 1, dotted lines seed 2.', '']
     search_run = runs.get(('17a: Monte Carlo 2 search', 'seed_1'))
     if search_run and search_run[2]:
@@ -1025,9 +1025,9 @@ def comparison_section():
     size.set_ylim(bottom=0)
     train.legend(loc='lower right', fontsize=8)
     acc.legend(loc='lower right', fontsize=8)
-    fig.savefig(ASSET_DIR / '018-mc-comparison-training.png', dpi=150, bbox_inches='tight')
+    fig.savefig(ASSET_DIR / '013-mc-comparison-training.png', dpi=150, bbox_inches='tight')
     plt.close(fig)
-    return lines + ['', '![Phase 18 training history](/assets/experiments/018-mc-comparison-training.png)', '',
+    return lines + ['', '![Phase 18 training history](/assets/experiments/013-mc-comparison-training.png)', '',
                     '> [!CAPTION] Figure 31. Phase 18: training accuracy (top), validation accuracy (middle) and '
                     'parameters in thousands (bottom) per epoch, first 300 epochs; solid lines are seed 1, dotted lines seed 2. Gray '
                     'lines mark the generations (30 epochs). Monte Carlo 1 seed 1 and Monte Carlo 2 seed 2 crashed '
@@ -1256,7 +1256,7 @@ def _grid_metrics(ucb_c, selector, seed):
 
 
 CAPACITY_NEUTRAL = {'Dropout', 'Add neurons', 'Delete neurons', 'Delete layer'}
-EXP13_RUN = ROOT / 'experiments/output/train_cifar10/runs/exp012_family_search/v1/gen_10/family/cifar10/seed_1'
+EXP13_RUN = ROOT / 'experiments/output/train_cifar10/runs/exp013_family_search/v1/gen_10/family/cifar10/seed_1'
 
 
 def _training_comparison(cells, title, filename, seed):
@@ -1292,10 +1292,10 @@ def _grid_figures(runs, complete):
     color = dict(zip(GRID_CELLS, GRID_COLORS))
     _training_comparison([(other_c, color[other_c]), (best, color[best])],
                          f'UCB C compared ({GRID_SET_NAMES[best[1]]} simulation set), seed {seed}',
-                         '018-grid-training-ucb.png', seed)
+                         '013-grid-training-ucb.png', seed)
     _training_comparison([(other_set, color[other_set]), (best, color[best])],
                          f'Simulation set compared (C = {best[0]}), seed {seed}',
-                         '018-grid-training-simset.png', seed)
+                         '013-grid-training-simset.png', seed)
 
     # Factor means: one panel per factor, bars from zero, individual runs as dots.
     fig, axes = plt.subplots(1, 2, figsize=(10, 4.5), sharey=True, layout='constrained')
@@ -1314,7 +1314,7 @@ def _grid_figures(runs, complete):
         ax.set_axisbelow(True)
     axes[0].set_ylabel('Final validation accuracy (%)')
     fig.suptitle(f'Phase 10: mean final validation per factor level (dots: individual runs, seed {seed})')
-    fig.savefig(ASSET_DIR / '018-grid-factor-means.png', dpi=150, bbox_inches='tight')
+    fig.savefig(ASSET_DIR / '013-grid-factor-means.png', dpi=150, bbox_inches='tight')
     plt.close(fig)
 
     # How well each search separated its candidates: every candidate's score minus the best.
@@ -1334,7 +1334,7 @@ def _grid_figures(runs, complete):
     axes[0].set_ylabel('Score minus best candidate (pp)')
     fig.suptitle(f'How clearly each search separated its candidates, seed {seed} '
                  '(grey band: within 1 pp of the best; numbers: candidates inside it)')
-    fig.savefig(ASSET_DIR / '018-grid-separation.png', dpi=150, bbox_inches='tight')
+    fig.savefig(ASSET_DIR / '013-grid-separation.png', dpi=150, bbox_inches='tight')
     plt.close(fig)
 
     # What each selected action delivered, against the origin run.
@@ -1366,7 +1366,7 @@ def _grid_figures(runs, complete):
            title=f'What each selected action delivered (all four Phase 10 cells, seed {seed})')
     ax.grid(axis='y', alpha=.25)
     ax.legend(fontsize=8)
-    fig.savefig(ASSET_DIR / '018-grid-action-gains.png', dpi=150, bbox_inches='tight')
+    fig.savefig(ASSET_DIR / '013-grid-action-gains.png', dpi=150, bbox_inches='tight')
     plt.close(fig)
 
     # Detailed candidate chart for the best cell only.
@@ -1394,7 +1394,7 @@ def _grid_figures(runs, complete):
         ax.grid(axis='y', alpha=.25)
     axes[-1, 0].set_xticks(range(len(groups)), [label for _, label in groups], rotation=25, ha='right')
     fig.subplots_adjust(top=.965, bottom=.04, hspace=.22)
-    best_name = f'018-grid-{_cell_name(*best)}-scores.png'
+    best_name = f'013-grid-{_cell_name(*best)}-scores.png'
     fig.savefig(ASSET_DIR / best_name, dpi=120, bbox_inches='tight')
     plt.close(fig)
 
@@ -1402,20 +1402,20 @@ def _grid_figures(runs, complete):
             f'Solid lines are validation accuracy, dashed lines training accuracy. The best cell '
             f'({_cell_label(*best)}) is compared with the other UCB C at the same simulation set, and with the '
             'other simulation set at the same C.', '',
-            '![UCB C compared](/assets/experiments/018-grid-training-ucb.png)', '',
-            '![Simulation set compared](/assets/experiments/018-grid-training-simset.png)', '',
+            '![UCB C compared](/assets/experiments/013-grid-training-ucb.png)', '',
+            '![Simulation set compared](/assets/experiments/013-grid-training-simset.png)', '',
             '### Factor means', '',
-            '![Phase 10 mean final validation per factor level](/assets/experiments/018-grid-factor-means.png)', '',
+            '![Phase 10 mean final validation per factor level](/assets/experiments/013-grid-factor-means.png)', '',
             'Each bar averages the two runs at that level (one per level of the other factor); dots are the '
             'individual runs.', '',
             '### Could the search tell its candidates apart?', '',
-            '![How clearly each search separated its candidates](/assets/experiments/018-grid-separation.png)', '',
+            '![How clearly each search separated its candidates](/assets/experiments/013-grid-separation.png)', '',
             'Each dot is one candidate, placed by how far its score was below the best candidate of that search. '
             'The grey band is the 1 pp noise level of one scoring run; the number above each generation counts the '
             'candidates inside it. A search that knows what is best has one dot at 0 and the rest well below; many '
             'dots inside the band mean the choice was effectively a coin toss among near-ties.', '',
             '### What the selected actions delivered', '',
-            '![What each selected action delivered](/assets/experiments/018-grid-action-gains.png)', '',
+            '![What each selected action delivered](/assets/experiments/013-grid-action-gains.png)', '',
             'Validation change over the generation after each decision, for every decision in the four cells, '
             'by kind of action. The grey line is the origin run for contrast: its generation-3 action (A08, '
             '64 → 64 convolution after widening to 64 channels) gave the +20.8 pp jump.', '',
@@ -1688,7 +1688,7 @@ def _averaged_a08_lead(runs):
     return 100 * (a08 - max(means.values()))
 
 
-PHASE7_CHART = ROOT / 'documentation/website/app/public/assets/experiments/018-phase7-seed1-vs-phase5.png'
+PHASE7_CHART = ROOT / 'documentation/website/app/public/assets/experiments/013-phase7-seed1-vs-phase5.png'
 
 
 def _load_growth_run(directory):
@@ -1737,7 +1737,7 @@ def _phase7_seed1_analysis(target):
                      f"{100 * run['final_test_accuracy']:.2f}% | {100 * run['best_validation_accuracy']:.2f}% | "
                      f"{metrics[-1]['paramCount']:,} | {sum(durations):.0f} min | {max(durations):.1f} min |")
     lines += ['', '![Phase 7 and Phase 5 seed 1 validation accuracy and parameters]'
-              '(/assets/experiments/018-phase7-seed1-vs-phase5.png)', '',
+              '(/assets/experiments/013-phase7-seed1-vs-phase5.png)', '',
               '### Seed 1 decisions', '',
               "Mean score is the selected action's mean search value. Widening shows how many widening "
               'candidates passed the output-preservation check and the best rank one reached (by mean score). '
@@ -1938,7 +1938,7 @@ def main():
                      f"{pct(row['initial_heldout_accuracy'])} | {pct(row['history']['val_acc'][0])} | "
                      f"{pct(row['final_heldout_accuracy'])} | {row['gain_vs_control_pp']:+.2f} pp | "
                      f"{pct(row['final_full_validation_accuracy'])} |")
-    lines += ['', '![Held-out validation accuracy for all replay arms](/assets/experiments/018-action-replay-validation.png)', '',
+    lines += ['', '![Held-out validation accuracy for all replay arms](/assets/experiments/013-action-replay-validation.png)', '',
               'Full validation includes the original simulation-validation subset; held-out validation is the primary '
               'comparison. No test-set scores were used. The original run followed a different random trajectory, '
               'so its subsequent accuracy need not be reproduced exactly.', '']

@@ -1,4 +1,4 @@
-"""Build Experiment 015 charts and a data snapshot from the saved run files.
+"""Build Experiment 012 step 3 charts and a data snapshot from the saved run files.
 
 Part A: same-checkpoint tests (paired/paired_results.json).
 Part B: growing runs (growing/<step>/seed_<n>/history.pt and board/simulations/*.json).
@@ -17,9 +17,9 @@ import matplotlib.pyplot as plt
 import torch
 
 ROOT = Path(__file__).resolve().parents[3]
-RUNS = ROOT / "experiments/output/train_cifar10/runs/exp014_duplicate_action_design"
+RUNS = ROOT / "experiments/output/train_cifar10/runs/exp012_3_duplicate_action_design"
 ASSETS = ROOT / "documentation/website/app/public/assets/experiments"
-SNAPSHOT = ROOT / "documentation/website/data/experiments/experiment-015-duplicate-action-design.json"
+SNAPSHOT = ROOT / "documentation/website/data/experiments/experiment-012-3-duplicate-action-design.json"
 SEEDS = (1, 2)
 STEPS = [
     ("off", "0_off"),
@@ -170,7 +170,7 @@ def plot_paired_ladder(paired: dict) -> None:
     axes[0].scatter([], [], marker="s", color="white", edgecolor=INK, label="seed 2")
     axes[0].legend(loc="upper left")
     fig.tight_layout()
-    _save(fig, "015-paired-ladder.png")
+    _save(fig, "012-3-paired-ladder.png")
 
 
 def plot_paired_trajectory(paired: dict) -> None:
@@ -203,7 +203,7 @@ def plot_paired_trajectory(paired: dict) -> None:
         ax.grid(axis="y")
         ax.legend(loc="lower right", fontsize=8.5)
     fig.tight_layout()
-    _save(fig, "015-paired-trajectory.png")
+    _save(fig, "012-3-paired-trajectory.png")
 
 
 def plot_scale_sweep(paired: dict) -> None:
@@ -227,7 +227,7 @@ def plot_scale_sweep(paired: dict) -> None:
     ax.grid(axis="y")
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=3, fontsize=8.5)
     fig.tight_layout()
-    _save(fig, "015-scale-sweep.png")
+    _save(fig, "012-3-scale-sweep.png")
 
 
 # ---------------------------------------------------------------------------
@@ -253,7 +253,7 @@ def plot_final_test(runs: dict) -> None:
     ax.scatter([], [], marker="s", color="white", edgecolor=INK, label="seed 2")
     ax.legend(loc="upper left", ncol=2)
     fig.tight_layout()
-    _save(fig, "015-final-test.png")
+    _save(fig, "012-3-final-test.png")
 
 
 def _block_events(run: dict) -> list[tuple[int, str]]:
@@ -314,7 +314,7 @@ def plot_selection(runs: dict) -> None:
     ax.legend(loc="upper left", ncol=4, fontsize=8.5)
     ax.set_ylim(0, 70)
     fig.tight_layout()
-    _save(fig, "015-duplicate-selection.png")
+    _save(fig, "012-3-duplicate-selection.png")
 
 
 def plot_score_gaps(runs: dict) -> None:
@@ -345,7 +345,7 @@ def plot_score_gaps(runs: dict) -> None:
     axes[0].legend(loc="lower left", fontsize=8)
     axes[0].set_ylabel("Simulation score difference (pp)")
     fig.tight_layout()
-    _save(fig, "015-score-gaps.png")
+    _save(fig, "012-3-score-gaps.png")
     return sd
 
 
@@ -384,7 +384,7 @@ def plot_action_mix(runs: dict) -> None:
     ax.set_xlabel("Executed actions (2 seeds × 29 searches)")
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=5, fontsize=8.5)
     fig.tight_layout()
-    _save(fig, "015-action-mix.png")
+    _save(fig, "012-3-action-mix.png")
 
 
 def block_events(runs: dict) -> list[dict]:
@@ -394,16 +394,16 @@ def block_events(runs: dict) -> list[dict]:
 
 
 def plot_context(runs: dict) -> dict:
-    """Place Exp015 next to Exp010 and Exp014 (final validation accuracy on CIFAR-10, mean of seeds)."""
+    """Place Exp012.3 next to Exp010 and Exp014 (final validation accuracy on CIFAR-10, mean of seeds)."""
     off200 = statistics.mean(r["val_acc"][199] for r in runs["off"])
     rows = [
         # Exp010 and Exp014 values are copied from their published reports.
         ("Exp010: 296-param starter\n128 sim examples, 200 epochs", 46.74, "#c9c8c3"),
         ("Exp010: 296-param starter\ntuned search, 200 epochs", 59.16, "#c9c8c3"),
-        ("Exp015 off: 2,970-param residual\nstarter, at epoch 200", 100 * off200, "#8a8984"),
+        ("Exp012.3 off: 2,970-param residual\nstarter, at epoch 200", 100 * off200, "#8a8984"),
         ("Exp014 block actions off\nsame starter, 300 epochs", 72.98, "#8a8984"),
-        ("Exp015 off\n300 epochs", 100 * statistics.mean(r["val_acc"][-1] for r in runs["off"]), "#8a8984"),
-        ("Exp015 +after_relu\n300 epochs", 100 * statistics.mean(r["val_acc"][-1] for r in runs["+after_relu"]), "#1baf7a"),
+        ("Exp012.3 off\n300 epochs", 100 * statistics.mean(r["val_acc"][-1] for r in runs["off"]), "#8a8984"),
+        ("Exp012.3 +after_relu\n300 epochs", 100 * statistics.mean(r["val_acc"][-1] for r in runs["+after_relu"]), "#1baf7a"),
     ]
     fig, ax = plt.subplots(figsize=(8.4, 3.9))
     for i, (label, value, color) in enumerate(rows):
@@ -415,7 +415,7 @@ def plot_context(runs: dict) -> dict:
     ax.set_xlabel("CIFAR-10 validation accuracy at the stated epoch, mean of seeds (%)")
     ax.grid(axis="x", zorder=0)
     fig.tight_layout()
-    _save(fig, "015-context.png")
+    _save(fig, "012-3-context.png")
     return {label.replace("\n", " "): value for label, value, _ in rows}
 
 
@@ -429,8 +429,8 @@ def main() -> None:
     plot_paired_trajectory(paired)
     plot_scale_sweep(paired)
     plot_final_test(runs)
-    plot_histories(runs, "val_acc", "015-val-histories.png", "Validation accuracy (%)")
-    plot_histories(runs, "param_count", "015-param-histories.png", "Parameters", scale=1.0)
+    plot_histories(runs, "val_acc", "012-3-val-histories.png", "Validation accuracy (%)")
+    plot_histories(runs, "param_count", "012-3-param-histories.png", "Parameters", scale=1.0)
     plot_selection(runs)
     noise_sd = plot_score_gaps(runs)
     plot_action_mix(runs)

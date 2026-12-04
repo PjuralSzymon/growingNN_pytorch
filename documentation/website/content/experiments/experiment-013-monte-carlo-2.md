@@ -8,7 +8,7 @@ This experiment asks whether the search can recognise an action that really help
 
 While testing two other search variants on the tiny 296-parameter starter, one run grew the network to 69.5% validation, far above the others at about 54%. Almost all of that gain came from one decision after epoch 80: adding a convolution with BatchNorm and ReLU, called **A08** below. In the simulation A08 was only barely the best candidate (39.2% against 37.3%), yet in real training validation rose by about 21 pp over the next generation. The search had picked a very good action almost by luck.
 
-![Training run in which the epoch-80 decision was found](/assets/experiments/017-training-and-parameters.png)
+![Training run in which the epoch-80 decision was found](/assets/experiments/013-origin-family-training-and-parameters.png)
 
 > [!CAPTION] Figure 0. The run where the case was found: training and validation accuracy (top) and parameters (bottom), with the action applied after each 20-epoch generation. The jump after epoch 80 follows A08.
 
@@ -18,7 +18,7 @@ The work below turned the search into **Monte Carlo 2**: it scores every candida
 
 We saved the network at epoch 80 and replayed that one decision many times. **What we check: does the search pick A08, and by how much does it lead?** First we measured what each candidate really does by training it for a full generation.
 
-![Validation accuracy for each action of the epoch-80 decision](/assets/experiments/018-action-replay-validation.png)
+![Validation accuracy for each action of the epoch-80 decision](/assets/experiments/013-action-replay-validation.png)
 
 > [!CAPTION] Figure 1. Each of the five candidates of the epoch-80 decision, and no change, trained for 20 epochs from the same saved network (Phase 1). Validation on images the search never sees.
 
@@ -29,7 +29,7 @@ We saved the network at epoch 80 and replayed that one decision many times. **Wh
 - **Phase 9, several measurements per candidate:** a 5-minute budget so every candidate is measured several times, with the same training seed for all candidates in one search.
 - **Phase 11, three simulation fixes:** candidate networks are built only when visited, each scoring run restarts the learning rate, and follow-up actions are scored on trained copies.
 
-![A08 lead over the next-best action in each replay](/assets/experiments/018-summary-a08-lead.png)
+![A08 lead over the next-best action in each replay](/assets/experiments/013-summary-a08-lead.png)
 
 > [!CAPTION] Figure 2. A08's score minus the best other candidate's score, three seeds per replay; bars are means. A lead of 0 or less means another action could be picked.
 
@@ -46,13 +46,13 @@ Each phase changed one more thing:
 - **Phase 12, simulation fixes:** the three Phase 11 fixes (candidates built only when visited, a restarted learning rate for every scoring run, follow-up actions scored on trained copies), plus measuring every candidate twice before exploring further.
 - **Phase 14, widening everywhere:** before, the search could only widen the first convolution, so widening was 1–2 of the 27–90 candidates per search. Now every convolution can be made 2× or 4× wider, and the new width is carried through BatchNorm, the residual sums and the classifier. The new channels start so that the network's output does not change at the moment of widening.
 
-![Final validation of each full-growth run](/assets/experiments/018-summary-growth.png)
+![Final validation of each full-growth run](/assets/experiments/013-summary-growth.png)
 
 > [!CAPTION] Figure 3. Final validation accuracy of every full-growth run from the tiny starter, by phase. The dashed line is the 69.5% run in which A08 was found.
 
 **Answer: no. Every run ended between 59% and 64%, below the 69.5% run.** The networks stayed small (about 3,000–6,000 parameters) because the search mostly added narrow 8-channel layers. Offering widening for every convolution (Phase 14) let one run grow to about 51,000 parameters, but final validation stayed at 63.7%.
 
-![Phase 14 training with widening available for every convolution](/assets/experiments/018-widening-training.png)
+![Phase 14 training with widening available for every convolution](/assets/experiments/013-widening-training.png)
 
 > [!CAPTION] Figure 4. Phase 14: training (dashed) and validation (solid) accuracy per seed, and parameters in thousands, with widening offered for every convolution. Letters at the bottom name the action chosen after each generation, per seed: W = widen, SC = convolution with BatchNorm, SC- = convolution without BatchNorm, RC = residual convolution, SL = linear layer, N = add neurons, D = dropout.
 
@@ -60,7 +60,7 @@ Each phase changed one more thing:
 
 The last step of this part tuned how long and on how much data each candidate is scored. Phase 15a took 16 candidates whose real result after a full generation was known and scored them with five settings: 5, 10 or 15 scoring epochs, on 10% or 25% of the training data. The better a setting ranks the candidates in the same order as real training, the better it is.
 
-![Rank agreement between simulation scores and real training](/assets/experiments/018-summary-phase15.png)
+![Rank agreement between simulation scores and real training](/assets/experiments/013-summary-phase15.png)
 
 > [!CAPTION] Figure 5. Phase 15a: agreement between the simulation ranking and the real-training ranking of the same 16 candidates, for five scoring settings (scoring epochs, share of training data). 1 would mean exactly the same order.
 
@@ -80,7 +80,7 @@ The other experiments in this project (Experiment 012) started from a different 
 
 Finally we combined everything: the BatchNorm-and-residual starter, a new action that can add BatchNorm, the residual-block actions from Experiment 012 and the scoring setting chosen in Phase 15a, and let the network grow for much longer. Phase 18 compares Monte Carlo 2 with the original Monte Carlo search on these settings, for 15 generations of 30 epochs. **What we check: does Monte Carlo 2 grow a better network than the original search?** It is still running; two of the four runs crashed with a GPU memory error.
 
-![Phase 18 training accuracy, test accuracy and parameters](/assets/experiments/018-mc-comparison-train-test-params.png)
+![Phase 18 training accuracy, test accuracy and parameters](/assets/experiments/013-mc-comparison-train-test-params.png)
 
 > [!CAPTION] Figure 7. Phase 18, Monte Carlo 1 (blue) against Monte Carlo 2 (orange); solid seed 1, dotted seed 2. Top: training accuracy. Middle: test accuracy after each generation. Bottom: parameters in thousands. Gray lines are generation boundaries (30 epochs); red crosses mark the two crashed runs. The first 300 epochs are shown.
 
@@ -155,7 +155,7 @@ The five actions and the original simulation scores are from the recorded decisi
 
 > [!CAPTION] Table 1. Phase 1: replaying the epoch-80 decision.
 
-![Held-out validation accuracy for all replay arms](/assets/experiments/018-action-replay-validation.png)
+![Held-out validation accuracy for all replay arms](/assets/experiments/013-action-replay-validation.png)
 
 > [!CAPTION] Figure 11. Phase 1: Held-out validation accuracy for all replay arms.
 
@@ -175,7 +175,7 @@ Each cell is validation accuracy after scoring a fresh copy of the same action, 
 
 > [!CAPTION] Table 2. Phase 2: scoring epochs.
 
-![Simulation accuracy by scoring epochs and action](/assets/experiments/018-scoring-epochs.png)
+![Simulation accuracy by scoring epochs and action](/assets/experiments/013-scoring-epochs.png)
 
 > [!CAPTION] Figure 12. Phase 2: Simulation accuracy by scoring epochs and action.
 
@@ -195,7 +195,7 @@ Each row runs the complete Monte Carlo 2 search from the same checkpoint with th
 
 > [!CAPTION] Table 3. Phase 3: Monte Carlo 2 search scores.
 
-![Monte Carlo 2 search values by scoring epochs](/assets/experiments/018-montecarlo2-epochs.png)
+![Monte Carlo 2 search values by scoring epochs](/assets/experiments/013-montecarlo2-epochs.png)
 
 > [!CAPTION] Figure 13. Phase 3: Monte Carlo 2 search values by scoring epochs.
 
@@ -232,7 +232,7 @@ Cells show the root search value and visit count; **bold** marks the selected ac
 
 > [!CAPTION] Table 4. Phase 4: Monte Carlo 2 time budgets.
 
-![Monte Carlo 2 search values by time budget](/assets/experiments/018-montecarlo2-time.png)
+![Monte Carlo 2 search values by time budget](/assets/experiments/013-montecarlo2-time.png)
 
 > [!CAPTION] Figure 14. Phase 4: Monte Carlo 2 search values by time budget.
 
@@ -257,7 +257,7 @@ Experiment 010 selected settings in sequential sweeps; its report does not provi
 
 #### Seed 1: training history and action decisions
 
-![Seed 1 training accuracy and model parameters](/assets/experiments/018-full-seed1-training.png)
+![Seed 1 training accuracy and model parameters](/assets/experiments/013-full-seed1-training.png)
 
 > [!CAPTION] Figure 15. Phase 5: Seed 1 training accuracy and model parameters.
 
@@ -281,13 +281,13 @@ The dotted lines mark generation boundaries. The change after 20 epochs includes
 
 Each dot is one recorded candidate; the black-edged star is the chosen action. Family positions stay fixed in every generation. These are search scores, not the individual accuracy measurements inside each rollout. One visit can combine multiple model scores; the CSV includes the board’s separate latest rollout accuracy.
 
-![Seed 1 candidate score distributions](/assets/experiments/018-full-seed1-scores-overview.png)
+![Seed 1 candidate score distributions](/assets/experiments/013-full-seed1-scores-overview.png)
 
 > [!CAPTION] Figure 16. Phase 5: Seed 1 candidate score distributions.
 
-Individual action charts: [generation 0](/assets/experiments/018-full-seed1-scores-gen-0.png), [generation 1](/assets/experiments/018-full-seed1-scores-gen-1.png), [generation 2](/assets/experiments/018-full-seed1-scores-gen-2.png), [generation 3](/assets/experiments/018-full-seed1-scores-gen-3.png), [generation 4](/assets/experiments/018-full-seed1-scores-gen-4.png), [generation 5](/assets/experiments/018-full-seed1-scores-gen-5.png), [generation 6](/assets/experiments/018-full-seed1-scores-gen-6.png), [generation 7](/assets/experiments/018-full-seed1-scores-gen-7.png), [generation 8](/assets/experiments/018-full-seed1-scores-gen-8.png).
+Individual action charts: [generation 0](/assets/experiments/013-full-seed1-scores-gen-0.png), [generation 1](/assets/experiments/013-full-seed1-scores-gen-1.png), [generation 2](/assets/experiments/013-full-seed1-scores-gen-2.png), [generation 3](/assets/experiments/013-full-seed1-scores-gen-3.png), [generation 4](/assets/experiments/013-full-seed1-scores-gen-4.png), [generation 5](/assets/experiments/013-full-seed1-scores-gen-5.png), [generation 6](/assets/experiments/013-full-seed1-scores-gen-6.png), [generation 7](/assets/experiments/013-full-seed1-scores-gen-7.png), [generation 8](/assets/experiments/013-full-seed1-scores-gen-8.png).
 
-[Download all recorded candidate scores and full action descriptions](/assets/experiments/018-full-seed1-candidates.csv).
+[Download all recorded candidate scores and full action descriptions](/assets/experiments/013-full-seed1-candidates.csv).
 
 | Generation | Sequential conv with BN + ReLU | Sequential conv without BN/ReLU | Residual convolution | Sequential linear | Dropout | Delete layer | Total scored |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -353,7 +353,7 @@ The Phase 5 recipe repeated with the fixed algorithm and the Phase 6 settings: c
 
 > [!CAPTION] Table 10. Phase 7: Seed 1 compared with Phase 5.
 
-![Phase 7 and Phase 5 seed 1 validation accuracy and parameters](/assets/experiments/018-phase7-seed1-vs-phase5.png)
+![Phase 7 and Phase 5 seed 1 validation accuracy and parameters](/assets/experiments/013-phase7-seed1-vs-phase5.png)
 
 > [!CAPTION] Figure 17. Phase 7: Phase 7 and Phase 5 seed 1 validation accuracy and parameters.
 
@@ -502,17 +502,17 @@ Average final validation over the complete seeds (1):
 
 Solid lines are validation accuracy, dashed lines training accuracy. The best cell (C=1.0, CCS) is compared with the other UCB C at the same simulation set, and with the other simulation set at the same C.
 
-![UCB C compared](/assets/experiments/018-grid-training-ucb.png)
+![UCB C compared](/assets/experiments/013-grid-training-ucb.png)
 
 > [!CAPTION] Figure 18. Phase 10: UCB C compared.
 
-![Simulation set compared](/assets/experiments/018-grid-training-simset.png)
+![Simulation set compared](/assets/experiments/013-grid-training-simset.png)
 
 > [!CAPTION] Figure 19. Phase 10: Simulation set compared.
 
 #### Factor means
 
-![Phase 10 mean final validation per factor level](/assets/experiments/018-grid-factor-means.png)
+![Phase 10 mean final validation per factor level](/assets/experiments/013-grid-factor-means.png)
 
 > [!CAPTION] Figure 20. Phase 10: Phase 10 mean final validation per factor level.
 
@@ -520,7 +520,7 @@ Each bar averages the two runs at that level (one per level of the other factor)
 
 #### Could the search tell its candidates apart?
 
-![How clearly each search separated its candidates](/assets/experiments/018-grid-separation.png)
+![How clearly each search separated its candidates](/assets/experiments/013-grid-separation.png)
 
 > [!CAPTION] Figure 21. Phase 10: How clearly each search separated its candidates.
 
@@ -528,7 +528,7 @@ Each dot is one candidate, placed by how far its score was below the best candid
 
 #### What the selected actions delivered
 
-![What each selected action delivered](/assets/experiments/018-grid-action-gains.png)
+![What each selected action delivered](/assets/experiments/013-grid-action-gains.png)
 
 > [!CAPTION] Figure 22. Phase 10: What each selected action delivered.
 
@@ -536,7 +536,7 @@ Validation change over the generation after each decision, for every decision in
 
 #### Candidate scores in the best cell
 
-![Candidate scores, C=1.0, CCS](/assets/experiments/018-grid-c1p0_ccs-scores.png)
+![Candidate scores, C=1.0, CCS](/assets/experiments/013-grid-c1p0_ccs-scores.png)
 
 > [!CAPTION] Figure 23. Phase 10: Candidate scores, C=1.0, CCS.
 
@@ -649,7 +649,7 @@ The best Phase 10 cell (UCB C = 1.0, CCS simulation set) repeated with all four 
 
 The origin run's search time is not shown: its simulation files record only part of the family search.
 
-![Phase 12 against the best Phase 10 cell](/assets/experiments/018-sim-fixes-training.png)
+![Phase 12 against the best Phase 10 cell](/assets/experiments/013-sim-fixes-training.png)
 
 > [!CAPTION] Figure 24. Phase 12: Phase 12 against the best Phase 10 cell.
 
@@ -755,7 +755,7 @@ The rebuilt model reached 53.08% validation at the end of generation 3 (Phase 12
 
 > [!CAPTION] Table 26. Phase 13: every growing candidate of one late decision, trained for real.
 
-![Phase 13 training histories](/assets/experiments/018-decision-replay-training.png)
+![Phase 13 training histories](/assets/experiments/013-decision-replay-training.png)
 
 > [!CAPTION] Figure 25. Phase 13: Phase 13 training histories.
 
@@ -783,7 +783,7 @@ Phase 12 repeated after the widening refactor (`91085d0`). Before it, widening w
 
 > [!CAPTION] Table 27. Phase 14: full growth with widening for every convolution.
 
-![Phase 14 training history](/assets/experiments/018-widening-training.png)
+![Phase 14 training history](/assets/experiments/013-widening-training.png)
 
 > [!CAPTION] Figure 26. Phase 14: Phase 14 training history.
 
@@ -858,7 +858,7 @@ The residual starter of the other branch (conv 16 → BatchNorm → ReLU, then r
 
 > [!CAPTION] Table 31. Phase 16: 16a: Exp 010 starter, normalization action.
 
-![Phase 16a candidate scores](/assets/experiments/018-normalization-16a-scores.png)
+![Phase 16a candidate scores](/assets/experiments/013-normalization-16a-scores.png)
 
 > [!CAPTION] Figure 27. Phase 16: Phase 16a candidate scores.
 
@@ -875,7 +875,7 @@ Each dot is one measured candidate of one search; normalization candidates are m
 
 > [!CAPTION] Table 32. Phase 16: 16b: Starter with BatchNorm after conv1.
 
-![Phase 16b candidate scores](/assets/experiments/018-normalization-16b-scores.png)
+![Phase 16b candidate scores](/assets/experiments/013-normalization-16b-scores.png)
 
 > [!CAPTION] Figure 28. Phase 16: Phase 16b candidate scores.
 
@@ -892,7 +892,7 @@ Each dot is one measured candidate of one search; normalization candidates are m
 
 > [!CAPTION] Table 33. Phase 16: 16c: Starter with BatchNorm and a residual block.
 
-![Phase 16c candidate scores](/assets/experiments/018-normalization-16c-scores.png)
+![Phase 16c candidate scores](/assets/experiments/013-normalization-16c-scores.png)
 
 > [!CAPTION] Figure 29. Phase 16: Phase 16c candidate scores.
 
@@ -900,7 +900,7 @@ Each dot is one measured candidate of one search; normalization candidates are m
 
 #### Training
 
-![Phase 16 training history](/assets/experiments/018-normalization-training.png)
+![Phase 16 training history](/assets/experiments/013-normalization-training.png)
 
 > [!CAPTION] Figure 30. Phase 16: Phase 16 training history.
 
@@ -936,7 +936,7 @@ No experiment so far compared the search with random choice. If 17a does not bea
 
 > [!CAPTION] Table 35. Phase 17: does the search beat random growth on a long run?.
 
-![Phase 17 training history](/assets/experiments/018-long-run-training.png)
+![Phase 17 training history](/assets/experiments/013-long-run-training.png)
 
 > [!CAPTION] Figure 31. Phase 17: Phase 17 training history.
 
@@ -974,7 +974,7 @@ Both algorithms measure every candidate at least once before they stop, so a sea
 
 > [!CAPTION] Table 37. Phase 18: Monte Carlo 1 against Monte Carlo 2.
 
-![Phase 18 training history](/assets/experiments/018-mc-comparison-training.png)
+![Phase 18 training history](/assets/experiments/013-mc-comparison-training.png)
 
 > [!CAPTION] Figure 32. Phase 18: training accuracy (top), validation accuracy (middle) and parameters in thousands (bottom) per epoch, first 300 epochs; solid lines are seed 1, dotted lines seed 2. Gray lines mark the generations (30 epochs). Monte Carlo 1 seed 1 and Monte Carlo 2 seed 2 crashed at epoch 150; the other two runs are still running.
 

@@ -1,7 +1,7 @@
 """Summary chart for Experiment 012: where the residual-block action ended up.
 
 Left: validation gain over the unchanged network after one generation, per duplicate version (Part 4 A,
-plain checkpoint), from data/experiments/experiment-015-duplicate-action-design.json.
+plain checkpoint), from data/experiments/experiment-012-3-duplicate-action-design.json.
 Right: mean final CIFAR-10 test accuracy of the Part 2 growing runs (three seeds), per initializer and
 without block actions, as published in Part 2 of the report.
 """
@@ -15,7 +15,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
 SITE = Path(__file__).resolve().parents[1]
-DATA = SITE / 'data/experiments/experiment-015-duplicate-action-design.json'
+DATA = SITE / 'data/experiments/experiment-012-3-duplicate-action-design.json'
 OUTPUT = SITE / 'app/public/assets/experiments/012-summary.png'
 VERSIONS = ['current', '+side', '+after_relu']
 PART2_CIFAR10 = [('Copy', 61.20), ('Quasi-identity', 62.24), ('Residual-zero', 54.66), ('Block actions off', 57.40)]

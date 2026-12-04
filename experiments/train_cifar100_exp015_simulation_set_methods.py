@@ -1,4 +1,4 @@
-"""Experiment 016: simulation-set methods (Moderate, CCS, EL2N) on CIFAR-100, seeds 1-3.
+"""Experiment 015: simulation-set methods (Moderate, CCS, EL2N) on CIFAR-100, seeds 1-3.
 
 Experiment 011 compared ways to choose the simulation set on CIFAR-10 and MNIST and kept CCS. This experiment
 grows the CIFAR-100 network of Experiment 014 version 2 (Monte Carlo 2) again with only the simulation-set method
@@ -11,8 +11,8 @@ rerun, an unfinished one is set aside and starts again, and a failed one does no
 summary.json (mean per method and the same-seed difference to CCS) are rewritten after every training.
 
 Run (about 7 hours per training):
-    python -u experiments/train_cifar100_exp016_simulation_set_methods.py
-    python -u experiments/train_cifar100_exp016_simulation_set_methods.py --seeds 4 --methods moderate ccs
+    python -u experiments/train_cifar100_exp015_simulation_set_methods.py
+    python -u experiments/train_cifar100_exp015_simulation_set_methods.py --seeds 4 --methods moderate ccs
 """
 
 import argparse
@@ -35,7 +35,7 @@ from growingnn.simulation.simulation_sets.el2n import El2nSimulationSet  # noqa:
 exp013 = exp014.exp013
 exp013.GRID_SIMULATION_SETS.setdefault('el2n', El2nSimulationSet)
 
-OUTPUT = ROOT / 'experiments/output/train_cifar10/runs/exp016_simulation_set_methods'
+OUTPUT = ROOT / 'experiments/output/train_cifar10/runs/exp015_simulation_set_methods'
 REFERENCE = ROOT / 'experiments/output/train_cifar10/runs/exp014_bigger_datasets/v2/mc2'
 DATASET = 'cifar100'
 METHODS = ('moderate', 'ccs', 'el2n')
@@ -51,9 +51,9 @@ def spec(method: str) -> dict:
         raise ValueError('the reference run no longer uses CCS')
     percent = exp014.DATASETS[DATASET]['simulation_percent']
     return {**base, 'simulation_set': method, 'folder': f'{method}/{DATASET}',
-            'phase_name': f'exp016_{method}_{DATASET}', 'label': f'016_simulation_set_{method}_{DATASET}',
-            'name': f'Experiment 016 ({LABELS[method]}, {DATASET})', 'id_prefix': f'exp016_{method}_{DATASET}',
-            'note': f'Experiment 016: Monte Carlo 2 growth on {DATASET} with the {LABELS[method]} simulation set '
+            'phase_name': f'exp015_{method}_{DATASET}', 'label': f'015_simulation_set_{method}_{DATASET}',
+            'name': f'Experiment 015 ({LABELS[method]}, {DATASET})', 'id_prefix': f'exp015_{method}_{DATASET}',
+            'note': f'Experiment 015: Monte Carlo 2 growth on {DATASET} with the {LABELS[method]} simulation set '
                     f'({percent:g}% of the training set); everything else as in Experiment 014 version 2.'}
 
 
@@ -87,7 +87,7 @@ def run_result(path: Path) -> dict | None:
 
 def summary(output: Path, seeds, methods, progress: dict) -> dict:
     rows = [{'method': method, 'seed': seed,
-             'source': 'Experiment 014 version 2' if is_reference(method, seed) else 'Experiment 016',
+             'source': 'Experiment 014 version 2' if is_reference(method, seed) else 'Experiment 015',
              **(run_result(folder(output, method, seed)) or {})} for seed, method in units(seeds, methods)]
     test = {(row['method'], row['seed']): row.get('final_test_accuracy') for row in rows}
     for row in rows:

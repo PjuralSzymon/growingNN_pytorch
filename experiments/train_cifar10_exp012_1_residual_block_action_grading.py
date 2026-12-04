@@ -38,7 +38,7 @@ from growingnn.training.stoppers import AccuracyStopper
 from growingnn.training.trainer import train_generations
 from growingnn.utils.seed import seed_all
 
-EXPERIMENT_ID = "exp012_residual_block_action_grading"
+EXPERIMENT_ID = "exp012_1_residual_block_action_grading"
 RUNS_DIR = ROOT / "experiments" / "output" / "train_cifar10" / "runs" / EXPERIMENT_ID
 DATASETS = ("mnist", "cifar10")
 ARMS = ("block_actions_on", "block_actions_off")

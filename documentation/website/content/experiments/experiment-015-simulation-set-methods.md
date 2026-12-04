@@ -1,4 +1,4 @@
-# Experiment 016: simulation-set methods on CIFAR-100
+# Experiment 015: simulation-set methods on CIFAR-100
 
 ## Context
 
@@ -30,7 +30,7 @@ The search scores every candidate action by a short training on a small simulati
 
 The first figure pools the three seeds of each method; the next three show the methods one seed at a time, so they start from the same weights and the same data order.
 
-![Mean training history over three seeds](/assets/experiments/016-history-all-seeds.png)
+![Mean training history over three seeds](/assets/experiments/015-history-all-seeds.png)
 
 > [!CAPTION] Figure 0. Training accuracy (top, solid) and validation accuracy (bottom, dotted) per epoch, the mean of seeds 1–3 for each method. The shaded band spans the lowest to the highest seed. Gray lines are generation boundaries (30 epochs).
 
@@ -38,15 +38,15 @@ On average Moderate and CCS stay together until generation 5, then Moderate pull
 
 **What we check: does one method lead in every seed?**
 
-![Seed 1 training history](/assets/experiments/016-history-seed1.png)
+![Seed 1 training history](/assets/experiments/015-history-seed1.png)
 
 > [!CAPTION] Figure 1. Seed 1: training (bold solid) and validation (thin dotted) accuracy per epoch (top) and parameters in thousands, log scale (bottom). Gray lines are generation boundaries (30 epochs).
 
-![Seed 2 training history](/assets/experiments/016-history-seed2.png)
+![Seed 2 training history](/assets/experiments/015-history-seed2.png)
 
 > [!CAPTION] Figure 2. Seed 2: the same measures as Figure 1.
 
-![Seed 3 training history](/assets/experiments/016-history-seed3.png)
+![Seed 3 training history](/assets/experiments/015-history-seed3.png)
 
 > [!CAPTION] Figure 3. Seed 3: the same measures as Figure 1.
 
@@ -58,7 +58,7 @@ Two runs overfit: seed 1 Moderate (training 80.5%, validation 62.2%) and seed 3 
 
 **What we check: which method has the best mean test accuracy, and is the difference larger than the spread between seeds?**
 
-![Final test accuracy and parameters per seed](/assets/experiments/016-results.png)
+![Final test accuracy and parameters per seed](/assets/experiments/015-results.png)
 
 > [!CAPTION] Figure 4. Final test accuracy (left) and final parameters in thousands (right). Lighter to darker bars are seeds 1 to 3 (S1–S3); the hatched bar is the mean over the three seeds with ±1 standard deviation. Test set 10,000 images.
 
@@ -78,7 +78,7 @@ The per-seed charts suggest that the timing of the first large widening matters 
 
 **What we check: does widening early to 64 channels go with a higher final accuracy?**
 
-![First widening to 64 channels against final test accuracy](/assets/experiments/016-widening.png)
+![First widening to 64 channels against final test accuracy](/assets/experiments/015-widening.png)
 
 > [!CAPTION] Figure 5. For every run: the generation after which the search first widened a convolution to 64 or more channels (x) and the final test accuracy (y). The marker size grows with the final number of parameters. "Never" means the network stayed at 32 channels or less.
 
@@ -97,7 +97,7 @@ Moderate widened to 64 channels after generation 1 in two of three seeds, CCS in
 
 ## Summary
 
-![Final test accuracy and parameters per seed](/assets/experiments/016-results.png)
+![Final test accuracy and parameters per seed](/assets/experiments/015-results.png)
 
 > [!CAPTION] Final figure. The same as Figure 4: test accuracy per seed with the mean ± std, and the final network sizes.
 
@@ -109,4 +109,4 @@ Moderate widened to 64 channels after generation 1 in two of three seeds, CCS in
 
 **Room for improvement:** three seeds per method cannot separate a 2.9 pp difference from 5–6 pp seed variation. The search is limited by time, so the same seed and method does not repeat exactly, and the EL2N seeds 2 and 3 ran while other jobs shared the GPU, so they had fewer rollouts per search. Seed 1 CCS comes from an earlier run of the same code. Next: switch the default simulation set to Moderate, run more seeds of Moderate against CCS, and test whether forcing an early widening to 64 channels removes most of the gap between methods.
 
-**Data:** runs in `experiments/output/train_cifar10/runs/exp016_simulation_set_methods` (one folder per method and seed, `summary.json` for all nine runs) and `exp014_bigger_datasets/v2/mc2/cifar100/seed_1` for seed 1 CCS; script `experiments/train_cifar100_exp016_simulation_set_methods.py`; snapshot `documentation/website/data/experiments/experiment-016-simulation-set-methods.json`; charts `documentation/website/scripts/generate_experiment_016_charts.py`.
+**Data:** runs in `experiments/output/train_cifar10/runs/exp015_simulation_set_methods` (one folder per method and seed, `summary.json` for all nine runs) and `exp014_bigger_datasets/v2/mc2/cifar100/seed_1` for seed 1 CCS; script `experiments/train_cifar100_exp015_simulation_set_methods.py`; snapshot `documentation/website/data/experiments/experiment-015-simulation-set-methods.json`; charts `documentation/website/scripts/generate_experiment_015_charts.py`.

@@ -15,14 +15,14 @@ OUTPUT = ROOT / 'documentation/website/app/public/assets/experiments'
 EPOCHS_PER_GENERATION = 20
 GENERATIONS = 10
 CASES = {
-    '016': ('Budgeted search', RUNS / 'exp011_budgeted_mcts/v3/gen_10/budgeted_wide_direct/cifar10/seed_1'),
-    '017': ('Family-balanced search', RUNS / 'exp012_family_search/v1/gen_10/family/cifar10/seed_1'),
+    'budgeted': ('Budgeted search', RUNS / 'exp013_budgeted_mcts/v3/gen_10/budgeted_wide_direct/cifar10/seed_1'),
+    'family': ('Family-balanced search', RUNS / 'exp013_family_search/v1/gen_10/family/cifar10/seed_1'),
 }
-# Action applied after each generation, from each run's board (listed in the 016 and 017 reports).
+# Action applied after each generation, from each run's board (listed in the Experiment 013 report).
 ACTIONS = {
-    '016': ['+ Conv, BN, ReLU', '+ Residual conv', '+ Linear layer', '+ Dropout', 'Linear wider',
+    'budgeted': ['+ Conv, BN, ReLU', '+ Residual conv', '+ Linear layer', '+ Dropout', 'Linear wider',
             '+ Dropout', '+ Linear layer', '+ Linear layer', '+ Residual conv'],
-    '017': ['Widen 8→16', 'Widen 16→32', 'Widen 32→64', '+ Conv, BN, ReLU', '+ Linear layer',
+    'family': ['Widen 8→16', 'Widen 16→32', 'Widen 32→64', '+ Conv, BN, ReLU', '+ Linear layer',
             'Linear wider', 'Linear narrower', 'Linear wider', '+ Residual conv'],
 }
 
@@ -63,7 +63,7 @@ def individual(identifier, name, metrics, metadata):
     x = [row['globalEpoch'] + 1 for row in metrics]
     fig, (acc, size) = plt.subplots(2, 1, figsize=(10.5, 7), sharex=True,
                                    gridspec_kw={'height_ratios': [2, 1]}, layout='constrained')
-    fig.suptitle(f'Experiment {identifier}: {name} (CIFAR-10, seed 1)', fontsize=14, weight='bold')
+    fig.suptitle(f'Experiment 013, {name} (CIFAR-10, seed 1)', fontsize=14, weight='bold')
     acc.plot(x, [100 * row['trainAcc'] for row in metrics], label='Training')
     acc.plot(x, [100 * row['valAcc'] for row in metrics], label='Validation')
     acc.set_ylabel('Accuracy (%)')
@@ -80,7 +80,7 @@ def individual(identifier, name, metrics, metadata):
         setup_axis(axis)
     mark_generations((acc, size))
     label_actions(acc, ACTIONS.get(identifier, []))
-    fig.savefig(OUTPUT / f'{identifier}-training-and-parameters.png', dpi=170, bbox_inches='tight')
+    fig.savefig(OUTPUT / f'013-origin-{identifier}-training-and-parameters.png', dpi=170, bbox_inches='tight')
     plt.close(fig)
 
 
@@ -88,10 +88,10 @@ def comparison(runs):
     fig, (acc, size) = plt.subplots(2, 1, figsize=(10.5, 7), sharex=True,
                                    gridspec_kw={'height_ratios': [2, 1]}, layout='constrained')
     fig.suptitle('CIFAR-10: validation accuracy and model growth', fontsize=14, weight='bold')
-    for identifier, color in [('016', 'C0'), ('017', 'C1')]:
+    for identifier, color in [('budgeted', 'C0'), ('family', 'C1')]:
         name, metrics, _ = runs[identifier]
         x = [row['globalEpoch'] + 1 for row in metrics]
-        label = f'{identifier}: {name}'
+        label = name
         acc.plot(x, [100 * row['valAcc'] for row in metrics], label=label, color=color)
         size.step(x, [row['paramCount'] / 1000 for row in metrics], where='post', color=color, label=label)
     acc.set_ylim(0, 100)
@@ -104,7 +104,7 @@ def comparison(runs):
     for axis in (acc, size):
         setup_axis(axis)
     mark_generations((acc, size))
-    fig.savefig(OUTPUT / '016-017-validation-and-growth.png', dpi=170, bbox_inches='tight')
+    fig.savefig(OUTPUT / '013-origin-validation-and-growth.png', dpi=170, bbox_inches='tight')
     plt.close(fig)
 
 

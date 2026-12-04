@@ -1,4 +1,4 @@
-"""Experiment 015: step-by-step redesign of the residual-block duplicate action on CIFAR-10.
+"""Experiment 012, step 3: step-by-step redesign of the residual-block duplicate action on CIFAR-10.
 
 Each step adds one change to the duplicate action, so every row can be read
 against the row above it:
@@ -25,7 +25,7 @@ the time.
     pipenv run python -u experiments/train_cifar10_exp012_3_duplicate_action_design.py --part b --seeds 1
     pipenv run python -u experiments/train_cifar10_exp012_3_duplicate_action_design.py --summary
 
-Results: experiments/output/train_cifar10/runs/exp014_duplicate_action_design/
+Results: experiments/output/train_cifar10/runs/exp012_3_duplicate_action_design/
 (summary.md is rewritten after every finished run and by --summary).
 
 Historical record: after this experiment the action was simplified to one
@@ -76,7 +76,7 @@ from growingnn.training.stoppers import AccuracyStopper
 from growingnn.training.trainer import train_generations
 from growingnn.utils.seed import seed_all
 
-EXPERIMENT_ID = "exp014_duplicate_action_design"
+EXPERIMENT_ID = "exp012_3_duplicate_action_design"
 OUT_DIR = ROOT / "experiments" / "output" / "train_cifar10" / "runs" / EXPERIMENT_ID
 DATASET = "cifar10"
 INPUT_SHAPE = (1, 3, 32, 32)
@@ -301,7 +301,7 @@ def _train_one(data, name: str, settings: dict | None, seed: int, scale: float) 
         board = ExperimentBoard(
             run_dir / "board",
             experiment_id=f"{EXPERIMENT_ID}_{arm_folder(name, scale)}_seed{seed}",
-            experiment_name=f"Experiment 015 duplicate action design: {name}",
+            experiment_name=f"Experiment 012 step 3 (duplicate action design): {name}",
             dataset=DATASET.upper(),
             device=str(device),
         )
@@ -439,7 +439,7 @@ def _mean(values):
 
 
 def write_summary(scale: float) -> str:
-    lines = [f"# Experiment 015 summary", "", f"Scale used by the +scale and +merge steps: {scale:g}.", ""]
+    lines = [f"# Experiment 012 step 3 summary", "", f"Scale used by the +scale and +merge steps: {scale:g}.", ""]
     paired = OUT_DIR / "paired" / "paired_results.json"
     if paired.is_file():
         data = json.loads(paired.read_text(encoding="utf-8"))

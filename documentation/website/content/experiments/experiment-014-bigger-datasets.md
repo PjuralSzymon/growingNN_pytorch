@@ -4,7 +4,7 @@
 
 This experiment checks whether Monte Carlo 2, developed on CIFAR-10 in Experiment 013, also grows useful networks on CIFAR-100 and Tiny ImageNet, and whether it does better than random growth.
 
-> [!NOTE] **Every number in this report comes from a single run with seed 1.** There is one run per dataset and version, so nothing is a mean over seeds, and differences of a few percentage points may be chance. Experiment 016 repeats CIFAR-100 with three seeds and shows a spread of 5–6 pp between seeds.
+> [!NOTE] **Every number in this report comes from a single run with seed 1.** There is one run per dataset and version, so nothing is a mean over seeds, and differences of a few percentage points may be chance. Experiment 015 repeats CIFAR-100 with three seeds and shows a spread of 5–6 pp between seeds.
 
 ## Part 1: setup
 

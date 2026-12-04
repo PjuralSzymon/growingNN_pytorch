@@ -1,4 +1,4 @@
-"""Experiment 018 (code IDs keep "014"): replay the Experiment 017 generation-3 decision and test Monte Carlo 2.
+"""Experiment 013: replay the family-search generation-3 decision and develop Monte Carlo 2.
 
 Run: python -u experiments/train_cifar10_exp013_action_replay.py --phase <name>
 
@@ -70,10 +70,10 @@ from growingnn.simulation.simulation_algorithms import montecarlo_alg, montecarl
 from growingnn.simulation.simulation_sets import CcsSimulationSet, ModerateSimulationSet, StratifiedRandomSimulationSet
 import growingnn.core.config as project_config
 
-RUN = ROOT / 'experiments/output/train_cifar10/runs/exp012_family_search/v1/gen_10/family/cifar10/seed_1'
+RUN = ROOT / 'experiments/output/train_cifar10/runs/exp013_family_search/v1/gen_10/family/cifar10/seed_1'
 CHECKPOINT = RUN / 'board/decision_checkpoints/generation_3.pt'
 BOARD = RUN / 'board/simulations/simulation_gen_3.json'
-OUTPUT = ROOT / 'experiments/output/train_cifar10/runs/exp014_action_replay/v1'
+OUTPUT = ROOT / 'experiments/output/train_cifar10/runs/exp013_action_replay/v1'
 SCORING_EPOCHS = (1, 5, 10, 20)
 PHASE4_TIME_MINUTES = (20, 25, 30)
 
@@ -133,12 +133,12 @@ class WideningMonteCarlo2:
 
 
 FULL_GROWTH_PHASES = {
-    'full': {'folder': 'full_growth_5min', 'phase_name': 'phase5', 'label': '014_full_growth',
-             'name': 'Experiment 018 full growth', 'id_prefix': 'exp014', 'scoring_epochs': 20,
+    'full': {'folder': 'full_growth_5min', 'phase_name': 'phase5', 'label': '013_full_growth',
+             'name': 'Experiment 013 full growth', 'id_prefix': 'exp013', 'scoring_epochs': 20,
              'overrides': {}, 'widen_conv': False, 'note': None},
     'full-score-fix': {'folder': 'full_growth_5min_score_fix', 'phase_name': 'phase7',
-                       'label': '014_full_growth_score_fix', 'name': 'Experiment 018 full growth (score fix)',
-                       'id_prefix': 'exp014_score_fix', 'scoring_epochs': SCORE_FIX_SCORING_EPOCHS,
+                       'label': '013_full_growth_score_fix', 'name': 'Experiment 013 full growth (score fix)',
+                       'id_prefix': 'exp013_score_fix', 'scoring_epochs': SCORE_FIX_SCORING_EPOCHS,
                        'overrides': SCORE_FIX_MCTS_VALUES, 'widen_conv': True, 'note': SCORE_FIX_NOTE},
 }
 
@@ -173,8 +173,8 @@ GRID_NOTE = ('Phase 10: Phase 7 growth with the Phase 9 search (type-balanced ex
 def grid_spec(ucb_c, simulation_set):
     """One Phase 10 cell: a UCB C value and a simulation-set selector."""
     cell = f"c{str(ucb_c).replace('.', 'p')}_{simulation_set}"
-    return {'folder': f'full_grid/{cell}', 'phase_name': 'phase10', 'label': '014_full_grid',
-            'name': f'Experiment 018 Phase 10 ({cell})', 'id_prefix': f'exp014_grid_{cell}',
+    return {'folder': f'full_grid/{cell}', 'phase_name': 'phase10', 'label': '013_full_grid',
+            'name': f'Experiment 013 Phase 10 ({cell})', 'id_prefix': f'exp013_grid_{cell}',
             'scoring_epochs': SCORE_FIX_SCORING_EPOCHS,
             'overrides': {**SCORE_FIX_MCTS_VALUES, 'MCTS_UCB1_C': ucb_c},
             'widen_conv': True, 'note': GRID_NOTE, 'simulation_set': simulation_set,
@@ -191,8 +191,8 @@ SIM_FIXES_NOTE = ('Phase 12: the Phase 10 cell C = 1.0 with CCS, run with the si
 def sim_fixes_spec():
     """Phase 12: the best Phase 10 cell (C = 1.0, CCS) with the simulation fixes made after Phase 10."""
     return {**grid_spec(1.0, 'ccs'), 'folder': 'full_growth_sim_fixes', 'phase_name': 'phase12',
-            'label': '014_full_growth_sim_fixes', 'name': 'Experiment 018 Phase 12 (simulation fixes)',
-            'id_prefix': 'exp014_sim_fixes', 'note': SIM_FIXES_NOTE}
+            'label': '013_full_growth_sim_fixes', 'name': 'Experiment 013 Phase 12 (simulation fixes)',
+            'id_prefix': 'exp013_sim_fixes', 'note': SIM_FIXES_NOTE}
 
 
 def full_growth_settings(spec):
@@ -212,8 +212,8 @@ WIDENING_NOTE = ('Phase 14: Phase 12 rerun after the widening refactor (91085d0)
 def widening_spec():
     """Phase 14: Phase 12 with widening offered for every convolution."""
     return {**sim_fixes_spec(), 'folder': 'full_growth_widening', 'phase_name': 'phase14',
-            'label': '014_full_growth_widening', 'name': 'Experiment 018 Phase 14 (widening for every convolution)',
-            'id_prefix': 'exp014_widening', 'note': WIDENING_NOTE}
+            'label': '013_full_growth_widening', 'name': 'Experiment 013 Phase 14 (widening for every convolution)',
+            'id_prefix': 'exp013_widening', 'note': WIDENING_NOTE}
 
 
 NORMALIZATION_GENERATIONS = 5
@@ -233,8 +233,8 @@ class NormalizationMonteCarlo2(GridMonteCarlo2):
 def normalization_spec():
     """Phase 16: Phase 14 with normalization candidates, shortened to a few generations."""
     return {**widening_spec(), 'folder': 'full_growth_normalization', 'phase_name': 'phase16',
-            'label': '014_full_growth_normalization', 'name': 'Experiment 018 Phase 16 (add normalization)',
-            'id_prefix': 'exp014_normalization', 'note': NORMALIZATION_NOTE,
+            'label': '013_full_growth_normalization', 'name': 'Experiment 013 Phase 16 (add normalization)',
+            'id_prefix': 'exp013_normalization', 'note': NORMALIZATION_NOTE,
             'generations': NORMALIZATION_GENERATIONS, 'add_normalization': True,
             'search': NormalizationMonteCarlo2(GRID_SECONDS_PER_CANDIDATE, GRID_MINIMUM_SECONDS,
                                                score_last_epochs=2)}
@@ -267,8 +267,8 @@ NORMALIZED_STEM_NOTE = ('Phase 16b: Phase 16 started from the Experiment 010 sta
 def normalized_stem_spec():
     """Phase 16b: Phase 16 from a starter that already has BatchNorm in its stem."""
     return {**normalization_spec(), 'folder': 'full_growth_normalized_stem', 'phase_name': 'phase16b',
-            'label': '014_full_growth_normalized_stem', 'name': 'Experiment 018 Phase 16b (BatchNorm in the stem)',
-            'id_prefix': 'exp014_normalized_stem', 'note': NORMALIZED_STEM_NOTE,
+            'label': '013_full_growth_normalized_stem', 'name': 'Experiment 013 Phase 16b (BatchNorm in the stem)',
+            'id_prefix': 'exp013_normalized_stem', 'note': NORMALIZED_STEM_NOTE,
             'starter': NormalizedStemStarter, 'starter_name': 'TinyCifar10Starter + BatchNorm after conv1'}
 
 
@@ -298,8 +298,8 @@ RESIDUAL_STEM_NOTE = ('Phase 16c: Phase 16b with the residual block of the other
 def residual_stem_spec():
     """Phase 16c: Phase 16b from a starter with a residual block after its stem."""
     return {**normalized_stem_spec(), 'folder': 'full_growth_residual_stem', 'phase_name': 'phase16c',
-            'label': '014_full_growth_residual_stem', 'name': 'Experiment 018 Phase 16c (residual block)',
-            'id_prefix': 'exp014_residual_stem', 'note': RESIDUAL_STEM_NOTE, 'starter': ResidualStemStarter,
+            'label': '013_full_growth_residual_stem', 'name': 'Experiment 013 Phase 16c (residual block)',
+            'id_prefix': 'exp013_residual_stem', 'note': RESIDUAL_STEM_NOTE, 'starter': ResidualStemStarter,
             'starter_name': 'TinyCifar10Starter + BatchNorm after conv1 + residual block relu(x + BN(conv(x)))'}
 
 
@@ -350,8 +350,8 @@ class LongRunMonteCarlo2(GridMonteCarlo2):
 def long_run_spec():
     """Phase 17: a long overnight growth run from the residual-block starter."""
     return {**residual_stem_spec(), 'folder': 'full_growth_long', 'phase_name': 'phase17',
-            'label': '014_full_growth_long', 'name': 'Experiment 018 Phase 17 (long overnight run)',
-            'id_prefix': 'exp014_long', 'note': LONG_RUN_NOTE, 'generations': LONG_RUN_GENERATIONS,
+            'label': '013_full_growth_long', 'name': 'Experiment 013 Phase 17 (long overnight run)',
+            'id_prefix': 'exp013_long', 'note': LONG_RUN_NOTE, 'generations': LONG_RUN_GENERATIONS,
             'scoring_epochs': LONG_RUN_SCORING_EPOCHS,
             'search': LongRunMonteCarlo2(LONG_RUN_SECONDS_PER_CANDIDATE, GRID_MINIMUM_SECONDS,
                                          LONG_RUN_MAXIMUM_SECONDS, LONG_RUN_SEARCH_HOURS, score_last_epochs=2),
@@ -402,8 +402,8 @@ LONG_RUN_STATIC_NOTE = 'Phase 17c: the Phase 17 starter trained for the same 300
 def long_run_random_spec():
     """Phase 17b: Phase 17 with random actions instead of the search."""
     return {**long_run_spec(), 'folder': 'full_growth_long_random', 'phase_name': 'phase17b',
-            'label': '014_full_growth_long_random', 'name': 'Experiment 018 Phase 17b (random growth)',
-            'id_prefix': 'exp014_long_random', 'note': LONG_RUN_RANDOM_NOTE,
+            'label': '013_full_growth_long_random', 'name': 'Experiment 013 Phase 17b (random growth)',
+            'id_prefix': 'exp013_long_random', 'note': LONG_RUN_RANDOM_NOTE,
             'search': RandomGrowth(0.0, 0.0, 0.0, LONG_RUN_SEARCH_HOURS, score_last_epochs=2),
             'search_budget': {'selection': 'random type, then random action of that type',
                               'actions': 'growth only: no dropout, delete layer, delete neurons or block shrink'}}
@@ -412,8 +412,8 @@ def long_run_random_spec():
 def long_run_static_spec():
     """Phase 17c: the Phase 17 starter without growth."""
     return {**long_run_spec(), 'folder': 'full_growth_long_static', 'phase_name': 'phase17c',
-            'label': '014_full_growth_long_static', 'name': 'Experiment 018 Phase 17c (no growth)',
-            'id_prefix': 'exp014_long_static', 'note': LONG_RUN_STATIC_NOTE, 'search': NoGrowth,
+            'label': '013_full_growth_long_static', 'name': 'Experiment 013 Phase 17c (no growth)',
+            'id_prefix': 'exp013_long_static', 'note': LONG_RUN_STATIC_NOTE, 'search': NoGrowth,
             'search_budget': {'selection': 'none: the starter is not grown'}}
 
 
@@ -428,8 +428,8 @@ def comparison_spec(algorithm):
     """Phase 18: the Phase 17 run with 30 epochs per generation, no deadline and the given Monte Carlo version."""
     version = {montecarlo_alg: 1, montecarlo_alg_2: 2}[algorithm]
     return {**long_run_spec(), 'folder': f'mc_comparison_mc{version}', 'phase_name': f'phase18_mc{version}',
-            'label': f'014_mc_comparison_mc{version}', 'name': f'Experiment 018 Phase 18 (Monte Carlo {version})',
-            'id_prefix': f'exp014_mc{version}', 'note': COMPARISON_NOTE, 'epochs': COMPARISON_EPOCHS,
+            'label': f'013_mc_comparison_mc{version}', 'name': f'Experiment 013 Phase 18 (Monte Carlo {version})',
+            'id_prefix': f'exp013_mc{version}', 'note': COMPARISON_NOTE, 'epochs': COMPARISON_EPOCHS,
             'algorithm': algorithm.__name__.rsplit('.', 1)[-1],
             'search': LongRunMonteCarlo2(LONG_RUN_SECONDS_PER_CANDIDATE, GRID_MINIMUM_SECONDS,
                                          LONG_RUN_MAXIMUM_SECONDS, None, score_last_epochs=2, algorithm=algorithm),

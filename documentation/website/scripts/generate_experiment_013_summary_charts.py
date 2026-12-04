@@ -1,7 +1,7 @@
-"""Summary charts for the compact Experiment 018 page.
+"""Summary charts for the Experiment 013 report.
 
-The values are copied from the tables of the full Experiment 018 lab notebook
-(experiment-018-action-replay-notebook.md, written by generate_experiment_013_report.py).
+The values are copied from the tables of the full Experiment 013 lab notebook
+(experiment-013-monte-carlo-2.md, written by generate_experiment_013_report.py).
 """
 
 import json
@@ -15,7 +15,7 @@ import matplotlib.pyplot as plt
 from matplotlib.ticker import MultipleLocator
 
 OUTPUT = Path(__file__).resolve().parents[1] / 'app/public/assets/experiments'
-RUN = Path(__file__).resolve().parents[3] / 'experiments/output/train_cifar10/runs/exp014_action_replay/v1'
+RUN = Path(__file__).resolve().parents[3] / 'experiments/output/train_cifar10/runs/exp013_action_replay/v1'
 PHASE18_EPOCHS, PHASE18_GENERATIONS = 30, 10  # the report shows the first 300 epochs (10 generations)
 PHASE18_CRASHED = {(1, 1), (2, 2)}  # (Monte Carlo version, seed) stopped by a CUDA error
 ORANGE, BLUE, GRAY, LIGHT = 'C1', 'C0', 'C2', 'C7'
@@ -72,7 +72,7 @@ def a08_leads():
     axis.set_title('Does the search pick the action that really wins (A08)?', fontsize=11, weight='bold')
     axis.legend(frameon=False, fontsize=8)
     style(axis)
-    fig.savefig(OUTPUT / '018-summary-a08-lead.png', dpi=160)
+    fig.savefig(OUTPUT / '013-summary-a08-lead.png', dpi=160)
     plt.close(fig)
 
 
@@ -81,14 +81,14 @@ def growth():
     for x, (_, values) in enumerate(GROWTH):
         axis.scatter([x] * len(values), values, s=50, color=BLUE, zorder=3)
     axis.axhline(EXP017, color=ORANGE, ls='--', lw=1.2)
-    axis.text(len(GROWTH) - .5, EXP017 + .4, 'Experiment 017 (69.5%)', color=ORANGE, ha='right', fontsize=8)
+    axis.text(len(GROWTH) - .5, EXP017 + .4, 'Family search (69.5%)', color=ORANGE, ha='right', fontsize=8)
     axis.set_xticks(range(len(GROWTH)), [name for name, _ in GROWTH], fontsize=8)
     axis.set_xlim(-.5, len(GROWTH) - .5)
     axis.set_ylim(55, 72)
     axis.set_ylabel('Final validation accuracy (%)')
     axis.set_title('Full growth from the 296-parameter starter: one dot per run', fontsize=11, weight='bold')
     style(axis)
-    fig.savefig(OUTPUT / '018-summary-growth.png', dpi=160)
+    fig.savefig(OUTPUT / '013-summary-growth.png', dpi=160)
     plt.close(fig)
 
 
@@ -105,7 +105,7 @@ def phase13():
     axis.set_title('Phase 13: simulation score vs real training\n(16 candidates, rank correlation -0.15)',
                    fontsize=10, weight='bold')
     style(axis)
-    fig.savefig(OUTPUT / '018-summary-phase13.png', dpi=160)
+    fig.savefig(OUTPUT / '013-summary-phase13.png', dpi=160)
     plt.close(fig)
 
 
@@ -122,7 +122,7 @@ def phase15():
     axis.set_title('Phase 15a: which scoring setting predicts real training', fontsize=10, weight='bold')
     axis.legend(frameon=False, fontsize=8)
     style(axis)
-    fig.savefig(OUTPUT / '018-summary-phase15.png', dpi=160)
+    fig.savefig(OUTPUT / '013-summary-phase15.png', dpi=160)
     plt.close(fig)
 
 
@@ -135,7 +135,7 @@ def phase17():
     axis.set_ylabel('Test accuracy (%)')
     axis.set_title('Phase 17: search vs random growth, 300 epochs', fontsize=10, weight='bold')
     style(axis)
-    fig.savefig(OUTPUT / '018-summary-phase17.png', dpi=160)
+    fig.savefig(OUTPUT / '013-summary-phase17.png', dpi=160)
     plt.close(fig)
 
 
@@ -192,7 +192,7 @@ def phase18():
     size.set_xlabel('Training epoch')
     train.legend(fontsize=8, loc='lower right')
     fig.suptitle('Phase 18: Monte Carlo 1 against Monte Carlo 2', weight='bold')
-    fig.savefig(OUTPUT / '018-mc-comparison-train-test-params.png', dpi=160)
+    fig.savefig(OUTPUT / '013-mc-comparison-train-test-params.png', dpi=160)
     plt.close(fig)
 
 
