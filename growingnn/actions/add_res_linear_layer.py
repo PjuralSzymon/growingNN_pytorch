@@ -1,8 +1,11 @@
 from typing import Iterable, List
 
+from torch import nn
+
 from growingnn.actions.utils.layer_Factory import LinearFactory
 from growingnn.core import config
 from growingnn.core.traced_model import TracedModel
+from growingnn.utils.deferred_layer import deferred
 from growingnn.utils.fx import ModuleResolver, ModelStructureEditor
 from growingnn.core.logger import logger
 from .action import Action, Layer_Type
@@ -49,7 +52,8 @@ class AddResLinearLayer(Action):
                 continue
             for layer_type in layer_types:
                 name = ModuleResolver.unique_call_module_name(f"res_linear_{layer_type.name}", gm)
-                layer = LinearFactory.create_linear(sizes[0], sizes[1], layer_type)
+                layer = deferred(lambda s=sizes: nn.Linear(s[0], s[1]),
+                                 lambda s=sizes, t=layer_type: LinearFactory.create_linear(s[0], s[1], t))
                 logger.debug("AddResLinearLayer %s -> %s: Linear(%d, %d) %s out=%s/%s", layer_from_id, layer_to_id, sizes[0], sizes[1], layer_type.name, out_shapes.get(layer_from_id), out_shapes.get(layer_to_id))
                 actions.append(AddResLinearLayer([layer_from_id, layer_to_id, layer, name]))
         return actions

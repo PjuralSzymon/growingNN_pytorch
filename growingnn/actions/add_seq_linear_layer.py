@@ -1,8 +1,11 @@
 from typing import List
 
+from torch import nn
+
 from growingnn.actions.utils.layer_Factory import LinearFactory
 from growingnn.core import config
 from growingnn.core.traced_model import TracedModel
+from growingnn.utils.deferred_layer import deferred
 from growingnn.utils.fx import ModuleResolver, ModelStructureEditor
 from growingnn.core.logger import logger
 from .action import Action, Layer_Type
@@ -39,7 +42,8 @@ class AddSeqLinearLayer(Action):
                 logger.debug("AddSeqLinearLayer skip %s -> %s", layer_from_id, layer_to_id)
                 continue
             name = ModuleResolver.unique_call_module_name("seq_linear", gm)
-            layer = LinearFactory.create_linear(features, features, Layer_Type.EYE)
+            layer = deferred(lambda f=features: nn.Linear(f, f),
+                             lambda f=features: LinearFactory.create_linear(f, f, Layer_Type.EYE))
             actions.append(AddSeqLinearLayer([layer_from_id, layer_to_id, layer, name]))
         return actions
 
