@@ -41,7 +41,7 @@ Operation roles (`utils/fx/op_roles.py`), width groups (`utils/fx/width_groups.p
 
 ## Scale (large language models)
 
-Found by Experiment 019 (`experiments/llm_exp019_action_census.py`) on GPT-2, Qwen2.5-0.5B, Qwen3.5-0.8B and LFM3-1.7B:
+Found by Experiment 016 (`experiments/llm_exp016_action_census.py`) on GPT-2, Qwen2.5-0.5B, Qwen3.5-0.8B and LFM3-1.7B:
 
 - [ ] **Candidates grow with the square of the depth.** A sequential pair walks along the residual stream past every later layer, so a 24-layer model gets thousands of AddSeqLinear/AddSeqDropout candidates and tens of thousands of AddResLinear candidates. Decide which pairs are meaningful (next layer only, or one per block).
 - [ ] **Action generation builds every candidate's new layer at once.** With the size limit removed this does not fit in memory (Qwen2.5-0.5B crashed). Build the layer when the action is executed.

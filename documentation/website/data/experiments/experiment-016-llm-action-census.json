@@ -1,0 +1,2241 @@
+{
+ "status": "complete",
+ "done": 4,
+ "total": 4,
+ "running": null,
+ "started_at": "2026-11-24T22:54:38+00:00",
+ "updated_at": "2026-11-24T22:57:38+00:00",
+ "elapsed_seconds": 179.9,
+ "models": [
+  {
+   "model": "openai-community/gpt2",
+   "started_at": "2026-11-23T23:37:43+00:00",
+   "stages": {
+    "load": {
+     "ok": true,
+     "seconds": 2.9
+    },
+    "capture": {
+     "ok": true,
+     "seconds": 2.3
+    },
+    "roles": {
+     "ok": true,
+     "seconds": 0.6
+    }
+   },
+   "model_class": "GPT2LMHeadModel",
+   "structure": {
+    "parameters": 124439808,
+    "graph_nodes": 356,
+    "node_kinds": {
+     "get_attr": 1,
+     "placeholder": 1,
+     "call_function": 241,
+     "call_module": 112,
+     "output": 1
+    },
+    "top_functions": [
+     [
+      "<built-in method transpose of type object at 0x00007FFB647E8DE0>",
+      48
+     ],
+     [
+      "aten.view.default",
+      38
+     ],
+     [
+      "<built-in function getitem>",
+      36
+     ],
+     [
+      "<built-in function add>",
+      28
+     ],
+     [
+      "<built-in method reshape of type object at 0x00007FFB647E8DE0>",
+      24
+     ],
+     [
+      "<function split at 0x000002913A4A7880>",
+      12
+     ],
+     [
+      "aten.scaled_dot_product_attention.default",
+      12
+     ],
+     [
+      "<built-in method unsqueeze of type object at 0x00007FFB647E8DE0>",
+      10
+     ],
+     [
+      "aten.slice.Tensor",
+      7
+     ],
+     [
+      "aten.arange.default",
+      4
+     ],
+     [
+      "aten.index.Tensor",
+      4
+     ],
+     [
+      "aten.to.dtype_layout",
+      3
+     ],
+     [
+      "aten.expand.default",
+      3
+     ],
+     [
+      "aten.sym_size.int",
+      2
+     ],
+     [
+      "aten.__and__.Tensor",
+      2
+     ]
+    ],
+    "module_calls": {
+     "Conv1D": 48,
+     "Dropout": 25,
+     "LayerNorm": 25,
+     "NewGELUActivation": 12,
+     "Embedding": 1,
+     "Linear": 1
+    },
+    "layers": 50,
+    "layer_classes": {
+     "Conv1D": 48,
+     "Embedding": 1,
+     "Linear": 1
+    },
+    "width_groups": {
+     "total": 38,
+     "resizable": 12,
+     "pinned": 1,
+     "blocked": 13,
+     "other": 12
+    },
+    "resizable_groups": [
+     {
+      "layer": "model.transformer.h.0.mlp.c_fc",
+      "size": 3072,
+      "producers": 1,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.transformer.h.1.mlp.c_fc",
+      "size": 3072,
+      "producers": 1,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.transformer.h.2.mlp.c_fc",
+      "size": 3072,
+      "producers": 1,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.transformer.h.3.mlp.c_fc",
+      "size": 3072,
+      "producers": 1,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.transformer.h.4.mlp.c_fc",
+      "size": 3072,
+      "producers": 1,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.transformer.h.5.mlp.c_fc",
+      "size": 3072,
+      "producers": 1,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.transformer.h.6.mlp.c_fc",
+      "size": 3072,
+      "producers": 1,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.transformer.h.7.mlp.c_fc",
+      "size": 3072,
+      "producers": 1,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.transformer.h.8.mlp.c_fc",
+      "size": 3072,
+      "producers": 1,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.transformer.h.9.mlp.c_fc",
+      "size": 3072,
+      "producers": 1,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.transformer.h.10.mlp.c_fc",
+      "size": 3072,
+      "producers": 1,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.transformer.h.11.mlp.c_fc",
+      "size": 3072,
+      "producers": 1,
+      "readers": 1,
+      "per_feature": 0
+     }
+    ],
+    "blocked_examples": [
+     "model.transformer.h.0.attn.c_attn",
+     "model.transformer.h.0.attn.c_proj",
+     "model.transformer.h.0.mlp.c_proj",
+     "model.transformer.h.1.attn.c_attn",
+     "model.transformer.h.1.attn.c_proj",
+     "model.transformer.h.1.mlp.c_proj",
+     "model.transformer.h.10.attn.c_attn",
+     "model.transformer.h.10.attn.c_proj",
+     "model.transformer.h.10.mlp.c_proj",
+     "model.transformer.h.11.attn.c_attn",
+     "model.transformer.h.11.attn.c_proj",
+     "model.transformer.h.11.mlp.c_proj"
+    ]
+   },
+   "actions_default_limit": {
+    "AddNeurons x1.5": {
+     "count": 0,
+     "seconds": 0.0
+    },
+    "DelNeurons x0.5": {
+     "count": 12,
+     "seconds": 0.0
+    },
+    "WidenConv": {
+     "count": 0,
+     "seconds": 0.0
+    },
+    "AddSeqLinearLayer": {
+     "count": 337,
+     "seconds": 1.55
+    },
+    "AddResLinearLayer": {
+     "count": 600,
+     "seconds": 2.1
+    },
+    "AddSeqConvLayer": {
+     "count": 0,
+     "seconds": 0.01
+    },
+    "AddResConvLayer": {
+     "count": 0,
+     "seconds": 0.0
+    },
+    "AddSeqDropoutLayer": {
+     "count": 12,
+     "seconds": 0.14
+    },
+    "AddNormalization": {
+     "count": 0,
+     "seconds": 0.0
+    },
+    "DelLayer": {
+     "count": 24,
+     "seconds": 0.07
+    },
+    "ResidualBlockAction": {
+     "count": 24,
+     "seconds": 0.09
+    }
+   },
+   "actions_no_limit": {
+    "AddNeurons x1.5": {
+     "count": 12,
+     "seconds": 0.0
+    },
+    "DelNeurons x0.5": {
+     "count": 12,
+     "seconds": 0.0
+    },
+    "WidenConv": {
+     "count": 0,
+     "seconds": 0.0
+    },
+    "AddSeqLinearLayer": {
+     "count": 349,
+     "seconds": 0.03
+    },
+    "AddResLinearLayer": {
+     "count": 2352,
+     "seconds": 0.12
+    },
+    "AddSeqConvLayer": {
+     "count": 0,
+     "seconds": 0.01
+    },
+    "AddResConvLayer": {
+     "count": 0,
+     "seconds": 0.0
+    },
+    "AddSeqDropoutLayer": {
+     "count": 12,
+     "seconds": 0.14
+    },
+    "AddNormalization": {
+     "count": 0,
+     "seconds": 0.0
+    },
+    "DelLayer": {
+     "count": 24,
+     "seconds": 0.07
+    },
+    "ResidualBlockAction": {
+     "count": 24,
+     "seconds": 0.06
+    }
+   },
+   "executed": [
+    {
+     "type": "DelNeurons x0.5",
+     "action": "DelNeurons['model.transformer.h.10.mlp.c_fc', 0.5]",
+     "ok": true,
+     "max_logit_change": 48.313011169433594,
+     "loss_after": 5.313849449157715,
+     "parameter_change": -2360832,
+     "seconds": 0.34,
+     "loss_before": 5.261796474456787
+    },
+    {
+     "type": "DelNeurons x0.5",
+     "action": "DelNeurons['model.transformer.h.0.mlp.c_fc', 0.5]",
+     "ok": true,
+     "max_logit_change": 52.72547149658203,
+     "loss_after": 6.208148956298828,
+     "parameter_change": -2360832,
+     "seconds": 0.21,
+     "loss_before": 5.261796474456787
+    },
+    {
+     "type": "DelNeurons x0.5",
+     "action": "DelNeurons['model.transformer.h.8.mlp.c_fc', 0.5]",
+     "ok": true,
+     "max_logit_change": 19.86756134033203,
+     "loss_after": 5.2521748542785645,
+     "parameter_change": -2360832,
+     "seconds": 0.22,
+     "loss_before": 5.261796474456787
+    },
+    {
+     "type": "AddSeqLinearLayer",
+     "action": "AddSeqLinearLayer['model.transformer.h.0.mlp.c_proj', 'model.transformer.h.6.mlp.c_fc', 'seq_linear_0']",
+     "ok": true,
+     "max_logit_change": 0.0,
+     "loss_after": 5.261796474456787,
+     "parameter_change": 590592,
+     "seconds": 0.2,
+     "loss_before": 5.261796474456787
+    },
+    {
+     "type": "AddSeqLinearLayer",
+     "action": "AddSeqLinearLayer['model.transformer.h.6.attn.c_proj', 'model.transformer.h.8.mlp.c_fc', 'seq_linear_0']",
+     "ok": true,
+     "max_logit_change": 0.0,
+     "loss_after": 5.261796474456787,
+     "parameter_change": 590592,
+     "seconds": 0.19,
+     "loss_before": 5.261796474456787
+    },
+    {
+     "type": "AddSeqLinearLayer",
+     "action": "AddSeqLinearLayer['model.transformer.h.1.mlp.c_proj', 'model.transformer.h.9.attn.c_attn', 'seq_linear_0']",
+     "ok": true,
+     "max_logit_change": 0.0,
+     "loss_after": 5.261796474456787,
+     "parameter_change": 590592,
+     "seconds": 0.21,
+     "loss_before": 5.261796474456787
+    },
+    {
+     "type": "AddResLinearLayer",
+     "action": "AddResLinearLayer['model.transformer.h.4.mlp.c_proj', 'model.transformer.h.8.mlp.c_proj', 'res_linear_EYE_0']",
+     "ok": true,
+     "max_logit_change": 9.268447875976562,
+     "loss_after": 5.275307655334473,
+     "parameter_change": 590592,
+     "seconds": 0.18,
+     "loss_before": 5.261796474456787
+    },
+    {
+     "type": "AddResLinearLayer",
+     "action": "AddResLinearLayer['model.transformer.h.3.mlp.c_proj', 'model.transformer.h.5.attn.c_proj', 'res_linear_ZERO_0']",
+     "ok": true,
+     "max_logit_change": 0.0,
+     "loss_after": 5.261796474456787,
+     "parameter_change": 590592,
+     "seconds": 0.18,
+     "loss_before": 5.261796474456787
+    },
+    {
+     "type": "AddResLinearLayer",
+     "action": "AddResLinearLayer['model.transformer.h.7.mlp.c_proj', 'model.transformer.h.8.mlp.c_proj', 'res_linear_ZERO_0']",
+     "ok": true,
+     "max_logit_change": 0.0,
+     "loss_after": 5.261796474456787,
+     "parameter_change": 590592,
+     "seconds": 0.19,
+     "loss_before": 5.261796474456787
+    },
+    {
+     "type": "AddSeqDropoutLayer",
+     "action": "AddSeqDropoutLayer['model.transformer.h.4.mlp.c_fc', 'model.transformer.h.4.mlp.c_proj', 'seq_dropout_0']",
+     "ok": true,
+     "max_logit_change": 0.0,
+     "loss_after": 5.261796474456787,
+     "parameter_change": 0,
+     "seconds": 0.2,
+     "loss_before": 5.261796474456787
+    },
+    {
+     "type": "AddSeqDropoutLayer",
+     "action": "AddSeqDropoutLayer['model.transformer.h.9.mlp.c_fc', 'model.transformer.h.9.mlp.c_proj', 'seq_dropout_0']",
+     "ok": true,
+     "max_logit_change": 0.0,
+     "loss_after": 5.261796474456787,
+     "parameter_change": 0,
+     "seconds": 0.44,
+     "loss_before": 5.261796474456787
+    },
+    {
+     "type": "AddSeqDropoutLayer",
+     "action": "AddSeqDropoutLayer['model.transformer.h.2.mlp.c_fc', 'model.transformer.h.2.mlp.c_proj', 'seq_dropout_0']",
+     "ok": true,
+     "max_logit_change": 0.0,
+     "loss_after": 5.261796474456787,
+     "parameter_change": 0,
+     "seconds": 0.19,
+     "loss_before": 5.261796474456787
+    },
+    {
+     "type": "DelLayer",
+     "action": "DelLayer['model.transformer.h.9.mlp.dropout']",
+     "ok": true,
+     "max_logit_change": 18.712448120117188,
+     "loss_after": 5.212545394897461,
+     "parameter_change": -4723968,
+     "seconds": 0.87,
+     "loss_before": 5.261796474456787
+    },
+    {
+     "type": "DelLayer",
+     "action": "DelLayer['model.transformer.h.4.attn.resid_dropout']",
+     "ok": true,
+     "max_logit_change": 9.912811279296875,
+     "loss_after": 5.266768932342529,
+     "parameter_change": -2363904,
+     "seconds": 0.93,
+     "loss_before": 5.261796474456787
+    },
+    {
+     "type": "DelLayer",
+     "action": "DelLayer['model.transformer.h.1.mlp.dropout']",
+     "ok": true,
+     "max_logit_change": 22.85150909423828,
+     "loss_after": 5.189745903015137,
+     "parameter_change": -4723968,
+     "seconds": 0.85,
+     "loss_before": 5.261796474456787
+    },
+    {
+     "type": "ResidualBlockAction",
+     "action": "ResidualBlockAction['remove', 'add_19', 'add_20']",
+     "ok": true,
+     "max_logit_change": 9.912841796875,
+     "loss_after": 5.2667694091796875,
+     "parameter_change": -2363904,
+     "seconds": 0.26,
+     "loss_before": 5.261796474456787
+    },
+    {
+     "type": "ResidualBlockAction",
+     "action": "ResidualBlockAction['remove', 'add_28', 'add_31']",
+     "ok": true,
+     "max_logit_change": 21.697174072265625,
+     "loss_after": 5.221264839172363,
+     "parameter_change": -4723968,
+     "seconds": 0.26,
+     "loss_before": 5.261796474456787
+    },
+    {
+     "type": "ResidualBlockAction",
+     "action": "ResidualBlockAction['remove', 'add_23', 'add_24']",
+     "ok": true,
+     "max_logit_change": 13.290245056152344,
+     "loss_after": 5.329108238220215,
+     "parameter_change": -2363904,
+     "seconds": 0.23,
+     "loss_before": 5.261796474456787
+    }
+   ],
+   "finished_at": "2026-11-23T23:37:59+00:00",
+   "seconds": 17.7
+  },
+  {
+   "model": "Qwen/Qwen2.5-0.5B",
+   "started_at": "2026-11-23T23:37:59+00:00",
+   "stages": {
+    "load": {
+     "ok": true,
+     "seconds": 1.9
+    },
+    "capture": {
+     "ok": true,
+     "seconds": 5.6
+    },
+    "roles": {
+     "ok": true,
+     "seconds": 1.9
+    }
+   },
+   "model_class": "Qwen2ForCausalLM",
+   "structure": {
+    "parameters": 494032768,
+    "graph_nodes": 1615,
+    "node_kinds": {
+     "get_attr": 51,
+     "placeholder": 1,
+     "call_function": 1368,
+     "call_module": 194,
+     "output": 1
+    },
+    "top_functions": [
+     [
+      "aten.mul.Tensor",
+      216
+     ],
+     [
+      "aten.slice.Tensor",
+      199
+     ],
+     [
+      "<built-in function add>",
+      147
+     ],
+     [
+      "<built-in method unsqueeze of type object at 0x00007FFB647E8DE0>",
+      106
+     ],
+     [
+      "aten.to.dtype",
+      96
+     ],
+     [
+      "<built-in method transpose of type object at 0x00007FFB647E8DE0>",
+      96
+     ],
+     [
+      "<built-in method reshape of type object at 0x00007FFB647E8DE0>",
+      96
+     ],
+     [
+      "aten.view.default",
+      72
+     ],
+     [
+      "aten.expand.default",
+      51
+     ],
+     [
+      "aten.pow.Tensor_Scalar",
+      48
+     ],
+     [
+      "aten.mean.dim",
+      48
+     ],
+     [
+      "aten.rsqrt.default",
+      48
+     ],
+     [
+      "aten.neg.default",
+      48
+     ],
+     [
+      "<built-in method cat of type object at 0x00007FFB647E8DE0>",
+      48
+     ],
+     [
+      "aten.scaled_dot_product_attention.default",
+      24
+     ]
+    ],
+    "module_calls": {
+     "Linear": 169,
+     "SiLUActivation": 24,
+     "Qwen2RMSNorm": 1
+    },
+    "layers": 169,
+    "layer_classes": {
+     "Linear": 169
+    },
+    "width_groups": {
+     "total": 122,
+     "resizable": 24,
+     "pinned": 1,
+     "blocked": 72,
+     "other": 25
+    },
+    "resizable_groups": [
+     {
+      "layer": "model.model.layers.0.mlp.gate_proj",
+      "size": 4864,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.1.mlp.gate_proj",
+      "size": 4864,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.2.mlp.gate_proj",
+      "size": 4864,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.3.mlp.gate_proj",
+      "size": 4864,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.4.mlp.gate_proj",
+      "size": 4864,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.5.mlp.gate_proj",
+      "size": 4864,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.6.mlp.gate_proj",
+      "size": 4864,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.7.mlp.gate_proj",
+      "size": 4864,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.8.mlp.gate_proj",
+      "size": 4864,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.9.mlp.gate_proj",
+      "size": 4864,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.10.mlp.gate_proj",
+      "size": 4864,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.11.mlp.gate_proj",
+      "size": 4864,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.12.mlp.gate_proj",
+      "size": 4864,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.13.mlp.gate_proj",
+      "size": 4864,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.14.mlp.gate_proj",
+      "size": 4864,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.15.mlp.gate_proj",
+      "size": 4864,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.16.mlp.gate_proj",
+      "size": 4864,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.17.mlp.gate_proj",
+      "size": 4864,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.18.mlp.gate_proj",
+      "size": 4864,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.19.mlp.gate_proj",
+      "size": 4864,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.20.mlp.gate_proj",
+      "size": 4864,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.21.mlp.gate_proj",
+      "size": 4864,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.22.mlp.gate_proj",
+      "size": 4864,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.23.mlp.gate_proj",
+      "size": 4864,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     }
+    ],
+    "blocked_examples": [
+     "model.model.layers.0.self_attn.k_proj",
+     "model.model.layers.0.self_attn.q_proj",
+     "model.model.layers.0.self_attn.v_proj",
+     "model.model.layers.1.self_attn.k_proj",
+     "model.model.layers.1.self_attn.q_proj",
+     "model.model.layers.1.self_attn.v_proj",
+     "model.model.layers.10.self_attn.k_proj",
+     "model.model.layers.10.self_attn.q_proj",
+     "model.model.layers.10.self_attn.v_proj",
+     "model.model.layers.11.self_attn.k_proj",
+     "model.model.layers.11.self_attn.q_proj",
+     "model.model.layers.11.self_attn.v_proj"
+    ]
+   },
+   "actions_default_limit": {
+    "AddNeurons x1.5": {
+     "count": 0,
+     "seconds": 0.0
+    },
+    "DelNeurons x0.5": {
+     "count": 24,
+     "seconds": 0.0
+    },
+    "WidenConv": {
+     "count": 0,
+     "seconds": 0.0
+    },
+    "AddSeqLinearLayer": {
+     "count": 2928,
+     "seconds": 17.01
+    },
+    "AddResLinearLayer": {
+     "count": 18744,
+     "seconds": 87.27
+    },
+    "AddSeqConvLayer": {
+     "count": 0,
+     "seconds": 0.04
+    },
+    "AddResConvLayer": {
+     "count": 0,
+     "seconds": 0.0
+    },
+    "AddSeqDropoutLayer": {
+     "count": 2928,
+     "seconds": 0.84
+    },
+    "AddNormalization": {
+     "count": 120,
+     "seconds": 0.01
+    },
+    "DelLayer": {
+     "count": 71,
+     "seconds": 0.76
+    },
+    "ResidualBlockAction": {
+     "count": 96,
+     "seconds": 0.24
+    }
+   },
+   "actions_no_limit": {
+    "AddNeurons x1.5": {
+     "count": 24,
+     "seconds": 0.0
+    },
+    "DelNeurons x0.5": {
+     "count": 24,
+     "seconds": 0.0
+    },
+    "WidenConv": {
+     "count": 0,
+     "seconds": 0.0
+    },
+    "AddSeqLinearLayer": {
+     "count": 2976,
+     "seconds": 0.37
+    },
+    "AddResLinearLayer": {
+     "count": 27864,
+     "seconds": 2.46
+    },
+    "AddSeqConvLayer": {
+     "count": 0,
+     "seconds": 0.03
+    },
+    "AddResConvLayer": {
+     "count": 0,
+     "seconds": 0.0
+    },
+    "AddSeqDropoutLayer": {
+     "count": 2928,
+     "seconds": 0.85
+    },
+    "AddNormalization": {
+     "count": 120,
+     "seconds": 0.02
+    },
+    "DelLayer": {
+     "count": 71,
+     "seconds": 0.75
+    },
+    "ResidualBlockAction": {
+     "count": 96,
+     "seconds": 0.19
+    }
+   },
+   "executed": [
+    {
+     "type": "DelNeurons x0.5",
+     "action": "DelNeurons['model.model.layers.21.mlp.gate_proj', 0.5]",
+     "ok": true,
+     "max_logit_change": 20.086393356323242,
+     "loss_after": 3.7356841564178467,
+     "parameter_change": -6537216,
+     "seconds": 0.9,
+     "loss_before": 3.5131349563598633
+    },
+    {
+     "type": "DelNeurons x0.5",
+     "action": "DelNeurons['model.model.layers.1.mlp.gate_proj', 0.5]",
+     "ok": true,
+     "max_logit_change": 10.965274810791016,
+     "loss_after": 3.7396538257598877,
+     "parameter_change": -6537216,
+     "seconds": 0.61,
+     "loss_before": 3.5131349563598633
+    },
+    {
+     "type": "DelNeurons x0.5",
+     "action": "DelNeurons['model.model.layers.16.mlp.gate_proj', 0.5]",
+     "ok": true,
+     "max_logit_change": 8.51866340637207,
+     "loss_after": 3.6600821018218994,
+     "parameter_change": -6537216,
+     "seconds": 0.58,
+     "loss_before": 3.5131349563598633
+    },
+    {
+     "type": "AddSeqLinearLayer",
+     "action": "AddSeqLinearLayer['model.model.layers.2.self_attn.o_proj', 'model.model.layers.18.mlp.gate_proj', 'seq_linear_0']",
+     "ok": true,
+     "max_logit_change": 0.0,
+     "loss_after": 3.5131349563598633,
+     "parameter_change": 803712,
+     "seconds": 0.51,
+     "loss_before": 3.5131349563598633
+    },
+    {
+     "type": "AddSeqLinearLayer",
+     "action": "AddSeqLinearLayer['model.model.layers.11.self_attn.o_proj', 'model.model.layers.17.self_attn.q_proj', 'seq_linear_0']",
+     "ok": true,
+     "max_logit_change": 0.0,
+     "loss_after": 3.5131349563598633,
+     "parameter_change": 803712,
+     "seconds": 0.69,
+     "loss_before": 3.5131349563598633
+    },
+    {
+     "type": "AddSeqLinearLayer",
+     "action": "AddSeqLinearLayer['model.model.layers.3.mlp.down_proj', 'model.model.layers.18.self_attn.q_proj', 'seq_linear_0']",
+     "ok": true,
+     "max_logit_change": 0.0,
+     "loss_after": 3.5131349563598633,
+     "parameter_change": 803712,
+     "seconds": 0.47,
+     "loss_before": 3.5131349563598633
+    },
+    {
+     "type": "AddResLinearLayer",
+     "action": "AddResLinearLayer['model.model.layers.10.self_attn.v_proj', 'model.model.layers.14.self_attn.q_proj', 'res_linear_ZERO_0']",
+     "ok": true,
+     "max_logit_change": 0.0,
+     "loss_after": 3.5131349563598633,
+     "parameter_change": 115584,
+     "seconds": 0.51,
+     "loss_before": 3.5131349563598633
+    },
+    {
+     "type": "AddResLinearLayer",
+     "action": "AddResLinearLayer['model.model.layers.8.mlp.down_proj', 'model.model.layers.19.self_attn.v_proj', 'res_linear_EYE_0']",
+     "ok": true,
+     "max_logit_change": 1.1527595520019531,
+     "loss_after": 3.5171971321105957,
+     "parameter_change": 114816,
+     "seconds": 0.73,
+     "loss_before": 3.5131349563598633
+    },
+    {
+     "type": "AddResLinearLayer",
+     "action": "AddResLinearLayer['model.model.layers.17.self_attn.k_proj', 'model.model.layers.18.mlp.up_proj', 'res_linear_EYE_0']",
+     "ok": true,
+     "max_logit_change": 1.6015009880065918,
+     "loss_after": 3.517939805984497,
+     "parameter_change": 627456,
+     "seconds": 0.5,
+     "loss_before": 3.5131349563598633
+    },
+    {
+     "type": "AddSeqDropoutLayer",
+     "action": "AddSeqDropoutLayer['model.model.layers.5.mlp.down_proj', 'model.model.layers.23.self_attn.k_proj', 'seq_dropout_0']",
+     "ok": true,
+     "max_logit_change": 0.0,
+     "loss_after": 3.5131349563598633,
+     "parameter_change": 0,
+     "seconds": 0.49,
+     "loss_before": 3.5131349563598633
+    },
+    {
+     "type": "AddSeqDropoutLayer",
+     "action": "AddSeqDropoutLayer['model.model.layers.13.mlp.down_proj', 'model.model.layers.16.mlp.gate_proj', 'seq_dropout_0']",
+     "ok": true,
+     "max_logit_change": 0.0,
+     "loss_after": 3.5131349563598633,
+     "parameter_change": 0,
+     "seconds": 0.5,
+     "loss_before": 3.5131349563598633
+    },
+    {
+     "type": "AddSeqDropoutLayer",
+     "action": "AddSeqDropoutLayer['model.model.layers.2.mlp.down_proj', 'model.model.layers.17.mlp.gate_proj', 'seq_dropout_0']",
+     "ok": true,
+     "max_logit_change": 0.0,
+     "loss_after": 3.5131349563598633,
+     "parameter_change": 0,
+     "seconds": 0.66,
+     "loss_before": 3.5131349563598633
+    },
+    {
+     "type": "AddNormalization",
+     "action": "AddNormalization['model.model.layers.15.self_attn.k_proj', 'LayerNorm', 128]",
+     "ok": true,
+     "max_logit_change": 4.8175153732299805,
+     "loss_after": 3.560504198074341,
+     "parameter_change": 256,
+     "seconds": 0.5,
+     "loss_before": 3.5131349563598633
+    },
+    {
+     "type": "AddNormalization",
+     "action": "AddNormalization['model.model.layers.6.mlp.gate_proj', 'LayerNorm', 4864]",
+     "ok": true,
+     "max_logit_change": 11.315162658691406,
+     "loss_after": 3.7854254245758057,
+     "parameter_change": 9728,
+     "seconds": 0.47,
+     "loss_before": 3.5131349563598633
+    },
+    {
+     "type": "AddNormalization",
+     "action": "AddNormalization['model.model.layers.2.mlp.gate_proj', 'LayerNorm', 4864]",
+     "ok": true,
+     "max_logit_change": 11.442163467407227,
+     "loss_after": 3.7456417083740234,
+     "parameter_change": 9728,
+     "seconds": 0.66,
+     "loss_before": 3.5131349563598633
+    },
+    {
+     "type": "DelLayer",
+     "action": "DelLayer['model.model.layers.11.self_attn.o_proj']",
+     "ok": true,
+     "max_logit_change": 6.518718719482422,
+     "loss_after": 3.5214922428131104,
+     "parameter_change": -1836160,
+     "seconds": 1.89,
+     "loss_before": 3.5131349563598633
+    },
+    {
+     "type": "DelLayer",
+     "action": "DelLayer['model.model.layers.17.mlp.down_proj']",
+     "ok": true,
+     "max_logit_change": 11.496676445007324,
+     "loss_after": 3.677914619445801,
+     "parameter_change": -13074432,
+     "seconds": 1.91,
+     "loss_before": 3.5131349563598633
+    },
+    {
+     "type": "DelLayer",
+     "action": "DelLayer['model.model.layers.14.self_attn.q_proj']",
+     "ok": true,
+     "max_logit_change": 7.736436367034912,
+     "loss_after": 3.710784435272217,
+     "parameter_change": -803712,
+     "seconds": 1.96,
+     "loss_before": 3.5131349563598633
+    },
+    {
+     "type": "ResidualBlockAction",
+     "action": "ResidualBlockAction['duplicate', 'to_74', 'add_108']",
+     "ok": true,
+     "max_logit_change": 20.44780921936035,
+     "loss_after": 6.101533889770508,
+     "parameter_change": 1836160,
+     "seconds": 0.71,
+     "loss_before": 3.5131349563598633
+    },
+    {
+     "type": "ResidualBlockAction",
+     "action": "ResidualBlockAction['duplicate', 'to_32', 'add_44']",
+     "ok": true,
+     "max_logit_change": 44.927852630615234,
+     "loss_after": 10.810833930969238,
+     "parameter_change": 13074432,
+     "seconds": 0.89,
+     "loss_before": 3.5131349563598633
+    },
+    {
+     "type": "ResidualBlockAction",
+     "action": "ResidualBlockAction['duplicate', 'to_88', 'add_128']",
+     "ok": true,
+     "max_logit_change": 49.8449592590332,
+     "loss_after": 7.529951095581055,
+     "parameter_change": 13074432,
+     "seconds": 0.69,
+     "loss_before": 3.5131349563598633
+    }
+   ],
+   "finished_at": "2026-11-23T23:40:17+00:00",
+   "seconds": 137.5
+  },
+  {
+   "model": "Qwen/Qwen3.5-0.8B",
+   "started_at": "2026-11-23T23:40:17+00:00",
+   "stages": {
+    "load": {
+     "ok": true,
+     "seconds": 2.8
+    },
+    "capture": {
+     "ok": true,
+     "seconds": 105.0
+    },
+    "roles": {
+     "ok": true,
+     "seconds": 33.1
+    }
+   },
+   "model_class": "Qwen3_5ForCausalLM",
+   "structure": {
+    "parameters": 752393024,
+    "graph_nodes": 18210,
+    "node_kinds": {
+     "get_attr": 123,
+     "placeholder": 1,
+     "call_function": 17861,
+     "call_module": 224,
+     "output": 1
+    },
+    "top_functions": [
+     [
+      "aten.slice.Tensor",
+      4742
+     ],
+     [
+      "aten.select.int",
+      2359
+     ],
+     [
+      "aten.clone.default",
+      2268
+     ],
+     [
+      "aten.mul.Tensor",
+      1554
+     ],
+     [
+      "<built-in function add>",
+      1401
+     ],
+     [
+      "<built-in method unsqueeze of type object at 0x00007FFB647E8DE0>",
+      1293
+     ],
+     [
+      "aten.sum.dim_IntList",
+      1170
+     ],
+     [
+      "aten.copy_.default",
+      1152
+     ],
+     [
+      "aten.to.dtype",
+      348
+     ],
+     [
+      "<built-in method reshape of type object at 0x00007FFB647E8DE0>",
+      264
+     ],
+     [
+      "<built-in method transpose of type object at 0x00007FFB647E8DE0>",
+      204
+     ],
+     [
+      "aten.matmul.default",
+      126
+     ],
+     [
+      "aten.rsqrt.default",
+      102
+     ],
+     [
+      "aten.pad.default",
+      90
+     ],
+     [
+      "aten.exp.default",
+      72
+     ]
+    ],
+    "module_calls": {
+     "Linear": 187,
+     "SiLUActivation": 24,
+     "Qwen3_5RMSNorm": 13
+    },
+    "layers": 187,
+    "layer_classes": {
+     "Linear": 187
+    },
+    "width_groups": {
+     "total": 140,
+     "resizable": 24,
+     "pinned": 1,
+     "blocked": 90,
+     "other": 25
+    },
+    "resizable_groups": [
+     {
+      "layer": "model.model.layers.0.mlp.gate_proj",
+      "size": 3584,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.1.mlp.gate_proj",
+      "size": 3584,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.2.mlp.gate_proj",
+      "size": 3584,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.3.mlp.gate_proj",
+      "size": 3584,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.4.mlp.gate_proj",
+      "size": 3584,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.5.mlp.gate_proj",
+      "size": 3584,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.6.mlp.gate_proj",
+      "size": 3584,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.7.mlp.gate_proj",
+      "size": 3584,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.8.mlp.gate_proj",
+      "size": 3584,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.9.mlp.gate_proj",
+      "size": 3584,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.10.mlp.gate_proj",
+      "size": 3584,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.11.mlp.gate_proj",
+      "size": 3584,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.12.mlp.gate_proj",
+      "size": 3584,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.13.mlp.gate_proj",
+      "size": 3584,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.14.mlp.gate_proj",
+      "size": 3584,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.15.mlp.gate_proj",
+      "size": 3584,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.16.mlp.gate_proj",
+      "size": 3584,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.17.mlp.gate_proj",
+      "size": 3584,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.18.mlp.gate_proj",
+      "size": 3584,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.19.mlp.gate_proj",
+      "size": 3584,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.20.mlp.gate_proj",
+      "size": 3584,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.21.mlp.gate_proj",
+      "size": 3584,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.22.mlp.gate_proj",
+      "size": 3584,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.23.mlp.gate_proj",
+      "size": 3584,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     }
+    ],
+    "blocked_examples": [
+     "model.model.layers.0.linear_attn.in_proj_a",
+     "model.model.layers.0.linear_attn.in_proj_b",
+     "model.model.layers.0.linear_attn.in_proj_qkv",
+     "model.model.layers.0.linear_attn.in_proj_z",
+     "model.model.layers.1.linear_attn.in_proj_a",
+     "model.model.layers.1.linear_attn.in_proj_b",
+     "model.model.layers.1.linear_attn.in_proj_qkv",
+     "model.model.layers.1.linear_attn.in_proj_z",
+     "model.model.layers.10.linear_attn.in_proj_a",
+     "model.model.layers.10.linear_attn.in_proj_b",
+     "model.model.layers.10.linear_attn.in_proj_qkv",
+     "model.model.layers.10.linear_attn.in_proj_z"
+    ]
+   },
+   "actions_default_limit": {
+    "AddNeurons x1.5": {
+     "count": 0,
+     "seconds": 0.02
+    },
+    "DelNeurons x0.5": {
+     "count": 24,
+     "seconds": 0.02
+    },
+    "WidenConv": {
+     "count": 0,
+     "seconds": 0.02
+    },
+    "AddSeqLinearLayer": {
+     "count": 0,
+     "seconds": 9.83
+    },
+    "AddResLinearLayer": {
+     "count": 13152,
+     "seconds": 115.24
+    },
+    "AddSeqConvLayer": {
+     "count": 0,
+     "seconds": 0.07
+    },
+    "AddResConvLayer": {
+     "count": 0,
+     "seconds": 0.01
+    },
+    "AddSeqDropoutLayer": {
+     "count": 3318,
+     "seconds": 5.47
+    },
+    "AddNormalization": {
+     "count": 138,
+     "seconds": 0.18
+    },
+    "DelLayer": {
+     "count": 48,
+     "seconds": 7.71
+    },
+    "ResidualBlockAction": {
+     "count": 54,
+     "seconds": 3.47
+    }
+   },
+   "actions_no_limit": {
+    "AddNeurons x1.5": {
+     "count": 24,
+     "seconds": 0.02
+    },
+    "DelNeurons x0.5": {
+     "count": 24,
+     "seconds": 0.02
+    },
+    "WidenConv": {
+     "count": 0,
+     "seconds": 0.02
+    },
+    "AddSeqLinearLayer": {
+     "count": 3390,
+     "seconds": 11.13
+    },
+    "AddResLinearLayer": {
+     "count": 34110,
+     "seconds": 54.88
+    },
+    "AddSeqConvLayer": {
+     "count": 0,
+     "seconds": 0.07
+    },
+    "AddResConvLayer": {
+     "count": 0,
+     "seconds": 0.01
+    },
+    "AddSeqDropoutLayer": {
+     "count": 3318,
+     "seconds": 5.66
+    },
+    "AddNormalization": {
+     "count": 138,
+     "seconds": 0.18
+    },
+    "DelLayer": {
+     "count": 48,
+     "seconds": 7.76
+    },
+    "ResidualBlockAction": {
+     "count": 54,
+     "seconds": 3.44
+    }
+   },
+   "executed": [
+    {
+     "type": "DelNeurons x0.5",
+     "action": "DelNeurons['model.model.layers.21.mlp.gate_proj', 0.5]",
+     "ok": true,
+     "max_logit_change": 5.346665382385254,
+     "loss_after": 4.27860164642334,
+     "parameter_change": -5505024,
+     "seconds": 4.95,
+     "loss_before": 4.089933395385742
+    },
+    {
+     "type": "DelNeurons x0.5",
+     "action": "DelNeurons['model.model.layers.1.mlp.gate_proj', 0.5]",
+     "ok": true,
+     "max_logit_change": 7.46135139465332,
+     "loss_after": 4.187924385070801,
+     "parameter_change": -5505024,
+     "seconds": 5.14,
+     "loss_before": 4.089933395385742
+    },
+    {
+     "type": "DelNeurons x0.5",
+     "action": "DelNeurons['model.model.layers.16.mlp.gate_proj', 0.5]",
+     "ok": true,
+     "max_logit_change": 7.751286506652832,
+     "loss_after": 4.3592000007629395,
+     "parameter_change": -5505024,
+     "seconds": 5.1,
+     "loss_before": 4.089933395385742
+    },
+    {
+     "type": "AddResLinearLayer",
+     "action": "AddResLinearLayer['model.model.layers.1.linear_attn.in_proj_a', 'model.model.layers.3.mlp.gate_proj', 'res_linear_ZERO_0']",
+     "ok": true,
+     "max_logit_change": 0.0,
+     "loss_after": 4.089933395385742,
+     "parameter_change": 60928,
+     "seconds": 5.73,
+     "loss_before": 4.089933395385742
+    },
+    {
+     "type": "AddResLinearLayer",
+     "action": "AddResLinearLayer['model.model.layers.9.linear_attn.in_proj_b', 'model.model.layers.13.linear_attn.out_proj', 'res_linear_EYE_0']",
+     "ok": true,
+     "max_logit_change": 16.960609436035156,
+     "loss_after": 7.037713527679443,
+     "parameter_change": 17408,
+     "seconds": 6.67,
+     "loss_before": 4.089933395385742
+    },
+    {
+     "type": "AddResLinearLayer",
+     "action": "AddResLinearLayer['model.model.layers.2.mlp.up_proj', 'model.model.layers.13.linear_attn.in_proj_a', 'res_linear_EYE_0']",
+     "ok": true,
+     "max_logit_change": 0.05827522277832031,
+     "loss_after": 4.089544773101807,
+     "parameter_change": 57360,
+     "seconds": 5.81,
+     "loss_before": 4.089933395385742
+    },
+    {
+     "type": "AddSeqDropoutLayer",
+     "action": "AddSeqDropoutLayer['model.model.layers.6.mlp.down_proj', 'model.model.layers.14.linear_attn.in_proj_qkv', 'seq_dropout_0']",
+     "ok": true,
+     "max_logit_change": 0.0,
+     "loss_after": 4.089933395385742,
+     "parameter_change": 0,
+     "seconds": 5.8,
+     "loss_before": 4.089933395385742
+    },
+    {
+     "type": "AddSeqDropoutLayer",
+     "action": "AddSeqDropoutLayer['model.model.layers.5.mlp.down_proj', 'model.model.layers.10.mlp.up_proj', 'seq_dropout_0']",
+     "ok": true,
+     "max_logit_change": 0.0,
+     "loss_after": 4.089933395385742,
+     "parameter_change": 0,
+     "seconds": 5.86,
+     "loss_before": 4.089933395385742
+    },
+    {
+     "type": "AddSeqDropoutLayer",
+     "action": "AddSeqDropoutLayer['model.model.layers.9.mlp.down_proj', 'model.model.layers.13.linear_attn.in_proj_a', 'seq_dropout_0']",
+     "ok": true,
+     "max_logit_change": 0.0,
+     "loss_after": 4.089933395385742,
+     "parameter_change": 0,
+     "seconds": 5.87,
+     "loss_before": 4.089933395385742
+    },
+    {
+     "type": "AddNormalization",
+     "action": "AddNormalization['model.model.layers.12.mlp.up_proj', 'LayerNorm', 3584]",
+     "ok": true,
+     "max_logit_change": 13.882770538330078,
+     "loss_after": 4.837279319763184,
+     "parameter_change": 7168,
+     "seconds": 5.75,
+     "loss_before": 4.089933395385742
+    },
+    {
+     "type": "AddNormalization",
+     "action": "AddNormalization['model.model.layers.6.linear_attn.in_proj_b', 'LayerNorm', 16]",
+     "ok": true,
+     "max_logit_change": 1.696190357208252,
+     "loss_after": 4.104322910308838,
+     "parameter_change": 32,
+     "seconds": 4.54,
+     "loss_before": 4.089933395385742
+    },
+    {
+     "type": "AddNormalization",
+     "action": "AddNormalization['model.model.layers.11.self_attn.v_proj', 'LayerNorm', 512]",
+     "ok": true,
+     "max_logit_change": 1.4796736240386963,
+     "loss_after": 4.138937950134277,
+     "parameter_change": 1024,
+     "seconds": 6.94,
+     "loss_before": 4.089933395385742
+    },
+    {
+     "type": "DelLayer",
+     "action": "DelLayer['model.model.layers.3.self_attn.o_proj']",
+     "ok": true,
+     "max_logit_change": 27.181604385375977,
+     "loss_after": 13.31732177734375,
+     "parameter_change": -7340544,
+     "seconds": 22.87,
+     "loss_before": 4.089933395385742
+    },
+    {
+     "type": "DelLayer",
+     "action": "DelLayer['model.model.layers.8.linear_attn.out_proj']",
+     "ok": true,
+     "max_logit_change": 24.159000396728516,
+     "loss_after": 12.990185737609863,
+     "parameter_change": -10518528,
+     "seconds": 24.25,
+     "loss_before": 4.089933395385742
+    },
+    {
+     "type": "DelLayer",
+     "action": "DelLayer['model.model.layers.13.linear_attn.out_proj']",
+     "ok": true,
+     "max_logit_change": 24.159000396728516,
+     "loss_after": 12.990185737609863,
+     "parameter_change": -10518528,
+     "seconds": 24.56,
+     "loss_before": 4.089933395385742
+    },
+    {
+     "type": "ResidualBlockAction",
+     "action": "ResidualBlockAction['duplicate', 'to_332', 'add_1294']",
+     "ok": true,
+     "max_logit_change": 28.691181182861328,
+     "loss_after": 13.776686668395996,
+     "parameter_change": 11010048,
+     "seconds": 9.54,
+     "loss_before": 4.089933395385742
+    },
+    {
+     "type": "ResidualBlockAction",
+     "action": "ResidualBlockAction['duplicate', 'to_288', 'add_1128']",
+     "ok": true,
+     "max_logit_change": 25.016738891601562,
+     "loss_after": 13.16994571685791,
+     "parameter_change": 11010048,
+     "seconds": 9.52,
+     "loss_before": 4.089933395385742
+    },
+    {
+     "type": "ResidualBlockAction",
+     "action": "ResidualBlockAction['remove', 'to_376', 'add_1460']",
+     "ok": true,
+     "max_logit_change": 13.244912147521973,
+     "loss_after": 4.62653112411499,
+     "parameter_change": -11010048,
+     "seconds": 9.75,
+     "loss_before": 4.089933395385742
+    }
+   ],
+   "finished_at": "2026-11-23T23:49:13+00:00",
+   "seconds": 536.2
+  },
+  {
+   "model": "LiquidAI/LFM3-1.7B",
+   "started_at": "2026-11-24T22:54:50+00:00",
+   "stages": {
+    "load": {
+     "ok": true,
+     "seconds": 14.0
+    },
+    "capture": {
+     "ok": true,
+     "seconds": 6.7
+    },
+    "roles": {
+     "ok": true,
+     "seconds": 2.5
+    }
+   },
+   "model_class": "Lfm3ForCausalLM",
+   "structure": {
+    "parameters": 1728801536,
+    "graph_nodes": 1501,
+    "node_kinds": {
+     "get_attr": 66,
+     "placeholder": 1,
+     "call_function": 1208,
+     "call_module": 225,
+     "output": 1
+    },
+    "top_functions": [
+     [
+      "aten.mul.Tensor",
+      201
+     ],
+     [
+      "aten.to.dtype",
+      144
+     ],
+     [
+      "<built-in function add>",
+      123
+     ],
+     [
+      "aten.slice.Tensor",
+      113
+     ],
+     [
+      "<built-in method unsqueeze of type object at 0x00007FFECBA58DE0>",
+      87
+     ],
+     [
+      "<built-in method transpose of type object at 0x00007FFECBA58DE0>",
+      70
+     ],
+     [
+      "aten.pow.Tensor_Scalar",
+      48
+     ],
+     [
+      "aten.mean.dim",
+      48
+     ],
+     [
+      "aten.rsqrt.default",
+      48
+     ],
+     [
+      "<built-in method reshape of type object at 0x00007FFECBA58DE0>",
+      44
+     ],
+     [
+      "<built-in function getitem>",
+      43
+     ],
+     [
+      "aten.view.default",
+      33
+     ],
+     [
+      "aten.expand.default",
+      28
+     ],
+     [
+      "<function silu at 0x000001D47A7E62A0>",
+      24
+     ],
+     [
+      "aten.neg.default",
+      22
+     ]
+    ],
+    "module_calls": {
+     "Linear": 154,
+     "Lfm3RMSNorm": 71
+    },
+    "layers": 154,
+    "layer_classes": {
+     "Linear": 154
+    },
+    "width_groups": {
+     "total": 97,
+     "resizable": 24,
+     "pinned": 2,
+     "blocked": 46,
+     "other": 25
+    },
+    "resizable_groups": [
+     {
+      "layer": "model.model.layers.0.feed_forward.w1",
+      "size": 7680,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.1.feed_forward.w1",
+      "size": 7680,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.2.feed_forward.w1",
+      "size": 7680,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.3.feed_forward.w1",
+      "size": 7680,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.4.feed_forward.w1",
+      "size": 7680,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.5.feed_forward.w1",
+      "size": 7680,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.6.feed_forward.w1",
+      "size": 7680,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.7.feed_forward.w1",
+      "size": 7680,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.8.feed_forward.w1",
+      "size": 7680,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.9.feed_forward.w1",
+      "size": 7680,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.10.feed_forward.w1",
+      "size": 7680,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.11.feed_forward.w1",
+      "size": 7680,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.12.feed_forward.w1",
+      "size": 7680,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.13.feed_forward.w1",
+      "size": 7680,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.14.feed_forward.w1",
+      "size": 7680,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.15.feed_forward.w1",
+      "size": 7680,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.16.feed_forward.w1",
+      "size": 7680,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.17.feed_forward.w1",
+      "size": 7680,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.18.feed_forward.w1",
+      "size": 7680,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.19.feed_forward.w1",
+      "size": 7680,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.20.feed_forward.w1",
+      "size": 7680,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.21.feed_forward.w1",
+      "size": 7680,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.22.feed_forward.w1",
+      "size": 7680,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     },
+     {
+      "layer": "model.model.layers.23.feed_forward.w1",
+      "size": 7680,
+      "producers": 2,
+      "readers": 1,
+      "per_feature": 0
+     }
+    ],
+    "blocked_examples": [
+     "model.model.layers.0.conv.in_proj",
+     "model.model.layers.1.conv.in_proj",
+     "model.model.layers.10.self_attn.g_proj",
+     "model.model.layers.10.self_attn.k_proj",
+     "model.model.layers.10.self_attn.q_proj",
+     "model.model.layers.10.self_attn.v_proj",
+     "model.model.layers.11.conv.in_proj",
+     "model.model.layers.12.self_attn.g_proj",
+     "model.model.layers.12.self_attn.k_proj",
+     "model.model.layers.12.self_attn.q_proj",
+     "model.model.layers.12.self_attn.v_proj",
+     "model.model.layers.13.conv.in_proj"
+    ]
+   },
+   "actions_default_limit": {
+    "AddNeurons x1.5": {
+     "count": 0,
+     "seconds": 0.0
+    },
+    "DelNeurons x0.5": {
+     "count": 24,
+     "seconds": 0.0
+    },
+    "WidenConv": {
+     "count": 0,
+     "seconds": 0.0
+    },
+    "AddSeqLinearLayer": {
+     "count": 0,
+     "seconds": 0.7
+    },
+    "AddResLinearLayer": {
+     "count": 3608,
+     "seconds": 30.83
+    },
+    "AddSeqConvLayer": {
+     "count": 0,
+     "seconds": 0.05
+    },
+    "AddResConvLayer": {
+     "count": 0,
+     "seconds": 0.0
+    },
+    "AddSeqDropoutLayer": {
+     "count": 2603,
+     "seconds": 0.74
+    },
+    "AddNormalization": {
+     "count": 153,
+     "seconds": 0.01
+    },
+    "DelLayer": {
+     "count": 70,
+     "seconds": 0.81
+    },
+    "ResidualBlockAction": {
+     "count": 48,
+     "seconds": 0.43
+    }
+   },
+   "actions_no_limit": {
+    "AddNeurons x1.5": {
+     "count": 24,
+     "seconds": 0.0
+    },
+    "DelNeurons x0.5": {
+     "count": 24,
+     "seconds": 0.0
+    },
+    "WidenConv": {
+     "count": 0,
+     "seconds": 0.0
+    },
+    "AddSeqLinearLayer": {
+     "count": 2649,
+     "seconds": 0.34
+    },
+    "AddResLinearLayer": {
+     "count": 23076,
+     "seconds": 2.19
+    },
+    "AddSeqConvLayer": {
+     "count": 0,
+     "seconds": 0.03
+    },
+    "AddResConvLayer": {
+     "count": 0,
+     "seconds": 0.0
+    },
+    "AddSeqDropoutLayer": {
+     "count": 2603,
+     "seconds": 0.59
+    },
+    "AddNormalization": {
+     "count": 153,
+     "seconds": 0.02
+    },
+    "DelLayer": {
+     "count": 70,
+     "seconds": 0.92
+    },
+    "ResidualBlockAction": {
+     "count": 48,
+     "seconds": 0.35
+    }
+   },
+   "executed": [
+    {
+     "type": "DelNeurons x0.5",
+     "action": "DelNeurons['model.model.layers.21.feed_forward.w1', 0.5]",
+     "ok": true,
+     "max_logit_change": 6.664454936981201,
+     "loss_after": 3.51298189163208,
+     "parameter_change": -23592960,
+     "seconds": 2.39,
+     "loss_before": 3.4010977745056152
+    },
+    {
+     "type": "DelNeurons x0.5",
+     "action": "DelNeurons['model.model.layers.1.feed_forward.w1', 0.5]",
+     "ok": true,
+     "max_logit_change": 12.299819946289062,
+     "loss_after": 5.199590682983398,
+     "parameter_change": -23592960,
+     "seconds": 2.22,
+     "loss_before": 3.4010977745056152
+    },
+    {
+     "type": "DelNeurons x0.5",
+     "action": "DelNeurons['model.model.layers.16.feed_forward.w1', 0.5]",
+     "ok": true,
+     "max_logit_change": 7.729902267456055,
+     "loss_after": 3.4983057975769043,
+     "parameter_change": -23592960,
+     "seconds": 2.84,
+     "loss_before": 3.4010977745056152
+    },
+    {
+     "type": "AddResLinearLayer",
+     "action": "AddResLinearLayer['model.model.layers.2.self_attn.g_proj', 'model.model.layers.13.feed_forward.w2', 'res_linear_EYE_0']",
+     "ok": true,
+     "max_logit_change": 8.582035064697266,
+     "loss_after": 3.525296211242676,
+     "parameter_change": 34816,
+     "seconds": 2.26,
+     "loss_before": 3.4010977745056152
+    },
+    {
+     "type": "AddResLinearLayer",
+     "action": "AddResLinearLayer['model.model.layers.8.self_attn.g_proj', 'model.model.layers.12.self_attn.q_proj', 'res_linear_ZERO_0']",
+     "ok": true,
+     "max_logit_change": 0.0,
+     "loss_after": 3.4010977745056152,
+     "parameter_change": 34816,
+     "seconds": 1.29,
+     "loss_before": 3.4010977745056152
+    },
+    {
+     "type": "AddResLinearLayer",
+     "action": "AddResLinearLayer['model.model.layers.3.feed_forward.w2', 'model.model.layers.4.self_attn.g_proj', 'res_linear_ZERO_0']",
+     "ok": true,
+     "max_logit_change": 0.0,
+     "loss_after": 3.4010977745056152,
+     "parameter_change": 32784,
+     "seconds": 1.53,
+     "loss_before": 3.4010977745056152
+    },
+    {
+     "type": "AddSeqDropoutLayer",
+     "action": "AddSeqDropoutLayer['model.model.layers.9.conv.out_proj', 'model.model.layers.17.feed_forward.w1', 'seq_dropout_0']",
+     "ok": true,
+     "max_logit_change": 0.0,
+     "loss_after": 3.4010977745056152,
+     "parameter_change": 0,
+     "seconds": 4.38,
+     "loss_before": 3.4010977745056152
+    },
+    {
+     "type": "AddSeqDropoutLayer",
+     "action": "AddSeqDropoutLayer['model.model.layers.7.feed_forward.w2', 'model.model.layers.12.self_attn.v_proj', 'seq_dropout_0']",
+     "ok": true,
+     "max_logit_change": 0.0,
+     "loss_after": 3.4010977745056152,
+     "parameter_change": 0,
+     "seconds": 8.14,
+     "loss_before": 3.4010977745056152
+    },
+    {
+     "type": "AddSeqDropoutLayer",
+     "action": "AddSeqDropoutLayer['model.model.layers.14.self_attn.o_proj', 'model.model.layers.20.self_attn.q_proj', 'seq_dropout_0']",
+     "ok": true,
+     "max_logit_change": 0.0,
+     "loss_after": 3.4010977745056152,
+     "parameter_change": 0,
+     "seconds": 9.75,
+     "loss_before": 3.4010977745056152
+    },
+    {
+     "type": "AddNormalization",
+     "action": "AddNormalization['model.model.layers.11.feed_forward.w2', 'LayerNorm', 2048]",
+     "ok": true,
+     "max_logit_change": 0.8731777667999268,
+     "loss_after": 3.409123182296753,
+     "parameter_change": 4096,
+     "seconds": 5.13,
+     "loss_before": 3.4010977745056152
+    },
+    {
+     "type": "AddNormalization",
+     "action": "AddNormalization['model.model.layers.23.conv.out_proj', 'LayerNorm', 2048]",
+     "ok": true,
+     "max_logit_change": 2.364020347595215,
+     "loss_after": 3.4099009037017822,
+     "parameter_change": 4096,
+     "seconds": 8.83,
+     "loss_before": 3.4010977745056152
+    },
+    {
+     "type": "AddNormalization",
+     "action": "AddNormalization['model.model.layers.6.self_attn.k_proj', 'LayerNorm', 512]",
+     "ok": true,
+     "max_logit_change": 0.3818141222000122,
+     "loss_after": 3.3974061012268066,
+     "parameter_change": 1024,
+     "seconds": 9.67,
+     "loss_before": 3.4010977745056152
+    },
+    {
+     "type": "DelLayer",
+     "action": "DelLayer['model.model.layers.11.post_ffn_norm']",
+     "ok": true,
+     "max_logit_change": 9.351385116577148,
+     "loss_after": 3.5280258655548096,
+     "parameter_change": -47187968,
+     "seconds": 15.6,
+     "loss_before": 3.4010977745056152
+    },
+    {
+     "type": "DelLayer",
+     "action": "DelLayer['model.model.layers.4.post_ffn_norm']",
+     "ok": true,
+     "max_logit_change": 20.305288314819336,
+     "loss_after": 4.289393424987793,
+     "parameter_change": -47187968,
+     "seconds": 7.1,
+     "loss_before": 3.4010977745056152
+    },
+    {
+     "type": "DelLayer",
+     "action": "DelLayer['model.model.layers.18.self_attn.q_proj']",
+     "ok": true,
+     "max_logit_change": 1.8988170623779297,
+     "loss_after": 3.4293880462646484,
+     "parameter_change": -4194304,
+     "seconds": 15.63,
+     "loss_before": 3.4010977745056152
+    },
+    {
+     "type": "ResidualBlockAction",
+     "action": "ResidualBlockAction['remove', 'to_126', 'add_87']",
+     "ok": true,
+     "max_logit_change": 13.581459999084473,
+     "loss_after": 4.728799343109131,
+     "parameter_change": -10520832,
+     "seconds": 2.31,
+     "loss_before": 3.4010977745056152
+    },
+    {
+     "type": "ResidualBlockAction",
+     "action": "ResidualBlockAction['remove', 'to_112', 'add_74']",
+     "ok": true,
+     "max_logit_change": 8.591286659240723,
+     "loss_after": 3.666233539581299,
+     "parameter_change": -47187968,
+     "seconds": 4.43,
+     "loss_before": 3.4010977745056152
+    },
+    {
+     "type": "ResidualBlockAction",
+     "action": "ResidualBlockAction['remove', 'to_44', 'add_29']",
+     "ok": true,
+     "max_logit_change": 9.206045150756836,
+     "loss_after": 3.3729705810546875,
+     "parameter_change": -16779264,
+     "seconds": 2.76,
+     "loss_before": 3.4010977745056152
+    }
+   ],
+   "finished_at": "2026-11-24T22:57:38+00:00",
+   "seconds": 179.8
+  }
+ ],
+ "settings": {
+  "sequence_length": 16,
+  "samples_per_type": 3,
+  "seed": 19,
+  "cpu_threads": 8,
+  "default_limit": 1000000,
+  "text": "The quick brown fox jumps over the lazy dog. Neural networks can grow while they learn, adding layers and neurons where the data asks for more capacity."
+ }
+}
