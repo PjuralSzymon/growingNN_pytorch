@@ -1,0 +1,196 @@
+{
+  "runs": [
+    {
+      "arm": "mc2",
+      "dataset": "cifar10",
+      "folder": "experiments/output/train_cifar10/runs/exp014_bigger_datasets/v2/mc2/cifar10/seed_1",
+      "epochs_per_generation": 30,
+      "test_pct": 79.8,
+      "train_pct": 80.3,
+      "validation_pct": 79.6,
+      "parameters": 121600,
+      "test_per_generation": [
+        44.6,
+        49.9,
+        46.0,
+        56.6,
+        63.7,
+        70.7,
+        73.3,
+        78.5,
+        79.4,
+        79.8
+      ],
+      "actions": [
+        "res. conv",
+        "res. conv",
+        "widen 32",
+        "seq. conv",
+        "seq. conv",
+        "seq. conv",
+        "seq. conv",
+        "widen 128"
+      ]
+    },
+    {
+      "arm": "mc2",
+      "dataset": "cifar100",
+      "folder": "experiments/output/train_cifar10/runs/exp014_bigger_datasets/v2/mc2/cifar100/seed_1",
+      "epochs_per_generation": 30,
+      "test_pct": 47.9,
+      "train_pct": 49.2,
+      "validation_pct": 47.7,
+      "parameters": 116224,
+      "test_per_generation": [
+        13.0,
+        20.5,
+        29.9,
+        35.6,
+        38.4,
+        38.1,
+        43.5,
+        46.3,
+        47.5,
+        47.9
+      ],
+      "actions": [
+        "widen 32",
+        "seq. conv",
+        "seq. conv",
+        "seq. linear",
+        "res. conv",
+        "res. conv",
+        "seq. conv",
+        "widen 128"
+      ]
+    },
+    {
+      "arm": "mc2",
+      "dataset": "tiny_imagenet",
+      "folder": "experiments/output/train_cifar10/runs/exp014_bigger_datasets/v2/mc2/tiny_imagenet/seed_1",
+      "epochs_per_generation": 30,
+      "test_pct": 42.6,
+      "train_pct": 45.8,
+      "validation_pct": 42.1,
+      "parameters": 390016,
+      "test_per_generation": [
+        14.8,
+        20.7,
+        23.0,
+        25.7,
+        27.9,
+        32.4,
+        36.0,
+        39.6,
+        42.2,
+        42.6
+      ],
+      "actions": [
+        "seq. conv",
+        "seq. conv",
+        "duplicate block",
+        "res. conv",
+        "widen 128",
+        "seq. linear",
+        "seq. conv",
+        "seq. conv"
+      ]
+    },
+    {
+      "arm": "random",
+      "dataset": "cifar10",
+      "folder": "experiments/output/train_cifar10/runs/exp014_bigger_datasets/v2/random/cifar10/seed_1",
+      "epochs_per_generation": 30,
+      "test_pct": 71.9,
+      "train_pct": 71.5,
+      "validation_pct": 72.2,
+      "parameters": 11208,
+      "test_per_generation": [
+        45.0,
+        48.0,
+        51.2,
+        50.2,
+        60.8,
+        62.5,
+        61.3,
+        68.8,
+        71.5,
+        71.9
+      ],
+      "actions": [
+        "seq. conv",
+        "BatchNorm",
+        "duplicate block",
+        "widen 16",
+        "seq. linear",
+        "seq. conv",
+        "seq. linear",
+        "res. conv"
+      ]
+    },
+    {
+      "arm": "random",
+      "dataset": "cifar100",
+      "folder": "experiments/output/train_cifar10/runs/exp014_bigger_datasets/v2/random/cifar100/seed_1",
+      "epochs_per_generation": 30,
+      "test_pct": 28.0,
+      "train_pct": 27.8,
+      "validation_pct": 28.5,
+      "parameters": 11928,
+      "test_per_generation": [
+        13.2,
+        14.0,
+        15.2,
+        13.9,
+        18.0,
+        21.8,
+        24.5,
+        25.0,
+        26.3,
+        28.0
+      ],
+      "actions": [
+        "seq. conv",
+        "BatchNorm",
+        "duplicate block",
+        "widen 16",
+        "seq. linear",
+        "seq. conv",
+        "seq. linear",
+        "res. conv"
+      ]
+    },
+    {
+      "arm": "random",
+      "dataset": "tiny_imagenet",
+      "folder": "experiments/output/train_cifar10/runs/exp014_bigger_datasets/v2/random/tiny_imagenet/seed_1",
+      "epochs_per_generation": 30,
+      "test_pct": 39.9,
+      "train_pct": 42.9,
+      "validation_pct": 39.6,
+      "parameters": 176864,
+      "test_per_generation": [
+        14.7,
+        18.1,
+        18.5,
+        23.8,
+        26.9,
+        28.7,
+        34.2,
+        37.1,
+        38.3,
+        39.9
+      ],
+      "actions": [
+        "seq. conv",
+        "BatchNorm",
+        "duplicate block",
+        "widen 64",
+        "seq. linear",
+        "seq. conv",
+        "seq. linear",
+        "res. conv"
+      ]
+    }
+  ]
+}

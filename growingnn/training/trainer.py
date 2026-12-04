@@ -42,9 +42,11 @@ def train_generations(
 
     if sim_train_loader is None or sim_val_loader is None:
         sim_train_loader, sim_val_loader = sample_loaders(
-            train_loader, val_loader, config.simulation_set_size, task=task, model=traced.gm
+            train_loader, val_loader, config.simulation_set_size, method=config.simulation_set,
+            task=task, model=traced.gm,
         )
     config.set_simulation_loaders(sim_train_loader, sim_val_loader)
+    config.finalist_val_loader = val_loader
 
     generation_val_acc: list[float] = []
     combined: dict[str, list[Any]] = {
