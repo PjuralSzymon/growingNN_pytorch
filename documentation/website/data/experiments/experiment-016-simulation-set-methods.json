@@ -1,0 +1,241 @@
+{
+  "source": "experiments/output/train_cifar10/runs/exp016_simulation_set_methods/v2/summary.json",
+  "means": [
+    {
+      "method": "moderate",
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "mean_test_pct": 55.28,
+      "min_test_pct": 51.47,
+      "max_test_pct": 60.94,
+      "std_test_pct": 5.0,
+      "mean_parameters": 486677,
+      "mean_test_minus_ccs_same_seed_pp": 2.86,
+      "paired_seeds": 3
+    },
+    {
+      "method": "ccs",
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "mean_test_pct": 52.42,
+      "min_test_pct": 47.89,
+      "max_test_pct": 59.36,
+      "std_test_pct": 6.1,
+      "mean_parameters": 265333,
+      "mean_test_minus_ccs_same_seed_pp": 0.0,
+      "paired_seeds": 3
+    },
+    {
+      "method": "el2n",
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "mean_test_pct": 48.82,
+      "min_test_pct": 42.65,
+      "max_test_pct": 52.86,
+      "std_test_pct": 5.43,
+      "mean_parameters": 210472,
+      "mean_test_minus_ccs_same_seed_pp": -3.6,
+      "paired_seeds": 3
+    }
+  ],
+  "runs": [
+    {
+      "method": "moderate",
+      "seed": 1,
+      "folder": "experiments/output/train_cifar10/runs/exp016_simulation_set_methods/v1/moderate/cifar100/seed_1",
+      "test_pct": 60.9,
+      "train_pct": 80.5,
+      "validation_pct": 62.2,
+      "parameters": 902912,
+      "actions": [
+        "Widen to 32",
+        "Widen to 64",
+        "Duplicate block",
+        "Widen to 128",
+        "Duplicate block",
+        "Seq. conv",
+        "Seq. conv",
+        "Res. conv"
+      ],
+      "widest_channels": 128,
+      "first_widen_to_64_after_generation": 1
+    },
+    {
+      "method": "moderate",
+      "seed": 2,
+      "folder": "experiments/output/train_cifar10/runs/exp016_simulation_set_methods/v2/moderate/cifar100/seed_2",
+      "test_pct": 53.4,
+      "train_pct": 56.6,
+      "validation_pct": 53.2,
+      "parameters": 340992,
+      "actions": [
+        "Widen to 32",
+        "Widen to 64",
+        "Seq. conv",
+        "Res. conv",
+        "Res. conv",
+        "Seq. conv",
+        "Res. conv",
+        "Widen to 128"
+      ],
+      "widest_channels": 128,
+      "first_widen_to_64_after_generation": 1
+    },
+    {
+      "method": "moderate",
+      "seed": 3,
+      "folder": "experiments/output/train_cifar10/runs/exp016_simulation_set_methods/v2/moderate/cifar100/seed_3",
+      "test_pct": 51.5,
+      "train_pct": 52.9,
+      "validation_pct": 51.1,
+      "parameters": 216128,
+      "actions": [
+        "Widen to 32",
+        "Seq. conv",
+        "Widen to 64",
+        "Widen to 128",
+        "Seq. linear",
+        "Res. conv",
+        "Widen to 64",
+        "Seq. conv"
+      ],
+      "widest_channels": 128,
+      "first_widen_to_64_after_generation": 2
+    },
+    {
+      "method": "ccs",
+      "seed": 1,
+      "folder": "experiments/output/train_cifar10/runs/exp014_bigger_datasets/v2/mc2/cifar100/seed_1",
+      "test_pct": 47.9,
+      "train_pct": 49.3,
+      "validation_pct": 47.7,
+      "parameters": 116224,
+      "actions": [
+        "Widen to 32",
+        "Seq. conv",
+        "Seq. conv",
+        "Seq. linear",
+        "Res. conv",
+        "Res. conv",
+        "Seq. conv",
+        "Widen to 128"
+      ],
+      "widest_channels": 128,
+      "first_widen_to_64_after_generation": 7
+    },
+    {
+      "method": "ccs",
+      "seed": 2,
+      "folder": "experiments/output/train_cifar10/runs/exp016_simulation_set_methods/v2/ccs/cifar100/seed_2",
+      "test_pct": 50.0,
+      "train_pct": 51.5,
+      "validation_pct": 50.2,
+      "parameters": 78368,
+      "actions": [
+        "Widen to 32",
+        "Res. conv",
+        "Duplicate block",
+        "Seq. conv",
+        "Seq. conv",
+        "Res. conv",
+        "Seq. conv",
+        "Seq. conv"
+      ],
+      "widest_channels": 32,
+      "first_widen_to_64_after_generation": null
+    },
+    {
+      "method": "ccs",
+      "seed": 3,
+      "folder": "experiments/output/train_cifar10/runs/exp016_simulation_set_methods/v2/ccs/cifar100/seed_3",
+      "test_pct": 59.4,
+      "train_pct": 75.5,
+      "validation_pct": 58.9,
+      "parameters": 601408,
+      "actions": [
+        "Widen to 32",
+        "Widen to 64",
+        "Seq. conv",
+        "Seq. conv",
+        "Widen to 128",
+        "Seq. conv",
+        "Duplicate block",
+        "Seq. conv"
+      ],
+      "widest_channels": 128,
+      "first_widen_to_64_after_generation": 1
+    },
+    {
+      "method": "el2n",
+      "seed": 1,
+      "folder": "experiments/output/train_cifar10/runs/exp016_simulation_set_methods/v1/el2n/cifar100/seed_1",
+      "test_pct": 51.0,
+      "train_pct": 61.2,
+      "validation_pct": 51.2,
+      "parameters": 273792,
+      "actions": [
+        "Widen to 16",
+        "Seq. conv",
+        "Widen to 64",
+        "Seq. conv",
+        "Widen to 128",
+        "Widen to 64",
+        "Seq. conv",
+        "Widen to 128"
+      ],
+      "widest_channels": 128,
+      "first_widen_to_64_after_generation": 2
+    },
+    {
+      "method": "el2n",
+      "seed": 2,
+      "folder": "experiments/output/train_cifar10/runs/exp016_simulation_set_methods/v2/el2n/cifar100/seed_2",
+      "test_pct": 42.7,
+      "train_pct": 43.5,
+      "validation_pct": 42.4,
+      "parameters": 165592,
+      "actions": [
+        "Seq. conv",
+        "Widen to 32",
+        "BatchNorm",
+        "Res. conv",
+        "Widen to 64",
+        "Res. conv",
+        "Seq. conv",
+        "Seq. conv"
+      ],
+      "widest_channels": 64,
+      "first_widen_to_64_after_generation": 4
+    },
+    {
+      "method": "el2n",
+      "seed": 3,
+      "folder": "experiments/output/train_cifar10/runs/exp016_simulation_set_methods/v2/el2n/cifar100/seed_3",
+      "test_pct": 52.9,
+      "train_pct": 57.7,
+      "validation_pct": 53.6,
+      "parameters": 192032,
+      "actions": [
+        "Widen to 32",
+        "Seq. conv",
+        "Duplicate block",
+        "Widen to 64",
+        "Seq. linear",
+        "Widen to 64",
+        "Res. conv",
+        "Res. conv"
+      ],
+      "widest_channels": 64,
+      "first_widen_to_64_after_generation": 3
+    }
+  ]
+}

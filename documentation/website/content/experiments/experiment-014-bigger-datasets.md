@@ -91,6 +91,53 @@ An earlier attempt with the same settings and seed was stopped by a blue screen 
 
 **Answer: very different. The interrupted run reached 34.1% validation early in generation 7, against 28.6% at the end of that generation in the finished run.** It widened one generation earlier (after generation 1), and by then had 256.0 thousand parameters against 58.5 thousand. Two runs cannot separate the effect of size from chance.
 
+## Part 5: version 2, is the search better than random growth?
+
+Version 1 could not show that the search matters: a network that grows by random actions might do as well. Version 2 adds that control and fixes the weak points found above. Every dataset is grown twice from the same starter and seed: once by Monte Carlo 2, once by an action picked at random (a random action type, then a random action of that type). Both runs apply 8 actions, after generations 0–7.
+
+| Change in version 2 | Why |
+| --- | --- |
+| Random-growth control for every dataset | Version 1 had no baseline |
+| The 4 best candidates are measured again (2 new training seeds) on the whole validation set | The best candidate led by less than 1 pp in 25 of 27 searches |
+| Search time up to 45 minutes (75 s per candidate) instead of 25 | Late candidates were measured only once |
+| Last action after generation 7, not 8 | The last action came when the learning rate was almost zero |
+| Tiny ImageNet: 32-channel starter, 10 × 30 epochs, scored like CIFAR (10 epochs on 10%) | Version 1 stayed too small and underfit |
+
+> [!CAPTION] Table 4. What changed from version 1. Everything else is as in Table 1. The plan had seeds 1 and 2; the run was stopped after the 6 seed-1 trainings (about 45 hours) to free the GPU for Experiment 015.
+
+**What we check: does Monte Carlo 2 end above random growth on every dataset?**
+
+![Monte Carlo 2 against random growth, training history](/assets/experiments/014-v2-history.png)
+
+> [!CAPTION] Figure 7. Version 2, seed 1: training (bold solid) and validation (thin dotted) accuracy per epoch with test accuracy after each generation (dots) on top, parameters in thousands (log scale) below. Blue is Monte Carlo 2, gray random growth. Gray vertical lines are generation boundaries (30 epochs).
+
+![Final test accuracy and test accuracy per generation](/assets/experiments/014-v2-results.png)
+
+> [!CAPTION] Figure 8. Left: final test accuracy and parameters of each run; the bold number is the Monte Carlo 2 lead. Right: test accuracy after every generation (solid CIFAR-10, dashed CIFAR-100, dash-dot Tiny ImageNet; blue Monte Carlo 2, gray random growth).
+
+**Answer: yes, on all three datasets, by 2.7 to 19.9 pp.**
+
+| Dataset | Monte Carlo 2 | Random growth | Lead | Parameters, Monte Carlo 2 / random (thousands) |
+| --- | ---: | ---: | ---: | ---: |
+| CIFAR-10 | **79.8%** | 71.9% | +7.9 pp | 121.6 / 11.2 |
+| CIFAR-100 | **47.9%** | 28.0% | **+19.9 pp** | 116.2 / 11.9 |
+| Tiny ImageNet | **42.6%** | 39.9% | +2.7 pp | 390.0 / 176.9 |
+
+> [!CAPTION] Table 5. Final test accuracy after the last generation, seed 1. Training and validation stay within 3.7 pp of each other in all six runs, so none of them overfits.
+
+The lead comes mostly from size. Random growth picked the same order of action types on every dataset (small convolutions, BatchNorm, a block duplicate, then a widening to only 16 channels on the CIFAR sets), so on CIFAR it stayed at about 11 thousand parameters, ten times smaller than the searched network. On CIFAR-100 the search widened to 32 channels right after generation 0 and was ahead from generation 1 on. On Tiny ImageNet the 32-channel starter is already wide, random growth reached 177 thousand parameters, and the gap shrinks to 2.7 pp.
+
+| Run | Actions after generations 0–7 |
+| --- | --- |
+| Monte Carlo 2, CIFAR-10 | res. conv, res. conv, widen 32, seq. conv, seq. conv, seq. conv, seq. conv, widen 128 |
+| Monte Carlo 2, CIFAR-100 | widen 32, seq. conv, seq. conv, seq. linear, res. conv, res. conv, seq. conv, widen 128 |
+| Monte Carlo 2, Tiny ImageNet | seq. conv, seq. conv, duplicate block, res. conv, widen 128, seq. linear, seq. conv, seq. conv |
+| Random, all three datasets | seq. conv, BatchNorm, duplicate block, widen (16 on CIFAR, 64 on Tiny ImageNet), seq. linear, seq. conv, seq. linear, res. conv |
+
+> [!CAPTION] Table 6. The actions each run applied, in order.
+
+Version 2 did not improve on version 1 for the CIFAR sets: CIFAR-10 79.8% against 82.7%, CIFAR-100 47.9% against 57.9%. The CIFAR-100 drop comes from a single decision after generation 4, where version 1 widened to 128 channels and version 2 added a residual convolution; Experiment 015 replays that decision. Tiny ImageNet gained 11.9 pp (42.6% against 30.7%), mostly from the wider starter.
+
 ## Summary
 
 ![Test accuracy and parameters on the three datasets](/assets/experiments/014-summary.png)
@@ -111,6 +158,8 @@ An earlier attempt with the same settings and seed was stopped by a blue screen 
 - **CIFAR-100 learned well once it became wide.** Experiment 009 averaged 62.8% with 1.8–3.9 million parameters, from a different starter and schedule.
 - **Tiny ImageNet needs width early.** The first widening nearly doubled its test accuracy (9.1% → 17.5%).
 
-**Room for improvement:** there is one seed per dataset and no random-growth or no-growth control, so this does not show that the search beats random growth. Candidate scores are close, late candidates are measured once, and the last actions come when the learning rate is almost zero. Next: start Tiny ImageNet with 32 channels, measure the closest candidates again on a larger validation set, and compare with random growth at a similar size on at least two seeds.
+- **The search beats random growth (version 2).** Monte Carlo 2 ended 7.9, 19.9 and 2.7 pp above random growth from the same starter, but it also grew networks 2–10 times larger, so part of the lead is size.
 
-**Data:** runs in `experiments/output/train_cifar10/runs/exp014_bigger_datasets` (`v1`, and `v1_crashed` for the interrupted attempt), script `experiments/train_cifar10_exp014_bigger_datasets.py`, charts `documentation/website/scripts/generate_experiment_014_charts.py`.
+**Room for improvement:** there is one seed per dataset in each version, and random growth stayed much smaller, so the comparison does not separate good choices from more parameters. Version 2 measured the closest candidates again and still chose worse than version 1 on CIFAR-100; Experiment 015 shows why. Next: compare with random growth at a matched size, and run the planned second seed.
+
+**Data:** runs in `experiments/output/train_cifar10/runs/exp014_bigger_datasets` (`v1`, `v1_crashed` for the interrupted attempt, `v2/mc2` and `v2/random` for version 2), script `experiments/train_cifar10_exp014_bigger_datasets.py` (version 2), charts `documentation/website/scripts/generate_experiment_014_charts.py` and `generate_experiment_014_v2_charts.py`, version 2 snapshot `documentation/website/data/experiments/experiment-014-v2-random-control.json`.
