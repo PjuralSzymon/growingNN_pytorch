@@ -83,6 +83,7 @@ Because the budget is set per searched action, a filtered search gets less time,
   file per unit)
 - Charts and data snapshot: `documentation/website/scripts/generate_experiment_028_charts.py`, writing
   `documentation/website/data/experiments/experiment-028-action-filter.json`
+- Charts of the earlier experiments (019–026): `documentation/website/scripts/generate_experiment_028_history_charts.py`
 
 ## How the filter changes the search
 
@@ -152,30 +153,227 @@ accuracy (−0.43 to +1.31). Repeating the same search moves the result as much 
 
 ## How we got here
 
-The filter took ten experiments (019–028). The scripts of 019–027 were removed from the branch once this
-experiment replaced them; they are in commits `ba31b07` and `ad477ef`, and their run output stays in
-`experiments/output/`.
+The filter took ten experiments (019–028). This section reports each of the earlier ones from its recorded run
+results. Their scripts were removed from the branch once Experiment 028 replaced them; they are in commits
+`ba31b07` and `ad477ef`, and their run output stays in `experiments/output/`.
 
-| Step | Filter tried | Data | What we learned |
+| Experiment | Filter tested | Data | Main result |
 | --- | --- | --- | --- |
-| Replays of recorded searches | type ban, champion rules, many group definitions | 6–10 recorded runs | Action types carry almost no signal. A place repeats its score (correlation 0.40 with the next search). Group by place. |
-| 019 | type ban (worst 50% of types, 1 search) | MNIST, 3 seeds | 26% fewer actions; seed spread (30 points) far larger than the effect |
-| 020 | type ban | CIFAR-10, 2 seeds (GPU) | 35% fewer actions; 82.4% / 72.9% against 76.1% / 75.6%; one search was left with 9 actions |
-| 021, 022 | places, one ranking (worst 40%, 3 searches) | CIFAR-10 1 seed; MNIST 16 seeds | 41–42% fewer actions, 79.7% on CIFAR-10; but in replay a whole type was out of 65% of searches |
-| 023, 025, 026 | places ranked inside each type (today's default) | MNIST, 48 paired seeds | 29% fewer actions, 16% less search time (p = 0.04); test −4.1 points (−10.0 to +1.6), all from runs that never added a conv layer (−0.65 points when both did) |
-| 024 | today's default | CIFAR-10, 2 seeds (CPU) | 38% fewer actions; 81.6% / 73.6%: one seed better, one worse |
-| Replay analyses | stronger settings, a fixed target size, grading by type and layer means | the 024 runs; 192 recorded runs | Stronger settings cut at most about 50%. Grading by mean scores was no better than a random cut. |
-| 027 | recent score, at most 20 actions | CIFAR-10, 2 seeds (CPU) | 47% fewer actions, but test 69.7% / 68.2% and small models (22k parameters): the cap cut too much late in the run |
-| Layer-mean grade (replay) | grade each action by the mean score of its layers | recorded runs | Spearman 0.13 with the search score: too weak to cut by |
-| 028 | default, one ranking, recent score 40% | this page | Group ban: a third faster, same accuracy. Recent score: lower training accuracy |
+| 019 | type ban | MNIST, 3 seeds | 26% fewer actions; seed spread far larger than the effect |
+| 020 | type ban | CIFAR-10, 2 seeds (GPU) | 35% fewer actions; one seed better, one worse; a search with only 9 actions |
+| 021 | place ban, one ranking | CIFAR-10, 1 seed (GPU) | 41% fewer actions, 79.7% test accuracy; seed 2 not run |
+| 022 | type ban, place ban with one ranking | MNIST, 16 seeds | both lose 6–7 points to no filter, from a few failed runs |
+| 023 | place ban inside each type (today's default) | MNIST, same 16 seeds | lowest of the four arms: 76.5% against 87.3% |
+| 024 | today's default | CIFAR-10, 2 seeds (CPU) | 38% fewer actions; one seed better, one worse |
+| 025, 026 | today's default | MNIST, 32 more seeds | the blocks disagree; over 48 seeds −4.1 points (−10.0 to +1.6), 16% less search time |
+| 027 | recent score, at most 20 actions | CIFAR-10, 2 seeds (CPU) | 47% fewer actions, but small models and 68–70% test accuracy |
+| 028 | default, one ranking, recent score 40% | this page | group ban: a third faster, same accuracy |
 
-Two lessons shaped this experiment:
+**Before the first run, replays.** Filter ideas were first replayed on recorded MC2 searches without a filter
+(6–10 recorded runs), to see what each rule would have cut. Two facts came out: action types carry almost no
+signal (each type wins about in proportion to how many actions it has), but a place repeats its score (the mean
+score of a type at one place correlates 0.40 with its score in the next search). So groups moved from types to
+places after Experiment 020.
 
-- **Full growth runs cannot judge a filter with a few seeds.** Whether a run ever adds a conv layer decides its
-  final accuracy, and that depends on noisy search scores, with or without a filter. Seeds and blocks of 16
-  seeds disagreed by up to 13 points.
-- **Comparing from the same saved model removes that noise.** The paired design measured differences of a few
-  tenths of a point, which full runs could not.
+**Recipes.** All MNIST runs start from `Medium1Conv2LinearMnistNet(channels=4, hidden_linear_size=16)` and train
+10 generations × 2 epochs (Experiment 019: 5 × 2) on the CPU, with a 30-second MC2 search (3 scoring epochs, a
+1,000-example simulation set). All CIFAR-10 runs use the recipe of Experiment 028 (residual stem starter, 10
+generations × 20 epochs, 30 s per searched action, 300 s to 20 min). Each seed runs once per arm, so only the
+filter differs. Test accuracy is after the last generation.
+
+All charts in this section, and the data snapshot
+`documentation/website/data/experiments/experiment-028-action-filter-history.json`, come from
+`documentation/website/scripts/generate_experiment_028_history_charts.py`.
+
+### Experiment 019: type ban on MNIST
+
+**Question:** does banning the worst action types make the search faster without hurting the run?
+**Filter:** after each search, the worst 50% of action types (by mean score) sit out the next search.
+**Data:** `experiments/output/train_mnist/runs/exp019_group_ban_filter/v1`.
+
+![Experiment 019: test accuracy of every run and actions searched per search](/assets/experiments/028-history-exp019.png)
+
+*Left: test accuracy after the last generation, one point per seed; the black line is the arm mean; dotted line:
+60%. Right: root actions searched in each of the 4 searches, mean of 3 runs.*
+
+| Arm | Test accuracy, seeds 0, 1, 2 | Mean | Actions cut | Mean search time |
+| --- | --- | ---: | ---: | ---: |
+| No filter | 63.2%, 83.8%, 51.7% | 66.2% | 0% | 185 s |
+| Type ban | 46.1%, 87.2%, 56.9% | 63.4% | 26% | 150 s |
+
+The type ban searched 19% faster. In search 2 it searched only 7 actions on average, against 20 without a filter,
+because half of the types were out at once. The seed spread (over 30 points) was far larger than the difference between the arms, so 3 seeds
+could not judge accuracy.
+
+### Experiment 020: type ban on CIFAR-10
+
+**Question:** does the type ban hold on long CIFAR-10 runs? **Filter:** as in 019. **Data:**
+`experiments/output/train_cifar10/runs/exp020_group_ban_filter/v1` (GPU). These no-filter and type-ban runs are
+reused as the baselines of Experiments 021 and 024.
+
+![Experiment 020: validation accuracy per epoch and actions searched per search](/assets/experiments/028-history-exp020.png)
+
+*One row per seed. Left: validation accuracy at every training epoch. Right: root actions searched in each of the
+9 searches.*
+
+| Seed | Arm | Test accuracy | Parameters | Actions generated | Actions searched | Search time |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | No filter | 76.1% | 229,104 | 222 | 222 | 7,473 s |
+| 1 | Type ban | 82.4% | 409,056 | 195 | 144 | 4,615 s |
+| 2 | No filter | 75.6% | 24,472 | 235 | 235 | 7,018 s |
+| 2 | Type ban | 72.9% | 15,240 | 465 | 288 | 7,148 s |
+
+The type ban cut 35% of the actions and 19% of the search time. On seed 1 it was 6.3 points better, on seed 2 it
+was 2.6 points worse. The training curves split only after the network grew differently (seed 1 from about epoch
+90). In search 4 of seed 2 the type ban searched only 9 actions, because whole types were out: a ban by type can
+hide every action of a kind at once.
+
+### Experiment 021: place ban with one ranking on CIFAR-10
+
+**Question:** do groups by place (type plus the layers it acts on) cut more safely than groups by type?
+**Filter:** all places ranked in one list; the worst 40% sit out 3 searches, at most 60% banned at once.
+**Data:** `experiments/output/train_cifar10/runs/exp021_place_ban_filter/v1` (GPU).
+
+![Experiment 021: validation accuracy per epoch and actions searched per search](/assets/experiments/028-history-exp021.png)
+
+*As in Experiment 020, with the place ban added (seed 1 only).*
+
+| Seed | Arm | Test accuracy | Parameters | Actions generated | Actions searched | Search time |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | No filter | 76.1% | 229,104 | 222 | 222 | 7,473 s |
+| 1 | Type ban | 82.4% | 409,056 | 195 | 144 | 4,615 s |
+| 1 | Place ban, one ranking | 79.7% | 75,360 | 317 | 186 | 5,841 s |
+
+The place ban cut 41% of the actions and 22% of the search time against no filter, and ended 3.5 points higher
+with a third of the parameters. The run was stopped before seed 2, when another job started on the shared GPU, so
+this is one seed.
+
+### Experiment 022: three arms on 16 MNIST seeds
+
+**Question:** with many seeds, do the type ban and the place ban keep accuracy? **Data:**
+`experiments/output/train_mnist/runs/exp022_place_ban_many_seeds/v1`, seeds 0–15.
+
+![Experiment 022: test accuracy of every run and actions searched per search](/assets/experiments/028-history-exp022.png)
+
+*Left: test accuracy after generation 10, one point per seed; the black line is the arm mean; dotted line: 60%.
+Right: root actions searched in each of the 9 searches, mean of 16 runs.*
+
+| Arm (MNIST seeds 0–15) | Mean test accuracy | Runs under 60% | Actions cut | Mean search time | Mean parameters |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| No filter | 87.3% | 1 | 0% | 606 s | 3,738 |
+| Type ban | 80.5% | 3 | 29% | 520 s | 6,128 |
+| Place ban, one ranking | 81.7% | 3 | 42% | 441 s | 3,903 |
+
+Both filters searched faster, and the place ban cut the most. Both lost 6–7 points of mean accuracy, and the loss
+came from a few runs far under 60%; the other runs ended between 75% and 96%. In replay, the one ranking
+often put every place of one type among the worst, so a whole type was out of 65% of the searches.
+
+### Experiment 023: place ban inside each type
+
+**Question:** does ranking places only inside their own type, so every type stays in every search, keep the
+speed and lose less? This is today's default `GroupBanFilter()`. **Data:**
+`experiments/output/train_mnist/runs/exp023_within_type_ban/v1`, the same seeds 0–15; the other three arms are
+the Experiment 022 runs.
+
+![Experiment 023: four arms on MNIST seeds 0-15](/assets/experiments/028-history-exp023.png)
+
+*As in Experiment 022, with the place ban inside each type added (blue).*
+
+| Arm (MNIST seeds 0–15) | Mean test accuracy | Runs under 60% | Actions cut | Mean search time | Mean parameters |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| No filter | 87.3% | 1 | 0% | 606 s | 3,738 |
+| Type ban | 80.5% | 3 | 29% | 520 s | 6,128 |
+| Place ban, one ranking | 81.7% | 3 | 42% | 441 s | 3,903 |
+| Place ban inside each type | 76.5% | 5 | 24% | 528 s | 4,246 |
+
+On these 16 seeds the new filter was the lowest, with 5 runs under 60%, although its cut was the gentlest
+(24%). Experiments 025 and 026 ran more seeds to check whether this was real.
+
+### Experiment 024: the default on CIFAR-10
+
+**Question:** how does the default do on the CIFAR-10 recipe and seeds of Experiment 020? **Data:**
+`experiments/output/train_cifar10/runs/exp024_within_type_ban/v2_cpu`. The first try on the GPU (`v1`) was
+stopped when another program started on the GPU; the filter arm was rerun on the CPU, and the no-filter and
+type-ban arms are the Experiment 020 GPU runs.
+
+![Experiment 024: validation accuracy per epoch and actions searched per search](/assets/experiments/028-history-exp024.png)
+
+*One row per seed. Left: validation accuracy at every training epoch. Right: root actions searched in each
+search. The filter ran on the CPU, the other arms on the GPU.*
+
+| Seed | Arm | Test accuracy | Parameters | Actions generated | Actions searched | Cut |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | No filter (GPU) | 76.1% | 229,104 | 222 | 222 | 0% |
+| 1 | Type ban (GPU) | 82.4% | 409,056 | 195 | 144 | 26% |
+| 1 | **Place ban inside each type (CPU)** | **81.6%** | 302,336 | 324 | 206 | 36% |
+| 2 | No filter (GPU) | 75.6% | 24,472 | 235 | 235 | 0% |
+| 2 | Type ban (GPU) | 72.9% | 15,240 | 465 | 288 | 38% |
+| 2 | **Place ban inside each type (CPU)** | **73.6%** | 18,480 | 423 | 258 | 39% |
+
+The filter cut 38% of the actions over both seeds and averaged 77.6% against 75.8% without a filter: one seed
+5.5 points better, one 2.0 points worse, the same pattern as the type ban. On seed 1 the filter run grew a larger
+network and generated more actions (324 against 222) but still searched fewer. Its search time is not compared,
+because it ran on the CPU; there a search also completes fewer rollouts (seed 1: 310 against 408), so its scores
+are noisier. Full runs on 2 seeds could not say whether the filter costs accuracy, which led to the paired design
+of Experiment 028.
+
+### Experiments 025 and 026: 32 more MNIST seeds
+
+**Question:** was the loss of Experiment 023 real? The default and no filter ran again on two new blocks of 16
+seeds. **Data:** `experiments/output/train_mnist/runs/exp025_within_type_more_seeds/v1` (seeds 16–31) and
+`experiments/output/train_mnist/runs/exp026_within_type_third_block/v1` (seeds 32–47).
+
+![Experiment 025: MNIST seeds 16-31](/assets/experiments/028-history-exp025.png)
+
+*Experiment 025, seeds 16–31. Left: test accuracy, one point per seed; dotted line: 60%. Right: root actions
+searched per search, mean of 16 runs.*
+
+![Experiment 026: MNIST seeds 32-47](/assets/experiments/028-history-exp026.png)
+
+*Experiment 026, seeds 32–47, as above.*
+
+| Block | No filter | Filter | Filter − no filter | Runs under 60% (no filter / filter) | Actions cut | Search time (no filter / filter) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 023, seeds 0–15 | 87.3% | 76.5% | −10.8 | 1 / 5 | 24% | 606 s / 528 s |
+| 025, seeds 16–31 | 86.4% | 88.7% | +2.2 | 1 / 0 | 24% | 748 s / 506 s |
+| 026, seeds 32–47 | 85.3% | 81.6% | −3.7 | 2 / 3 | 23% | 682 s / 672 s |
+
+The three blocks of 16 seeds disagree by 13 points, so one block cannot rank filters. Pooled over the 48 paired
+seeds:
+
+![The 48 paired MNIST seeds: test accuracy by block and actions per search](/assets/experiments/028-history-mnist48.png)
+
+*Left: test accuracy of every run, by block of 16 seeds and pooled; the black line and the number above it are the
+group mean; dotted line: 60%. Right: root actions in each search, mean of 48 runs. Grey: searched without a
+filter. Blue dotted: generated in the filter runs. Blue solid: searched in the filter runs.*
+
+| Measure (mean per run, 48 seeds) | No filter | Filter | Filter − no filter (95% interval) | p |
+| --- | ---: | ---: | ---: | ---: |
+| Root actions searched | 299 | 213 | −86 (−113 to −60) | < 0.001 |
+| Search time | 679 s | 569 s | −110 s (−204 to +8) | 0.04 |
+| Run time | 945 s | 847 s | −98 s (−206 to +44) | 0.14 |
+| Parameters after the run | 4,431 | 6,526 | +2,095 (+20 to +4,649) | 0.08 |
+| Test accuracy | 86.3% | 82.3% | −4.1 points (−10.0 to +1.6) | 0.18 |
+| Median test accuracy | 91.2% | 90.5% | | |
+| Runs under 60% | 4 of 48 | 8 of 48 | | |
+| Test accuracy, 37 seeds where both added a conv layer | | | −0.65 points (−2.0 to +0.7) | 0.36 |
+
+Intervals are bootstrap intervals over the seed pairs; p-values are sign-flip tests of the paired difference.
+
+The cut grows with the run, from 9% in search 2 to 31% in search 9. A run's final accuracy depends mostly on
+one event: whether the search ever picks an action that adds a conv layer (`AddResConvLayer` or
+`AddSeqConvLayer`). Every run under 60% never added one, in both arms (4 without the filter, 8 with it). Where
+both runs added one, the difference was −0.65 points. Whether a run adds a conv layer depends on noisy search
+scores, with or without a filter, so full runs would need many more than 48 seeds to measure a small effect.
+
+### What these experiments taught
+
+- **Group by place, not by type.** A type ban can take a whole kind of action out of a search (9 actions left in
+  Experiment 020); places repeat their scores and keep the search steady.
+- **Rank places inside each type.** One ranking over all places still took whole types out of most searches.
+- **Full growth runs cannot judge a filter with a few seeds.** Blocks of 16 seeds disagreed by 13 points, and
+  48 seeds left an interval from −10 to +1.6 points. This is why Experiment 028 compares the searches from the
+  same saved model instead.
 
 ## Limitations
 
