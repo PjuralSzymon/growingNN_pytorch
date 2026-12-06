@@ -19,6 +19,10 @@ from growingnn.simulation.sim_action_filters import SimActionFilter
 from growingnn.utils.quaziIdentity import clear_reshepers_cache
 
 
+# Keeps the finalists' training seeds apart from those of the search measurements.
+FINALIST_SEED_OFFSET = 1_000_000
+
+
 def _protected_divide(a: float, b: float) -> float:
     if b == 0:
         return float("inf")
@@ -199,6 +203,26 @@ def _simulate(node: TreeNode, depth: int = 0, rollouts: int = 0) -> tuple[float,
     return value, depth, rollouts
 
 
+def _finalist_scores(root: TreeNode, running_config: RunningConfig) -> dict[TreeNode, list[float]]:
+    """Measure the best root children again, on the whole validation set, with the same new seeds for each."""
+    evaluated = [child for child in root.child_nodes if child.visit_counter > 0]
+    finalists = sorted(evaluated, key=lambda child: child.value / child.visit_counter,
+                       reverse=True)[:project_config.MCTS_FINALISTS]
+    if len(finalists) < 2 or project_config.MCTS_FINALIST_MEASUREMENTS < 1:
+        return {}
+    search_val_loader = getattr(running_config, "sim_val_loader", None)
+    whole_val_loader = getattr(running_config, "finalist_val_loader", None)
+    if whole_val_loader is not None:
+        running_config.sim_val_loader = whole_val_loader
+    try:
+        return {child: [child._score(child.traced, FINALIST_SEED_OFFSET + i)[0]
+                        for i in range(project_config.MCTS_FINALIST_MEASUREMENTS)]
+                for child in finalists}
+    finally:
+        if whole_val_loader is not None:
+            running_config.sim_val_loader = search_val_loader
+
+
 def get_action(
     traced: TracedModel,
     running_config: RunningConfig,
@@ -243,6 +267,9 @@ def get_action(
                 logger.error("MCTS no new rollouts after deadline (rollouts=%s, actions=%s)",rollouts,len(actions),)
 
     best_child = root.get_final_child()
+    finalist_scores = _finalist_scores(root, running_config)
+    if finalist_scores:
+        best_child = max(finalist_scores, key=lambda child: sum(finalist_scores[child]))
     best_action = best_child.action if best_child is not None else None
     if action_filter is not None:
         action_filter.observe(
@@ -260,6 +287,9 @@ def get_action(
         for row in candidates:
             row["chosen"] = best_action is not None and row.get("action") == str(best_action)
             row["selectionScore"] = row.get("score")
+            for child, scores in finalist_scores.items():
+                if row.get("action") == str(child.action):
+                    row["finalistScores"] = scores
         search_tree = board.mcts_search_tree_from_root(
             root, running_config, chosen_node=best_child, max_depth=max_depth
         )
