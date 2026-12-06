@@ -4,6 +4,7 @@ No CIFAR training: the units and the search are replaced by fakes, and the candi
 CPU networks.
 """
 
+import importlib.util
 import json
 import sys
 from pathlib import Path
@@ -20,6 +21,15 @@ from experiments import train_cifar10_exp019_shrink_with_stop as exp  # noqa: E4
 from growingnn.core.config import RunningConfig  # noqa: E402
 from growingnn.core.traced_model import TracedModel  # noqa: E402
 from growingnn.simulation.score_functions.simulation_score import SimulationScore  # noqa: E402
+
+_GENERATOR = _REPO_ROOT / "documentation/website/scripts/generate_experiment_019_report.py"
+
+
+def _generator():
+    spec = importlib.util.spec_from_file_location("generate_experiment_019_report", _GENERATOR)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def _traced(model) -> TracedModel:
@@ -240,3 +250,35 @@ def test_a_failed_unit_marks_the_run_failed(tmp_path):
     with pytest.raises(RuntimeError):
         exp.run(args, data=object(), runners={"pretrain": broken, "arm": broken})
     assert json.loads((tmp_path / "progress.json").read_text())["status"] == "failed"
+
+
+def test_partial_report_shows_every_finished_arm(tmp_path):
+    run_dir = tmp_path / "run"
+    args = exp.parse_args(["--seeds", "1", "2", "--out", str(run_dir), "--epochs", "1", "--generations", "2"])
+    exp.run(args, data=object(), runners=RUNNERS, stop_after=1 + len(exp.ARMS) + 2)
+
+    report = _generator()
+    page = tmp_path / "page.md"
+    report.main(["--run", str(run_dir), "--page", str(page), "--snapshot", str(tmp_path / "snap.json"),
+                 "--assets", str(tmp_path / "assets")])
+    text = page.read_text(encoding="utf-8")
+
+    assert f"Partial: {1 + len(exp.ARMS) + 2} of {2 * (1 + len(exp.ARMS))} units, status `running`" in text
+    assert "| LowRankFactorize, keep, w = 0.1 | 1 |" in text
+    assert "| LowRankFactorize, keep, w = 0.1 | 1 | LR linear; keep | 700 |" in text  # the decision log
+    assert "| LowRankFactorize, keep, w = 0.1 − LowRankFactorize, forced | 1 |" in text
+    assert "Written once the run is complete" in text
+    for name in report.CHARTS.values():
+        assert (tmp_path / "assets" / name).exists()
+
+
+def test_measured_cost_prefers_the_finalist_measurement():
+    report = _generator()
+    rows = [{"action": "Keep", "accuracy": 76.0, "finalist_accuracy": 77.0},
+            {"action": "( cut )", "accuracy": 75.0, "finalist_accuracy": 75.5}]
+    cut = {"action": "( cut )", "executed": True, "candidate_rows": rows}
+
+    assert report._measured_cost(cut) == pytest.approx(1.5)
+    rows[1]["finalist_accuracy"] = None  # the cut was not a finalist
+    assert report._measured_cost(cut) == pytest.approx(1.0)
+    assert report._measured_cost({**cut, "executed": False}) is None
