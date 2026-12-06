@@ -160,6 +160,17 @@ def test_measures_repeat_exactly():
     assert measure_layers(gm, _sample()) == measure_layers(gm, _sample())
 
 
+def test_a_layer_with_non_finite_outputs_gets_no_measurement():
+    """Its actions then take the middle of their range instead of treating the layer as unused."""
+    model = _net()
+    with torch.no_grad():
+        model.conv2.weight.fill_(float("nan"))
+
+    usage = measure_layers(fx.symbolic_trace(model), _sample(64))
+
+    assert set(usage) == {"conv1"} and 0.0 < usage["conv1"] <= 1.0
+
+
 def test_sample_inputs_takes_the_training_loader_and_is_cached():
     cfg = RunningConfig(generations=1, epochs=1)
     assert sample_inputs(cfg) is None
@@ -329,7 +340,7 @@ def test_low_rank_keeps_at_least_rank_one_instead_of_dropping_a_small_layer():
     25%, which is below rank 1; the range starts at 31% instead."""
     traced = _mlp(6)
     target = find_target(traced.gm, "hidden")
-    low, high = valid_keep_range(target, with_bias=True)
+    low, high = valid_keep_range(target)
     assert low == pytest.approx(24 / 78) and high == config.LOW_RANK_KEEP_RANGE[1]
     usage = measure_layers(traced.gm, torch.zeros(16, 8))  # constant input: usage 0
     assert usage["hidden"] == 0.0
@@ -339,7 +350,7 @@ def test_low_rank_keeps_at_least_rank_one_instead_of_dropping_a_small_layer():
     assert [a.params[1] for a in actions if a.params[0] == "hidden"] == [1]
 
 
-def test_add_neurons_still_rescales_like_main():
+def test_add_neurons_still_rescales_the_old_weights():
     """Only the ratio is chosen differently: the weights are those of `resize_layer_output`."""
     traced = _traced(_net())
     action = next(a for a in AddNeurons.generate_all_actions(traced, usage={"full": 0.7})

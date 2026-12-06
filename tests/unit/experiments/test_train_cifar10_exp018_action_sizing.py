@@ -1,4 +1,4 @@
-"""Unit tests for Experiment 021 (one action type at a time): candidates per arm, live results, report.
+"""Unit tests for Experiment 018 (one action type at a time): candidates per arm, live results, report.
 
 No CIFAR training: the units are replaced by fakes, and the candidate lists use tiny CPU networks.
 """
@@ -16,15 +16,15 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from experiments import train_cifar10_exp021_action_sizing as exp  # noqa: E402
+from experiments import train_cifar10_exp018_action_sizing as exp  # noqa: E402
 from growingnn.core.config import RunningConfig  # noqa: E402
 from growingnn.core.traced_model import TracedModel  # noqa: E402
 
-_GENERATOR = _REPO_ROOT / "documentation/website/scripts/generate_experiment_021_report.py"
+_GENERATOR = _REPO_ROOT / "documentation/website/scripts/generate_experiment_018_report.py"
 
 
 def _generator():
-    spec = importlib.util.spec_from_file_location("generate_experiment_021_report", _GENERATOR)
+    spec = importlib.util.spec_from_file_location("generate_experiment_018_report", _GENERATOR)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

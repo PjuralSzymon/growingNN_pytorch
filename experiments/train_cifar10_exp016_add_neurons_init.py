@@ -1,12 +1,13 @@
-"""Experiment 019: how should AddNeurons initialize the grown layer?
+"""Experiment 016: how should AddNeurons initialize the grown layer?
 
 Two ways to grow a dense layer are compared on the same trained checkpoints:
 
-- ``rescale``  : the earlier AddNeurons. Old weights are blended into the wider matrix
+- ``rescale``  : what AddNeurons does. Old weights are blended into the wider matrix
                  (`resize_layer_output`, quasi-identity rescaling), also in the layers that read it.
-- ``preserve`` : the current AddNeurons. Old weights keep their values and positions, new neurons
-                 get random incoming weights, and the layers that read them start from zero weights
-                 (`grow_layer_output`), so the network's output does not change.
+- ``preserve`` : function-preserving growth, as WidenConv does it. Old weights keep their values
+                 and positions, new neurons get random incoming weights, and the layers that read
+                 them start from zero weights (`grow_layer_output` below), so the network's output
+                 does not change. It is not in the library: AddNeurons kept the rescaling.
 
 Design (paired): for each seed one base network is trained, then every arm starts from that same
 checkpoint, sees the same batches in the same order, and gets a fresh optimizer at every growth
@@ -15,7 +16,7 @@ point (as `train_generations` does). The arms differ only in the growth step. ``
 Each finished unit (seed, arm) is written to ``units/``; ``progress.json`` and ``summary.json`` are
 rewritten after every unit, so a partial report can be generated while the run is going.
 
-Run:  python -u experiments/train_cifar10_exp019_add_neurons_init.py
+Run:  python -u experiments/train_cifar10_exp016_add_neurons_init.py
 """
 
 from __future__ import annotations
@@ -40,12 +41,34 @@ import torchvision
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from growingnn.actions.utils.layer_resize import grow_layer_output, resize_layer_output  # noqa: E402
+from growingnn.actions.utils.layer_resize import (  # noqa: E402
+    _keep_old_weights_and_zero_new_inputs,
+    resize_layer_output,
+)
+from growingnn.core.config import PASSTHROUGH_MODULES_TO_UPDATE  # noqa: E402
 
 DATA_DIR = ROOT / "experiments/data/cifar10"
-DEFAULT_OUT = ROOT / "experiments/output/train_cifar10/runs/exp019_add_neurons_init"
+DEFAULT_OUT = ROOT / "experiments/output/train_cifar10/runs/exp016_add_neurons_init"
 MEAN, STD = (0.4914, 0.4822, 0.4465), (0.2023, 0.1994, 0.2010)
 GROWN_LAYERS = ("linear", "linear_mid")
+
+
+def grow_layer_output(gm: fx.GraphModule, layer_id: str, new_width: int) -> fx.GraphModule:
+    """Widen a Linear layer's output, propagate the width, and keep the network's function.
+
+    As in `resize_conv_output`: old weights keep their values and positions, new neurons get the
+    default random incoming weights, and every layer that reads them starts from zero weights.
+    """
+    layer = gm.get_submodule(layer_id)
+    if not isinstance(layer, nn.Linear) or new_width <= layer.out_features:
+        raise ValueError(f"{layer_id} must be a Linear layer that grows")
+    before = {name: copy.deepcopy(module) for name, module in gm.named_modules()
+              if isinstance(module, (nn.Conv2d, nn.Linear, *PASSTHROUGH_MODULES_TO_UPDATE))}
+    resize_layer_output(gm, layer_id, new_width)
+    _keep_old_weights_and_zero_new_inputs(gm, before)
+    return gm
+
+
 METHODS = {"rescale": resize_layer_output, "preserve": grow_layer_output}
 PROBE_SIZE = 5000
 
@@ -289,7 +312,7 @@ def build_summary(units: list[dict], arms: list[dict], args, status: str, done: 
         paired.append(entry)
 
     return {
-        "experiment": "019-add-neurons-initialization", "status": status, "done": done, "total": total,
+        "experiment": "016-add-neurons-initialization", "status": status, "done": done, "total": total,
         "updated_at": now(),
         "settings": {k: getattr(args, k) for k in (
             "seeds", "ratios", "width", "base_epochs", "growths", "epochs_per_growth", "batch_size", "lr",

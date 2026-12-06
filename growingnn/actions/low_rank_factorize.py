@@ -34,9 +34,6 @@ from growingnn.utils.fx import ModuleResolver
 from growingnn.utils.fx.node_editor import NodeEditor
 from .action import Action
 
-FACTORIZABLE_MODULES = (nn.Linear, nn.Conv2d)
-
-
 def is_factorizable(module: nn.Module) -> bool:
     if isinstance(module, nn.Conv2d):
         return module.groups == 1
@@ -70,15 +67,42 @@ class Target:
     """A layer, or an already factorized pair of layers, seen as one map x -> W x + b."""
 
     layer_id: str                 # the (first) module; it keeps its name
-    second_id: str | None         # the second module of an existing pair
-    out_node: fx.Node             # node whose output is the map's output
-    weight: torch.Tensor          # out x (in * kernel), float64
-    bias: torch.Tensor | None     # out, float64; None when neither layer has a bias
-    params: int                   # parameters the map uses now
+    first: nn.Module
+    second_id: str | None = None  # the second module of an existing pair
+    second: nn.Module | None = None
+
+    @property
+    def output_id(self) -> str:
+        """The module whose output is the map's output."""
+        return self.layer_id if self.second_id is None else self.second_id
 
     @property
     def shape(self) -> tuple[int, int]:
-        return tuple(self.weight.shape)
+        """(outputs, inputs times kernel positions) of W."""
+        last = self.first if self.second is None else self.second
+        return last.weight.shape[0], self.first.weight[0].numel()
+
+    @property
+    def has_bias(self) -> bool:
+        return self.first.bias is not None or (self.second is not None and self.second.bias is not None)
+
+    @property
+    def params(self) -> int:
+        """Parameters the map uses now."""
+        return module_param_count(self.first) + (0 if self.second is None else module_param_count(self.second))
+
+    def weight_and_bias(self) -> tuple[torch.Tensor, torch.Tensor | None]:
+        """W (out x in * kernel) and b (None without a bias) of the map, float64."""
+        weight = _weight_matrix(self.first).double()
+        bias = None if self.first.bias is None else self.first.bias.detach().double()
+        if self.second is not None:
+            outer = _weight_matrix(self.second).double()
+            weight = outer @ weight
+            bias = None if bias is None else outer @ bias
+            if self.second.bias is not None:
+                outer_bias = self.second.bias.detach().double()
+                bias = outer_bias if bias is None else bias + outer_bias
+        return weight, bias
 
 
 def _call_counts(gm: fx.GraphModule) -> dict[str, int]:
@@ -101,23 +125,6 @@ def _pair_second(gm: fx.GraphModule, node: fx.Node, counts: dict[str, int]) -> f
     return user if _is_pointwise_second(first, second) else None
 
 
-def _make_target(gm: fx.GraphModule, node: fx.Node, second: fx.Node | None) -> Target:
-    first_mod = gm.get_submodule(str(node.target))
-    w = _weight_matrix(first_mod).double()
-    b = first_mod.bias.detach().double() if first_mod.bias is not None else None
-    params = module_param_count(first_mod)
-    if second is not None:
-        second_mod = gm.get_submodule(str(second.target))
-        s = _weight_matrix(second_mod).double()
-        bias = s @ b if b is not None else None
-        if second_mod.bias is not None:
-            bias = second_mod.bias.detach().double() + (bias if bias is not None else 0.0)
-        w, b = s @ w, bias
-        params += module_param_count(second_mod)
-    return Target(str(node.target), None if second is None else str(second.target),
-                  second if second is not None else node, w, b, params)
-
-
 def factorization_targets(gm: fx.GraphModule) -> list[Target]:
     """Every Linear / ungrouped Conv2d called once, with existing pairs merged into one target."""
     counts = _call_counts(gm)
@@ -128,10 +135,12 @@ def factorization_targets(gm: fx.GraphModule) -> list[Target]:
             continue
         if not is_factorizable(gm.get_submodule(str(node.target))):
             continue
+        target = Target(str(node.target), gm.get_submodule(str(node.target)))
         second = _pair_second(gm, node, counts)
         if second is not None:
             seconds.add(second)
-        targets.append(_make_target(gm, node, second))
+            target.second_id, target.second = str(second.target), gm.get_submodule(str(second.target))
+        targets.append(target)
     return targets
 
 
@@ -145,17 +154,17 @@ def find_target(gm: fx.GraphModule, layer_id: str) -> Target:
 # ----------------------------------------------------------------------------- decomposition
 
 
-def decompose(weight: torch.Tensor, bias: torch.Tensor | None,
-              rank: int) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor | None]:
-    """(first r x cols, second out x r, second bias or None) of the rank-*rank* truncated SVD, float64."""
+def decompose(weight: torch.Tensor, rank: int) -> tuple[torch.Tensor, torch.Tensor]:
+    """(first r x cols, second out x r) of the rank-*rank* truncated SVD, split evenly."""
     rank = max(1, min(int(rank), *weight.shape))
     u, s, vh = torch.linalg.svd(weight, full_matrices=False)
     root = s[:rank].sqrt()
-    return root[:, None] * vh[:rank], u[:, :rank] * root, bias
+    return root[:, None] * vh[:rank], u[:, :rank] * root
 
 
-def _build(target: Target, gm: fx.GraphModule, first_w, second_w, second_b) -> tuple[nn.Module, nn.Module]:
-    template = gm.get_submodule(target.layer_id)
+def _build(template: nn.Module, first_w: torch.Tensor, second_w: torch.Tensor,
+           second_b: torch.Tensor | None) -> tuple[nn.Module, nn.Module]:
+    """The two layers with the given weights, on *template*'s device, dtype, geometry and mode."""
     rank, out = first_w.shape[0], second_w.shape[0]
     has_bias = second_b is not None
     if isinstance(template, nn.Linear):
@@ -178,26 +187,27 @@ def _build(target: Target, gm: fx.GraphModule, first_w, second_w, second_b) -> t
     return first, second
 
 
-def factorized_param_count(target: Target, rank: int, with_bias: bool) -> int:
+def factorized_param_count(target: Target, rank: int) -> int:
+    """Parameters of the two layers at *rank* (the bias stays on the second layer)."""
     rows, cols = target.shape
-    return rank * (rows + cols) + (rows if with_bias else 0)
+    return rank * (rows + cols) + (rows if target.has_bias else 0)
 
 
-def largest_saving_rank(target: Target, min_param_saving: float, with_bias: bool) -> int:
+def largest_saving_rank(target: Target, min_param_saving: float) -> int:
     """Largest rank whose two layers still remove *min_param_saving* of the target's parameters."""
     rows, cols = target.shape
-    budget = (1.0 - min_param_saving) * target.params - (rows if with_bias else 0)
+    budget = (1.0 - min_param_saving) * target.params - (rows if target.has_bias else 0)
     return min(int(budget // (rows + cols)), rows, cols)
 
 
-def valid_keep_range(target: Target, with_bias: bool,
+def valid_keep_range(target: Target,
                      keep_range: tuple[float, float] = config.LOW_RANK_KEEP_RANGE) -> tuple[float, float] | None:
     """The part of *keep_range* this layer can use: the two new layers need at least rank 1 and
     must end with fewer parameters than the layer has now. None when no part of the range is allowed."""
-    if target.params <= 0:
+    params = target.params
+    if params <= 0:
         return None
-    lowest = factorized_param_count(target, 1, with_bias) / target.params
-    return valid_range(keep_range, lowest, (target.params - 1) / target.params)
+    return valid_range(keep_range, factorized_param_count(target, 1) / params, (params - 1) / params)
 
 
 def factorize_layer(gm: fx.GraphModule, layer_id: str, rank: int) -> str:
@@ -207,7 +217,8 @@ def factorize_layer(gm: fx.GraphModule, layer_id: str, rank: int) -> str:
     existing pair keeps both names and gets smaller modules.
     """
     target = find_target(gm, layer_id)
-    first, second = _build(target, gm, *decompose(target.weight, target.bias, rank))
+    weight, bias = target.weight_and_bias()
+    first, second = _build(target.first, *decompose(weight, rank), bias)
     if target.second_id is not None:
         NodeEditor.replace_submodule(gm, target.layer_id, first)
         NodeEditor.replace_submodule(gm, target.second_id, second)
@@ -256,15 +267,14 @@ class LowRankFactorize(Action):
         least_removed = min_model_saving * sum(p.numel() for p in gm.parameters())
         actions: List[Action] = []
         for target in factorization_targets(gm):
-            with_bias = target.bias is not None
-            valid = valid_keep_range(target, with_bias, keep_range)
+            valid = valid_keep_range(target, keep_range)
             if valid is None:
                 continue
             # A pair's output is its last layer's output, which the factor finder measured.
-            keep = keep_fraction((usage or {}).get(str(target.out_node.target)), valid)
+            keep = keep_fraction((usage or {}).get(target.output_id), valid)
             # The small term keeps a share that is exactly rank 1 from rounding down to rank 0.
-            rank = largest_saving_rank(target, 1.0 - keep - 1e-9, with_bias)
-            if rank < 1 or target.params - factorized_param_count(target, rank, with_bias) < least_removed:
+            rank = largest_saving_rank(target, 1.0 - keep - 1e-9)
+            if rank < 1 or target.params - factorized_param_count(target, rank) < least_removed:
                 continue
             actions.append(LowRankFactorize([target.layer_id, rank]))
         return actions

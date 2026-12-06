@@ -10,6 +10,8 @@ from growingnn.actions.utils.factor_finder import grow_factor, scaled_width, val
 from growingnn.actions.utils.layer_resize import can_resize_conv_output, resize_conv_output
 from growingnn.core import config
 
+MAX_CHANNELS = 256  # widest convolution the action offers
+
 
 class WidenConv(Action):
     """params: [layer name, new channel count, seed for the new channels' random weights]."""
@@ -25,14 +27,14 @@ class WidenConv(Action):
             resize_conv_output(traced.gm, name, channels)
 
     @staticmethod
-    def valid_factor_range(module, max_channels=256, factor_range=config.WIDEN_CONV_FACTOR_RANGE):
+    def valid_factor_range(module, max_channels=MAX_CHANNELS, factor_range=config.WIDEN_CONV_FACTOR_RANGE):
         """The part of *factor_range* this convolution can use: it must gain at least one channel
         and stay within *max_channels*. None when no part of the range is allowed."""
         width = module.out_channels
         return valid_range(factor_range, (width + 1) / width, max_channels / width)
 
     @staticmethod
-    def generate_all_actions(traced, ratios=None, max_channels=256, usage=None,
+    def generate_all_actions(traced, ratios=None, max_channels=MAX_CHANNELS, usage=None,
                              factor_range=config.WIDEN_CONV_FACTOR_RANGE):
         """Offer each widening whose new width the following layers can absorb.
 

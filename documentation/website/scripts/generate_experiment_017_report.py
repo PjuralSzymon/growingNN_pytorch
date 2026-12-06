@@ -1,4 +1,4 @@
-"""Build the Experiment 020 report (LowRankFactorize: decomposition, amount rule, training after).
+"""Build the Experiment 017 report (LowRankFactorize: decomposition, amount rule, training after).
 
 Reads only the run's ``summary.json``, so it also works while the run is going (partial report).
 Writes the charts, a data snapshot and the report page.
@@ -17,10 +17,10 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 ROOT = Path(__file__).resolve().parents[3]
-RUN = ROOT / "experiments/output/train_cifar10/runs/exp020_low_rank_factorize"
+RUN = ROOT / "experiments/output/train_cifar10/runs/exp017_low_rank_factorize"
 ASSETS = ROOT / "documentation/website/app/public/assets/experiments"
-SNAPSHOT = ROOT / "documentation/website/data/experiments/experiment-020-low-rank-factorize.json"
-PAGE = ROOT / "documentation/website/content/experiments/experiment-020-low-rank-factorize.md"
+SNAPSHOT = ROOT / "documentation/website/data/experiments/experiment-017-low-rank-factorize.json"
+PAGE = ROOT / "documentation/website/content/experiments/experiment-017-low-rank-factorize.md"
 INK, MUTED, GRID = "#0b0b0b", "#6b6a66", "#e4e3df"
 METHOD_COLORS = {"svd": "#eb6834", "data_unweighted": "#8a8984", "data": "#2a78d6"}
 METHOD_LABELS = {"svd": "truncated SVD (before)", "data_unweighted": "data-aware, no BatchNorm weighting",
@@ -153,7 +153,7 @@ def chart_decomposition(units) -> None:
         ax.grid(axis="y")
     axes[0].set_ylabel("test accuracy change, median over layers (pp)")
     axes[1].legend(loc="lower left", fontsize=8)
-    _save(fig, "020-decomposition-at-equal-rank.png")
+    _save(fig, "017-decomposition-at-equal-rank.png")
 
 
 def chart_criteria(units) -> dict:
@@ -179,7 +179,7 @@ def chart_criteria(units) -> dict:
     for net, color in NET_COLORS.items():
         axes[1].scatter([], [], color=color, label=net, s=14)
     axes[1].legend(loc="lower left", fontsize=8)
-    _save(fig, "020-selection-measures.png")
+    _save(fig, "017-selection-measures.png")
     return correlations
 
 
@@ -204,7 +204,7 @@ def chart_frontier(units) -> None:
     ax.set_ylabel("test accuracy change, mean over chosen cuts (pp)")
     ax.grid(axis="y")
     ax.legend(loc="lower left", fontsize=8)
-    _save(fig, "020-rule-frontier.png")
+    _save(fig, "017-rule-frontier.png")
 
 
 def chart_finetune(units) -> None:
@@ -223,7 +223,7 @@ def chart_finetune(units) -> None:
     axes[0][0].set_ylabel("test accuracy (%)")
     handles, labels = axes[0][0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="lower center", ncol=3, fontsize=8, bbox_to_anchor=(0.5, -0.12))
-    _save(fig, "020-training-after-the-cut.png")
+    _save(fig, "017-training-after-the-cut.png")
 
 
 # ----------------------------------------------------------------------------- page
@@ -238,7 +238,7 @@ def page(summary: dict, correlations: dict) -> str:
     rules = summary["rule"]
     tunes = summary["finetune"]
     complete = summary["status"] == "complete"
-    lines = ["# Experiment 020: LowRankFactorize — how to split a layer, and how much", ""]
+    lines = ["# Experiment 017: LowRankFactorize — how to split a layer, and how much", ""]
     if not complete:
         lines += [f"Partial: {summary['done']} of {summary['total']} units, status `{summary['status']}`, "
                   f"updated {summary['updated_at']}.", ""]
@@ -258,9 +258,9 @@ def page(summary: dict, correlations: dict) -> str:
         "",
         "## Setup",
         "",
-        "Script: `experiments/train_cifar10_exp020_low_rank_factorize.py`. Run data: "
-        "`experiments/output/train_cifar10/runs/exp020_low_rank_factorize/` (`units/`, `summary.json`). Snapshot: "
-        "`documentation/website/data/experiments/experiment-020-low-rank-factorize.json`.",
+        "Script: `experiments/train_cifar10_exp017_low_rank_factorize.py`. Run data: "
+        "`experiments/output/train_cifar10/runs/exp017_low_rank_factorize/` (`units/`, `summary.json`). Snapshot: "
+        "`documentation/website/data/experiments/experiment-017-low-rank-factorize.json`.",
         "",
         "| | |",
         "| --- | --- |",
@@ -289,7 +289,7 @@ def page(summary: dict, correlations: dict) -> str:
     lines += ["## 1. Which rank-r map", ""]
     if units:
         lines += [
-            "![Accuracy change at equal rank](/assets/experiments/020-decomposition-at-equal-rank.png)",
+            "![Accuracy change at equal rank](/assets/experiments/017-decomposition-at-equal-rank.png)",
             "",
             "> [!CAPTION] Figure 1. Test accuracy change when one layer is replaced by its factorization, without "
             "training, by the share of the layer's parameters removed. Median over layers; left the convolutions, "
@@ -314,7 +314,7 @@ def page(summary: dict, correlations: dict) -> str:
         rows = [r for u in units for r in u["rows"]]
         cost = [-r["data_d_acc"] for r in rows]
         lines += [
-            "![Selection measures against the accuracy cost](/assets/experiments/020-selection-measures.png)",
+            "![Selection measures against the accuracy cost](/assets/experiments/017-selection-measures.png)",
             "",
             "> [!CAPTION] Figure 2. Every trial cut of Question 1 (data-aware), measured on the 1000 training "
             "calibration images (x, log scale) against its test accuracy change (y). Left: relative rise of the "
@@ -332,7 +332,7 @@ def page(summary: dict, correlations: dict) -> str:
             "> [!CAPTION] Table 2. Rank correlation (Spearman) between the measure and the test accuracy cost, over "
             f"all {len(rows)} data-aware trial cuts.",
             "",
-            "![Parameters removed against accuracy cost for each rule](/assets/experiments/020-rule-frontier.png)",
+            "![Parameters removed against accuracy cost for each rule](/assets/experiments/017-rule-frontier.png)",
             "",
             "> [!CAPTION] Figure 3. Each line is one rule over a range of thresholds: for every layer, the largest "
             "cut of the sweep (20, 35, 50, 65, 80, 90%) that the measure allows. x: parameters removed per network, "
@@ -400,7 +400,7 @@ def page(summary: dict, correlations: dict) -> str:
     lines += ["## 3. Training after the cut", ""]
     if tunes:
         lines += [
-            "![Test accuracy while training after the cut](/assets/experiments/020-training-after-the-cut.png)",
+            "![Test accuracy while training after the cut](/assets/experiments/017-training-after-the-cut.png)",
             "",
             "> [!CAPTION] Figure 4. Test accuracy before training (epoch 0) and after each epoch of training "
             "after the change. One seed. The first epoch at learning rate 0.02 lowers every arm, including no "

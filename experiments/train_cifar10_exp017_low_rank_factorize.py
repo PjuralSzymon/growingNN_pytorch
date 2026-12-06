@@ -1,4 +1,11 @@
-"""Experiment 020: how LowRankFactorize should split a layer, and how much.
+"""Experiment 017: how LowRankFactorize should split a layer, and how much.
+
+Record of a finished run (2026-11-26); it does not run on the current library. It compared the
+truncated SVD with a data-aware decomposition and a measured amount rule (`Projection`,
+`output_moments`, `principal_directions`, `growingnn/actions/utils/amount.py`). After three epochs
+of training both decompositions ended equal, and both extras did weight math while listing
+candidates, so they were removed from the library by 2026-12-01 and LowRankFactorize kept the
+truncated SVD. The report's numbers come from the run's saved unit files.
 
 All measurements use trained CIFAR-10 networks and the code in growingnn/actions.
 
@@ -25,7 +32,7 @@ are rewritten after every unit):
   test accuracy after each epoch. Arms: no change; truncated SVD and data-aware at 50% layer
   saving; data-aware unbalanced split at 50%; data-aware at 70% and 85%.
 
-Run:  python -u experiments/train_cifar10_exp020_low_rank_factorize.py [--phases decomposition rule finetune]
+Run:  python -u experiments/train_cifar10_exp017_low_rank_factorize.py [--phases decomposition rule finetune]
 """
 
 from __future__ import annotations
@@ -63,7 +70,7 @@ from growingnn.actions.utils.amount import Calibration, layer_statistics  # noqa
 from growingnn.core.traced_model import TracedModel  # noqa: E402
 
 DATA_DIR = ROOT / "experiments/data/cifar10"
-OUT = ROOT / "experiments/output/train_cifar10/runs/exp020_low_rank_factorize"
+OUT = ROOT / "experiments/output/train_cifar10/runs/exp017_low_rank_factorize"
 EXP011 = ROOT / "experiments/output/train_cifar10/runs/exp011_grown_arch_standard_train"
 MEAN, STD = (0.4914, 0.4822, 0.4465), (0.2023, 0.1994, 0.2010)
 SAVINGS = (0.2, 0.35, 0.5, 0.65, 0.8, 0.9)
@@ -392,7 +399,7 @@ def main() -> None:
 
     def publish(status: str, current: str | None) -> None:
         units = [json.loads(unit_path(*u).read_text(encoding="utf-8")) for u in plan if unit_path(*u).exists()]
-        summary = {"experiment": "020-low-rank-factorize", "status": status, "done": len(units), "total": len(plan),
+        summary = {"experiment": "017-low-rank-factorize", "status": status, "done": len(units), "total": len(plan),
                    "updated_at": now(), "savings": SAVINGS, "finetune_epochs": EPOCHS, "finetune_lr": LR,
                    "decomposition": [u for u in units if u.get("phase") == "decomposition"],
                    "rule": [u for u in units if u.get("phase") == "rule"],

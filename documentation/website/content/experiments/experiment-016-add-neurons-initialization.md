@@ -1,8 +1,8 @@
-# Experiment 019: AddNeurons initialization — weight rescaling or function-preserving
+# Experiment 016: AddNeurons initialization — weight rescaling or function-preserving
 
 ## Purpose
 
-AddNeurons widens a dense layer. Until commit `1cb211c` it blended the old weights into the wider matrix (quasi-identity **rescaling**, `resize_layer_output`). It now keeps every old weight in place, gives the new neurons random incoming weights and zero weights where they are read (**preserve**, `grow_layer_output`), so the network's output does not change at the growth step.
+AddNeurons widens a dense layer by blending the old weights into the wider matrix (quasi-identity **rescaling**, `resize_layer_output`). The alternative keeps every old weight in place, gives the new neurons random incoming weights and zero weights where they are read (**preserve**, `grow_layer_output` in the experiment script), so the network's output does not change at the growth step. Commit `1cb211c` switched AddNeurons to preserve; after this experiment the switch was undone and AddNeurons kept the rescaling.
 
 Questions:
 
@@ -12,7 +12,7 @@ Questions:
 
 ## Setup
 
-Script: `experiments/train_cifar10_exp019_add_neurons_init.py`. Run data: `experiments/output/train_cifar10/runs/exp019_add_neurons_init/` (`units/`, `summary.json`). Snapshot: `documentation/website/data/experiments/experiment-019-add-neurons-initialization.json`.
+Script: `experiments/train_cifar10_exp016_add_neurons_init.py`. Run data: `experiments/output/train_cifar10/runs/exp016_add_neurons_init/` (`units/`, `summary.json`). Snapshot: `documentation/website/data/experiments/experiment-016-add-neurons-initialization.json`.
 
 | | |
 | --- | --- |
@@ -28,7 +28,7 @@ The comparison is paired. Each seed trains one base network; every arm of that s
 
 ## Results
 
-![Mean test accuracy by epoch for each growth ratio](/assets/experiments/019-test-accuracy-by-epoch.png)
+![Mean test accuracy by epoch for each growth ratio](/assets/experiments/016-test-accuracy-by-epoch.png)
 
 > [!CAPTION] Figure 1. Mean test accuracy over seeds after each epoch, one panel per growth ratio. Dotted lines mark the growth steps. The gray line (no growth) is the same in all panels.
 
@@ -44,7 +44,7 @@ The comparison is paired. Each seed trains one base network; every arm of that s
 
 > [!CAPTION] Table 1. Mean ± standard deviation over seeds. "Output change" is the mean absolute change of the logits on 5,000 training images divided by their mean absolute value, averaged over the growth steps. Changes at growth are averaged over the growth steps of a run. Training loss is the running mean of the last epoch.
 
-![Paired difference preserve minus rescale](/assets/experiments/019-preserve-minus-rescale.png)
+![Paired difference preserve minus rescale](/assets/experiments/016-preserve-minus-rescale.png)
 
 > [!CAPTION] Figure 2. Test accuracy of `preserve` minus `rescale` on the same seed, in percentage points. Gray dots are seeds, the diamond is the mean, bars are the 95% confidence interval of the mean (paired, Student t). Above zero means `preserve` is better.
 

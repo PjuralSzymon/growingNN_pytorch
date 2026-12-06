@@ -60,11 +60,11 @@ DEFAULT_DROPOUT_RATE = 0.2
 #     size = low + value * (high - low)
 # Growing: the fuller the layer, the larger the factor. Shrinking: the less of its width the layer
 # uses, the less it keeps. Without data the value is 0.5, the middle of the range.
-# New width / old width. Main offered x1.1, x1.5 and x2.0.
+# New width / old width. The fixed ratios before were x1.1, x1.5 and x2.0.
 ADD_NEURONS_FACTOR_RANGE = (1.1, 2.0)
-# New channels / old channels. Main offered x2 and x4.
+# New channels / old channels. The fixed ratios before were x2 and x4.
 WIDEN_CONV_FACTOR_RANGE = (2.0, 4.0)
-# Share of the layer's neurons kept. Main offered 0.1, 0.5 and 0.9.
+# Share of the layer's neurons kept. The fixed ratios before were 0.1, 0.5 and 0.9.
 DEL_NEURONS_KEEP_RANGE = (0.1, 0.9)
 # Share of the layer's parameters the two factorized layers keep (LowRankFactorize).
 LOW_RANK_KEEP_RANGE = (0.25, 0.75)
@@ -185,6 +185,11 @@ class RunningConfig:
         self.ACTIONS_ENABLE_ADD_NORMALIZATION = True
 
         self.finalist_val_loader: DataLoader | None = None  # None: finalists use the simulation validation set
+        self.sim_train_loader: DataLoader | None = None
+        self.sim_val_loader: DataLoader | None = None
+        # Training data the factor finder samples to size actions; None: the simulation training set.
+        self.calibration_loader: DataLoader | None = None
+        self.factor_finder_sample: tuple[DataLoader, Any] | None = None  # (loader, its cached sample)
 
     def set_simulation_loaders(self, sim_train_loader: DataLoader, sim_val_loader: DataLoader):
         self.sim_train_loader = sim_train_loader

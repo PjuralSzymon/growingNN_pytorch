@@ -1,13 +1,13 @@
-"""Experiment 021: one action type at a time, before and after the branch's changes.
+"""Experiment 018: one action type at a time, fixed ratios against factor-finder sizes.
 
 Questions:
 
 1. Does LowRankFactorize work: can it shrink an already trained network without losing much accuracy,
    and does it do better than DelNeurons at the same parameter count?
-2. What did the branch change for each action it changed? AddNeurons, WidenConv and DelNeurons now
-   offer one size per layer, chosen by the factor finder ("new"), instead of main's fixed ratios
-   ("old": AddNeurons x1.1/x1.5/x2.0, WidenConv x2/x4, DelNeurons keep 10/50/90%). Their weight
-   initialization is unchanged, so old against new measures the sizing.
+2. What did the factor finder change for each action it sizes? AddNeurons, WidenConv and DelNeurons
+   now offer one size per layer, chosen by the factor finder ("new"), instead of the earlier fixed
+   ratios ("old": AddNeurons x1.1/x1.5/x2.0, WidenConv x2/x4, DelNeurons keep 10/50/90%). Their
+   weight initialization is unchanged, so old against new measures the sizing.
 
 Every run has two phases:
 
@@ -29,7 +29,7 @@ Each finished unit is written to ``<part>/units/``; ``progress.json`` and ``summ
 rewritten after every unit, so a partial report can be generated while the run goes on. A restart
 skips finished units.
 
-Run:  python -u experiments/train_cifar10_exp021_action_sizing.py [--parts shrink grow]
+Run:  python -u experiments/train_cifar10_exp018_action_sizing.py [--parts shrink grow]
 """
 
 from __future__ import annotations
@@ -77,7 +77,7 @@ from growingnn.training.lr_scheduler_action import ActionLearningRateScheduler, 
 from growingnn.training.trainer import train_generations  # noqa: E402
 from growingnn.utils.seed import seed_all  # noqa: E402
 
-DEFAULT_OUT = ROOT / "experiments/output/train_cifar10/runs/exp021_action_sizing"
+DEFAULT_OUT = ROOT / "experiments/output/train_cifar10/runs/exp018_action_sizing"
 DEFAULT_TOP05 = ROOT / "experiments/output/train_cifar10/runs/exp011_grown_arch_standard_train/top05/architecture.pt"
 PARTS = {
     "shrink": ("none", "lowrank", "del_new", "del_old"),
@@ -122,7 +122,7 @@ class Data:
         self.clean_check = _limited(clean, min(clean_check, limit) if limit else clean_check)
         self.test = _limited(source.test_loader(batch_size), limit)
         if any(not isinstance(loader, cifar._BatchLoader) for loader in (self.train, self.val, self.test)):
-            raise RuntimeError("Experiment 021 keeps CIFAR-10 on the GPU and needs CUDA")
+            raise RuntimeError("Experiment 018 keeps CIFAR-10 on the GPU and needs CUDA")
 
 
 def evaluate(model: nn.Module, loader) -> float:
@@ -190,7 +190,7 @@ GENERATORS: dict[str, Callable] = {
     "del_new": _registry(DEL_FLAGS),
     "add_new": _registry(ADD_FLAGS),
     "widen_new": _registry(("ACTIONS_ENABLE_WIDEN_CONV",)),
-    # main's candidate lists: one candidate per layer and fixed ratio, as main's registry built them.
+    # The earlier candidate lists: one candidate per layer and fixed ratio.
     "del_old": lambda traced, _config: [a for ratio in (0.1, 0.5, 0.9)
                                         for a in DelNeurons.generate_all_actions(traced, ratio=ratio)],
     "add_old": lambda traced, _config: [a for ratio in (1.1, 1.5, 2.0)
@@ -303,7 +303,8 @@ def run_arm(unit: dict, data: Data, args) -> dict:
              "params": sum(p.numel() for p in gm.parameters())}
     search = RecordedSearch()
     config = arm_config(part, arm, args, search)
-    sim_train, sim_val = sample_loaders(data.clean, data.val, args.simulation_set_size, seed=seed)
+    sim_train, sim_val = sample_loaders(data.clean, data.val, args.simulation_set_size, seed=seed,
+                                        method="stratified_random")
     generator = GENERATORS.get(arm, lambda traced, config: [])
     with candidate_lists(generator):
         gm, history = train_generations(gm, data.train, data.val, config, sim_train_loader=sim_train,
@@ -443,7 +444,7 @@ def part_summary(part: str, units: list[dict], args) -> dict:
 
 def build_summary(units: list[dict], args, status: str, done: int, total: int, totals: dict) -> dict:
     return {
-        "experiment": "021-action-sizing", "status": status, "done": done, "total": total, "updated_at": now(),
+        "experiment": "018-action-sizing", "status": status, "done": done, "total": total, "updated_at": now(),
         "settings": {k: (str(v) if isinstance(v, Path) else v) for k, v in vars(args).items()},
         "parts": {part: {"done": sum(u["part"] == part for u in units), "total": totals.get(part, 0),
                          **part_summary(part, [u for u in units if u["part"] == part], args)}

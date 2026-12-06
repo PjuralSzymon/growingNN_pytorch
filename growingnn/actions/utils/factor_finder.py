@@ -105,15 +105,15 @@ def keep_fraction(usage: float | None, keep_range: tuple[float, float]) -> float
 # ----------------------------------------------------------------------------- measuring
 
 
-def sample_inputs(running_config) -> torch.Tensor | None:
+def sample_inputs(running_config: config.RunningConfig) -> torch.Tensor | None:
     """The first `FACTOR_FINDER_SAMPLES` inputs of the calibration loader (the training data), else
     of the simulation training loader; None without a loader. Cached on the config."""
-    loader = getattr(running_config, "calibration_loader", None)
+    loader = running_config.calibration_loader
     if loader is None:
-        loader = getattr(running_config, "sim_train_loader", None)
+        loader = running_config.sim_train_loader
     if loader is None:
         return None
-    cached = getattr(running_config, "_factor_finder_sample", None)
+    cached = running_config.factor_finder_sample
     if cached is not None and cached[0] is loader:
         return cached[1]
     inputs, count = [], 0
@@ -124,7 +124,7 @@ def sample_inputs(running_config) -> torch.Tensor | None:
         if count >= config.FACTOR_FINDER_SAMPLES:
             break
     sample = torch.cat(inputs)[:config.FACTOR_FINDER_SAMPLES] if inputs else None
-    running_config._factor_finder_sample = (loader, sample)
+    running_config.factor_finder_sample = (loader, sample)
     return sample
 
 
@@ -164,7 +164,8 @@ def usage_of(mean: torch.Tensor, second: torch.Tensor, energy: float = config.FA
 def measure_layers(gm: nn.Module, inputs: torch.Tensor | None,
                    positions: int = config.FACTOR_FINDER_POSITIONS) -> dict[str, float]:
     """One forward pass over *inputs* (evaluation mode, no gradients); the usage of every Linear
-    and Conv2d by module name. The model is left as it was."""
+    and Conv2d by module name. A layer whose outputs are not finite gets no entry, so its actions
+    take the middle of their range. The model is left as it was."""
     if inputs is None or len(inputs) == 0:
         return {}
     parameter = next(gm.parameters(), None)
@@ -194,5 +195,9 @@ def measure_layers(gm: nn.Module, inputs: torch.Tensor | None,
             handle.remove()
         for module, training in modes:
             module.training = training
-    return {name: usage_of((total / count).cpu(), (second / count).cpu())
-            for name, (total, second, count) in sums.items()}
+    usage = {}
+    for name, (total, second, count) in sums.items():
+        mean, second_moment = (total / count).cpu(), (second / count).cpu()
+        if bool(torch.isfinite(mean).all()) and bool(torch.isfinite(second_moment).all()):
+            usage[name] = usage_of(mean, second_moment)
+    return usage

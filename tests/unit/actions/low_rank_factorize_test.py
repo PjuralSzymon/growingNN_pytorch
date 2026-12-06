@@ -108,13 +108,11 @@ def test_decomposition_of_low_rank_layer_is_exact_and_smaller(layer):
 def test_truncation_error_matches_discarded_spectrum():
     torch.manual_seed(1)
     weight = torch.randn(30, 40, dtype=torch.float64)
-    bias = torch.randn(30, dtype=torch.float64)
     rank = 10
-    first, second, second_bias = decompose(weight, bias, rank)
+    first, second = decompose(weight, rank)
     sv = torch.linalg.svdvals(weight)
     expected = float(sv[rank:].pow(2).sum().sqrt())
     assert float((weight - second @ first).norm()) == pytest.approx(expected, rel=1e-6)
-    assert torch.equal(second_bias, bias)
     # Balanced split: both factors carry the square root of the kept singular values.
     assert float(first.norm()) == pytest.approx(float(second.norm()), rel=1e-9)
 
