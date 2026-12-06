@@ -6,7 +6,12 @@ from torch import fx, nn
 from growingnn.core.traced_model import TracedModel
 from growingnn.utils.fx import ModuleResolver
 from growingnn.actions.utils.dry_run import output_shapes
-from growingnn.actions.utils.layer_resize import can_resize_linear_output, resize_layer_output
+from growingnn.actions.utils.factor_finder import grow_factor, ratio_for_width, scaled_width, valid_range
+from growingnn.actions.utils.layer_resize import (
+    can_resize_linear_output,
+    largest_linear_output,
+    resize_layer_output,
+)
 from growingnn.core import config
 from .action import Action
 
@@ -38,10 +43,24 @@ class AddNeurons(Action):
         return False
 
     @staticmethod
+    def valid_factor_range(mod: nn.Linear,
+                           factor_range: tuple[float, float] = config.ADD_NEURONS_FACTOR_RANGE,
+                           ) -> tuple[float, float] | None:
+        """The part of *factor_range* this layer can use: it must gain at least one neuron and stay
+        within the weight matrix limit. None when no part of the range is allowed."""
+        width = mod.out_features
+        return valid_range(factor_range, (width + 1) / width, largest_linear_output(mod) / width)
+
+    @staticmethod
     def generate_all_actions(
         traced: TracedModel,
-        ratio: float = config.DEFAULT_NEURONS_GROW_RATIO,
+        ratio: float | None = None,
+        usage: dict[str, float] | None = None,
+        factor_range: tuple[float, float] = config.ADD_NEURONS_FACTOR_RANGE,
     ) -> List[Action]:
+        """One action per hidden Linear layer. Its ratio is *ratio* when given, else the factor
+        finder's point in the layer's valid part of *factor_range* for its *usage* (the middle
+        without one)."""
         gm = traced.gm
         probe = traced.probe()
         actions: List[Action] = []
@@ -49,10 +68,17 @@ class AddNeurons(Action):
             mod = ModuleResolver.get_layer_module(layer_id, gm)
             if not isinstance(mod, nn.Linear):
                 continue
-            new_out = max(1, int(mod.out_features * ratio))
+            if ratio is not None:
+                layer_ratio, new_out = ratio, max(1, int(mod.out_features * ratio))
+            else:
+                valid = AddNeurons.valid_factor_range(mod, factor_range)
+                if valid is None:
+                    continue
+                new_out = scaled_width(mod.out_features, grow_factor((usage or {}).get(layer_id), valid))
+                layer_ratio = ratio_for_width(mod.out_features, new_out)
             if not can_resize_linear_output(gm, layer_id, new_out, probe):
                 continue
-            actions.append(AddNeurons([layer_id, ratio]))
+            actions.append(AddNeurons([layer_id, layer_ratio]))
         return actions
 
     def __str__(self):

@@ -1,4 +1,5 @@
 import copy
+import math
 
 import torch
 import torch.fx as fx
@@ -446,6 +447,12 @@ def _within_linear_matrix_limit(mod: nn.Linear, new_out: int) -> bool:
         max_side * max_side <= config.MAX_ADD_SEQ_LAYER_WEIGHT_MATRIX_SIZE
         and mod.in_features * new_out <= config.MAX_ADD_SEQ_LAYER_WEIGHT_MATRIX_SIZE
     )
+
+
+def largest_linear_output(mod: nn.Linear) -> int:
+    """Largest output width `_within_linear_matrix_limit` accepts for *mod*."""
+    limit = config.MAX_ADD_SEQ_LAYER_WEIGHT_MATRIX_SIZE
+    return min(math.isqrt(limit), limit // mod.in_features)
 
 
 def can_resize_linear_output(

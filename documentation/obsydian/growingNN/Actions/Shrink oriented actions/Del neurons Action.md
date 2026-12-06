@@ -1,5 +1,7 @@
 [[Actions]]
 
+> **Update 2026-12-01.** From the registry this action offers one candidate per layer instead of one per ratio (0.1, 0.5, 0.9). The ratio (share of neurons kept) is a point in `config.DEL_NEURONS_KEEP_RANGE` (0.1 to 0.9) chosen by the factor finder: lower for a layer whose outputs use less of their width; see [[Action amounts]]. How the layer shrinks is unchanged (blending with `resize_layer_output`).
+
 This page is about `growingnn/actions/delete_neurons.py` and the class `DelNeurons`.
 
 It shrinks the output width of one hidden `nn.Linear` layer and propagates the new shape through the FX graph. It does not erase graph nodes. Work is delegated to `growingnn/actions/utils/layer_resize.py` (`shrink_layer_output`, `resize_layer_output`, `fix_graph_widths`). Width projection uses `LinearFactory.create_linear_with_rescaled_neurons` in `layer_Factory.py` and `get_reshsper` from `quaziIdentity.py`.

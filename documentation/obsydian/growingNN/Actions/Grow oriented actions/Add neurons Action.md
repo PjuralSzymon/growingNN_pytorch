@@ -1,5 +1,7 @@
 [[Actions]]
 
+> **Update 2026-12-01.** From the registry this action offers one candidate per layer instead of one per ratio (×1.1, ×1.5, ×2.0). The ratio is a point in `config.ADD_NEURONS_FACTOR_RANGE` (1.1 to 2.0) chosen by the factor finder from how much of its width the layer uses; see [[Action amounts]]. How the layer grows is unchanged (rescaling with `resize_layer_output`).
+
 This page is about `growingnn/actions/add_neurons.py` and the class `AddNeurons`.
 
 It grows the output width of one hidden `nn.Linear` layer by a ratio and propagates shapes through the FX graph. Uses `expand_layer_output`, `can_resize_linear_output`, and `resize_layer_output` in `growingnn/actions/utils/layer_resize.py`.
