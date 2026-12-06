@@ -30,7 +30,7 @@ shrink = 1 - usage    DelNeurons, LowRankFactorize: a layer that uses little of 
 
 Standardized means the correlation matrix instead of the covariance: each output counts the same whatever its scale, as after a normalization layer. Outputs that never vary count as unused. Without a measurement (no data, or a model the sample cannot run through) the value is 0.5, the middle of the range.
 
-On the Experiment 017 checkpoints, usage ranged from 0.19 (the 64-channel `conv1`) to 0.90 (the classifier). Two alternatives bunched between 0.1 and 0.5 on the same layers: the share at 90% energy, and the effective rank (the exponential of the spectrum's entropy) over the width. They would put most layers at one end of every range.
+On the Experiment 013 origin-run checkpoints, usage ranged from 0.19 (the 64-channel `conv1`) to 0.90 (the classifier). Two alternatives bunched between 0.1 and 0.5 on the same layers: the share at 90% energy, and the effective rank (the exponential of the spectrum's entropy) over the width. They would put most layers at one end of every range.
 
 ## Measuring is one forward pass
 
@@ -40,7 +40,7 @@ On the Experiment 017 checkpoints, usage ranged from 0.19 (the 64-channel `conv1
 
 A dense layer wider than the sample (more than 512 neurons) cannot show more than 512 directions, so its usage is underestimated. The value only has to pick a point inside a range that is safe anyway.
 
-On the Experiment 017 checkpoints (592 to 44,034 parameters, RTX 5050 shared with another run), listing all candidates took 11–39 ms, against 3–29 ms on `main` (median of 5 calls).
+On the Experiment 013 origin-run checkpoints (592 to 44,034 parameters, RTX 5050 shared with another run), listing all candidates took 11–39 ms, against 3–29 ms on `main` (median of 5 calls).
 
 Tests (`tests/unit/actions/factor_finder_test.py`) check that listing candidates runs the model over the sample exactly once, adds less than 0.25 s on the test network, gives the same candidates twice, and keeps every size inside its range.
 
@@ -60,7 +60,7 @@ A layer gets no candidate only when no part of the configured range is allowed.
 | `AddNeurons` | `AddNeurons.valid_factor_range(layer)` | one more neuron | the weight matrix limit (`largest_linear_output`, from `MAX_ADD_SEQ_LAYER_WEIGHT_MATRIX_SIZE`) |
 | `WidenConv` | `WidenConv.valid_factor_range(conv, max_channels)` | one more channel | `max_channels` (256) |
 | `DelNeurons` | `DelNeurons.valid_keep_range(layer)` | `MINIMUM_MATRIX_SIZE_FOR_NEURONS_REMOVAL` (5) neurons kept | one neuron removed |
-| `LowRankFactorize` | `valid_keep_range(target, with_bias)` | rank 1 | one parameter fewer than now |
+| `LowRankFactorize` | `valid_keep_range(target)` | rank 1 | one parameter fewer than now |
 
 Examples: a 30-neuron layer that uses almost none of its width keeps 5 neurons (configured low end 0.1 would be 3, which is refused). `Linear(4096 → 200)` may grow to 244 neurons at most, so its range is ×1.1 to ×1.22. A 128-channel convolution has the single size 256. Before 2026-12-01 these layers got no candidate when the one chosen size was refused, where `main` still offered another ratio.
 
@@ -72,4 +72,4 @@ Examples: a 30-neuron layer that uses almost none of its width keeps 5 neurons (
 
 ## History
 
-Until 2026-11-30 the amounts were measured exactly: the largest shrink whose predictions stayed within a KL budget, found by trying cuts, and a growth formula from fullness and gradient pressure that offered no growth to layers with room. On grown networks that took 2.5–3 s per candidate list, against about 0.01 s on `main`, and the list is built at every search node and twice per rollout. The new growth sizing also withheld most growth the search had used. Both were replaced by the range above. Experiment 021's numbers come from the KL rule.
+Until 2026-11-30 the amounts were measured exactly: the largest shrink whose predictions stayed within a KL budget, found by trying cuts, and a growth formula from fullness and gradient pressure that offered no growth to layers with room. On grown networks that took 2.5–3 s per candidate list, against about 0.01 s on `main`, and the list is built at every search node and twice per rollout. The new growth sizing also withheld most growth the search had used. Both were replaced by the range above. Experiment 018's numbers come from the KL rule.

@@ -16,6 +16,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.ticker import MultipleLocator
 
 ROOT = Path(__file__).resolve().parents[3]
 RUN = ROOT / "experiments/output/train_cifar10/runs/exp018_action_sizing"
@@ -86,14 +87,15 @@ def fmt(value, spec="+.2f", empty="—") -> str:
     return empty if value is None else format(value, spec)
 
 
-def fmt_stats(s: dict | None, spec="+.2f", scale=1.0) -> str:
-    """mean [CI low, CI high] (n), or the mean alone for one value."""
+def fmt_stats(s: dict | None, spec="+.2f", scale=1.0, runs: int | None = None) -> str:
+    """mean [CI low, CI high], or the mean alone for one value. The number of values is added only
+    when it differs from *runs*, the count the table row already shows."""
     if not s:
         return "—"
-    mean = s["mean"] * scale
+    text = f"{s['mean'] * scale:{spec}}"
     if s.get("ci"):
-        return f"{mean:{spec}} [{s['ci'][0] * scale:{spec}}, {s['ci'][1] * scale:{spec}}] (n={s['n']})"
-    return f"{mean:{spec}} (n={s['n']})"
+        text += f" [{s['ci'][0] * scale:{spec}}, {s['ci'][1] * scale:{spec}}]"
+    return text if s["n"] == runs else f"{text} (n={s['n']})"
 
 
 def _label(arm: dict) -> str:
@@ -109,10 +111,11 @@ def _save(fig, assets: Path, key: str) -> None:
 # ----------------------------------------------------------------------------- charts
 
 
-def _history(axes, arms: list[dict], epochs: int) -> None:
-    """Validation accuracy (top) and parameters (bottom) by epoch; dotted lines where an action can run."""
+def _history(axes, arms: list[dict], epochs: int, generations: int) -> None:
+    """Validation accuracy (top) and parameters (bottom) by epoch. Point 0 is the pretrained
+    network, point k the network after epoch k. Gray lines: the end of each generation, where the
+    search applies an action; ticks and the top axis follow the generations."""
     top, bottom = axes
-    length = 0
     for arm in arms:
         val, params = arm["mean_val_by_epoch"], arm["mean_params_by_epoch"]
         start = arm.get("start", {})
@@ -120,11 +123,18 @@ def _history(axes, arms: list[dict], epochs: int) -> None:
         color = ARM_COLORS.get(arm["arm"], INK)
         top.plot(xs, [start.get("val", val[0])] + val, color=color, lw=1.4, label=_label(arm))
         bottom.plot(xs, [start.get("params", params[0])] + params, color=color, lw=1.4)
-        length = max(length, len(val))
+    total = epochs * generations
     for ax in (top, bottom):
-        for boundary in range(epochs, length, epochs):
-            ax.axvline(boundary, color=GRID, lw=0.8, ls=":")
-        ax.grid(axis="y")
+        ax.set_xlim(0, total)
+        ax.xaxis.set_major_locator(MultipleLocator(epochs))
+        ax.grid(False, axis="x")
+        ax.grid(True, axis="y")
+        for boundary in range(epochs, total, epochs):
+            ax.axvline(boundary + 0.5, color="#cccccc", lw=0.8, zorder=0)
+    labels = top.secondary_xaxis("top")
+    labels.set_xticks([epochs * (g + 0.5) + 0.5 for g in range(generations)], [str(g) for g in range(generations)])
+    labels.tick_params(length=0, labelsize=7)
+    labels.set_xlabel("generation", fontsize=8)
     top.set_ylabel("validation accuracy (%)")
     bottom.set_ylabel("parameters")
     bottom.set_xlabel("epoch after pretraining")
@@ -135,7 +145,7 @@ def chart_shrink_history(part: dict, settings: dict, assets: Path) -> bool:
     if not arms:
         return False
     fig, axes = plt.subplots(2, 1, figsize=(7.0, 6.4), sharex=True)
-    _history(axes, arms, settings["shrink_epochs"])
+    _history(axes, arms, settings["shrink_epochs"], settings["shrink_generations"])
     axes[0].legend(fontsize=8)
     fig.tight_layout()
     _save(fig, assets, "shrink_history")
@@ -170,8 +180,8 @@ def chart_grow_history(part: dict, settings: dict, assets: Path) -> bool:
         return False
     fig, axes = plt.subplots(2, len(panels), figsize=(5.2 * len(panels), 6.2), sharex=True, squeeze=False)
     for col, (title, arms) in enumerate(panels):
-        _history((axes[0][col], axes[1][col]), arms, settings["grow_epochs"])
-        axes[0][col].set_title(title)
+        _history((axes[0][col], axes[1][col]), arms, settings["grow_epochs"], settings["grow_generations"])
+        axes[0][col].set_title(title, pad=30)
         axes[0][col].legend(fontsize=8)
     fig.tight_layout()
     _save(fig, assets, "grow_history")
@@ -236,18 +246,20 @@ def _pretrain_table(part: dict, target: str) -> list[str]:
 
 
 def _arms_table(part: dict) -> list[str]:
-    lines = ["| Arm | Runs | Final validation (%) | Final test (%) | Final parameters | Parameter change | "
+    lines = ["| Arm | Runs | Final validation (%) | Final test (%) | Final parameters | Parameter change (%) | "
              "Accuracy change at an action (pp) | Candidates per search | Actions chosen |",
              "| --- | ---: | --- | --- | --- | --- | --- | --- | --- |"]
     for arm in part["arms"]:
         chosen = ", ".join(f"{k} {v}" for k, v in sorted(arm["actions_chosen"].items(), key=lambda kv: -kv[1]))
         if arm["no_action"]:
             chosen += f"{', ' if chosen else ''}no candidate {arm['no_action']}"
-        lines.append(f"| {ARM_LABELS.get(arm['arm'], arm['arm'])} | {len(arm['seeds'])} | "
-                     f"{fmt_stats(arm['final_val'], '.2f')} | {fmt_stats(arm['final_test'], '.2f')} | "
-                     f"{fmt_stats(arm['final_params'], ',.0f')} | {fmt_stats(arm['param_change'], '+.1f', 100.0)}% | "
-                     f"{fmt_stats(arm['change_at_action'])} | {fmt_stats(arm['candidates_per_search'], '.1f')} | "
-                     f"{chosen or '—'} |")
+        n = len(arm["seeds"])
+        lines.append(f"| {ARM_LABELS.get(arm['arm'], arm['arm'])} | {n} | "
+                     f"{fmt_stats(arm['final_val'], '.2f', runs=n)} | {fmt_stats(arm['final_test'], '.2f', runs=n)} | "
+                     f"{fmt_stats(arm['final_params'], ',.0f', runs=n)} | "
+                     f"{fmt_stats(arm['param_change'], '+.1f', 100.0, runs=n)} | "
+                     f"{fmt_stats(arm['change_at_action'], runs=n)} | "
+                     f"{fmt_stats(arm['candidates_per_search'], '.1f', runs=n)} | {chosen or '—'} |")
     return lines + [""]
 
 
@@ -255,9 +267,10 @@ def _paired_table(part: dict) -> list[str]:
     lines = ["| Comparison | Pairs | Final validation (pp) | Final test (pp) | Parameter change (pp of start) | "
              "Search time per run (s) |", "| --- | ---: | --- | --- | --- | --- |"]
     for p in part["paired"]:
-        lines.append(f"| {p['compare']} | {len(p['seeds'])} | {fmt_stats(p['final_val'])} | "
-                     f"{fmt_stats(p['final_test'])} | {fmt_stats(p['param_change'], '+.1f', 100.0)} | "
-                     f"{fmt_stats(p['search_seconds'], '+.0f')} |")
+        n = len(p["seeds"])
+        lines.append(f"| {p['compare']} | {n} | {fmt_stats(p['final_val'], runs=n)} | "
+                     f"{fmt_stats(p['final_test'], runs=n)} | {fmt_stats(p['param_change'], '+.1f', 100.0, runs=n)} | "
+                     f"{fmt_stats(p['search_seconds'], '+.0f', runs=n)} |")
     return lines + [""]
 
 
@@ -291,7 +304,8 @@ def shrink_section(summary: dict, made: dict) -> list[str]:
     lines += _pretrain_table(part, "80% clean training accuracy")
     lines += _image(made.get("shrink_history"), "shrink_history", "Shrinking: training history",
                     "Figure 1. Mean validation accuracy (top) and parameters (bottom) after pretraining, per arm. "
-                    "Dotted lines: generation ends, where the search applies an action.")
+                    f"A generation has {s['shrink_epochs']} epochs; the gray lines are the generation ends, where "
+                    "the search applies an action.")
     lines += _image(made.get("shrink_frontier"), "shrink_frontier", "Accuracy against parameters",
                     "Figure 2. Validation accuracy against parameters: the pretrained network (first point) and "
                     "the end of each generation, mean over seeds. A curve further left at the same height keeps "
@@ -319,7 +333,8 @@ def grow_section(summary: dict, made: dict) -> list[str]:
     lines += _pretrain_table(part, "—")
     lines += _image(made.get("grow_history"), "grow_history", "Growing: training history",
                     "Figure 3. Mean validation accuracy (top) and parameters (bottom) per arm, old against new "
-                    "sizing, with no action as the reference.")
+                    f"sizing, with no action as the reference. A generation has {s['grow_epochs']} epochs; the gray "
+                    "lines are the generation ends.")
     lines += _arms_table(part)
     lines += ["> [!CAPTION] Table 4. Mean over seeds with the 95% confidence interval.", ""]
     lines += _paired_table(part)

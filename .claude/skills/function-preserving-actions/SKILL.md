@@ -92,7 +92,7 @@ or calibrated weight and bias without asking.
 
 - **Add neurons:** replace the quasi-identity rescaling with random new rows and zero new columns,
   as in widen conv.
-  **On hold (2026-12-01, the user's decision):** Experiment 019 found that rescaling ended higher
+  **On hold (2026-12-01, the user's decision):** Experiment 016 found that rescaling ended higher
   than the function-preserving version at ×1.1 (+0.67 pp) and ×1.5 (+1.33 pp), lower only at ×2.0
   (−0.44 pp). Keep the rescaling unless the user asks to change it.
 - **Check every other action's initialization** with the test recipe above: sequential conv/linear
@@ -102,6 +102,6 @@ or calibrated weight and bias without asking.
 
 Widen conv is the reference implementation: `can_resize_conv_output` offers every convolution whose
 new width is absorbed by convolutions or linear layers, and `_keep_old_weights_and_zero_new_inputs`
-initializes every layer the propagation grew. On the Experiment 018 Phase 12 network all 20
+initializes every layer the propagation grew. On the Experiment 013 Phase 12 network all 20
 widenings left the output exactly unchanged; the earlier quasi-identity rescaling changed it by up
 to 1.07 (mean output 0.83).
