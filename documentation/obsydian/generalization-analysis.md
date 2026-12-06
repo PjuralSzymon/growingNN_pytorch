@@ -135,7 +135,7 @@ The root cause is the same everywhere: **a layer's role is read from its class a
 ### 3.7 Already general (keep)
 
 - Topology: `path_dst_to_src`, `nodes_reachable_from_output`, residual region discovery (`_region_for_add`), `prune_unreachable_nodes`.
-- Shape probing: `ShapeProp`, `TracedModel.probe()`, `edit_keeps_network_working` (dry run on a copy).
+- Shape probing: `ShapeProp`, `TracedModel.probe()`, `resize_group_checked` (runs the network after a resize).
 - Weight rescaling: `get_reshsper` rescales **any** axis; only its callers are class-specific.
 - Graph capture: `torch.export` reduces every model, whatever its classes are called, to a closed vocabulary of ATen operations.
 
@@ -223,7 +223,7 @@ A small `Task` object passed through `RunningConfig` with input dtype and shape(
 - **Constants that hold a width.** `view(B, L, 4, 8)` and `layer_norm(x, [32], ...)` carry the width as an integer argument. Treat integer arguments equal to the axis size as group members that can be rewritten. A head reshape is then "resizable in multiples of the head size" instead of "blocked". Until that exists, these groups are blocked, which is the correct, safe answer.
 - **Value-dependent behaviour.** The probe sees shapes only. Ops whose output shape depends on values (`nonzero`, masked select) are marked blocked.
 - **Parts kept closed.** A submodule that cannot be exported (TODO "fallback for parts that cannot be exported") is one opaque node. Its roles come from the same probe run on the module itself.
-- **Verification stays.** `edit_keeps_network_working` (dry run on a copy) stays as the final check before an action is offered, and with meta tensors it becomes cheap.
+- **Verification stays.** The neuron and widening actions run the network after the resize and raise if its output shape changed (`resize_group_checked`); the dry run on a copy before an action is offered (`edit_keeps_network_working`) was removed.
 
 ### 4.7 Related work
 

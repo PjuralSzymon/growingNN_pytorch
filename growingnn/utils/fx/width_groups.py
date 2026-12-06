@@ -100,7 +100,7 @@ class WidthGroups:
                 self._join(role.input, *role.partners, *role.params, *role.constants)
                 constants.extend(role.constants)
                 if role.effect is AxisEffect.CARRIES:
-                    self._join(role.input, role.output)
+                    self._join(role.input, role.output, *role.more_outputs)
                     neutral = dict(role.neutral)
                     features.extend((param, neutral.get(param, 0.0)) for param in role.params)
                 elif role.effect is AxisEffect.ABSORBS:

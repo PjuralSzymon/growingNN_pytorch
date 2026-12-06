@@ -262,3 +262,56 @@ def test_input_dimension_of_size_one_stays_fixed_and_others_may_change():
 
     # Assert
     assert gm(torch.randn(5, 1, 12, 12)).shape == (5, 3)
+
+
+class _FunctionalNet(nn.Module):
+    """Activations, global pooling and dropout written as functions, with no module for them."""
+
+    def __init__(self):
+        super().__init__()
+        self.conv = nn.Conv2d(3, 8, 3, padding=1)
+        self.head = nn.Linear(8, 10)
+
+    def forward(self, x):
+        x = F.elu(F.leaky_relu(self.conv(x), 0.1))
+        x = F.dropout2d(x, 0.5, self.training)
+        x = torch.flatten(F.adaptive_max_pool2d(x, 1), 1)
+        return self.head(F.dropout(x, 0.5, self.training))
+
+
+def test_functional_activations_and_max_pool_become_torch_functions():
+    """
+    The graph must call the torch functions the model called, so the actions recognize them.
+    """
+    # Arrange
+    model = _FunctionalNet()
+
+    # Act
+    gm = export_graph_module(model, torch.randn(2, 3, 8, 8))
+
+    # Assert
+    targets = [node.target for node in gm.graph.nodes if node.op == "call_function"]
+    assert {F.leaky_relu, F.elu, F.adaptive_max_pool2d} <= set(targets)
+    assert operator.getitem not in targets  # the pool returns its values alone
+
+
+def test_functional_dropout_follows_training_and_evaluation_mode():
+    """
+    The export runs in evaluation mode; a functional dropout must still drop values in training.
+    """
+    # Arrange
+    model = _FunctionalNet()
+    x = torch.randn(4, 3, 8, 8)
+
+    # Act
+    gm = export_graph_module(model, torch.randn(2, 3, 8, 8))
+
+    # Assert
+    dropouts = [type(module) for module in gm.modules() if isinstance(module, (nn.Dropout, nn.Dropout2d))]
+    assert sorted(cls.__name__ for cls in dropouts) == ["Dropout", "Dropout2d"]
+    gm.eval()
+    model.eval()
+    with torch.no_grad():
+        torch.testing.assert_close(gm(x), model(x))
+        gm.train()
+        assert not torch.equal(gm(x), gm(x))

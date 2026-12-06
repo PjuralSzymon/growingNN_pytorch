@@ -29,7 +29,7 @@ Operation roles (`utils/fx/op_roles.py`), width groups (`utils/fx/width_groups.p
 - [x] The output layer is no longer found by name: a width that reaches the model output is pinned.
 - [x] `ModuleClassifier.is_hidden_module` compared the string `"placeholder"` with nodes; fixed.
 - [ ] Growing a width that a norm averages over (LayerNorm, RMSNorm, e.g. the Qwen residual stream) changes the output: the norm's statistics include the new features. Every other grow tested keeps the output exactly.
-- [ ] `WidenConv` now widens any layer (it uses the same width groups), so it overlaps `AddNeurons` with ratio 2.0. Decide whether to keep both.
+- [x] The resize actions keep `main`'s candidate rules on top of width groups: `AddNeurons`/`DelNeurons` on hidden layers whose weight is a matrix (any linear layer, GPT-2's `Conv1D`, home-made dense layers), `WidenConv` on every convolution (weight with three or more axes), one candidate per layer. New features get the layer's default initialization (`reset_parameters`). Only `AddNeurons` differs from `main`: it keeps the output (zero outgoing weights) instead of rescaling with quasi-identity.
 - [ ] Layers written as functions on parameters (`get_attr` + `matmul`, not a module call) are resized by the neuron actions but not offered to insertion or delete actions, which work on `call_module` nodes.
 - [ ] Role analysis runs real operations on the probe input. It is cached per operation signature (a 24-layer decoder costs about one layer), but every action execution analyses the graph again. Running the probes on `meta` tensors would make each run cheaper.
 

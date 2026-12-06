@@ -207,13 +207,12 @@ def _with_trained_batchnorm_statistics(traced):
     return traced
 
 
-def test_every_width_is_offered_once_including_those_feeding_batchnorm_and_residual_sums():
-    """seq_conv_0 and res_conv__0 meet in a residual sum, so they share one width and one action."""
+def test_every_convolution_is_offered_including_those_feeding_batchnorm_and_residual_sums():
     traced = _starter_with_residual_after_conv1()
 
     offered = {tuple(action.params[:2]) for action in WidenConv.generate_all_actions(traced)}
 
-    assert offered == {(name, width) for name in ('conv1', 'seq_conv_0') for width in (16, 32)}
+    assert offered == {(name, width) for name in ('conv1', 'seq_conv_0', 'res_conv__0') for width in (16, 32)}
 
 
 @pytest.mark.parametrize('mode', ['eval', 'train'])
@@ -301,3 +300,27 @@ def test_widening_before_a_spatial_flatten_leaves_the_classifier_alone():
     assert traced.gm.fc.in_features == 4 * 8 * 8
     torch.testing.assert_close(traced.gm(inputs), before, rtol=1e-5, atol=1e-6)
     assert all(action.params[0] != 'seq_conv_0' for action in WidenConv.generate_all_actions(traced))
+
+
+def test_new_channels_get_the_default_initialization_and_zero_outgoing_weights():
+    """Like main: new filters and biases as reset_parameters draws them, zero weights reading them."""
+    traced = TracedModel.create(TwoConvNet(), (1, 3, 16, 16))
+    old_bias = traced.gm.first.bias.detach().clone()
+
+    WidenConv(['first', 16, 0]).execute(traced)
+
+    first, second = traced.gm.first, traced.gm.second
+    assert torch.equal(first.bias[:8], old_bias)
+    assert first.bias[8:].abs().min() > 0
+    bound = 1 / (3 * 9) ** 0.5  # Kaiming-uniform bound of Conv2d(3, ., 3): 1 / sqrt(fan_in)
+    assert first.weight[8:].abs().max() <= bound
+    assert first.weight[8:].std() > bound / 4
+    assert torch.count_nonzero(second.weight[:, 8:]) == 0
+
+
+def test_linear_layers_are_not_offered_widening():
+    model = torch.nn.Sequential(torch.nn.Linear(4, 8), torch.nn.ReLU(), torch.nn.Linear(8, 8),
+                                torch.nn.ReLU(), torch.nn.Linear(8, 2))
+    traced = TracedModel.create(model, (1, 4))
+
+    assert WidenConv.generate_all_actions(traced) == []

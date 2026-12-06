@@ -4,7 +4,9 @@ import pytest
 import torch
 import torch.nn as nn
 
-from growingnn.actions.utils.group_resize import can_resize_group, resize_group, size_attributes
+from growingnn.actions.utils import group_resize
+from growingnn.actions.utils.group_resize import can_resize_group, resize_group, resize_group_checked
+from growingnn.actions.utils.group_resize import size_attributes
 from growingnn.actions.utils.group_resize import _constructor_arguments
 from growingnn.core import config
 from growingnn.core.traced_model import TracedModel
@@ -33,9 +35,9 @@ def test_shrinking_below_the_minimum_is_refused():
     traced = TracedModel.create(ModelFactory.simple_chain_3(neurons=10), (1, 4))
     group = traced.layer_output_group("l2")
 
-    assert can_resize_group(traced.gm, group, config.MINIMUM_MATRIX_SIZE_FOR_NEURONS_REMOVAL)
-    assert not can_resize_group(traced.gm, group, config.MINIMUM_MATRIX_SIZE_FOR_NEURONS_REMOVAL - 1)
-    assert not can_resize_group(traced.gm, group, group.size)
+    assert can_resize_group(group, config.MINIMUM_MATRIX_SIZE_FOR_NEURONS_REMOVAL)
+    assert not can_resize_group(group, config.MINIMUM_MATRIX_SIZE_FOR_NEURONS_REMOVAL - 1)
+    assert not can_resize_group(group, group.size)
 
 
 def test_pinned_group_cannot_be_resized():
@@ -53,3 +55,35 @@ def test_square_layer_resized_on_one_axis_keeps_the_other_attribute():
     assert (traced.gm.l2.in_features, traced.gm.l2.out_features) == (10, 7)
     assert (traced.gm.l3.in_features, traced.gm.l3.out_features) == (7, 10)
     assert traced.gm(torch.randn(2, 4)).shape == (2, 10)
+
+
+def test_checked_resize_raises_when_the_output_shape_changes(monkeypatch):
+    traced = TracedModel.create(ModelFactory.simple_chain_3(neurons=10), (1, 4))
+    break_the_output = lambda gm, group, new_size: setattr(gm, "l3", nn.Linear(10, 3))
+    monkeypatch.setattr(group_resize, "resize_group", break_the_output)
+
+    with pytest.raises(RuntimeError, match="output shape"):
+        resize_group_checked(traced, traced.layer_output_group("l2"), 7)
+
+
+class _OptionsLinear(nn.Module):
+    """A layer that keeps a constructor argument that cannot be hashed."""
+
+    def __init__(self, in_features, out_features, options):
+        super().__init__()
+        self.in_features, self.out_features, self.options = in_features, out_features, options
+        self.weight = nn.Parameter(torch.randn(out_features, in_features))
+
+    def forward(self, x):
+        return nn.functional.linear(x, self.weight) * self.options["scale"]
+
+
+def test_layer_with_an_unhashable_constructor_argument_is_resized():
+    model = nn.Sequential(_OptionsLinear(4, 6, {"scale": 0.5}), nn.ReLU(), _OptionsLinear(6, 3, {"scale": 2.0}))
+    traced = TracedModel.create(model, (1, 4))
+
+    resize_group_checked(traced, traced.layer_output_group("0"), 9)
+
+    first, second = traced.gm.get_submodule("0"), traced.gm.get_submodule("2")
+    assert (first.out_features, second.in_features) == (9, 9)
+    assert traced.gm(torch.randn(2, 4)).shape == (2, 3)

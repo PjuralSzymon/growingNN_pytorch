@@ -34,6 +34,8 @@ def train_generations(
 
     inputs, _ = next(iter(train_loader))
     task = task or config.task or ClassificationTask()
+    # Capture on the training device: the export records the device of tensors made in forward.
+    model = model.to(torch.device(config.device))
     traced = TracedModel.create(model, tuple(int(x) for x in inputs[0:1].shape), task.input_dtype)
 
     board = config.experiment_board

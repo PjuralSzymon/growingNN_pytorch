@@ -17,9 +17,10 @@ growingnn works with:
 What the export cannot do:
 
 - An ``if`` on tensor values (``if x.sum() > 0``) cannot be exported.
-- Other ``if`` statements are recorded with the branch they took during the export. The export
-  runs in evaluation mode, so a functional ``F.dropout(x, training=self.training)`` outside a
-  dropout module is recorded as switched off.
+- Other ``if`` statements are recorded with the branch they took during the export, which runs
+  in evaluation mode. A functional dropout that the export recorded as switched off
+  (``F.dropout(x, p, self.training)``) becomes a dropout module, so it follows ``train()`` and
+  ``eval()`` again; other code that depends on ``self.training`` keeps its evaluation branch.
 - Input dimensions of size one in *example* stay fixed. Every other input dimension may
   change size afterwards, unless the model itself fixes it (a channel count, for example).
 """
@@ -40,6 +41,8 @@ aten = torch.ops.aten
 _TORCH_FUNCTIONS = {
     aten.add.Tensor: operator.add,
     aten.relu.default: torch.relu,
+    aten.leaky_relu.default: F.leaky_relu,
+    aten.elu.default: F.elu,
     aten.gelu.default: F.gelu,
     aten.silu.default: F.silu,
     aten.sigmoid.default: torch.sigmoid,
@@ -64,6 +67,14 @@ _IN_PLACE_TORCH_FUNCTIONS = {
     aten.add_.Tensor: operator.add,
     aten.relu_.default: torch.relu,
 }
+
+# Operations that return (values, indices) where the torch function returns the values alone.
+_VALUES_ONLY_TORCH_FUNCTIONS = {
+    aten.adaptive_max_pool2d.default: F.adaptive_max_pool2d,
+}
+
+# Channel dropout (F.dropout1d/2d/3d) by the rank of its input.
+_CHANNEL_DROPOUT_MODULES = {3: nn.Dropout1d, 4: nn.Dropout2d, 5: nn.Dropout3d}
 
 _SHAPE_METADATA = ("val", "tensor_meta", "example_value")
 
@@ -114,6 +125,7 @@ def export_graph_module(model: nn.Module, example: torch.Tensor) -> fx.GraphModu
         graph = exported.graph
         _remove_input_guards(graph)
         _restore_leaf_module_calls(graph, model, exported)
+        _restore_functional_dropout(graph, exported)
         _restore_torch_functions(graph)
         graph.eliminate_dead_code()  # e.g. a recurrent state the model computes and discards
         _remove_unused_attributes(graph)
@@ -197,9 +209,49 @@ def _is_leaf(model: nn.Module, path: str) -> bool:
     return next(module.children(), None) is None
 
 
+def _restore_functional_dropout(graph: fx.Graph, exported: nn.Module) -> None:
+    """Turn each functional dropout that the export recorded as switched off into a dropout module.
+
+    The export runs in evaluation mode, so ``F.dropout(x, p, self.training)`` is recorded with
+    ``training=False`` and would stay off during training. A dropout written with a literal
+    ``training=True`` is recorded as switched on and is left as it is.
+    """
+    count = 0
+    for node in list(graph.nodes):
+        if node.op != "call_function" or len(node.args) != 3:
+            continue
+        source, rate, training = node.args
+        module_class = _dropout_module(node.target, source.meta.get("val"))
+        if training or not rate or module_class is None:
+            continue
+        name = f"functional_dropout_{count}"
+        while hasattr(exported, name):
+            count += 1
+            name = f"functional_dropout_{count}"
+        count += 1
+        exported.add_module(name, module_class(rate))
+        with graph.inserting_before(node):
+            module_node = graph.call_module(name, args=(source,))
+        module_node.meta["val"] = node.meta.get("val")
+        node.replace_all_uses_with(module_node)
+        graph.erase_node(node)
+
+
+def _dropout_module(target: object, value: object) -> type[nn.Module] | None:
+    """The dropout module that does what the functional dropout *target* does to *value*."""
+    if target is aten.dropout.default:
+        return nn.Dropout
+    if target is aten.feature_dropout.default and isinstance(value, torch.Tensor):
+        return _CHANNEL_DROPOUT_MODULES.get(value.dim())
+    return None
+
+
 def _restore_torch_functions(graph: fx.Graph) -> None:
-    for node in graph.nodes:
+    for node in list(graph.nodes):
         if node.op != "call_function":
+            continue
+        if node.target in _VALUES_ONLY_TORCH_FUNCTIONS:
+            _keep_values_only(graph, node)
             continue
         if node.target in _TORCH_FUNCTIONS:
             replacement = _TORCH_FUNCTIONS[node.target]
@@ -209,7 +261,23 @@ def _restore_torch_functions(graph: fx.Graph) -> None:
             continue
         if replacement is operator.add and node.kwargs:
             continue  # add with alpha has no operator.add equivalent
+        if replacement is F.elu and len(node.args) > 2:
+            continue  # aten.elu's scale arguments have no place in F.elu
         node.target = replacement
+
+
+def _keep_values_only(graph: fx.Graph, node: fx.Node) -> None:
+    """Replace an operation that returns (values, indices) by its torch function, which returns
+    the values, when nothing reads the indices."""
+    picks = list(node.users)
+    if not all(pick.target is operator.getitem for pick in picks):
+        return
+    if any(pick.args[1] != 0 and pick.users for pick in picks):
+        return
+    node.target = _VALUES_ONLY_TORCH_FUNCTIONS[node.target]
+    for pick in picks:
+        pick.replace_all_uses_with(node)  # only the picks of the values have users
+        graph.erase_node(pick)
 
 
 def _overwrites_an_unshared_result(node: fx.Node) -> bool:

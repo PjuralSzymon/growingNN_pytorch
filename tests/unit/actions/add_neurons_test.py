@@ -122,13 +122,13 @@ def test_generate_actions_skips_layer_when_matrix_limit_exceeded(monkeypatch):
     assert all(action.params[0] != "l2" for action in actions)
 
 
-def test_layers_whose_outputs_meet_in_a_sum_are_one_candidate():
-    """The convolution and the linear layer produce one width: one action covers both."""
+def test_only_linear_layers_are_offered_even_when_a_convolution_shares_the_width():
+    """Convolutions grow through WidenConv; AddNeurons is offered on layers whose weight is a matrix."""
     traced = TracedModel.create(LinearConvAdd(), (1, 3, 8, 8))
 
     layers = [action.params[0] for action in AddNeurons.generate_all_actions(traced)]
 
-    assert layers == ["conv"]
+    assert layers == ["linear_hidden"]
 
 
 @pytest.mark.parametrize("layer_id", ["conv", "linear_hidden"])

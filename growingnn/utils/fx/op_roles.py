@@ -90,6 +90,7 @@ class AxisRole:
     constants: tuple[ConstantSlot, ...] = ()    # module attributes that must grow with it
     output: TensorAxis | None = None            # the output axis that grows (CARRIES)
     neutral: tuple[tuple[ParamAxis, float], ...] = ()  # value for new parameter entries (CARRIES)
+    more_outputs: tuple[TensorAxis, ...] = ()   # axes of further outputs that grow too (values and indices)
 
 
 @dataclass(frozen=True)
@@ -219,7 +220,8 @@ def _relabel(role: OpRole, names: _Names) -> OpRole:
     constant = lambda c: ConstantSlot(names.module(c.module), c.attr, c.index)
     axes = [AxisRole(tensor(r.input), r.effect, tuple(map(tensor, r.partners)), tuple(map(param, r.params)),
                      tuple(map(constant, r.constants)), tensor(r.output),
-                     tuple((param(p), value) for p, value in r.neutral)) for r in role.axes]
+                     tuple((param(p), value) for p, value in r.neutral),
+                     tuple(map(tensor, r.more_outputs))) for r in role.axes]
     productions = [Production(tuple(map(param, p.params)), tuple(map(constant, p.constants)), tensor(p.output))
                    for p in role.productions]
     return OpRole(names.nodes.get(role.node, role.node), axes, productions)
@@ -453,15 +455,15 @@ class _Prober:
                     partner_axes = tuple(TensorAxis(p.name, 0, a) for p, a in partner_set)
                     if shapes == base_shapes:
                         return AxisRole(here, AxisEffect.ABSORBS, partner_axes, tuple(combo), run.constants)
-                    grown = _grown_axis(base_shapes, shapes)
-                    if grown is None or not self._new_entries_at_end(node, run, grown):
+                    grown = _grown_axes(base_shapes, shapes)
+                    if not grown or not all(self._new_entries_at_end(node, run, axis) for axis in grown):
                         return AxisRole(here, AxisEffect.BLOCKS, partner_axes)
-                    neutral = self._neutral_values(node, run, grown)
+                    neutral = self._neutral_values(node, run, grown[0])
                     if neutral is None:
                         return AxisRole(here, AxisEffect.BLOCKS, partner_axes)
-                    out = TensorAxis(node.name, grown[0], grown[1])
+                    outputs = [TensorAxis(node.name, index, grown_axis) for index, grown_axis in grown]
                     return AxisRole(here, AxisEffect.CARRIES, partner_axes, tuple(combo), run.constants,
-                                    out, tuple(neutral.items()))
+                                    outputs[0], tuple(neutral.items()), tuple(outputs[1:]))
         return AxisRole(here, AxisEffect.BLOCKS)
 
     def _fewest_constants(self, node: fx.Node, run: _Run) -> _Run:
@@ -641,19 +643,28 @@ def _broadcast_partners(source: fx.Node, axis: int, activations: list[fx.Node],
     return partners
 
 
-def _grown_axis(base: list[tuple[int, ...]], shapes: list[tuple[int, ...]]) -> tuple[int, int] | None:
-    """(output index, axis) when exactly one output axis grew by DELTA and nothing else changed."""
+def _grown_axes(base: list[tuple[int, ...]], shapes: list[tuple[int, ...]]) -> list[tuple[int, int]]:
+    """(output index, axis) of every output axis that grew by DELTA; empty when anything else
+    changed or one output grew on several axes. Several outputs may grow together, as the values
+    and the indices of a max over another axis do."""
     if len(base) != len(shapes):
-        return None
+        return []
     grown = []
     for index, (before, after) in enumerate(zip(base, shapes)):
         if len(before) != len(after):
-            return None
+            return []
         for axis, (b, a) in enumerate(zip(before, after)):
             if a == b + DELTA:
                 grown.append((index, axis))
             elif a != b:
-                return None
+                return []
+    one_axis_per_output = len({index for index, _ in grown}) == len(grown)
+    return grown if one_axis_per_output else []
+
+
+def _grown_axis(base: list[tuple[int, ...]], shapes: list[tuple[int, ...]]) -> tuple[int, int] | None:
+    """(output index, axis) when exactly one output axis grew by DELTA and nothing else changed."""
+    grown = _grown_axes(base, shapes)
     return grown[0] if len(grown) == 1 else None
 
 

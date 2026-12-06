@@ -68,3 +68,37 @@ def test_tied_input_and_output_embeddings_are_not_resizable():
     group = traced.layer_output_group("embedding")  # the export reads the tied weight as out.weight
     assert group.producer_params & group.absorbers
     assert not group.resizable
+
+
+class _MaxOverLength(nn.Module):
+    """``torch.max`` over an axis returns values and indices: two outputs that keep the width."""
+
+    def __init__(self):
+        super().__init__()
+        self.conv = nn.Conv1d(3, 8, 3, padding=1)
+        self.head = nn.Linear(8, 5)
+
+    def forward(self, x):
+        values, _ = torch.max(torch.relu(self.conv(x)), dim=2)
+        return self.head(values)
+
+
+class _AdaptiveMaxPool(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.conv = nn.Conv2d(3, 8, 3, padding=1)
+        self.head = nn.Linear(8, 5)
+
+    def forward(self, x):
+        pooled = nn.functional.adaptive_max_pool2d(torch.relu(self.conv(x)), 1)
+        return self.head(torch.flatten(pooled, 1))
+
+
+def test_width_through_an_operation_with_values_and_indices_is_resizable():
+    for model, shape in ((_MaxOverLength(), (1, 3, 12)), (_AdaptiveMaxPool(), (1, 3, 8, 8))):
+        traced = TracedModel.create(model, shape)
+
+        group = traced.layer_output_group("conv")
+
+        assert group.resizable and group.size == 8
+        assert _names(group.absorbers) == {"head.weight"}

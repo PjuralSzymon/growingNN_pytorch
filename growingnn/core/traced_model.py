@@ -29,6 +29,7 @@ class TracedModel:
     _hidden_modules: list[str] | None = field(default=None, repr=False)
     _param_count: int | None = field(default=None, repr=False)
     _width_groups: WidthGroups | None = field(default=None, repr=False)
+    _layers: frozenset[str] | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         self.input_shape = tuple(int(x) for x in self.input_shape)
@@ -95,7 +96,9 @@ class TracedModel:
 
     def layers(self) -> frozenset[str]:
         """Modules that act as layers, recognized by their roles (see ``op_roles.layer_modules``)."""
-        return layer_modules(self.gm, self.width_groups().roles)
+        if self._layers is None:
+            self._layers = layer_modules(self.gm, self.width_groups().roles)
+        return self._layers
 
     def read_axis(self, layer: str) -> int | None:
         """The input axis *layer* reads through its parameters (its input features), if one."""
@@ -133,6 +136,29 @@ class TracedModel:
                 found[layer_name(node)] = group
         return found
 
+    def resizable_layer_weights(self) -> list[tuple[str, WidthGroup, torch.Tensor]]:
+        """(layer, width group, weight) for each layer that produces a resizable width, once, in
+        graph order. The weight is the parameter that creates the width with the most axes: a
+        matrix for a linear layer, written as a module or not, three or more axes for a
+        convolution."""
+        groups = self.width_groups()
+        found: dict[str, tuple[str, WidthGroup, torch.Tensor]] = {}
+        for node in self.gm.graph.nodes:
+            layer, group = layer_name(node), groups.output_group(node.name)
+            if layer in found or group is None or not group.resizable:
+                continue
+            weights = [self._parameter(param.name) for production in group.producers
+                       if production.output.node == node.name for param in production.params]
+            if weights:
+                found[layer] = (layer, group, max(weights, key=lambda weight: weight.dim()))
+        return list(found.values())
+
+    def _parameter(self, name: str) -> torch.Tensor:
+        try:
+            return self.gm.get_parameter(name)
+        except AttributeError:
+            return self.gm.get_buffer(name)
+
     def invalidate(self) -> None:
         """Clear cached analysis after graph or width mutations."""
         self._out_shapes = None
@@ -142,6 +168,7 @@ class TracedModel:
         self._hidden_modules = None
         self._param_count = None
         self._width_groups = None
+        self._layers = None
 
 
 def layer_name(node: fx.Node) -> str:

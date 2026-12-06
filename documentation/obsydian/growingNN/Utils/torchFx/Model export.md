@@ -34,7 +34,7 @@ These limits come from capturing a model as one fixed graph. No graph tool avoid
 |---|---|---|
 | An `if` on tensor **values** cannot be exported | `if x.sum() > 0:`; mixture-of-experts routing; early exit | The import fails with `GuardOnDataDependentSymNode` |
 | Other `if` statements keep the branch taken during export | `if self.config.use_qk_norm:`, `if mask is None:` | The graph always takes that branch. Changing the setting later needs a new import |
-| The export runs in evaluation mode | `F.dropout(x, training=self.training)` written as a function | Recorded as switched off. Dropout **modules** (`nn.Dropout`) still follow `train()`/`eval()` |
+| The export runs in evaluation mode | `F.dropout(x, training=self.training)` written as a function | Recorded as switched off, then turned into a dropout module (`functional_dropout_N`), so it follows `train()`/`eval()` like `nn.Dropout`. Other code that reads `self.training` keeps its evaluation branch |
 | Input dimensions of size one in the example stay fixed | an MNIST input with 1 channel | That dimension cannot change later; other dimensions can unless the model fixes them |
 | Some operations stay low-level | `aten.view`, `aten.mul`, `aten.mean` | The graph analysis does not know them: width changes through them are refused or tested on a copy |
 

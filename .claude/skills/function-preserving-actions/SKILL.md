@@ -78,7 +78,7 @@ For each action, a unit test that:
 | --- | --- | --- | --- |
 | Residual conv / linear | addition | zero (`create_zero_conv`) | yes |
 | Sequential conv / linear | composition | identity (`create_eye_conv`, `Layer_Type.EYE`) | yes, except with BatchNorm after it |
-| Add neurons, widen conv | addition | old weights kept; new entries random on the producing axes, zero on the reading axes, identity values for per-feature parameters such as BatchNorm (`group_resize.resize_group`) | yes, in both modes, except where a norm averages over the grown width (LayerNorm, RMSNorm) |
+| Add neurons, widen conv | addition | old weights kept; new entries on the producing axes from the layer's default initialization (`reset_parameters`), zero on the reading axes, identity values for per-feature parameters such as BatchNorm (`group_resize.resize_group`) | yes, in both modes, except where a norm averages over the grown width (LayerNorm, RMSNorm) |
 | Delete neurons | removal | quasi-identity re-projection of every axis in the width group | no (removal cannot preserve the output) |
 | Add normalization (`AddNormalization`) | composition | PyTorch default (BatchNorm: weight 1, bias 0, running mean 0, variance 1; LayerNorm: weight 1, bias 0) | BatchNorm: in evaluation mode only; LayerNorm: no |
 
