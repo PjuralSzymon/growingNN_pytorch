@@ -3,25 +3,25 @@
  "done": 4,
  "total": 4,
  "running": null,
- "started_at": "2026-11-24T22:54:38+00:00",
- "updated_at": "2026-11-24T22:57:38+00:00",
- "elapsed_seconds": 179.9,
+ "started_at": "2026-12-07T10:56:27+00:00",
+ "updated_at": "2026-12-07T11:10:00+00:00",
+ "elapsed_seconds": 812.7,
  "models": [
   {
    "model": "openai-community/gpt2",
-   "started_at": "2026-11-23T23:37:43+00:00",
+   "started_at": "2026-12-07T10:57:03+00:00",
    "stages": {
     "load": {
      "ok": true,
-     "seconds": 2.9
+     "seconds": 15.1
     },
     "capture": {
      "ok": true,
-     "seconds": 2.3
+     "seconds": 3.6
     },
     "roles": {
      "ok": true,
-     "seconds": 0.6
+     "seconds": 1.2
     }
    },
    "model_class": "GPT2LMHeadModel",
@@ -37,7 +37,7 @@
     },
     "top_functions": [
      [
-      "<built-in method transpose of type object at 0x00007FFB647E8DE0>",
+      "<built-in method transpose of type object at 0x00007FFCE6628DE0>",
       48
      ],
      [
@@ -53,11 +53,11 @@
       28
      ],
      [
-      "<built-in method reshape of type object at 0x00007FFB647E8DE0>",
+      "<built-in method reshape of type object at 0x00007FFCE6628DE0>",
       24
      ],
      [
-      "<function split at 0x000002913A4A7880>",
+      "<function split at 0x0000024560DC7880>",
       12
      ],
      [
@@ -65,7 +65,7 @@
       12
      ],
      [
-      "<built-in method unsqueeze of type object at 0x00007FFB647E8DE0>",
+      "<built-in method unsqueeze of type object at 0x00007FFCE6628DE0>",
       10
      ],
      [
@@ -108,8 +108,8 @@
     "layers": 50,
     "layer_classes": {
      "Conv1D": 48,
-     "Embedding": 1,
-     "Linear": 1
+     "Linear": 1,
+     "Embedding": 1
     },
     "width_groups": {
      "total": 38,
@@ -234,11 +234,11 @@
     },
     "AddSeqLinearLayer": {
      "count": 337,
-     "seconds": 1.55
+     "seconds": 0.15
     },
     "AddResLinearLayer": {
      "count": 600,
-     "seconds": 2.1
+     "seconds": 0.11
     },
     "AddSeqConvLayer": {
      "count": 0,
@@ -250,7 +250,7 @@
     },
     "AddSeqDropoutLayer": {
      "count": 12,
-     "seconds": 0.14
+     "seconds": 0.22
     },
     "AddNormalization": {
      "count": 0,
@@ -258,11 +258,11 @@
     },
     "DelLayer": {
      "count": 24,
-     "seconds": 0.07
+     "seconds": 0.06
     },
     "ResidualBlockAction": {
      "count": 24,
-     "seconds": 0.09
+     "seconds": 0.08
     }
    },
    "actions_no_limit": {
@@ -280,11 +280,11 @@
     },
     "AddSeqLinearLayer": {
      "count": 349,
-     "seconds": 0.03
+     "seconds": 0.06
     },
     "AddResLinearLayer": {
      "count": 2352,
-     "seconds": 0.12
+     "seconds": 0.36
     },
     "AddSeqConvLayer": {
      "count": 0,
@@ -296,7 +296,7 @@
     },
     "AddSeqDropoutLayer": {
      "count": 12,
-     "seconds": 0.14
+     "seconds": 0.12
     },
     "AddNormalization": {
      "count": 0,
@@ -304,11 +304,11 @@
     },
     "DelLayer": {
      "count": 24,
-     "seconds": 0.07
+     "seconds": 0.06
     },
     "ResidualBlockAction": {
      "count": 24,
-     "seconds": 0.06
+     "seconds": 0.05
     }
    },
    "executed": [
@@ -319,7 +319,7 @@
      "max_logit_change": 48.313011169433594,
      "loss_after": 5.313849449157715,
      "parameter_change": -2360832,
-     "seconds": 0.34,
+     "seconds": 0.71,
      "loss_before": 5.261796474456787
     },
     {
@@ -329,7 +329,7 @@
      "max_logit_change": 52.72547149658203,
      "loss_after": 6.208148956298828,
      "parameter_change": -2360832,
-     "seconds": 0.21,
+     "seconds": 0.38,
      "loss_before": 5.261796474456787
     },
     {
@@ -339,7 +339,7 @@
      "max_logit_change": 19.86756134033203,
      "loss_after": 5.2521748542785645,
      "parameter_change": -2360832,
-     "seconds": 0.22,
+     "seconds": 0.45,
      "loss_before": 5.261796474456787
     },
     {
@@ -349,7 +349,7 @@
      "max_logit_change": 0.0,
      "loss_after": 5.261796474456787,
      "parameter_change": 590592,
-     "seconds": 0.2,
+     "seconds": 0.36,
      "loss_before": 5.261796474456787
     },
     {
@@ -359,7 +359,7 @@
      "max_logit_change": 0.0,
      "loss_after": 5.261796474456787,
      "parameter_change": 590592,
-     "seconds": 0.19,
+     "seconds": 0.18,
      "loss_before": 5.261796474456787
     },
     {
@@ -369,7 +369,7 @@
      "max_logit_change": 0.0,
      "loss_after": 5.261796474456787,
      "parameter_change": 590592,
-     "seconds": 0.21,
+     "seconds": 0.24,
      "loss_before": 5.261796474456787
     },
     {
@@ -379,7 +379,7 @@
      "max_logit_change": 9.268447875976562,
      "loss_after": 5.275307655334473,
      "parameter_change": 590592,
-     "seconds": 0.18,
+     "seconds": 0.64,
      "loss_before": 5.261796474456787
     },
     {
@@ -389,7 +389,7 @@
      "max_logit_change": 0.0,
      "loss_after": 5.261796474456787,
      "parameter_change": 590592,
-     "seconds": 0.18,
+     "seconds": 0.43,
      "loss_before": 5.261796474456787
     },
     {
@@ -399,7 +399,7 @@
      "max_logit_change": 0.0,
      "loss_after": 5.261796474456787,
      "parameter_change": 590592,
-     "seconds": 0.19,
+     "seconds": 0.31,
      "loss_before": 5.261796474456787
     },
     {
@@ -409,7 +409,7 @@
      "max_logit_change": 0.0,
      "loss_after": 5.261796474456787,
      "parameter_change": 0,
-     "seconds": 0.2,
+     "seconds": 0.32,
      "loss_before": 5.261796474456787
     },
     {
@@ -419,7 +419,7 @@
      "max_logit_change": 0.0,
      "loss_after": 5.261796474456787,
      "parameter_change": 0,
-     "seconds": 0.44,
+     "seconds": 0.15,
      "loss_before": 5.261796474456787
     },
     {
@@ -429,7 +429,7 @@
      "max_logit_change": 0.0,
      "loss_after": 5.261796474456787,
      "parameter_change": 0,
-     "seconds": 0.19,
+     "seconds": 0.27,
      "loss_before": 5.261796474456787
     },
     {
@@ -439,7 +439,7 @@
      "max_logit_change": 18.712448120117188,
      "loss_after": 5.212545394897461,
      "parameter_change": -4723968,
-     "seconds": 0.87,
+     "seconds": 1.38,
      "loss_before": 5.261796474456787
     },
     {
@@ -449,7 +449,7 @@
      "max_logit_change": 9.912811279296875,
      "loss_after": 5.266768932342529,
      "parameter_change": -2363904,
-     "seconds": 0.93,
+     "seconds": 1.15,
      "loss_before": 5.261796474456787
     },
     {
@@ -459,7 +459,7 @@
      "max_logit_change": 22.85150909423828,
      "loss_after": 5.189745903015137,
      "parameter_change": -4723968,
-     "seconds": 0.85,
+     "seconds": 1.24,
      "loss_before": 5.261796474456787
     },
     {
@@ -469,7 +469,7 @@
      "max_logit_change": 9.912841796875,
      "loss_after": 5.2667694091796875,
      "parameter_change": -2363904,
-     "seconds": 0.26,
+     "seconds": 0.37,
      "loss_before": 5.261796474456787
     },
     {
@@ -479,7 +479,7 @@
      "max_logit_change": 21.697174072265625,
      "loss_after": 5.221264839172363,
      "parameter_change": -4723968,
-     "seconds": 0.26,
+     "seconds": 0.22,
      "loss_before": 5.261796474456787
     },
     {
@@ -489,28 +489,28 @@
      "max_logit_change": 13.290245056152344,
      "loss_after": 5.329108238220215,
      "parameter_change": -2363904,
-     "seconds": 0.23,
+     "seconds": 0.22,
      "loss_before": 5.261796474456787
     }
    ],
-   "finished_at": "2026-11-23T23:37:59+00:00",
-   "seconds": 17.7
+   "finished_at": "2026-12-07T10:57:33+00:00",
+   "seconds": 65.9
   },
   {
    "model": "Qwen/Qwen2.5-0.5B",
-   "started_at": "2026-11-23T23:37:59+00:00",
+   "started_at": "2026-12-07T10:57:33+00:00",
    "stages": {
     "load": {
      "ok": true,
-     "seconds": 1.9
+     "seconds": 2.0
     },
     "capture": {
      "ok": true,
-     "seconds": 5.6
+     "seconds": 7.5
     },
     "roles": {
      "ok": true,
-     "seconds": 1.9
+     "seconds": 2.2
     }
    },
    "model_class": "Qwen2ForCausalLM",
@@ -538,7 +538,7 @@
       147
      ],
      [
-      "<built-in method unsqueeze of type object at 0x00007FFB647E8DE0>",
+      "<built-in method unsqueeze of type object at 0x00007FFCE6628DE0>",
       106
      ],
      [
@@ -546,11 +546,11 @@
       96
      ],
      [
-      "<built-in method transpose of type object at 0x00007FFB647E8DE0>",
+      "<built-in method transpose of type object at 0x00007FFCE6628DE0>",
       96
      ],
      [
-      "<built-in method reshape of type object at 0x00007FFB647E8DE0>",
+      "<built-in method reshape of type object at 0x00007FFCE6628DE0>",
       96
      ],
      [
@@ -578,7 +578,7 @@
       48
      ],
      [
-      "<built-in method cat of type object at 0x00007FFB647E8DE0>",
+      "<built-in method cat of type object at 0x00007FFCE6628DE0>",
       48
      ],
      [
@@ -793,7 +793,7 @@
      "seconds": 0.0
     },
     "DelNeurons x0.5": {
-     "count": 24,
+     "count": 48,
      "seconds": 0.0
     },
     "WidenConv": {
@@ -802,23 +802,23 @@
     },
     "AddSeqLinearLayer": {
      "count": 2928,
-     "seconds": 17.01
+     "seconds": 1.63
     },
     "AddResLinearLayer": {
      "count": 18744,
-     "seconds": 87.27
+     "seconds": 5.72
     },
     "AddSeqConvLayer": {
      "count": 0,
-     "seconds": 0.04
+     "seconds": 0.05
     },
     "AddResConvLayer": {
      "count": 0,
-     "seconds": 0.0
+     "seconds": 0.01
     },
     "AddSeqDropoutLayer": {
      "count": 2928,
-     "seconds": 0.84
+     "seconds": 1.27
     },
     "AddNormalization": {
      "count": 120,
@@ -826,20 +826,20 @@
     },
     "DelLayer": {
      "count": 71,
-     "seconds": 0.76
+     "seconds": 1.11
     },
     "ResidualBlockAction": {
      "count": 96,
-     "seconds": 0.24
+     "seconds": 0.43
     }
    },
    "actions_no_limit": {
     "AddNeurons x1.5": {
-     "count": 24,
+     "count": 48,
      "seconds": 0.0
     },
     "DelNeurons x0.5": {
-     "count": 24,
+     "count": 48,
      "seconds": 0.0
     },
     "WidenConv": {
@@ -848,15 +848,15 @@
     },
     "AddSeqLinearLayer": {
      "count": 2976,
-     "seconds": 0.37
+     "seconds": 1.12
     },
     "AddResLinearLayer": {
      "count": 27864,
-     "seconds": 2.46
+     "seconds": 7.2
     },
     "AddSeqConvLayer": {
      "count": 0,
-     "seconds": 0.03
+     "seconds": 0.07
     },
     "AddResConvLayer": {
      "count": 0,
@@ -864,30 +864,30 @@
     },
     "AddSeqDropoutLayer": {
      "count": 2928,
-     "seconds": 0.85
+     "seconds": 1.15
     },
     "AddNormalization": {
      "count": 120,
-     "seconds": 0.02
+     "seconds": 0.01
     },
     "DelLayer": {
      "count": 71,
-     "seconds": 0.75
+     "seconds": 1.28
     },
     "ResidualBlockAction": {
      "count": 96,
-     "seconds": 0.19
+     "seconds": 0.41
     }
    },
    "executed": [
     {
      "type": "DelNeurons x0.5",
-     "action": "DelNeurons['model.model.layers.21.mlp.gate_proj', 0.5]",
+     "action": "DelNeurons['model.model.layers.21.mlp.up_proj', 0.5]",
      "ok": true,
      "max_logit_change": 20.086393356323242,
      "loss_after": 3.7356841564178467,
      "parameter_change": -6537216,
-     "seconds": 0.9,
+     "seconds": 1.89,
      "loss_before": 3.5131349563598633
     },
     {
@@ -897,17 +897,17 @@
      "max_logit_change": 10.965274810791016,
      "loss_after": 3.7396538257598877,
      "parameter_change": -6537216,
-     "seconds": 0.61,
+     "seconds": 1.43,
      "loss_before": 3.5131349563598633
     },
     {
      "type": "DelNeurons x0.5",
-     "action": "DelNeurons['model.model.layers.16.mlp.gate_proj', 0.5]",
+     "action": "DelNeurons['model.model.layers.16.mlp.up_proj', 0.5]",
      "ok": true,
      "max_logit_change": 8.51866340637207,
      "loss_after": 3.6600821018218994,
      "parameter_change": -6537216,
-     "seconds": 0.58,
+     "seconds": 1.26,
      "loss_before": 3.5131349563598633
     },
     {
@@ -917,7 +917,7 @@
      "max_logit_change": 0.0,
      "loss_after": 3.5131349563598633,
      "parameter_change": 803712,
-     "seconds": 0.51,
+     "seconds": 1.06,
      "loss_before": 3.5131349563598633
     },
     {
@@ -927,7 +927,7 @@
      "max_logit_change": 0.0,
      "loss_after": 3.5131349563598633,
      "parameter_change": 803712,
-     "seconds": 0.69,
+     "seconds": 1.26,
      "loss_before": 3.5131349563598633
     },
     {
@@ -937,7 +937,7 @@
      "max_logit_change": 0.0,
      "loss_after": 3.5131349563598633,
      "parameter_change": 803712,
-     "seconds": 0.47,
+     "seconds": 0.8,
      "loss_before": 3.5131349563598633
     },
     {
@@ -947,7 +947,7 @@
      "max_logit_change": 0.0,
      "loss_after": 3.5131349563598633,
      "parameter_change": 115584,
-     "seconds": 0.51,
+     "seconds": 0.9,
      "loss_before": 3.5131349563598633
     },
     {
@@ -957,7 +957,7 @@
      "max_logit_change": 1.1527595520019531,
      "loss_after": 3.5171971321105957,
      "parameter_change": 114816,
-     "seconds": 0.73,
+     "seconds": 0.96,
      "loss_before": 3.5131349563598633
     },
     {
@@ -967,7 +967,7 @@
      "max_logit_change": 1.6015009880065918,
      "loss_after": 3.517939805984497,
      "parameter_change": 627456,
-     "seconds": 0.5,
+     "seconds": 1.39,
      "loss_before": 3.5131349563598633
     },
     {
@@ -977,7 +977,7 @@
      "max_logit_change": 0.0,
      "loss_after": 3.5131349563598633,
      "parameter_change": 0,
-     "seconds": 0.49,
+     "seconds": 1.07,
      "loss_before": 3.5131349563598633
     },
     {
@@ -987,7 +987,7 @@
      "max_logit_change": 0.0,
      "loss_after": 3.5131349563598633,
      "parameter_change": 0,
-     "seconds": 0.5,
+     "seconds": 1.13,
      "loss_before": 3.5131349563598633
     },
     {
@@ -997,7 +997,7 @@
      "max_logit_change": 0.0,
      "loss_after": 3.5131349563598633,
      "parameter_change": 0,
-     "seconds": 0.66,
+     "seconds": 1.44,
      "loss_before": 3.5131349563598633
     },
     {
@@ -1007,7 +1007,7 @@
      "max_logit_change": 4.8175153732299805,
      "loss_after": 3.560504198074341,
      "parameter_change": 256,
-     "seconds": 0.5,
+     "seconds": 0.88,
      "loss_before": 3.5131349563598633
     },
     {
@@ -1017,7 +1017,7 @@
      "max_logit_change": 11.315162658691406,
      "loss_after": 3.7854254245758057,
      "parameter_change": 9728,
-     "seconds": 0.47,
+     "seconds": 1.18,
      "loss_before": 3.5131349563598633
     },
     {
@@ -1027,7 +1027,7 @@
      "max_logit_change": 11.442163467407227,
      "loss_after": 3.7456417083740234,
      "parameter_change": 9728,
-     "seconds": 0.66,
+     "seconds": 0.81,
      "loss_before": 3.5131349563598633
     },
     {
@@ -1037,7 +1037,7 @@
      "max_logit_change": 6.518718719482422,
      "loss_after": 3.5214922428131104,
      "parameter_change": -1836160,
-     "seconds": 1.89,
+     "seconds": 3.39,
      "loss_before": 3.5131349563598633
     },
     {
@@ -1047,7 +1047,7 @@
      "max_logit_change": 11.496676445007324,
      "loss_after": 3.677914619445801,
      "parameter_change": -13074432,
-     "seconds": 1.91,
+     "seconds": 3.21,
      "loss_before": 3.5131349563598633
     },
     {
@@ -1057,7 +1057,7 @@
      "max_logit_change": 7.736436367034912,
      "loss_after": 3.710784435272217,
      "parameter_change": -803712,
-     "seconds": 1.96,
+     "seconds": 3.3,
      "loss_before": 3.5131349563598633
     },
     {
@@ -1067,7 +1067,7 @@
      "max_logit_change": 20.44780921936035,
      "loss_after": 6.101533889770508,
      "parameter_change": 1836160,
-     "seconds": 0.71,
+     "seconds": 1.52,
      "loss_before": 3.5131349563598633
     },
     {
@@ -1077,7 +1077,7 @@
      "max_logit_change": 44.927852630615234,
      "loss_after": 10.810833930969238,
      "parameter_change": 13074432,
-     "seconds": 0.89,
+     "seconds": 1.0,
      "loss_before": 3.5131349563598633
     },
     {
@@ -1087,28 +1087,28 @@
      "max_logit_change": 49.8449592590332,
      "loss_after": 7.529951095581055,
      "parameter_change": 13074432,
-     "seconds": 0.69,
+     "seconds": 1.25,
      "loss_before": 3.5131349563598633
     }
    ],
-   "finished_at": "2026-11-23T23:40:17+00:00",
-   "seconds": 137.5
+   "finished_at": "2026-12-07T10:58:38+00:00",
+   "seconds": 64.9
   },
   {
    "model": "Qwen/Qwen3.5-0.8B",
-   "started_at": "2026-11-23T23:40:17+00:00",
+   "started_at": "2026-12-07T10:58:38+00:00",
    "stages": {
     "load": {
      "ok": true,
-     "seconds": 2.8
+     "seconds": 3.7
     },
     "capture": {
      "ok": true,
-     "seconds": 105.0
+     "seconds": 115.4
     },
     "roles": {
      "ok": true,
-     "seconds": 33.1
+     "seconds": 30.8
     }
    },
    "model_class": "Qwen3_5ForCausalLM",
@@ -1144,7 +1144,7 @@
       1401
      ],
      [
-      "<built-in method unsqueeze of type object at 0x00007FFB647E8DE0>",
+      "<built-in method unsqueeze of type object at 0x00007FFCE6628DE0>",
       1293
      ],
      [
@@ -1160,11 +1160,11 @@
       348
      ],
      [
-      "<built-in method reshape of type object at 0x00007FFB647E8DE0>",
+      "<built-in method reshape of type object at 0x00007FFCE6628DE0>",
       264
      ],
      [
-      "<built-in method transpose of type object at 0x00007FFB647E8DE0>",
+      "<built-in method transpose of type object at 0x00007FFCE6628DE0>",
       204
      ],
      [
@@ -1391,24 +1391,24 @@
      "seconds": 0.02
     },
     "DelNeurons x0.5": {
-     "count": 24,
+     "count": 48,
      "seconds": 0.02
     },
     "WidenConv": {
      "count": 0,
-     "seconds": 0.02
+     "seconds": 0.01
     },
     "AddSeqLinearLayer": {
      "count": 0,
-     "seconds": 9.83
+     "seconds": 9.2
     },
     "AddResLinearLayer": {
      "count": 13152,
-     "seconds": 115.24
+     "seconds": 48.73
     },
     "AddSeqConvLayer": {
      "count": 0,
-     "seconds": 0.07
+     "seconds": 0.06
     },
     "AddResConvLayer": {
      "count": 0,
@@ -1416,45 +1416,45 @@
     },
     "AddSeqDropoutLayer": {
      "count": 3318,
-     "seconds": 5.47
+     "seconds": 4.5
     },
     "AddNormalization": {
      "count": 138,
-     "seconds": 0.18
+     "seconds": 0.05
     },
     "DelLayer": {
      "count": 48,
-     "seconds": 7.71
+     "seconds": 6.56
     },
     "ResidualBlockAction": {
      "count": 54,
-     "seconds": 3.47
+     "seconds": 3.42
     }
    },
    "actions_no_limit": {
     "AddNeurons x1.5": {
-     "count": 24,
-     "seconds": 0.02
+     "count": 48,
+     "seconds": 0.01
     },
     "DelNeurons x0.5": {
-     "count": 24,
-     "seconds": 0.02
+     "count": 48,
+     "seconds": 0.01
     },
     "WidenConv": {
      "count": 0,
-     "seconds": 0.02
+     "seconds": 0.01
     },
     "AddSeqLinearLayer": {
      "count": 3390,
-     "seconds": 11.13
+     "seconds": 12.87
     },
     "AddResLinearLayer": {
      "count": 34110,
-     "seconds": 54.88
+     "seconds": 68.81
     },
     "AddSeqConvLayer": {
      "count": 0,
-     "seconds": 0.07
+     "seconds": 0.06
     },
     "AddResConvLayer": {
      "count": 0,
@@ -1462,30 +1462,30 @@
     },
     "AddSeqDropoutLayer": {
      "count": 3318,
-     "seconds": 5.66
+     "seconds": 4.35
     },
     "AddNormalization": {
      "count": 138,
-     "seconds": 0.18
+     "seconds": 0.05
     },
     "DelLayer": {
      "count": 48,
-     "seconds": 7.76
+     "seconds": 6.93
     },
     "ResidualBlockAction": {
      "count": 54,
-     "seconds": 3.44
+     "seconds": 3.1
     }
    },
    "executed": [
     {
      "type": "DelNeurons x0.5",
-     "action": "DelNeurons['model.model.layers.21.mlp.gate_proj', 0.5]",
+     "action": "DelNeurons['model.model.layers.21.mlp.up_proj', 0.5]",
      "ok": true,
      "max_logit_change": 5.346665382385254,
      "loss_after": 4.27860164642334,
      "parameter_change": -5505024,
-     "seconds": 4.95,
+     "seconds": 6.55,
      "loss_before": 4.089933395385742
     },
     {
@@ -1495,17 +1495,17 @@
      "max_logit_change": 7.46135139465332,
      "loss_after": 4.187924385070801,
      "parameter_change": -5505024,
-     "seconds": 5.14,
+     "seconds": 5.81,
      "loss_before": 4.089933395385742
     },
     {
      "type": "DelNeurons x0.5",
-     "action": "DelNeurons['model.model.layers.16.mlp.gate_proj', 0.5]",
+     "action": "DelNeurons['model.model.layers.16.mlp.up_proj', 0.5]",
      "ok": true,
      "max_logit_change": 7.751286506652832,
      "loss_after": 4.3592000007629395,
      "parameter_change": -5505024,
-     "seconds": 5.1,
+     "seconds": 5.06,
      "loss_before": 4.089933395385742
     },
     {
@@ -1515,7 +1515,7 @@
      "max_logit_change": 0.0,
      "loss_after": 4.089933395385742,
      "parameter_change": 60928,
-     "seconds": 5.73,
+     "seconds": 4.42,
      "loss_before": 4.089933395385742
     },
     {
@@ -1525,7 +1525,7 @@
      "max_logit_change": 16.960609436035156,
      "loss_after": 7.037713527679443,
      "parameter_change": 17408,
-     "seconds": 6.67,
+     "seconds": 5.37,
      "loss_before": 4.089933395385742
     },
     {
@@ -1535,7 +1535,7 @@
      "max_logit_change": 0.05827522277832031,
      "loss_after": 4.089544773101807,
      "parameter_change": 57360,
-     "seconds": 5.81,
+     "seconds": 5.29,
      "loss_before": 4.089933395385742
     },
     {
@@ -1545,7 +1545,7 @@
      "max_logit_change": 0.0,
      "loss_after": 4.089933395385742,
      "parameter_change": 0,
-     "seconds": 5.8,
+     "seconds": 5.12,
      "loss_before": 4.089933395385742
     },
     {
@@ -1555,7 +1555,7 @@
      "max_logit_change": 0.0,
      "loss_after": 4.089933395385742,
      "parameter_change": 0,
-     "seconds": 5.86,
+     "seconds": 5.07,
      "loss_before": 4.089933395385742
     },
     {
@@ -1565,7 +1565,7 @@
      "max_logit_change": 0.0,
      "loss_after": 4.089933395385742,
      "parameter_change": 0,
-     "seconds": 5.87,
+     "seconds": 4.81,
      "loss_before": 4.089933395385742
     },
     {
@@ -1575,7 +1575,7 @@
      "max_logit_change": 13.882770538330078,
      "loss_after": 4.837279319763184,
      "parameter_change": 7168,
-     "seconds": 5.75,
+     "seconds": 4.77,
      "loss_before": 4.089933395385742
     },
     {
@@ -1585,7 +1585,7 @@
      "max_logit_change": 1.696190357208252,
      "loss_after": 4.104322910308838,
      "parameter_change": 32,
-     "seconds": 4.54,
+     "seconds": 4.98,
      "loss_before": 4.089933395385742
     },
     {
@@ -1595,7 +1595,7 @@
      "max_logit_change": 1.4796736240386963,
      "loss_after": 4.138937950134277,
      "parameter_change": 1024,
-     "seconds": 6.94,
+     "seconds": 4.82,
      "loss_before": 4.089933395385742
     },
     {
@@ -1605,7 +1605,7 @@
      "max_logit_change": 27.181604385375977,
      "loss_after": 13.31732177734375,
      "parameter_change": -7340544,
-     "seconds": 22.87,
+     "seconds": 20.95,
      "loss_before": 4.089933395385742
     },
     {
@@ -1615,7 +1615,7 @@
      "max_logit_change": 24.159000396728516,
      "loss_after": 12.990185737609863,
      "parameter_change": -10518528,
-     "seconds": 24.25,
+     "seconds": 20.98,
      "loss_before": 4.089933395385742
     },
     {
@@ -1625,7 +1625,7 @@
      "max_logit_change": 24.159000396728516,
      "loss_after": 12.990185737609863,
      "parameter_change": -10518528,
-     "seconds": 24.56,
+     "seconds": 21.01,
      "loss_before": 4.089933395385742
     },
     {
@@ -1635,7 +1635,7 @@
      "max_logit_change": 28.691181182861328,
      "loss_after": 13.776686668395996,
      "parameter_change": 11010048,
-     "seconds": 9.54,
+     "seconds": 10.14,
      "loss_before": 4.089933395385742
     },
     {
@@ -1645,7 +1645,7 @@
      "max_logit_change": 25.016738891601562,
      "loss_after": 13.16994571685791,
      "parameter_change": 11010048,
-     "seconds": 9.52,
+     "seconds": 8.67,
      "loss_before": 4.089933395385742
     },
     {
@@ -1655,28 +1655,28 @@
      "max_logit_change": 13.244912147521973,
      "loss_after": 4.62653112411499,
      "parameter_change": -11010048,
-     "seconds": 9.75,
+     "seconds": 8.21,
      "loss_before": 4.089933395385742
     }
    ],
-   "finished_at": "2026-11-23T23:49:13+00:00",
-   "seconds": 536.2
+   "finished_at": "2026-12-07T11:06:30+00:00",
+   "seconds": 472.3
   },
   {
    "model": "LiquidAI/LFM3-1.7B",
-   "started_at": "2026-11-24T22:54:50+00:00",
+   "started_at": "2026-12-07T11:06:30+00:00",
    "stages": {
     "load": {
      "ok": true,
-     "seconds": 14.0
+     "seconds": 6.2
     },
     "capture": {
      "ok": true,
-     "seconds": 6.7
+     "seconds": 8.1
     },
     "roles": {
      "ok": true,
-     "seconds": 2.5
+     "seconds": 4.0
     }
    },
    "model_class": "Lfm3ForCausalLM",
@@ -1708,11 +1708,11 @@
       113
      ],
      [
-      "<built-in method unsqueeze of type object at 0x00007FFECBA58DE0>",
+      "<built-in method unsqueeze of type object at 0x00007FFCE6628DE0>",
       87
      ],
      [
-      "<built-in method transpose of type object at 0x00007FFECBA58DE0>",
+      "<built-in method transpose of type object at 0x00007FFCE6628DE0>",
       70
      ],
      [
@@ -1728,7 +1728,7 @@
       48
      ],
      [
-      "<built-in method reshape of type object at 0x00007FFECBA58DE0>",
+      "<built-in method reshape of type object at 0x00007FFCE6628DE0>",
       44
      ],
      [
@@ -1744,7 +1744,7 @@
       28
      ],
      [
-      "<function silu at 0x000001D47A7E62A0>",
+      "<function silu at 0x00000245608F6200>",
       24
      ],
      [
@@ -1958,7 +1958,7 @@
      "seconds": 0.0
     },
     "DelNeurons x0.5": {
-     "count": 24,
+     "count": 48,
      "seconds": 0.0
     },
     "WidenConv": {
@@ -1967,11 +1967,57 @@
     },
     "AddSeqLinearLayer": {
      "count": 0,
-     "seconds": 0.7
+     "seconds": 0.87
     },
     "AddResLinearLayer": {
      "count": 3608,
-     "seconds": 30.83
+     "seconds": 2.22
+    },
+    "AddSeqConvLayer": {
+     "count": 0,
+     "seconds": 0.06
+    },
+    "AddResConvLayer": {
+     "count": 0,
+     "seconds": 0.0
+    },
+    "AddSeqDropoutLayer": {
+     "count": 2603,
+     "seconds": 1.04
+    },
+    "AddNormalization": {
+     "count": 153,
+     "seconds": 0.01
+    },
+    "DelLayer": {
+     "count": 70,
+     "seconds": 1.36
+    },
+    "ResidualBlockAction": {
+     "count": 48,
+     "seconds": 0.58
+    }
+   },
+   "actions_no_limit": {
+    "AddNeurons x1.5": {
+     "count": 48,
+     "seconds": 0.0
+    },
+    "DelNeurons x0.5": {
+     "count": 48,
+     "seconds": 0.0
+    },
+    "WidenConv": {
+     "count": 0,
+     "seconds": 0.0
+    },
+    "AddSeqLinearLayer": {
+     "count": 2649,
+     "seconds": 0.84
+    },
+    "AddResLinearLayer": {
+     "count": 23076,
+     "seconds": 7.67
     },
     "AddSeqConvLayer": {
      "count": 0,
@@ -1983,7 +2029,7 @@
     },
     "AddSeqDropoutLayer": {
      "count": 2603,
-     "seconds": 0.74
+     "seconds": 1.04
     },
     "AddNormalization": {
      "count": 153,
@@ -1991,68 +2037,22 @@
     },
     "DelLayer": {
      "count": 70,
-     "seconds": 0.81
+     "seconds": 1.46
     },
     "ResidualBlockAction": {
      "count": 48,
-     "seconds": 0.43
-    }
-   },
-   "actions_no_limit": {
-    "AddNeurons x1.5": {
-     "count": 24,
-     "seconds": 0.0
-    },
-    "DelNeurons x0.5": {
-     "count": 24,
-     "seconds": 0.0
-    },
-    "WidenConv": {
-     "count": 0,
-     "seconds": 0.0
-    },
-    "AddSeqLinearLayer": {
-     "count": 2649,
-     "seconds": 0.34
-    },
-    "AddResLinearLayer": {
-     "count": 23076,
-     "seconds": 2.19
-    },
-    "AddSeqConvLayer": {
-     "count": 0,
-     "seconds": 0.03
-    },
-    "AddResConvLayer": {
-     "count": 0,
-     "seconds": 0.0
-    },
-    "AddSeqDropoutLayer": {
-     "count": 2603,
-     "seconds": 0.59
-    },
-    "AddNormalization": {
-     "count": 153,
-     "seconds": 0.02
-    },
-    "DelLayer": {
-     "count": 70,
-     "seconds": 0.92
-    },
-    "ResidualBlockAction": {
-     "count": 48,
-     "seconds": 0.35
+     "seconds": 0.63
     }
    },
    "executed": [
     {
      "type": "DelNeurons x0.5",
-     "action": "DelNeurons['model.model.layers.21.feed_forward.w1', 0.5]",
+     "action": "DelNeurons['model.model.layers.21.feed_forward.w3', 0.5]",
      "ok": true,
      "max_logit_change": 6.664454936981201,
      "loss_after": 3.51298189163208,
      "parameter_change": -23592960,
-     "seconds": 2.39,
+     "seconds": 4.53,
      "loss_before": 3.4010977745056152
     },
     {
@@ -2062,17 +2062,17 @@
      "max_logit_change": 12.299819946289062,
      "loss_after": 5.199590682983398,
      "parameter_change": -23592960,
-     "seconds": 2.22,
+     "seconds": 4.82,
      "loss_before": 3.4010977745056152
     },
     {
      "type": "DelNeurons x0.5",
-     "action": "DelNeurons['model.model.layers.16.feed_forward.w1', 0.5]",
+     "action": "DelNeurons['model.model.layers.16.feed_forward.w3', 0.5]",
      "ok": true,
      "max_logit_change": 7.729902267456055,
      "loss_after": 3.4983057975769043,
      "parameter_change": -23592960,
-     "seconds": 2.84,
+     "seconds": 5.18,
      "loss_before": 3.4010977745056152
     },
     {
@@ -2082,7 +2082,7 @@
      "max_logit_change": 8.582035064697266,
      "loss_after": 3.525296211242676,
      "parameter_change": 34816,
-     "seconds": 2.26,
+     "seconds": 5.34,
      "loss_before": 3.4010977745056152
     },
     {
@@ -2092,7 +2092,7 @@
      "max_logit_change": 0.0,
      "loss_after": 3.4010977745056152,
      "parameter_change": 34816,
-     "seconds": 1.29,
+     "seconds": 13.91,
      "loss_before": 3.4010977745056152
     },
     {
@@ -2102,7 +2102,7 @@
      "max_logit_change": 0.0,
      "loss_after": 3.4010977745056152,
      "parameter_change": 32784,
-     "seconds": 1.53,
+     "seconds": 2.75,
      "loss_before": 3.4010977745056152
     },
     {
@@ -2112,7 +2112,7 @@
      "max_logit_change": 0.0,
      "loss_after": 3.4010977745056152,
      "parameter_change": 0,
-     "seconds": 4.38,
+     "seconds": 4.57,
      "loss_before": 3.4010977745056152
     },
     {
@@ -2122,7 +2122,7 @@
      "max_logit_change": 0.0,
      "loss_after": 3.4010977745056152,
      "parameter_change": 0,
-     "seconds": 8.14,
+     "seconds": 10.94,
      "loss_before": 3.4010977745056152
     },
     {
@@ -2132,7 +2132,7 @@
      "max_logit_change": 0.0,
      "loss_after": 3.4010977745056152,
      "parameter_change": 0,
-     "seconds": 9.75,
+     "seconds": 12.04,
      "loss_before": 3.4010977745056152
     },
     {
@@ -2142,7 +2142,7 @@
      "max_logit_change": 0.8731777667999268,
      "loss_after": 3.409123182296753,
      "parameter_change": 4096,
-     "seconds": 5.13,
+     "seconds": 13.6,
      "loss_before": 3.4010977745056152
     },
     {
@@ -2152,7 +2152,7 @@
      "max_logit_change": 2.364020347595215,
      "loss_after": 3.4099009037017822,
      "parameter_change": 4096,
-     "seconds": 8.83,
+     "seconds": 4.7,
      "loss_before": 3.4010977745056152
     },
     {
@@ -2162,7 +2162,7 @@
      "max_logit_change": 0.3818141222000122,
      "loss_after": 3.3974061012268066,
      "parameter_change": 1024,
-     "seconds": 9.67,
+     "seconds": 11.33,
      "loss_before": 3.4010977745056152
     },
     {
@@ -2172,7 +2172,7 @@
      "max_logit_change": 9.351385116577148,
      "loss_after": 3.5280258655548096,
      "parameter_change": -47187968,
-     "seconds": 15.6,
+     "seconds": 18.91,
      "loss_before": 3.4010977745056152
     },
     {
@@ -2182,7 +2182,7 @@
      "max_logit_change": 20.305288314819336,
      "loss_after": 4.289393424987793,
      "parameter_change": -47187968,
-     "seconds": 7.1,
+     "seconds": 21.25,
      "loss_before": 3.4010977745056152
     },
     {
@@ -2192,7 +2192,7 @@
      "max_logit_change": 1.8988170623779297,
      "loss_after": 3.4293880462646484,
      "parameter_change": -4194304,
-     "seconds": 15.63,
+     "seconds": 14.08,
      "loss_before": 3.4010977745056152
     },
     {
@@ -2202,7 +2202,7 @@
      "max_logit_change": 13.581459999084473,
      "loss_after": 4.728799343109131,
      "parameter_change": -10520832,
-     "seconds": 2.31,
+     "seconds": 7.64,
      "loss_before": 3.4010977745056152
     },
     {
@@ -2212,7 +2212,7 @@
      "max_logit_change": 8.591286659240723,
      "loss_after": 3.666233539581299,
      "parameter_change": -47187968,
-     "seconds": 4.43,
+     "seconds": 8.05,
      "loss_before": 3.4010977745056152
     },
     {
@@ -2222,12 +2222,12 @@
      "max_logit_change": 9.206045150756836,
      "loss_after": 3.3729705810546875,
      "parameter_change": -16779264,
-     "seconds": 2.76,
+     "seconds": 8.53,
      "loss_before": 3.4010977745056152
     }
    ],
-   "finished_at": "2026-11-24T22:57:38+00:00",
-   "seconds": 179.8
+   "finished_at": "2026-12-07T11:10:00+00:00",
+   "seconds": 209.5
   }
  ],
  "settings": {

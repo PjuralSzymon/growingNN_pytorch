@@ -18,7 +18,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 ROOT = Path(__file__).resolve().parents[3]
-RUN = ROOT / "experiments/output/llm/runs/exp016_action_census/v1"
+RUN = ROOT / "experiments/output/llm/runs/exp016_action_census/v2_restored_rules"
+FIRST_RUN = "experiments/output/llm/runs/exp016_action_census/v1"
 ASSETS = ROOT / "documentation/website/app/public/assets/experiments"
 SNAPSHOT = ROOT / "documentation/website/data/experiments/experiment-016-llm-action-census.json"
 REPORT = ROOT / "documentation/website/content/experiments/experiment-016-llm-action-census.md"
@@ -216,6 +217,7 @@ def main() -> None:
             .replace("{{PARTIAL}}", partial)
             .replace("{{TABLES}}", tables(data))
             .replace("{{SCRIPT}}", SCRIPT)
+            .replace("{{FIRST_RUN}}", FIRST_RUN)
             .replace("{{RUN}}", str(RUN.relative_to(ROOT)).replace("\\", "/"))
             .replace("{{TEXT}}", data["settings"]["text"])
             .replace("{{SEQUENCE_LENGTH}}", str(data["settings"]["sequence_length"]))
