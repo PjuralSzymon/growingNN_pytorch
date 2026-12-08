@@ -44,12 +44,17 @@ EPOCHS_PER_GENERATION, GENERATIONS = 30, 10
 
 # Phase 18 rerun (train_cifar10_exp019_phase18_rerun.py): the new code on Experiment 013 Phase 18's Monte Carlo 2
 # settings, against Phase 18's own runs. Phase 18's run files live in the checkout that ran it.
-PHASE18_SCRIPT = "experiments/train_cifar10_exp019_phase18_rerun.py"
-PHASE18_NEW = BASE / "phase18_rerun/mc2"
+# Seed 1 was trained by the first rerun script (removed after 3e3284f); seeds 2 and 3 by the regression-check
+# script, which writes to its own folder.
+PHASE18_FIRST_SCRIPT = "experiments/train_cifar10_exp019_phase18_rerun.py"
+PHASE18_FIRST = BASE / "phase18_rerun/mc2"
+PHASE18_SCRIPT = "experiments/exp019_llm_generalization_regression_check.py"
+PHASE18_CHECK = BASE / "phase18_rerun/regression_check"
 PHASE18_OLD_RELATIVE = Path("experiments/output/train_cifar10/runs/exp013_action_replay/v1/mc_comparison_mc2")
 PHASE18_OLD = next((root / PHASE18_OLD_RELATIVE for root in (ROOT, ROOT.parent / "growingNN_pytorch-2")
                     if (root / PHASE18_OLD_RELATIVE).is_dir()), ROOT / PHASE18_OLD_RELATIVE)
 PHASE18_OLD_SEEDS = (1, 2)
+SEARCH_CAP_SECONDS, SECONDS_PER_CANDIDATE, SEARCH_MIN_SECONDS = 1500.0, 60.0, 300.0
 PHASE18_COLORS = {("old", 1): "#0b0b0b", ("old", 2): "#9a9893", ("new", 1): "#2a78d6", ("new", 2): "#8a5cd0",
                   ("new", 3): "#1f9e6e", ("new", 4): "#eb6834"}
 
@@ -124,12 +129,18 @@ def phase18_run(run_dir: Path) -> dict:
                                       if e["globalEpoch"] % EPOCHS_PER_GENERATION == EPOCHS_PER_GENERATION - 1]}
 
 
+def phase18_new_dir(seed: int) -> Path:
+    """The regression-check run of this seed if it has started, otherwise the first rerun script's run."""
+    check = PHASE18_CHECK / f"seed_{seed}"
+    return check if (check / "board/metrics/training.json").is_file() else PHASE18_FIRST / f"seed_{seed}"
+
+
 def collect() -> dict:
     cpu = {unit: {code: runs(CPU / "runs" / code, unit) for code in CODES} for unit in UNITS}
     gpu = {unit: {label: runs(GPU / "runs" / folder, unit) for label, folder, _ in GPU_VERSIONS}
            for unit in UNITS}
     phase18 = {"old": {seed: phase18_run(PHASE18_OLD / f"seed_{seed}") for seed in PHASE18_OLD_SEEDS},
-               "new": {seed: phase18_run(PHASE18_NEW / f"seed_{seed}") for seed in SEEDS}}
+               "new": {seed: phase18_run(phase18_new_dir(seed)) for seed in SEEDS}}
     return {"cpu": cpu, "gpu": gpu, "phase18": phase18}
 
 
@@ -410,6 +421,40 @@ def phase18_bullet(phase18: dict) -> str:
             "at the same epoch, but the old code has only one complete seed, so this is not yet a verdict.")
 
 
+def phase18_budget(candidates: int) -> float:
+    """Phase 18's search budget: 60 s per candidate, at least 5 and at most 25 minutes."""
+    return min(SEARCH_CAP_SECONDS, max(SEARCH_MIN_SECONDS, SECONDS_PER_CANDIDATE * candidates))
+
+
+def table_search_budgets() -> str:
+    """Per seed of the first rerun script: how many recorded searches had a budget below the 25-minute cap."""
+    lines = ["| Rerun seed | Searches recorded | Below the 25-minute cap (generation: candidates, budget) |",
+             "| --- | --- | --- |"]
+    for seed in SEEDS:
+        files = sorted((PHASE18_FIRST / f"seed_{seed}/board/simulations").glob("simulation_gen_*.json"),
+                       key=lambda path: int(path.stem.rsplit("_", 1)[1]))
+        searches = [read_json(path) for path in files]
+        if not searches:
+            continue
+        below = [f"{s['generation']}: {s['actionsAnalyzed']}, {phase18_budget(s['actionsAnalyzed']):,.0f} s"
+                 for s in searches if phase18_budget(s["actionsAnalyzed"]) < SEARCH_CAP_SECONDS]
+        lines.append(f"| {seed} | {len(searches)} | {'; '.join(below) or 'none'} |")
+    return "\n".join(lines)
+
+
+def regression_check_status() -> str:
+    path = PHASE18_CHECK / "summary.json"
+    summary = read_json(path) if path.is_file() else None
+    if summary is None:
+        return "Pending: the regression-check script has not finished a seed yet."
+    rows = ["| Seed | Final validation | Final test | Parameters |", "| --- | --- | --- | --- |"]
+    rows += [f"| {r['seed']} | {pct(r['final_validation_accuracy'])} | {pct(r['final_test_accuracy'])} | "
+             f"{r['parameters']:,} |" for r in summary["runs"]]
+    head = "" if summary["status"] == "complete" else (
+        f"Partial: {summary['done']} of {summary['total']} seeds finished, updated {summary['updated_at']}.\n\n")
+    return head + "\n".join(rows)
+
+
 def report(data: dict, updated: str) -> str:
     cpu, gpu, phase18 = data["cpu"], data["gpu"], data["phase18"]
     done, total, running = progress(cpu)
@@ -511,17 +556,17 @@ A different candidate order changes which action random growth applies, but it i
 
 **What we check: on the settings of the run that first learned CIFAR-10 well (Experiment 013 Phase 18, Monte Carlo 2), does the new code reach the old code's accuracy?**
 
-The old code is not run again: the reference is Phase 18's own run files. The new code (`work/generalization`) runs Phase 18's Monte Carlo 2 settings unchanged, with seeds 1–4:
+The old code is not run again: the reference is Phase 18's own run files. The new code (`work/generalization`) runs Phase 18's Monte Carlo 2 settings. Seed 1 was trained by the first rerun script with Phase 18's settings unchanged; seeds 2 and 3 are trained by the regression-check script, which has one setting different from Phase 18 (the search budget, Part 5):
 
 | | Value |
 | --- | --- |
 | Starter | BatchNorm + residual-block starter, 904 parameters |
 | Training | {GENERATIONS} generations × {EPOCHS_PER_GENERATION} epochs ({GENERATIONS * EPOCHS_PER_GENERATION} epochs, where the Phase 18 chart ends); the learning rate follows Phase 18's cosine decay over 450 epochs |
-| Search | Monte Carlo 2 after every generation, growth actions only; 10 scoring epochs on the CCS 10% simulation set; 60 s per candidate, 5–25 minutes per search |
-| Seeds | old code: Phase 18 seeds 1 and 2 (seed 2 crashed after epoch 150); new code: 1, 2, 3, 4 |
-| Device | GPU, seeds in parallel as in Phase 18; seed 3 on the CPU after a GPU crash (see below) |
+| Search | Monte Carlo 2 after every generation, growth actions only; 10 scoring epochs on the CCS 10% simulation set; seed 1: 60 s per candidate, 5–25 minutes per search; seeds 2 and 3: 25 minutes per search |
+| Seeds | old code: Phase 18 seeds 1 and 2 (seed 2 crashed after epoch 150); new code: 1 (first rerun script), 2 and 3 (regression-check script); seed 4 stopped at epoch 276 and is not rerun |
+| Device | GPU; seed 1 in parallel with the other seeds, as in Phase 18; seeds 2 and 3 one at a time |
 
-Script: `{PHASE18_SCRIPT}`. Run data: `{str(PHASE18_NEW.relative_to(ROOT)).replace(chr(92), '/')}`; Phase 18 data: `exp013_action_replay/v1/mc_comparison_mc2` (Experiment 013).
+Scripts: seed 1 `{PHASE18_FIRST_SCRIPT}` (in git history up to 3e3284f), run data `{str(PHASE18_FIRST.relative_to(ROOT)).replace(chr(92), '/')}`; seeds 2 and 3 `{PHASE18_SCRIPT}`, run data `{str(PHASE18_CHECK.relative_to(ROOT)).replace(chr(92), '/')}`. Phase 18 data: `exp013_action_replay/v1/mc_comparison_mc2` (Experiment 013).
 
 ![Phase 18 rerun, training history](/assets/experiments/019-phase18-rerun.png)
 
@@ -533,7 +578,25 @@ Script: `{PHASE18_SCRIPT}`. Run data: `{str(PHASE18_NEW.relative_to(ROOT)).repla
 
 **Answer so far: not decided; the finished new seed ended below the one complete old run.** The old seed 1 kept adding capacity every generation and reached {pct(old18.get('validation'), 1)} with {(old18.get('params') or 0) / 1000:,.0f} thousand parameters at epoch {len(old18['epochs'])}. The new seeds' results against it at the same epoch are in the Summary; only new seed 1 has finished. But the old code's own seed 2 was well below its seed 1 when it crashed (Table 5), so one old seed does not show how much seeds vary; seeds 2–4 of the new code and more than one complete old seed are needed for a verdict.
 
-Run history: on 2026-12-07 the four new seeds started together on the GPU; seeds 2 and 3 crashed with a CUDA illegal-memory-access error in generation 0, as two of Phase 18's four parallel runs had. Seed 3 was restarted on the CPU; seed 2 was set to wait for the GPU. On 2026-12-08 the computer crashed: seed 1 had finished, seed 4 stopped at epoch 276 and seed 3 (CPU) at epoch 120, and seed 2 had not started. A run cannot continue from where it stopped, so these seeds have to restart from epoch 0.
+Run history: on 2026-12-07 the four new seeds started together on the GPU; seeds 2 and 3 crashed with a CUDA illegal-memory-access error in generation 0, as two of Phase 18's four parallel runs had. Seed 3 was restarted on the CPU; seed 2 was set to wait for the GPU. On 2026-12-08 the computer crashed: seed 1 had finished, seed 4 stopped at epoch 276 and seed 3 (CPU) at epoch 120, and seed 2 had not started. A run cannot continue from where it stopped, so these seeds have to restart from epoch 0. Seeds 2 and 3 restart with the regression-check script (Part 5); seed 4 is not rerun.
+
+## Part 5: the regression-check script, written as user code
+
+**What we check: can someone who only uses growingnn, and does not know our experiment scripts, write this run?**
+
+`{PHASE18_SCRIPT}` runs Part 4's settings with imports from `growingnn`, `torch` and `torchvision` only: no other experiment script, and no changes to module variables of other scripts. Its CIFAR-10 split and augmentations (crop, flip, cutout) are the same, made with torchvision loaders instead of Phase 18's GPU batches. Phase 18's learning-rate schedule is built from the library's `ComposedLearningRateScheduler` and `CosineAnnealingLearningRate`; it gives the same rate at every epoch as Phase 18's experiment-only scheduler (largest difference 3e-17, checked on 460 epochs).
+
+The action set is Phase 18's, set in a different place. Phase 18 used growth actions only: no dropout, no deleting layers or neurons, no shrinking residual blocks. Its search wrapper (`LongRunMonteCarlo2.get_action` in Experiment 013) set these action flags before every search. The regression-check script sets the same flags once, before training (`use_growth_actions_only`): `update_shrink_actions(False)` and the three dropout flags off. Widening convolutions and adding normalization stay on, as they are by default in `RunningConfig`. Nothing changes the flags during a run, so the candidates are the same.
+
+**One setting differs: the search budget.** Phase 18 gave each search 60 s per candidate, at least 5 and at most 25 minutes. growingnn has no budget per candidate, only a fixed time per search (`AlwaysSimulationScheduler`), so the regression-check script gives every search the 25-minute cap. The searches recorded by the first rerun script show how often that changes the budget:
+
+{table_search_budgets()}
+
+> [!CAPTION] Table 6. Searches of the first rerun script whose Phase 18 budget was below the 25-minute cap, computed from the number of candidates in each search's board file (`board/simulations/simulation_gen_<n>.json`). Only seeds with recorded searches are listed.
+
+Only the first searches, while the network is small and has few candidates, get a shorter budget in Phase 18; the regression-check script searches those longer. Monte Carlo 2 scores every candidate at least once whatever its budget, so every search in the rerun ran past its budget (seed 1: 1,082–3,288 s). The fixed cap therefore adds search time only in the first generations.
+
+{regression_check_status()}
 
 ## Limitations
 
@@ -557,7 +620,7 @@ Run history: on 2026-12-07 the four new seeds started together on the GPU; seeds
 
 - Fix the random probe draw, then rerun one seed of each code: generation 0 should match `main` exactly, which checks the training path without seed noise.
 - List each action type's candidates in an order that does not depend on how the graph was captured (for example sorted by layer name), so a seeded random draw picks the same action whatever the capture method.
-- Finish the Phase 18 rerun: restart seeds 2, 3 and 4 on the GPU, at most two at a time (four at once crashed).
+- Finish the Phase 18 rerun: run seeds 2 and 3 with the regression-check script (Part 5) on the GPU, one at a time.
 - If Monte Carlo 2 shows a gap, replay the recorded actions of a `main` run with the new code to find the first action whose effect differs.
 """
 

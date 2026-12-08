@@ -1,5 +1,5 @@
 {
- "updated_at": "2026-12-08 13:57",
+ "updated_at": "2026-12-08 14:29",
  "status": "running",
  "done": 18,
  "total": 32,
@@ -679,30 +679,15 @@
    },
    "3": {
     "status": "unfinished",
-    "validation": 0.6944,
-    "params": 29120,
-    "generation_validation": [
-     0.4778,
-     0.5466,
-     0.627,
-     0.6944
-    ]
+    "validation": 0.3682,
+    "params": 904,
+    "generation_validation": []
    },
    "4": {
     "status": "unfinished",
-    "validation": 0.766,
-    "params": 224416,
-    "generation_validation": [
-     0.4046,
-     0.4672,
-     0.5134,
-     0.557,
-     0.573,
-     0.6702,
-     0.6916,
-     0.7088,
-     0.7622
-    ]
+    "validation": 0.4718,
+    "params": 904,
+    "generation_validation": []
    }
   }
  }
