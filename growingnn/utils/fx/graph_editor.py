@@ -7,7 +7,7 @@ import torch.fx as fx
 import torch.nn as nn
 import torch.nn.functional as F
 
-from growingnn.utils.deferred_layer import materialize
+from growingnn.utils.delayed_build import build_delayed_layer
 from growingnn.utils.fx.graph_analysis import (
     GraphStructureQuery,
     LayerShapeAnalyser,
@@ -41,9 +41,9 @@ def _align_new_module_to_graph(gm: fx.GraphModule, new_layer):
 
     Action factories often build modules on CPU. Live and simulation models may
     already be on CUDA; ShapeProp then crashes with mixed CUDA inputs / CPU weights.
-    A deferred layer (see ``growingnn.utils.deferred_layer``) is built here, when the action runs.
+    A layer made by ``delay_build`` (``growingnn.utils.delayed_build``) is built here, when the action runs.
     """
-    new_layer = materialize(new_layer)
+    new_layer = build_delayed_layer(new_layer)
     try:
         param = next(gm.parameters())
         return new_layer.to(device=param.device, dtype=param.dtype)

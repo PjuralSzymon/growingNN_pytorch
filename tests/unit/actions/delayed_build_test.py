@@ -6,22 +6,22 @@ import torch.nn as nn
 from growingnn.actions.add_res_linear_layer import AddResLinearLayer
 from growingnn.actions.add_seq_linear_layer import AddSeqLinearLayer
 from growingnn.core.traced_model import TracedModel
-from growingnn.utils.deferred_layer import deferred, materialize
+from growingnn.utils.delayed_build import build_delayed_layer, delay_build
 from tests.model_factory import ModelFactory
 
 
-def test_deferred_layer_has_no_weights_until_materialized():
-    layer = deferred(lambda: nn.Linear(4, 4), lambda: nn.Linear(4, 4))
+def test_delayed_layer_has_no_weights_until_built():
+    layer = delay_build(lambda: nn.Linear(4, 4), lambda: nn.Linear(4, 4))
 
     assert isinstance(layer, nn.Linear) and layer.in_features == 4
     assert all(p.device.type == "meta" for p in layer.parameters())
-    assert all(p.device.type != "meta" for p in materialize(layer).parameters())
+    assert all(p.device.type != "meta" for p in build_delayed_layer(layer).parameters())
 
 
-def test_materialize_returns_a_normal_module_unchanged():
+def test_building_a_normal_layer_returns_it_unchanged():
     layer = nn.Linear(3, 3)
 
-    assert materialize(layer) is layer
+    assert build_delayed_layer(layer) is layer
 
 
 def test_listed_linear_actions_hold_no_weights():
