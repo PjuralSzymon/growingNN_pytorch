@@ -101,3 +101,24 @@ def test_clear_reshepers_cache_allows_fresh_matrix_after_clear():
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+def test_fill_with_eye_stretch_matches_get_reshsper_at_the_kernel_centre():
+    import torch
+    weight = torch.empty(6, 4, 3, 3)
+    quaziIdentity.fill_with_eye_stretch(weight)
+    expected = quaziIdentity.get_reshsper(4, 6, dtype=weight.dtype).T
+    assert torch.allclose(weight[:, :, 1, 1], expected)
+    weight[:, :, 1, 1] = 0
+    assert torch.all(weight == 0)
+
+
+def test_quasi_identity_copy_passes_the_input_through():
+    import torch
+    import torch.nn as nn
+    block = nn.Sequential(nn.Linear(4, 4), nn.Conv1d(4, 4, 3, padding=1, groups=2))
+    copy = quaziIdentity.quasi_identity_copy(block)
+    x = torch.randn(2, 4)
+    assert torch.allclose(copy[0](x), x)
+    signal = torch.randn(2, 4, 5)
+    assert torch.allclose(copy[1](signal), signal)

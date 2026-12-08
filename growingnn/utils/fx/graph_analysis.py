@@ -238,6 +238,32 @@ class GraphConnectivity:
     """Reachability and dangling-branch diagnostics for FX graphs."""
 
     @staticmethod
+    def in_graph_order(gm: fx.GraphModule, nodes: Collection[fx.Node]) -> list[fx.Node]:
+        """*nodes* in the order they appear in the graph."""
+        return [node for node in gm.graph.nodes if node in nodes]
+
+    @staticmethod
+    def ancestors(node: fx.Node) -> set[fx.Node]:
+        """Every node *node* reads from, directly or through others."""
+        return GraphConnectivity._walk(node.all_input_nodes, lambda current: current.all_input_nodes)
+
+    @staticmethod
+    def descendants(node: fx.Node) -> set[fx.Node]:
+        """Every node that reads *node*, directly or through others."""
+        return GraphConnectivity._walk(node.users, lambda current: current.users)
+
+    @staticmethod
+    def _walk(start, next_nodes) -> set[fx.Node]:
+        result: set[fx.Node] = set()
+        stack = list(start)
+        while stack:
+            current = stack.pop()
+            if current not in result:
+                result.add(current)
+                stack.extend(next_nodes(current))
+        return result
+
+    @staticmethod
     def nodes_reachable_from_output(gm: fx.GraphModule) -> set[fx.Node]:
         """Return every FX node on a path to the graph output."""
         output_nodes = [node for node in gm.graph.nodes if node.op == "output"]

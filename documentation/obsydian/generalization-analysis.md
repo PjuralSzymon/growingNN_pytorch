@@ -69,7 +69,7 @@ The root cause is the same everywhere: **a layer's role is read from its class a
 | `utils/fx/node_analysis.py:23` `RESHAPING_OPERATIONS` | torch functions, one aten op, strings | the "blocks" list; anything not listed is `UNKNOWN` |
 | `utils/fx/sum_nodes.py:21` `_SUM_TARGETS` | `operator.add`, `nary_add` | `torch.add`, `aten.add`, `sub`, gating `mul` are not merges |
 | `actions/add_normalization.py:14` `NORMALIZATION_TYPES` | 8 classes | a fifth list of norms |
-| `actions/residual_block.py:48-59` | `_ACTIVATION_FUNCTIONS/_METHODS/_MODULES`, `_HOMOGENEOUS_*`, `_NORM_TYPES`, `_WEIGHT_TYPES` | a sixth to tenth list |
+| `utils/fx/node_analysis.py` (top) | `_ACTIVATION_FUNCTIONS/_METHODS/_MODULES`, `_SCALE_KEEPING_*`, `NORM_TYPES`, `WEIGHTED_LAYER_TYPES` | a sixth to tenth list |
 | `utils/fx/model_export.py` `_TORCH_FUNCTIONS` | aten op to torch function | exists only so the lists above match; disappears if the lists go |
 
 ### 3.2 Class dispatch (`isinstance` on concrete classes)
@@ -134,7 +134,7 @@ The root cause is the same everywhere: **a layer's role is read from its class a
 
 ### 3.7 Already general (keep)
 
-- Topology: `path_dst_to_src`, `nodes_reachable_from_output`, residual region discovery (`_region_for_add`), `prune_unreachable_nodes`.
+- Topology: `path_dst_to_src`, `nodes_reachable_from_output`, residual region discovery (`ResidualRegionFinder._region_for_add` in `utils/fx/residual_regions.py`), `prune_unreachable_nodes`.
 - Shape probing: `ShapeProp`, `TracedModel.probe()`, `raise_if_network_output_shapes_changed` (runs the network after a resize).
 - Weight rescaling: `get_reshsper` rescales **any** axis; only its callers are class-specific.
 - Graph capture: `torch.export` reduces every model, whatever its classes are called, to a closed vocabulary of ATen operations.

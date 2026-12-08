@@ -1,5 +1,6 @@
 """Unit tests for ``growingnn.utils.fx.graph_editor``."""
 
+import copy
 import sys
 from pathlib import Path
 
@@ -267,6 +268,54 @@ def test_add_new_seq_layer_raises_when_src_equals_dst():
         ModelStructureEditor.add_new_seq_layer(
             gm, "l1", "l1", nn.Linear(4, 4), name="seq_bad",
         )
+
+
+class _OneResidualBlock(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.pre = nn.Linear(4, 4)
+        self.l1 = nn.Linear(4, 4)
+        self.l2 = nn.Linear(4, 4)
+        self.post = nn.Linear(4, 2)
+
+    def forward(self, x):
+        y = self.pre(x)
+        return self.post(y + self.l2(self.l1(y)))
+
+
+def _block_nodes(gm):
+    by_target = {str(node.target): node for node in gm.graph.nodes if node.op == "call_module"}
+    add = next(node for node in gm.graph.nodes if node.op == "call_function")
+    return by_target["pre"], add, {by_target["l1"], by_target["l2"], add}
+
+
+def test_bypass_region_wires_the_entry_to_the_readers_and_deletes_the_modules():
+    torch.manual_seed(0)
+    model = _OneResidualBlock()
+    gm = fx.symbolic_trace(model)
+    entry, exit_node, members = _block_nodes(gm)
+    x = torch.randn(3, 4)
+
+    ModelStructureEditor.bypass_region(gm, entry, exit_node, members)
+
+    assert torch.allclose(gm(x), model.post(model.pre(x)))
+    assert not hasattr(gm, "l1") and not hasattr(gm, "l2")
+
+
+def test_copy_region_after_runs_the_region_twice_with_copied_modules():
+    torch.manual_seed(0)
+    model = _OneResidualBlock()
+    gm = fx.symbolic_trace(model)
+    entry, exit_node, members = _block_nodes(gm)
+    x = torch.randn(3, 4)
+
+    ModelStructureEditor.copy_region_after(gm, entry, exit_node, members, set(),
+                                           lambda node: copy.deepcopy(gm.get_submodule(str(node.target))))
+
+    def block(y):
+        return y + model.l2(model.l1(y))
+    assert torch.allclose(gm(x), model.post(block(block(model.pre(x)))), atol=1e-6)
+    assert hasattr(gm, "l1_copy_0") and hasattr(gm, "l2_copy_0")
 
 
 if __name__ == "__main__":

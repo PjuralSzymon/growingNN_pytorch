@@ -5,9 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from enum import Enum
 
-import torch
 import torch.nn as nn
-from torch.nn.modules.utils import _pair
 
 import growingnn.core.config as config
 from growingnn.utils import quaziIdentity
@@ -50,9 +48,7 @@ class LinearFactory:
     @staticmethod
     def create_eye_linear(in_features: int, out_features: int) -> nn.Linear:
         layer = nn.Linear(in_features, out_features)
-        w = quaziIdentity.eye_stretch(in_features, out_features)
-        # Linear.weight is (out_features, in_features); eye_stretch returns (in_features, out_features)
-        layer.weight.data = torch.as_tensor(w, dtype=layer.weight.dtype).T.contiguous()
+        quaziIdentity.fill_with_eye_stretch(layer.weight)
         layer.bias.data.zero_()
         return layer
 
@@ -82,13 +78,9 @@ class ConvFactory:
         stride: int | tuple[int, ...],
         padding: int | tuple[int, ...],
     ) -> nn.Conv2d:
-        # Spatial delta kernel (1 at centre, 0 elsewhere) on the in/out diagonal; not a dense channel mix.
+        # The quasi-identity between channels at the kernel centre (0 elsewhere).
         layer = nn.Conv2d(in_channels, out_channels, kernel_size, stride, padding)
-        layer.weight.data.zero_()
-        kh, kw = _pair(kernel_size)
-        ch, cw = (kh - 1) // 2, (kw - 1) // 2
-        for i in range(min(in_channels, out_channels)):
-            layer.weight.data[i, i, ch, cw] = 1.0
+        quaziIdentity.fill_with_eye_stretch(layer.weight)
         layer.bias.data.zero_()
         return layer
 

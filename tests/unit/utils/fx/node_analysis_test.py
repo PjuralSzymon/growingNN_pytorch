@@ -193,3 +193,13 @@ def test_acts_as_convolution_and_dense_layer_follow_the_weight_axes():
     assert acts_as_dense_layer(nn.Linear(4, 3).weight) and not acts_as_convolution(nn.Linear(4, 3).weight)
     for conv in (nn.Conv1d(2, 3, 3), nn.Conv2d(2, 3, 3), nn.Conv3d(2, 3, 3)):
         assert acts_as_convolution(conv.weight) and not acts_as_dense_layer(conv.weight)
+
+
+def test_activation_and_scale_keeping_checks():
+    gm = fx.symbolic_trace(nn.Sequential(nn.Linear(4, 4), nn.GELU(), nn.Dropout(), nn.Linear(4, 2)))
+    _, first, gelu, dropout, _, _ = list(gm.graph.nodes)
+
+    assert NodeTypeChecker.is_activation(gelu, gm)
+    assert not NodeTypeChecker.is_activation(first, gm)
+    assert NodeTypeChecker.is_scale_keeping_module(gm.get_submodule(str(dropout.target)))
+    assert not NodeTypeChecker.is_scale_keeping_module(gm.get_submodule(str(gelu.target)))

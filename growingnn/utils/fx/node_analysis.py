@@ -9,6 +9,20 @@ import torch.fx as fx
 
 from growingnn.utils.fx.sum_nodes import is_sum_node
 
+NORM_TYPES = (
+    nn.BatchNorm1d, nn.BatchNorm2d, nn.BatchNorm3d,
+    nn.SyncBatchNorm, nn.GroupNorm, nn.LayerNorm,
+    nn.InstanceNorm1d, nn.InstanceNorm2d, nn.InstanceNorm3d,
+)
+WEIGHTED_LAYER_TYPES = (nn.Conv1d, nn.Conv2d, nn.Conv3d, nn.Linear)
+
+_ACTIVATION_FUNCTIONS = {F.relu, torch.relu, F.gelu, F.silu, F.leaky_relu, F.elu, torch.tanh, torch.sigmoid}
+_ACTIVATION_METHODS = {"relu", "gelu", "tanh", "sigmoid"}
+_ACTIVATION_MODULES = (nn.ReLU, nn.GELU, nn.SiLU, nn.LeakyReLU, nn.ELU, nn.Tanh, nn.Sigmoid)
+# Parameter-free ops that are positively homogeneous: scaling their input scales their output.
+_SCALE_KEEPING_FUNCTIONS = {F.relu, torch.relu, F.dropout, F.dropout2d, F.max_pool2d, F.avg_pool2d}
+_SCALE_KEEPING_MODULES = (nn.ReLU, nn.Dropout, nn.Dropout2d, nn.Identity, nn.MaxPool2d, nn.AvgPool2d)
+
 
 class ModuleResolver:
     """Resolve, find, and generate names for submodules inside an FX GraphModule."""
@@ -67,6 +81,30 @@ class NodeTypeChecker:
     def is_add(n: fx.Node) -> bool:
         """True for binary or variadic tensor-sum call_function nodes."""
         return is_sum_node(n)
+
+    @staticmethod
+    def is_activation(node: fx.Node, gm: fx.GraphModule) -> bool:
+        """True for an elementwise activation (ReLU, GELU, tanh, ...) applied to one input."""
+        if len(node.all_input_nodes) != 1:
+            return False
+        if node.op == "call_function":
+            return node.target in _ACTIVATION_FUNCTIONS
+        if node.op == "call_method":
+            return node.target in _ACTIVATION_METHODS
+        if node.op == "call_module":
+            return isinstance(gm.get_submodule(str(node.target)), _ACTIVATION_MODULES)
+        return False
+
+    @staticmethod
+    def is_scale_keeping_function(node: fx.Node) -> bool:
+        """True for a parameter-free function whose output scales with its first input (ReLU,
+        dropout, pooling)."""
+        return node.op == "call_function" and node.target in _SCALE_KEEPING_FUNCTIONS
+
+    @staticmethod
+    def is_scale_keeping_module(module: nn.Module) -> bool:
+        """True for a parameter-free module whose output scales with its input."""
+        return isinstance(module, _SCALE_KEEPING_MODULES)
 
     @staticmethod
     def is_flatten_node(node: fx.Node, gm: fx.GraphModule) -> bool:

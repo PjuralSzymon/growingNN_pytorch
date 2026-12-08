@@ -8,6 +8,7 @@ from growingnn.utils.fx import (
     LayerShapeAnalyser,
     GraphStructureQuery,
     ModelStructureEditor,
+    ModuleResolver,
 )
 from growingnn.utils.fx.graph_editor import (
     branch_only_bypass_compatible,
@@ -15,13 +16,6 @@ from growingnn.utils.fx.graph_editor import (
 )
 from growingnn.utils.fx.sum_nodes import is_merge_branch_layer
 from .action import Action
-
-
-def _find_layer_node(gm: fx.GraphModule, layer_id: str) -> fx.Node:
-    return next(
-        n for n in gm.graph.nodes
-        if n.op == "call_module" and n.target == layer_id
-    )
 
 
 def can_bypass_delete_layer(
@@ -44,7 +38,7 @@ def can_bypass_delete_layer(
         )
     if layers is None:
         layers = TracedModel.create(gm, input_shape).layers()
-    layer_node = _find_layer_node(gm, layer_id)
+    layer_node = ModuleResolver.find_call_module(gm.graph.nodes, layer_id)
     if is_merge_branch_layer(layer_node):
         return bool(layer_node.all_input_nodes)
     input_layers = GraphStructureQuery.get_input_layers(layer_id, gm, layers)
@@ -64,7 +58,7 @@ def _readers_accept_the_input_width(traced: TracedModel, layer_id: str,
     (a reshape to attention heads does) and the width does not reach the model's output."""
     if input_shapes.get(layer_id) == output_shapes.get(layer_id):
         return True
-    if is_merge_branch_layer(_find_layer_node(traced.gm, layer_id)):
+    if is_merge_branch_layer(ModuleResolver.find_call_module(traced.gm.graph.nodes, layer_id)):
         return True  # the branch is removed from its sum, nothing reads its input instead
     group = traced.layer_output_group(layer_id)
     return group is not None and not group.blocked and not group.pinned
@@ -102,7 +96,7 @@ def explain_delete_layer_blockers(
     for layer_id in dict.fromkeys(graph.hidden_modules()):
         if can_bypass_delete_layer(gm, layer_id, output_shapes, input_shapes, layers=graph.layers()):
             continue
-        layer_node = _find_layer_node(gm, layer_id)
+        layer_node = ModuleResolver.find_call_module(gm.graph.nodes, layer_id)
         if is_merge_branch_layer(layer_node):
             blockers.append((layer_id, "merge branch without FX input"))
             continue

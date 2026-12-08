@@ -176,6 +176,14 @@ def _rewire_layer_users(
         user.replace_input_with(layer_node, replacement)
 
 
+def _delete_unused_submodules(gm: fx.GraphModule, targets) -> None:
+    """Delete the submodules named in *targets* that no remaining node calls."""
+    live_targets = {str(node.target) for node in gm.graph.nodes if node.op == "call_module"}
+    for name in dict.fromkeys(targets):
+        if name not in live_targets:
+            gm.delete_submodule(name)  # handles nested names such as "layer1.0.bn2"
+
+
 def prune_unreachable_nodes(gm: fx.GraphModule) -> list[str]:
     """Erase nodes not on any path to output and drop orphaned submodules."""
     live = GraphConnectivity.nodes_reachable_from_output(gm)
@@ -186,10 +194,7 @@ def prune_unreachable_nodes(gm: fx.GraphModule) -> list[str]:
         if node.op == "call_module":
             removed_modules.append(str(node.target))
         gm.graph.erase_node(node)
-    live_targets = {str(node.target) for node in gm.graph.nodes if node.op == "call_module"}
-    for name in dict.fromkeys(removed_modules):
-        if name not in live_targets:
-            gm.delete_submodule(name)  # handles nested names such as "layer1.0.bn2"
+    _delete_unused_submodules(gm, removed_modules)
     if removed_modules:
         gm.graph.lint()
         gm.recompile()
@@ -294,10 +299,7 @@ class ModelStructureEditor:
 
         Shapes come from running *example*, or a random input of *input_shape* without one.
         """
-        layer_node = next(
-            n for n in gm.graph.nodes
-            if n.op == "call_module" and n.target == layer_id
-        )
+        layer_node = ModuleResolver.find_call_module(gm.graph.nodes, layer_id)
         if example is None:
             example = LayerShapeAnalyser.make_probe(gm, input_shape)
         layers = layer_modules(gm, analyse_graph_roles(gm, example))
@@ -326,3 +328,82 @@ class ModelStructureEditor:
         gm.graph.lint()
         gm.recompile()
         return gm
+
+    @staticmethod
+    def bypass_region(gm: fx.GraphModule, entry: fx.Node, exit_node: fx.Node, members: set[fx.Node]) -> None:
+        """Remove the region *members* that reads *entry* and ends at *exit_node*: every reader of
+        *exit_node* reads *entry* instead, and the region's nodes and submodules are deleted."""
+        removed_targets = [str(node.target) for node in members if node.op == "call_module"]
+        exit_node.replace_all_uses_with(entry)
+        # Delete in reverse topological order after replacing external uses.
+        for node in reversed(list(gm.graph.nodes)):
+            if node in members and len(node.users) == 0:
+                gm.graph.erase_node(node)
+        _delete_unused_submodules(gm, removed_targets)
+        gm.graph.lint()
+        gm.recompile()
+
+    @staticmethod
+    def copy_region_after(
+        gm: fx.GraphModule,
+        entry: fx.Node,
+        exit_node: fx.Node,
+        nodes: set[fx.Node],
+        left_out: set[fx.Node],
+        copy_module,
+        module_name_suffix: str = "_copy",
+    ) -> fx.Node:
+        """Insert a copy of the region *nodes* right after *exit_node*, reading *exit_node* where the
+        original reads *entry*; every former reader of *exit_node* reads the copy's exit instead.
+
+        Nodes in *left_out* are not copied, and a sum in the copy drops its terms from them.
+        ``copy_module(node)`` gives the new module for a ``call_module`` node, or None to call the
+        same module again. Returns the copy's exit node."""
+        env: dict[fx.Node, fx.Node] = {entry: exit_node}
+
+        def lookup(node: fx.Node) -> fx.Node:
+            if node in env:
+                return env[node]
+            if node in nodes:
+                raise KeyError(f"copy of {node.name} used before it was created")
+            return node  # a node outside the region
+
+        module_names: dict[str, str | None] = {}  # original target -> copy's target, None to reuse it
+
+        def copied_target(node: fx.Node) -> str | None:
+            old_name = str(node.target)
+            if old_name not in module_names:
+                module = copy_module(node)
+                module_names[old_name] = None
+                if module is not None:
+                    base = old_name.rsplit(".", 1)[-1] + module_name_suffix
+                    module_names[old_name] = ModuleResolver.unique_call_module_name(base, gm)
+                    gm.add_module(module_names[old_name], module)
+            return module_names[old_name]
+
+        original_users = list(exit_node.users)
+        cursor = exit_node
+        for node in GraphConnectivity.in_graph_order(gm, nodes):
+            with gm.graph.inserting_after(cursor):
+                if is_sum_node(node):
+                    terms = [lookup(term) for term in node.all_input_nodes if term not in left_out]
+                    if len(terms) == 1:
+                        # Only a left-out input was summed here; the copy passes the value through.
+                        env[node] = terms[0]
+                        continue
+                    new_node = gm.graph.call_function(node.target, args=tuple(terms))
+                elif node.op == "call_module" and (target := copied_target(node)) is not None:
+                    new_node = gm.graph.call_module(target, args=fx.map_arg(node.args, lookup),
+                                                    kwargs=fx.map_arg(node.kwargs, lookup))
+                else:
+                    new_node = gm.graph.node_copy(node, lookup)
+            env[node] = new_node
+            cursor = new_node
+        copied_exit = env[exit_node]
+        # Redirect only readers that existed before copying; the copy itself reads the original exit.
+        for user in original_users:
+            if user not in env.values() and user is not copied_exit:
+                user.replace_input_with(exit_node, copied_exit)
+        gm.graph.lint()
+        gm.recompile()
+        return copied_exit

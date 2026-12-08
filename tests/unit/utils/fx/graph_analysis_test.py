@@ -872,3 +872,12 @@ def test_seq_linear_bridge_keeps_the_features_the_next_layer_reads():
     assert LayerBridgeFinder.find_seq_linear_sizes((2, 5, 8), 2) == (8, 8)
     assert LayerBridgeFinder.find_seq_linear_sizes((2, 8, 4, 4), 1) is None
     assert LayerBridgeFinder.find_seq_linear_sizes(None, 1) is None
+
+
+def test_graph_connectivity_walks_ancestors_and_descendants_in_graph_order():
+    gm = fx.symbolic_trace(nn.Sequential(nn.Linear(4, 4), nn.ReLU(), nn.Linear(4, 2)))
+    x, first, relu, last, output = list(gm.graph.nodes)
+
+    assert GraphConnectivity.ancestors(relu) == {x, first}
+    assert GraphConnectivity.descendants(relu) == {last, output}
+    assert GraphConnectivity.in_graph_order(gm, {last, x, relu}) == [x, relu, last]
