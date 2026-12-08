@@ -5,40 +5,44 @@ import random
 import torch
 
 from growingnn.actions.action import Action
-from growingnn.actions.utils.group_resize import can_resize_group, produced_group, resize_group_checked
+from growingnn.actions.utils.layer_output_resize import (
+    can_resize_layer_output,
+    layer_output_with_its_readers,
+    resize_layer_output_and_check_network_outputs,
+)
 
 
 class WidenConv(Action):
-    """params: [layer name, new width, seed for the new channels' random weights].
+    """params: [layer name, new number of channels, seed for the new channels' random weights].
 
     Works on any convolution (a layer whose weight has three or more axes) that produces a
-    resizable width; every layer the width reaches grows with it.
+    resizable output; every layer that reads the output grows with it.
     """
 
     def _execute(self, traced):
-        name, width = self.params[:2]
-        group = produced_group(traced, name)
-        if width <= group.size:
-            raise ValueError("widening must increase the width")
+        name, new_size = self.params[:2]
+        layer_output = layer_output_with_its_readers(traced, name)
+        if new_size <= layer_output.size:
+            raise ValueError("widening must increase the number of channels")
         if len(self.params) < 3:
-            resize_group_checked(traced, group, width)
+            resize_layer_output_and_check_network_outputs(traced, layer_output, new_size)
             return
         # A fixed seed makes replaying the same action reproduce the same weights.
         with torch.random.fork_rng(devices=range(torch.cuda.device_count())):
             torch.manual_seed(self.params[2])
-            resize_group_checked(traced, group, width)
+            resize_layer_output_and_check_network_outputs(traced, layer_output, new_size)
 
     @staticmethod
     def generate_all_actions(traced, ratios=(2, 4), max_channels=256):
         """Offer each widening up to *max_channels* of each convolution that the network can take."""
         actions = []
-        for name, group, weight in traced.resizable_layer_weights():
+        for name, layer_output, weight in traced.resizable_layer_weights():
             if weight.dim() < 3:
                 continue
             for ratio in ratios:
-                width = group.size * ratio
-                if width <= max_channels and can_resize_group(group, width):
-                    actions.append(WidenConv([name, width, random.randrange(2**32)]))
+                new_size = layer_output.size * ratio
+                if new_size <= max_channels and can_resize_layer_output(layer_output, new_size):
+                    actions.append(WidenConv([name, new_size, random.randrange(2**32)]))
         return actions
 
     def __str__(self):

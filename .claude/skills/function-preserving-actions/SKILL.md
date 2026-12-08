@@ -78,7 +78,7 @@ For each action, a unit test that:
 | --- | --- | --- | --- |
 | Residual conv / linear | addition | zero (`create_zero_conv`) | yes |
 | Sequential conv / linear | composition | identity (`create_eye_conv`, `Layer_Type.EYE`) | yes, except with BatchNorm after it |
-| Add neurons, widen conv | addition | old weights kept; new entries on the producing axes from the layer's default initialization (`reset_parameters`), zero on the reading axes, identity values for per-feature parameters such as BatchNorm (`group_resize.resize_group`) | yes, in both modes, except where a norm averages over the grown width (LayerNorm, RMSNorm) |
+| Add neurons, widen conv | addition | old weights kept; new entries on the producing axes from the layer's default initialization (`reset_parameters`), zero on the reading axes, identity values for per-feature parameters such as BatchNorm (`layer_output_resize.resize_layer_output`) | yes, in both modes, except where a norm averages over the grown width (LayerNorm, RMSNorm) |
 | Delete neurons | removal | quasi-identity re-projection of every axis in the width group | no (removal cannot preserve the output) |
 | Add normalization (`AddNormalization`) | composition | PyTorch default (BatchNorm: weight 1, bias 0, running mean 0, variance 1; LayerNorm: weight 1, bias 0) | BatchNorm: in evaluation mode only; LayerNorm: no |
 
@@ -94,7 +94,7 @@ or calibrated weight and bias without asking.
   For each, confirm the output is preserved and that the new weights get a non-zero gradient (one
   side must be non-zero, or the new part never learns).
 
-`group_resize.resize_group` is the reference implementation. The width groups
+`layer_output_resize.resize_layer_output` is the reference implementation. The width groups
 (`utils/fx/width_groups.py`) say which parameter axes create a width, which read it and which hold one
 value per feature, whatever the layers are called, and the resize initializes each by that role. On
 the Experiment 013 (action replay) Phase 12 network, the convolution-only code it replaced, which used the same

@@ -1,13 +1,17 @@
-"""Unit tests for ``growingnn.actions.utils.group_resize``."""
+"""Unit tests for ``growingnn.actions.utils.layer_output_resize``."""
 
 import pytest
 import torch
 import torch.nn as nn
 
-from growingnn.actions.utils import group_resize
-from growingnn.actions.utils.group_resize import can_resize_group, resize_group, resize_group_checked
-from growingnn.actions.utils.group_resize import size_attributes
-from growingnn.actions.utils.group_resize import _constructor_arguments
+from growingnn.actions.utils import layer_output_resize
+from growingnn.actions.utils.layer_output_resize import (
+    can_resize_layer_output,
+    resize_layer_output,
+    resize_layer_output_and_check_network_outputs,
+)
+from growingnn.actions.utils.layer_output_resize import size_attributes
+from growingnn.actions.utils.layer_output_resize import _constructor_arguments
 from growingnn.core import config
 from growingnn.core.traced_model import TracedModel
 from tests.model_factory import ModelFactory
@@ -35,35 +39,35 @@ def test_shrinking_below_the_minimum_is_refused():
     traced = TracedModel.create(ModelFactory.simple_chain_3(neurons=10), (1, 4))
     group = traced.layer_output_group("l2")
 
-    assert can_resize_group(group, config.MINIMUM_MATRIX_SIZE_FOR_NEURONS_REMOVAL)
-    assert not can_resize_group(group, config.MINIMUM_MATRIX_SIZE_FOR_NEURONS_REMOVAL - 1)
-    assert not can_resize_group(group, group.size)
+    assert can_resize_layer_output(group, config.MINIMUM_MATRIX_SIZE_FOR_NEURONS_REMOVAL)
+    assert not can_resize_layer_output(group, config.MINIMUM_MATRIX_SIZE_FOR_NEURONS_REMOVAL - 1)
+    assert not can_resize_layer_output(group, group.size)
 
 
 def test_pinned_group_cannot_be_resized():
     traced = TracedModel.create(ModelFactory.simple_chain_3(neurons=10), (1, 4))
 
     with pytest.raises(ValueError):
-        resize_group(traced.gm, traced.layer_output_group("l3"), 20)
+        resize_layer_output(traced.gm, traced.layer_output_group("l3"), 20)
 
 
 def test_square_layer_resized_on_one_axis_keeps_the_other_attribute():
     traced = TracedModel.create(ModelFactory.simple_chain_3(neurons=10), (1, 4))
 
-    resize_group(traced.gm, traced.layer_output_group("l2"), 7)
+    resize_layer_output(traced.gm, traced.layer_output_group("l2"), 7)
 
     assert (traced.gm.l2.in_features, traced.gm.l2.out_features) == (10, 7)
     assert (traced.gm.l3.in_features, traced.gm.l3.out_features) == (7, 10)
     assert traced.gm(torch.randn(2, 4)).shape == (2, 10)
 
 
-def test_checked_resize_raises_when_the_output_shape_changes(monkeypatch):
+def test_resize_and_check_outputs_raises_when_the_output_shape_changes(monkeypatch):
     traced = TracedModel.create(ModelFactory.simple_chain_3(neurons=10), (1, 4))
-    break_the_output = lambda gm, group, new_size: setattr(gm, "l3", nn.Linear(10, 3))
-    monkeypatch.setattr(group_resize, "resize_group", break_the_output)
+    break_the_output = lambda gm, width, new_size: setattr(gm, "l3", nn.Linear(10, 3))
+    monkeypatch.setattr(layer_output_resize, "resize_layer_output", break_the_output)
 
     with pytest.raises(RuntimeError, match="output shape"):
-        resize_group_checked(traced, traced.layer_output_group("l2"), 7)
+        resize_layer_output_and_check_network_outputs(traced, traced.layer_output_group("l2"), 7)
 
 
 class _OptionsLinear(nn.Module):
@@ -82,7 +86,7 @@ def test_layer_with_an_unhashable_constructor_argument_is_resized():
     model = nn.Sequential(_OptionsLinear(4, 6, {"scale": 0.5}), nn.ReLU(), _OptionsLinear(6, 3, {"scale": 2.0}))
     traced = TracedModel.create(model, (1, 4))
 
-    resize_group_checked(traced, traced.layer_output_group("0"), 9)
+    resize_layer_output_and_check_network_outputs(traced, traced.layer_output_group("0"), 9)
 
     first, second = traced.gm.get_submodule("0"), traced.gm.get_submodule("2")
     assert (first.out_features, second.in_features) == (9, 9)

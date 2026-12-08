@@ -1,7 +1,11 @@
 from typing import List
 
-from growingnn.actions.utils.group_resize import (
-    can_resize_group, produced_group, resize_group_checked, scaled_width, within_linear_matrix_limit,
+from growingnn.actions.utils.layer_output_resize import (
+    can_resize_layer_output,
+    fits_linear_matrix_size_limit,
+    layer_output_with_its_readers,
+    resize_layer_output_and_check_network_outputs,
+    size_scaled_by_ratio,
 )
 from growingnn.core import config
 from growingnn.core.traced_model import TracedModel
@@ -9,18 +13,19 @@ from .action import Action
 
 
 class AddNeurons(Action):
-    """params: [layer, ratio]. Grow the width a linear layer produces, everywhere that width is used.
+    """params: [layer, ratio]. Grow a linear layer's output, and every layer that reads it.
 
     *layer* is any layer whose weight is a matrix (``nn.Linear``, GPT-2's ``Conv1D``, a home-made
-    dense layer). Every layer the width reaches grows with it. New features get the layer's
+    dense layer). Every layer that reads the output grows with it. New features get the layer's
     default initialization and zero outgoing weights, so the network computes what it did before.
     """
 
     def _execute(self, traced: TracedModel):
         layer_id = self.params[0]
         ratio = self.params[1] if len(self.params) > 1 else config.DEFAULT_NEURONS_GROW_RATIO
-        group = produced_group(traced, layer_id)
-        resize_group_checked(traced, group, scaled_width(group.size, ratio))
+        layer_output = layer_output_with_its_readers(traced, layer_id)
+        new_size = size_scaled_by_ratio(layer_output.size, ratio)
+        resize_layer_output_and_check_network_outputs(traced, layer_output, new_size)
 
     def can_be_infulenced(self, by_action):
         return False
@@ -30,13 +35,13 @@ class AddNeurons(Action):
         traced: TracedModel,
         ratio: float = config.DEFAULT_NEURONS_GROW_RATIO,
     ) -> List[Action]:
-        """One action per hidden linear layer that produces a resizable width."""
+        """One action per hidden linear layer whose output can be resized."""
         hidden = set(traced.hidden_modules())
         actions: List[Action] = []
-        for layer_id, group, weight in traced.resizable_layer_weights():
-            new_size = scaled_width(group.size, ratio)
-            if (layer_id in hidden and weight.dim() == 2 and can_resize_group(group, new_size)
-                    and within_linear_matrix_limit(group.size, weight.numel(), new_size)):
+        for layer_id, layer_output, weight in traced.resizable_layer_weights():
+            new_size = size_scaled_by_ratio(layer_output.size, ratio)
+            if (layer_id in hidden and weight.dim() == 2 and can_resize_layer_output(layer_output, new_size)
+                    and fits_linear_matrix_size_limit(layer_output.size, weight.numel(), new_size)):
                 actions.append(AddNeurons([layer_id, ratio]))
         return actions
 

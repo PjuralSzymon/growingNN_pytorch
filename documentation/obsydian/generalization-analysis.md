@@ -12,7 +12,7 @@ Implemented:
   - Module attributes that hold a width (`LayerNorm.normalized_shape`) grow with it when the module needs them to run.
   - Results are cached per operation signature.
 - **Width groups** (`growingnn/utils/fx/width_groups.py`), as in 4.3: pinned at the model boundary, blocked by an operation that refuses another size, resizable when a parameter produces the width.
-- **Generic resize** (`growingnn/actions/utils/group_resize.py`), as in 4.4: random producer entries, zero absorber entries, neutral per-feature entries. Size attributes such as `out_features` are kept in step by building the module's class again on `meta` with one constructor argument changed. `AddNeurons`, `DelNeurons` and `WidenConv` use it. `layer_resize.py`, `NodeWidthAnalyser` and the rescale factories are gone.
+- **Generic resize** (`growingnn/actions/utils/layer_output_resize.py`), as in 4.4: random producer entries, zero absorber entries, neutral per-feature entries. Size attributes such as `out_features` are kept in step by building the module's class again on `meta` with one constructor argument changed. `AddNeurons`, `DelNeurons` and `WidenConv` use it. `layer_resize.py`, `NodeWidthAnalyser` and the rescale factories are gone.
 - **Layers by role**: a module is a layer when its parameters create a width. This replaces `EDITABLE_MODULES`. DelLayer checks the width group of the layer it removes.
 - **Linear insertions and dropout**: read the feature axis from the roles, so they work on any rank.
 
@@ -135,7 +135,7 @@ The root cause is the same everywhere: **a layer's role is read from its class a
 ### 3.7 Already general (keep)
 
 - Topology: `path_dst_to_src`, `nodes_reachable_from_output`, residual region discovery (`_region_for_add`), `prune_unreachable_nodes`.
-- Shape probing: `ShapeProp`, `TracedModel.probe()`, `resize_group_checked` (runs the network after a resize).
+- Shape probing: `ShapeProp`, `TracedModel.probe()`, `resize_layer_output_and_check_network_outputs` (runs the network after a resize).
 - Weight rescaling: `get_reshsper` rescales **any** axis; only its callers are class-specific.
 - Graph capture: `torch.export` reduces every model, whatever its classes are called, to a closed vocabulary of ATen operations.
 
@@ -223,7 +223,7 @@ A small `Task` object passed through `RunningConfig` with input dtype and shape(
 - **Constants that hold a width.** `view(B, L, 4, 8)` and `layer_norm(x, [32], ...)` carry the width as an integer argument. Treat integer arguments equal to the axis size as group members that can be rewritten. A head reshape is then "resizable in multiples of the head size" instead of "blocked". Until that exists, these groups are blocked, which is the correct, safe answer.
 - **Value-dependent behaviour.** The probe sees shapes only. Ops whose output shape depends on values (`nonzero`, masked select) are marked blocked.
 - **Parts kept closed.** A submodule that cannot be exported (TODO "fallback for parts that cannot be exported") is one opaque node. Its roles come from the same probe run on the module itself.
-- **Verification stays.** The neuron and widening actions run the network after the resize and raise if its output shape changed (`resize_group_checked`); the dry run on a copy before an action is offered (`edit_keeps_network_working`) was removed.
+- **Verification stays.** The neuron and widening actions run the network after the resize and raise if its output shape changed (`resize_layer_output_and_check_network_outputs`); the dry run on a copy before an action is offered (`edit_keeps_network_working`) was removed.
 
 ### 4.7 Related work
 

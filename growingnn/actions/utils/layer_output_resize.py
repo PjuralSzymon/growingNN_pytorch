@@ -1,23 +1,14 @@
-"""Change the size of one width group by editing parameter tensors along the group's axes.
+"""Make a layer's output wider or narrower, together with every layer that reads it.
 
-Nothing here knows a layer class. Every parameter axis in the group is resized; the new entries
-are initialized by the axis's role, so a grown network computes what it did before:
+When a layer gets more (or fewer) output features, the weights that read them and the
+per-feature values (e.g. a BatchNorm scale) must change size too. This module resizes all of
+them at once; ``AddNeurons``, ``DelNeurons`` and ``WidenConv`` use it.
 
-- **producer** axes (the output side of a layer): new entries take the layer's default
-  initialization (``reset_parameters``), as a new layer of that size would; a layer without one
-  gets random weights with the spread of its existing weights and zero bias. The new features
-  carry signal and differ from each other;
-- **absorber** axes (the input side of the next layers): new entries are zero, so the new features
-  add nothing to what those layers compute;
-- **per-feature** parameters (norm weights, running statistics, biases added along the way): the
-  neutral value the operation roles found, which keeps the new features finite.
-
-Shrinking re-projects every axis with the quasi-identity reshaper, as the neuron actions did.
-
-Module attributes that describe a parameter's size (``out_features``, ``num_features``,
-``normalized_shape``, ...) are found by building the module's class again on the ``meta`` device
-with one constructor argument changed and watching which parameter axis follows; they are then
-kept in step with the parameters.
+- ``layer_output_with_its_readers``: a layer's output and every parameter that changes with its
+  size (a ``WidthGroup``);
+- ``can_resize_layer_output``: whether that output may change to a new size;
+- ``resize_layer_output_and_check_network_outputs``: resize it, then check that the network's
+  output shapes did not change.
 """
 
 from __future__ import annotations
@@ -41,19 +32,30 @@ from growingnn.utils.quaziIdentity import get_reshsper
 _PROBE_STEP = 5
 
 
-def resize_group(gm: fx.GraphModule, group: WidthGroup, new_size: int) -> None:
-    """Resize every parameter axis of *group* to *new_size* in place (function-preserving when
-    growing). Raises ValueError for a group that is not resizable."""
-    if not group.resizable:
-        raise ValueError("the width group is pinned, blocked or has no producing layer")
+def resize_layer_output(gm: fx.GraphModule, layer_output: WidthGroup, new_size: int) -> None:
+    """Resize every parameter axis of *layer_output* to *new_size* in place. Raises ValueError
+    when it is not resizable.
+
+    Growing keeps the network's output; new entries are set by the axis's role:
+
+    - producer (the layer's output side): the layer's default initialization, or random weights
+      with the spread of the existing ones and zero bias if it has none;
+    - reader (the input side of the layers that read it): zero, so new features change nothing yet;
+    - per-feature (norm weights, running statistics, biases): the neutral value found by the
+      operation roles.
+
+    Shrinking re-projects every axis with the quasi-identity reshaper. Size attributes such as
+    ``out_features`` are kept in step with the parameters."""
+    if not layer_output.resizable:
+        raise ValueError("the layer output is pinned, blocked or has no producing layer")
     if new_size < 1:
-        raise ValueError("a width group needs at least one feature")
-    old_size = group.size
+        raise ValueError("a layer output needs at least one feature")
+    old_size = layer_output.size
     if new_size == old_size:
         return
-    producers, absorbers = group.producer_params, group.absorbers
+    producers, absorbers = layer_output.producer_params, layer_output.absorbers
     with torch.no_grad():
-        for param in sorted(group.params(), key=lambda p: (p.name, p.axis)):
+        for param in sorted(layer_output.params(), key=lambda p: (p.name, p.axis)):
             tensor = _tensor(gm, param.name)
             if new_size > old_size:
                 if param in producers:
@@ -61,17 +63,17 @@ def resize_group(gm: fx.GraphModule, group: WidthGroup, new_size: int) -> None:
                 elif param in absorbers:
                     fill = 0.0
                 else:
-                    fill = group.features.get(param, 0.0)
+                    fill = layer_output.features.get(param, 0.0)
                 resized = _grow(tensor, param.axis, new_size - old_size, fill)
             else:
                 resized = _reproject(tensor, param.axis, new_size)
             _replace_tensor(gm, param.name, resized)
-        for slot in group.constants:
+        for slot in layer_output.constants:
             _set_constant(gm, slot, old_size, new_size)
-        _refresh_size_attributes(gm, group.params(), old_size, new_size)
+        _refresh_size_attributes(gm, layer_output.params(), old_size, new_size)
         if new_size > old_size:
             _initialize_new_features(gm, producers, absorbers, old_size)
-    group.size = new_size
+    layer_output.size = new_size
 
 
 def _initialize_new_features(gm: fx.GraphModule, producers: set[ParamAxis], absorbers: set[ParamAxis],
@@ -79,7 +81,7 @@ def _initialize_new_features(gm: fx.GraphModule, producers: set[ParamAxis], abso
     """Give the new entries of every producer axis the default initialization of its layer: the
     values ``reset_parameters`` draws for a layer of the new size (Kaiming-uniform weights and
     uniform bias for linear layers and convolutions). Entries that read a new feature stay zero,
-    also in a layer that both reads and produces the width (a convolution in a residual block)."""
+    also in a layer that both reads and produces the output (a convolution in a residual block)."""
     by_owner: dict[str, list[ParamAxis]] = {}
     for param in sorted(producers, key=lambda p: (p.name, p.axis)):
         by_owner.setdefault(param.name.rpartition(".")[0], []).append(param)
@@ -99,44 +101,48 @@ def _initialize_new_features(gm: fx.GraphModule, producers: set[ParamAxis], abso
         tensor.narrow(param.axis, old_size, tensor.shape[param.axis] - old_size).zero_()
 
 
-def produced_group(traced: TracedModel, layer: str) -> WidthGroup:
-    """The width group that *layer* produces; ValueError when it produces none or several."""
-    group = traced.layer_output_group(layer)
-    if group is None:
-        raise ValueError(f"{layer} produces no single width group")
-    return group
+def layer_output_with_its_readers(traced: TracedModel, layer: str) -> WidthGroup:
+    """*layer*'s output, with every parameter axis whose size is tied to it: the layer's own output
+    side, the input side of the layers that read it, and per-feature values in between.
+    ValueError when the output has no single size."""
+    layer_output = traced.layer_output_group(layer)
+    if layer_output is None:
+        raise ValueError(f"{layer}'s output has no single size")
+    return layer_output
 
 
-def resize_group_checked(traced: TracedModel, group: WidthGroup, new_size: int) -> None:
-    """Resize *group* and run the network: it must still give outputs of the same shapes.
+def resize_layer_output_and_check_network_outputs(traced: TracedModel, layer_output: WidthGroup,
+                                                  new_size: int) -> None:
+    """Resize *layer_output*, then run the network: it must still give outputs of the same shapes.
 
-    The width groups come from probing every operation, so a resize that breaks the network means
-    an operation was read wrongly. The error is raised here, where the action is known, and not
+    The readers come from probing every operation, so a resize that breaks the network means an
+    operation was read wrongly. The error is raised here, where the action is known, and not
     in the next training step.
     """
     probe = traced.probe()
     expected = output_shapes(traced.gm, probe)
-    resize_group(traced.gm, group, new_size)
+    resize_layer_output(traced.gm, layer_output, new_size)
     if output_shapes(traced.gm, probe) != expected:
-        raise RuntimeError(f"resizing a width to {new_size} changed the network's output shape")
+        raise RuntimeError(f"resizing a layer output to {new_size} changed the network's output shape")
 
 
-def scaled_width(size: int, ratio: float) -> int:
+def size_scaled_by_ratio(size: int, ratio: float) -> int:
+    """*size* times *ratio*, rounded down, and at least 1."""
     return max(1, int(size * ratio))
 
 
-def can_resize_group(group: WidthGroup, new_size: int) -> bool:
-    """True when *group* may change to *new_size*: it is resizable and a shrink keeps at least
-    MINIMUM_MATRIX_SIZE_FOR_NEURONS_REMOVAL features. Size limits on growing belong to the
+def can_resize_layer_output(layer_output: WidthGroup, new_size: int) -> bool:
+    """True when *layer_output* may change to *new_size*: it is resizable and a shrink keeps at
+    least MINIMUM_MATRIX_SIZE_FOR_NEURONS_REMOVAL features. Size limits on growing belong to the
     actions."""
-    if not group.resizable or new_size == group.size:
+    if not layer_output.resizable or new_size == layer_output.size:
         return False
-    return new_size > group.size or new_size >= config.MINIMUM_MATRIX_SIZE_FOR_NEURONS_REMOVAL
+    return new_size > layer_output.size or new_size >= config.MINIMUM_MATRIX_SIZE_FOR_NEURONS_REMOVAL
 
 
-def within_linear_matrix_limit(size: int, weights: int, new_size: int) -> bool:
-    """The size limit the neuron actions have always used for a linear layer with *weights*
-    entries producing *size* features: the square of the larger width, and the grown weight
+def fits_linear_matrix_size_limit(size: int, weights: int, new_size: int) -> bool:
+    """True when a linear layer with *weights* entries and *size* outputs fits the size limit the
+    neuron actions have always used at *new_size* outputs: the square of the larger size, and the grown weight
     matrix, stay within MAX_ADD_SEQ_LAYER_WEIGHT_MATRIX_SIZE."""
     limit = config.MAX_ADD_SEQ_LAYER_WEIGHT_MATRIX_SIZE
     inputs = weights // size

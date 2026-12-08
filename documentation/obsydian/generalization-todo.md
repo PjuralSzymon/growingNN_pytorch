@@ -18,7 +18,7 @@ Work left after moving graph capture to `torch.export` (see `growingNN/Utils/tor
 
 ## Graph analysis (generalization)
 
-Operation roles (`utils/fx/op_roles.py`), width groups (`utils/fx/width_groups.py`) and the generic resize (`actions/utils/group_resize.py`) are in place; see [[generalization-analysis]] for the design.
+Operation roles (`utils/fx/op_roles.py`), width groups (`utils/fx/width_groups.py`) and the generic resize (`actions/utils/layer_output_resize.py`) are in place; see [[generalization-analysis]] for the design.
 
 - [x] **Sequential pairs walk through reshapes.** `DelLayer` now offers a layer that changes the width only when its output width group is neither blocked nor pinned, so `k_proj`/`v_proj` are no longer offered (the strict xfail test passes).
 - [x] **Feature axis for linear layers and dropout.** AddSeqLinear and AddResLinear use the axis the layers read and create (`TracedModel.read_axis`/`made_axis`), so they work on `(batch, length, features)`. Dropout fits every rank.
