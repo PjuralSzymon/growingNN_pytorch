@@ -9,6 +9,7 @@ from growingnn.actions.utils.layer_output_resize import (
 from growingnn.core import config
 from growingnn.core.traced_model import TracedModel
 from growingnn.utils.fx.dry_run import raise_if_network_output_shapes_changed
+from growingnn.utils.fx.node_analysis import acts_as_dense_layer
 from .action import Action
 
 
@@ -36,7 +37,7 @@ class DelNeurons(Action):
         actions: List[Action] = []
         for layer_id, layer_output, weight in traced.resizable_layer_weights():
             new_size = size_scaled_by_ratio(layer_output.size, ratio)
-            if layer_id in hidden and weight.dim() == 2 and can_resize_layer_output(layer_output, new_size):
+            if layer_id in hidden and acts_as_dense_layer(weight) and can_resize_layer_output(layer_output, new_size):
                 actions.append(DelNeurons([layer_id, ratio]))
         return actions
 

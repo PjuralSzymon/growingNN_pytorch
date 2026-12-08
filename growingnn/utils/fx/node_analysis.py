@@ -139,6 +139,19 @@ def acts_as_dropout(module: nn.Module | None, shape: tuple[int, ...] | None = No
                for example_shape in ((shape,) if shape else _GENERIC_SHAPES))
 
 
+def acts_as_dense_layer(weight: torch.Tensor) -> bool:
+    """True for a layer whose output-creating weight is a matrix: every output feature mixes every
+    input feature (``nn.Linear``, GPT-2's ``Conv1D``, a home-made dense layer)."""
+    return weight.dim() == 2
+
+
+def acts_as_convolution(weight: torch.Tensor) -> bool:
+    """True for a layer whose output-creating weight has three or more axes: one kernel per output
+    channel slides over one or more spatial axes (``nn.Conv1d/2d/3d``, whatever the class is
+    called)."""
+    return weight.dim() >= 3
+
+
 def _is_identity_only_in_evaluation(module: nn.Module, shape: tuple[int, ...]) -> bool:
     was_training = module.training
     example = torch.rand(shape) + 0.5

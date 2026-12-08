@@ -185,3 +185,11 @@ def test_two_d_pool_kind_returns_adaptive_avg_for_module_pool():
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+def test_acts_as_convolution_and_dense_layer_follow_the_weight_axes():
+    from growingnn.utils.fx.node_analysis import acts_as_convolution, acts_as_dense_layer
+
+    assert acts_as_dense_layer(nn.Linear(4, 3).weight) and not acts_as_convolution(nn.Linear(4, 3).weight)
+    for conv in (nn.Conv1d(2, 3, 3), nn.Conv2d(2, 3, 3), nn.Conv3d(2, 3, 3)):
+        assert acts_as_convolution(conv.weight) and not acts_as_dense_layer(conv.weight)

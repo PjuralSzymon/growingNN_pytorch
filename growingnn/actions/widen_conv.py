@@ -11,6 +11,7 @@ from growingnn.actions.utils.layer_output_resize import (
     resize_layer_output,
 )
 from growingnn.utils.fx.dry_run import raise_if_network_output_shapes_changed
+from growingnn.utils.fx.node_analysis import acts_as_convolution
 
 
 class WidenConv(Action):
@@ -40,7 +41,7 @@ class WidenConv(Action):
         """Offer each widening up to *max_channels* of each convolution that the network can take."""
         actions = []
         for name, layer_output, weight in traced.resizable_layer_weights():
-            if weight.dim() < 3:
+            if not acts_as_convolution(weight):
                 continue
             for ratio in ratios:
                 new_size = layer_output.size * ratio
