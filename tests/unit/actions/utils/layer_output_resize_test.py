@@ -9,15 +9,17 @@ from growingnn.actions.utils.layer_output_resize import (
     can_resize_layer_output,
     resize_layer_output,
 )
-from growingnn.actions.utils.layer_output_resize import size_attributes
-from growingnn.actions.utils.layer_output_resize import _constructor_arguments
+from growingnn.actions.utils.layer_output_resize import (
+    SizeAttributeFinder,
+    new_entries_for_role,
+)
 from growingnn.core import config
 from growingnn.core.traced_model import TracedModel
 from tests.model_factory import ModelFactory
 
 
 def _attributes(module):
-    return size_attributes(type(module), _constructor_arguments(module))
+    return SizeAttributeFinder.size_attributes(type(module), SizeAttributeFinder.constructor_arguments(module))
 
 
 def test_size_attributes_of_a_square_linear_layer_are_told_apart():
@@ -82,3 +84,17 @@ def test_layer_with_an_unhashable_constructor_argument_is_resized():
     first, second = traced.gm.get_submodule("0"), traced.gm.get_submodule("2")
     assert (first.out_features, second.in_features) == (9, 9)
     assert traced.gm(torch.randn(2, 4)).shape == (2, 3)
+
+
+def test_new_entries_for_role_follow_the_role():
+    traced = TracedModel.create(nn.Sequential(nn.Linear(4, 6), nn.BatchNorm1d(6), nn.Linear(6, 3)), (2, 4))
+    layer_output = traced.layer_output_group("0")
+    params = {param.name: param for param in layer_output.params()}
+
+    def entries(name):
+        return new_entries_for_role(traced.gm.get_parameter(name) if "running" not in name
+                                    else traced.gm.get_buffer(name), [2, 4], params[name], layer_output)
+
+    assert entries("0.weight").abs().sum() > 0
+    assert torch.all(entries("2.weight") == 0)
+    assert torch.all(entries("1.running_var") == 1)
