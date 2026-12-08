@@ -21,6 +21,7 @@ class Model:
         self.gm = []
         self.input_shape = (1,)
         self.input_dtype = None
+        self.network_output_shapes = None
 
     def param_count(self):
         return 1

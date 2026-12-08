@@ -4,11 +4,10 @@ import pytest
 import torch
 import torch.nn as nn
 
-from growingnn.actions.utils import layer_output_resize
+from growingnn.utils.fx.dry_run import raise_if_network_output_shapes_changed
 from growingnn.actions.utils.layer_output_resize import (
     can_resize_layer_output,
     resize_layer_output,
-    resize_layer_output_and_check_network_outputs,
 )
 from growingnn.actions.utils.layer_output_resize import size_attributes
 from growingnn.actions.utils.layer_output_resize import _constructor_arguments
@@ -61,15 +60,6 @@ def test_square_layer_resized_on_one_axis_keeps_the_other_attribute():
     assert traced.gm(torch.randn(2, 4)).shape == (2, 10)
 
 
-def test_resize_and_check_outputs_raises_when_the_output_shape_changes(monkeypatch):
-    traced = TracedModel.create(ModelFactory.simple_chain_3(neurons=10), (1, 4))
-    break_the_output = lambda gm, width, new_size: setattr(gm, "l3", nn.Linear(10, 3))
-    monkeypatch.setattr(layer_output_resize, "resize_layer_output", break_the_output)
-
-    with pytest.raises(RuntimeError, match="output shape"):
-        resize_layer_output_and_check_network_outputs(traced, traced.layer_output_group("l2"), 7)
-
-
 class _OptionsLinear(nn.Module):
     """A layer that keeps a constructor argument that cannot be hashed."""
 
@@ -86,7 +76,8 @@ def test_layer_with_an_unhashable_constructor_argument_is_resized():
     model = nn.Sequential(_OptionsLinear(4, 6, {"scale": 0.5}), nn.ReLU(), _OptionsLinear(6, 3, {"scale": 2.0}))
     traced = TracedModel.create(model, (1, 4))
 
-    resize_layer_output_and_check_network_outputs(traced, traced.layer_output_group("0"), 9)
+    resize_layer_output(traced.gm, traced.layer_output_group("0"), 9)
+    raise_if_network_output_shapes_changed(traced)
 
     first, second = traced.gm.get_submodule("0"), traced.gm.get_submodule("2")
     assert (first.out_features, second.in_features) == (9, 9)

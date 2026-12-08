@@ -7,8 +7,8 @@ them at once; ``AddNeurons``, ``DelNeurons`` and ``WidenConv`` use it.
 - ``layer_output_with_its_readers``: a layer's output and every parameter that changes with its
   size (a ``WidthGroup``);
 - ``can_resize_layer_output``: whether that output may change to a new size;
-- ``resize_layer_output_and_check_network_outputs``: resize it, then check that the network's
-  output shapes did not change.
+- ``resize_layer_output``: resize it. The actions then call
+  ``dry_run.raise_if_network_output_shapes_changed`` to check the network still runs.
 """
 
 from __future__ import annotations
@@ -21,7 +21,6 @@ import torch
 import torch.fx as fx
 import torch.nn as nn
 
-from growingnn.actions.utils.dry_run import output_shapes
 from growingnn.core import config
 from growingnn.core.traced_model import TracedModel
 from growingnn.utils.fx.op_roles import ConstantSlot, ParamAxis
@@ -109,21 +108,6 @@ def layer_output_with_its_readers(traced: TracedModel, layer: str) -> WidthGroup
     if layer_output is None:
         raise ValueError(f"{layer}'s output has no single size")
     return layer_output
-
-
-def resize_layer_output_and_check_network_outputs(traced: TracedModel, layer_output: WidthGroup,
-                                                  new_size: int) -> None:
-    """Resize *layer_output*, then run the network: it must still give outputs of the same shapes.
-
-    The readers come from probing every operation, so a resize that breaks the network means an
-    operation was read wrongly. The error is raised here, where the action is known, and not
-    in the next training step.
-    """
-    probe = traced.probe()
-    expected = output_shapes(traced.gm, probe)
-    resize_layer_output(traced.gm, layer_output, new_size)
-    if output_shapes(traced.gm, probe) != expected:
-        raise RuntimeError(f"resizing a layer output to {new_size} changed the network's output shape")
 
 
 def size_scaled_by_ratio(size: int, ratio: float) -> int:

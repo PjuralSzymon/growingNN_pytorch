@@ -22,6 +22,7 @@ class Model:
         self.gm = []
         self.input_shape = (1,)
         self.input_dtype = None
+        self.network_output_shapes = None
 
 
 class Action:

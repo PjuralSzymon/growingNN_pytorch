@@ -8,8 +8,9 @@ from growingnn.actions.action import Action
 from growingnn.actions.utils.layer_output_resize import (
     can_resize_layer_output,
     layer_output_with_its_readers,
-    resize_layer_output_and_check_network_outputs,
+    resize_layer_output,
 )
+from growingnn.utils.fx.dry_run import raise_if_network_output_shapes_changed
 
 
 class WidenConv(Action):
@@ -25,12 +26,14 @@ class WidenConv(Action):
         if new_size <= layer_output.size:
             raise ValueError("widening must increase the number of channels")
         if len(self.params) < 3:
-            resize_layer_output_and_check_network_outputs(traced, layer_output, new_size)
+            resize_layer_output(traced.gm, layer_output, new_size)
+            raise_if_network_output_shapes_changed(traced)
             return
         # A fixed seed makes replaying the same action reproduce the same weights.
         with torch.random.fork_rng(devices=range(torch.cuda.device_count())):
             torch.manual_seed(self.params[2])
-            resize_layer_output_and_check_network_outputs(traced, layer_output, new_size)
+            resize_layer_output(traced.gm, layer_output, new_size)
+            raise_if_network_output_shapes_changed(traced)
 
     @staticmethod
     def generate_all_actions(traced, ratios=(2, 4), max_channels=256):

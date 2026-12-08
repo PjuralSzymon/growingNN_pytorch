@@ -8,6 +8,7 @@ import torch
 import torch.fx as fx
 import torch.nn as nn
 
+from growingnn.utils.fx.dry_run import output_shapes
 from growingnn.utils.fx.graph_analysis import GraphStructureQuery, LayerShapeAnalyser
 from growingnn.utils.fx.model_export import export_graph_module
 from growingnn.utils.fx.op_roles import AxisEffect, OpRole, layer_modules
@@ -22,6 +23,9 @@ class TracedModel:
     gm: fx.GraphModule
     input_shape: tuple[int, ...]
     input_dtype: torch.dtype = torch.float32
+    # What the whole network returns for the probe. No action may change it, so it is measured once
+    # (in create) and invalidate() keeps it.
+    network_output_shapes: tuple | None = field(default=None, repr=False)
     _out_shapes: dict[str, tuple[int, ...]] | None = field(default=None, repr=False)
     _in_shapes: dict[str, tuple[int, ...]] | None = field(default=None, repr=False)
     _sequential_pairs: list[tuple[str, str]] | None = field(default=None, repr=False)
@@ -46,11 +50,14 @@ class TracedModel:
         *input_dtype* is the dtype of the model input, e.g. ``torch.long`` for token ids.
         """
         if isinstance(model, fx.GraphModule):
-            return cls(model, input_shape, input_dtype)
-        example = LayerShapeAnalyser.make_probe(
-            model, (_EXPORT_BATCH_SIZE, *input_shape[1:]), input_dtype
-        )
-        return cls(export_graph_module(model, example), input_shape, input_dtype)
+            traced = cls(model, input_shape, input_dtype)
+        else:
+            example = LayerShapeAnalyser.make_probe(
+                model, (_EXPORT_BATCH_SIZE, *input_shape[1:]), input_dtype
+            )
+            traced = cls(export_graph_module(model, example), input_shape, input_dtype)
+        traced.network_output_shapes = output_shapes(traced.gm, traced.probe())
+        return traced
 
     def probe(self) -> torch.Tensor:
         """Probe input with the declared shape and dtype, on the graph's device."""

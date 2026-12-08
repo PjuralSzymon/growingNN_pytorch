@@ -86,7 +86,7 @@ class TreeNode:
             with torch.random.fork_rng(devices=range(torch.cuda.device_count())):
                 torch.manual_seed(self.search_seed + measurement)
                 score, trained = cfg.simulation_score.score_and_train(traced.gm, cfg)
-        return score, TracedModel(trained, traced.input_shape, traced.input_dtype)
+        return score, TracedModel(trained, traced.input_shape, traced.input_dtype, traced.network_output_shapes)
 
     def needs_measurement(self) -> bool:
         """True until the node's own score has been measured MCTS_MEASUREMENTS_BEFORE_EXPAND times."""
