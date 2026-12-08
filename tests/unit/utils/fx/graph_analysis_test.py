@@ -856,3 +856,19 @@ def test_path_search_stays_fast_with_many_residual_sums():
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+def test_residual_linear_bridge_needs_features_on_the_last_axis_of_matching_outputs():
+    from growingnn.utils.fx.graph_analysis import LayerBridgeFinder
+
+    assert LayerBridgeFinder.find_bridge_res_linear_sizes((2, 5, 8), (2, 5, 16), 2, 2) == (8, 16)
+    assert LayerBridgeFinder.find_bridge_res_linear_sizes((2, 5, 8), (2, 6, 16), 2, 2) is None
+    assert LayerBridgeFinder.find_bridge_res_linear_sizes((2, 8, 4, 4), (2, 8, 4, 4), 1, 1) is None
+
+
+def test_seq_linear_bridge_keeps_the_features_the_next_layer_reads():
+    from growingnn.utils.fx.graph_analysis import LayerBridgeFinder
+
+    assert LayerBridgeFinder.find_seq_linear_sizes((2, 5, 8), 2) == (8, 8)
+    assert LayerBridgeFinder.find_seq_linear_sizes((2, 8, 4, 4), 1) is None
+    assert LayerBridgeFinder.find_seq_linear_sizes(None, 1) is None

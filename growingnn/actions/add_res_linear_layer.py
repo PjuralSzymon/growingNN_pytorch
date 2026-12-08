@@ -6,25 +6,9 @@ from growingnn.actions.utils.layer_Factory import LinearFactory
 from growingnn.core import config
 from growingnn.core.traced_model import TracedModel
 from growingnn.utils.delayed_build import delay_build
-from growingnn.utils.fx import ModuleResolver, ModelStructureEditor
+from growingnn.utils.fx import LayerBridgeFinder, ModuleResolver, ModelStructureEditor
 from growingnn.core.logger import logger
 from .action import Action, Layer_Type
-
-
-def _residual_linear_sizes(traced: TracedModel, layer_from_id: str, layer_to_id: str,
-                           out_shapes: dict[str, tuple[int, ...]]) -> tuple[int, int] | None:
-    """(in, out) features of a linear branch from *layer_from_id*'s output to *layer_to_id*'s.
-
-    The branch is an nn.Linear, so both layers must create their features on the last axis and
-    their outputs must agree on every other axis.
-    """
-    source, target = out_shapes.get(layer_from_id), out_shapes.get(layer_to_id)
-    if source is None or target is None or len(source) != len(target) or source[:-1] != target[:-1]:
-        return None
-    last = len(source) - 1
-    if traced.made_axis(layer_from_id) != last or traced.made_axis(layer_to_id) != last:
-        return None
-    return int(source[-1]), int(target[-1])
 
 
 class AddResLinearLayer(Action):
@@ -44,7 +28,12 @@ class AddResLinearLayer(Action):
         out_shapes, _ = traced.shapes()
         actions: List[Action] = []
         for layer_from_id, layer_to_id in traced.dependency_pairs():
-            sizes = _residual_linear_sizes(traced, layer_from_id, layer_to_id, out_shapes)
+            sizes = LayerBridgeFinder.find_bridge_res_linear_sizes(
+                out_shapes.get(layer_from_id),
+                out_shapes.get(layer_to_id),
+                traced.made_axis(layer_from_id),
+                traced.made_axis(layer_to_id),
+            )
             if sizes is None:
                 logger.debug("AddResLinearLayer skip %s -> %s", layer_from_id, layer_to_id)
                 continue

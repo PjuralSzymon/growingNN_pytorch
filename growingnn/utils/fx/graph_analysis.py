@@ -495,6 +495,42 @@ class LayerBridgeFinder:
         return channels if channels > 0 else None
 
     @staticmethod
+    def find_bridge_res_linear_sizes(
+        from_output_shape: tuple[int, ...] | None,
+        to_output_shape: tuple[int, ...] | None,
+        from_feature_axis: int | None,
+        to_feature_axis: int | None,
+    ) -> tuple[int, int] | None:
+        """(in_features, out_features) for a residual nn.Linear from one layer's output to another's.
+
+        nn.Linear works on the last axis, so both layers must create their features there (the
+        *feature_axis* arguments) and the two outputs must agree on every other axis.
+        """
+        source, target = from_output_shape, to_output_shape
+        if source is None or target is None or len(source) != len(target) or source[:-1] != target[:-1]:
+            return None
+        last = len(source) - 1
+        if from_feature_axis != last or to_feature_axis != last:
+            return None
+        return int(source[-1]), int(target[-1])
+
+    @staticmethod
+    def find_seq_linear_sizes(
+        to_input_shape: tuple[int, ...] | None,
+        to_read_axis: int | None,
+    ) -> tuple[int, int] | None:
+        """(in_features, out_features) for an nn.Linear inserted right before a layer.
+
+        The new layer reads what that layer read and must give it the same back, so both sizes are
+        the features the layer reads. They must lie on the last axis, where nn.Linear works:
+        (batch, features), (batch, length, features), but not a convolution's channels.
+        """
+        if to_input_shape is None or to_read_axis != len(to_input_shape) - 1:
+            return None
+        features = int(to_input_shape[-1])
+        return features, features
+
+    @staticmethod
     def find_equal_conv_output_shapes(
         from_output_shape: tuple[int, ...] | None,
         to_output_shape: tuple[int, ...] | None,
