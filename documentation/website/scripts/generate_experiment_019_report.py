@@ -42,6 +42,17 @@ GPU_VERSIONS = (("old", "old", "`main` (e204d45)"),
 EXP014_SEED_1 = {"cifar10/mc2": 0.7956, "cifar10/random": 0.7220}  # Experiment 014 v2, seed 1, GPU
 EPOCHS_PER_GENERATION, GENERATIONS = 30, 10
 
+# Phase 18 rerun (train_cifar10_exp019_phase18_rerun.py): the new code on Experiment 013 Phase 18's Monte Carlo 2
+# settings, against Phase 18's own runs. Phase 18's run files live in the checkout that ran it.
+PHASE18_SCRIPT = "experiments/train_cifar10_exp019_phase18_rerun.py"
+PHASE18_NEW = BASE / "phase18_rerun/mc2"
+PHASE18_OLD_RELATIVE = Path("experiments/output/train_cifar10/runs/exp013_action_replay/v1/mc_comparison_mc2")
+PHASE18_OLD = next((root / PHASE18_OLD_RELATIVE for root in (ROOT, ROOT.parent / "growingNN_pytorch-2")
+                    if (root / PHASE18_OLD_RELATIVE).is_dir()), ROOT / PHASE18_OLD_RELATIVE)
+PHASE18_OLD_SEEDS = (1, 2)
+PHASE18_COLORS = {("old", 1): "#0b0b0b", ("old", 2): "#9a9893", ("new", 1): "#2a78d6", ("new", 2): "#8a5cd0",
+                  ("new", 3): "#1f9e6e", ("new", 4): "#eb6834"}
+
 COLORS = {"old": "#eb6834", "new": "#2a78d6"}
 INK, MUTED, GRID, LINE = "#0b0b0b", "#6b6a66", "#e4e3df", "#cccccc"
 plt.rcParams.update({
@@ -100,11 +111,26 @@ def runs(folder: Path, unit: str) -> dict[int, dict]:
     return {seed: read(folder, arm, seed) for seed in SEEDS}
 
 
+def phase18_run(run_dir: Path) -> dict:
+    """One Phase 18 (or rerun) seed, cut at the {GENERATIONS} generations the comparison covers."""
+    board = read_json(run_dir / "board/metrics/training.json") or {}
+    limit = EPOCHS_PER_GENERATION * GENERATIONS
+    epochs = [e for e in board.get("epochs", []) if e["globalEpoch"] < limit]
+    if not epochs:
+        return {"status": "pending", "epochs": []}
+    return {"status": "finished" if len(epochs) == limit else "unfinished", "epochs": epochs,
+            "validation": epochs[-1]["valAcc"], "params": epochs[-1]["paramCount"],
+            "generation_validation": [e["valAcc"] for e in epochs
+                                      if e["globalEpoch"] % EPOCHS_PER_GENERATION == EPOCHS_PER_GENERATION - 1]}
+
+
 def collect() -> dict:
     cpu = {unit: {code: runs(CPU / "runs" / code, unit) for code in CODES} for unit in UNITS}
     gpu = {unit: {label: runs(GPU / "runs" / folder, unit) for label, folder, _ in GPU_VERSIONS}
            for unit in UNITS}
-    return {"cpu": cpu, "gpu": gpu}
+    phase18 = {"old": {seed: phase18_run(PHASE18_OLD / f"seed_{seed}") for seed in PHASE18_OLD_SEEDS},
+               "new": {seed: phase18_run(PHASE18_NEW / f"seed_{seed}") for seed in SEEDS}}
+    return {"cpu": cpu, "gpu": gpu, "phase18": phase18}
 
 
 # ---------------------------------------------------------------- numbers
@@ -237,6 +263,51 @@ def chart_histories(cpu: dict, unit: str, name: str) -> None:
     plt.close(fig)
 
 
+def phase18_label(code: str, seed: int, run: dict) -> str:
+    name = "Phase 18, old code" if code == "old" else "Rerun, new code"
+    state = ("" if run["status"] == "finished" else ", not run yet" if not run["epochs"]
+             else f", stopped at epoch {len(run['epochs'])}")
+    return f"{name}, seed {seed}{state}"
+
+
+def chart_phase18(phase18: dict, name: str) -> None:
+    fig, (top, bottom) = plt.subplots(2, 1, figsize=(10, 6.4), sharex=True, gridspec_kw={"height_ratios": [2.2, 1]})
+    for code in ("old", "new"):
+        for seed, run in phase18[code].items():
+            if not run["epochs"]:
+                continue
+            color = PHASE18_COLORS[(code, seed)]
+            x = [e["globalEpoch"] + 1 for e in run["epochs"]]
+            top.plot(x, [100 * e["trainAcc"] for e in run["epochs"]], color=color, lw=2.2,
+                     label=phase18_label(code, seed, run))
+            top.plot(x, [100 * e["valAcc"] for e in run["epochs"]], color=color, lw=1, ls=":", alpha=.7)
+            bottom.step(x, [e["paramCount"] / 1000 for e in run["epochs"]], where="post", color=color, lw=1.6)
+    mark_generations([top, bottom])
+    top.set_ylabel("Accuracy (%)")
+    top.legend(fontsize=7, loc="lower right", title="bold: training, dotted: validation", title_fontsize=7)
+    bottom.set_yscale("log")
+    bottom.set_ylabel("Parameters (thousands, log)")
+    bottom.set_xlabel("Epoch")
+    fig.tight_layout()
+    fig.savefig(ASSETS / name, dpi=170, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+
+
+def table_phase18(phase18: dict) -> str:
+    header = "| Run | " + " | ".join(str(g) for g in range(GENERATIONS)) + " |"
+    lines = [header, "| --- |" + " ---: |" * GENERATIONS]
+    for code in ("old", "new"):
+        for seed, run in phase18[code].items():
+            values = [f"{100 * v:.1f}" for v in run.get("generation_validation", [])]
+            values += ["—"] * (GENERATIONS - len(values))
+            lines.append(f"| {phase18_label(code, seed, run)} | " + " | ".join(values) + " |")
+    return "\n".join(lines)
+
+
+def phase18_counts(phase18: dict) -> tuple[int, int]:
+    return sum(r["status"] == "finished" for r in phase18["new"].values()), len(phase18["new"])
+
+
 # ---------------------------------------------------------------- text
 
 def table_cpu(cpu: dict) -> str:
@@ -317,22 +388,42 @@ def summary_bullets(cpu: dict, done: int, total: int) -> str:
         (mo, _), (mn, _) = stats(list(old.values())), stats(list(new.values()))
         bullets.append(f"- **{UNIT_NAMES[unit]}**: old {pct(mo)} ({seeds(len(old))}), new {pct(mn)} "
                        f"({seeds(len(new))}); {verdict(old, new)}.")
-    bullets.append(f"- {done} of {total} CPU runs are finished. The Monte Carlo 2 comparison, which decides "
-                   "whether CIFAR-10 growth regressed, has not started.")
+    bullets.append(f"- The CPU round stopped at {done} of {total} runs, before its Monte Carlo 2 comparison; the "
+                   "Phase 18 rerun on the GPU replaces it.")
     return "\n".join(bullets)
 
 
+def phase18_bullet(phase18: dict) -> str:
+    old = phase18["old"][1]
+    parts, below = [], 0
+    for seed, run in phase18["new"].items():
+        if not run["epochs"]:
+            continue
+        reached = len(run["epochs"])
+        old_then = old["epochs"][reached - 1]["valAcc"] if len(old["epochs"]) >= reached else None
+        below += old_then is not None and run["validation"] < old_then
+        parts.append(f"seed {seed} {pct(run['validation'], 1)} at epoch {reached} (old seed 1 at that epoch: "
+                     f"{pct(old_then, 1)})")
+    return (f"- **CIFAR-10 Monte Carlo 2, Phase 18 settings (Part 4)**: Phase 18's old-code seed 1 reached "
+            f"{pct(old.get('validation'), 1)} validation after {len(old['epochs'])} epochs. New code: "
+            f"{'; '.join(parts) or 'no epochs yet'}. {below} of {len(parts)} new-code seeds are below the old run "
+            "at the same epoch, but the old code has only one complete seed, so this is not yet a verdict.")
+
+
 def report(data: dict, updated: str) -> str:
-    cpu, gpu = data["cpu"], data["gpu"]
+    cpu, gpu, phase18 = data["cpu"], data["gpu"], data["phase18"]
     done, total, running = progress(cpu)
-    partial = "" if done == total else (
-        f"Partial: {done} of {total} runs of the CPU round finished, updated {updated}. "
-        f"Running now: {', '.join(running) or 'nothing'}.\n\n")
+    done18, total18 = phase18_counts(phase18)
+    partial = "" if done18 == total18 else (
+        f"Partial, updated {updated}: {done18} of {total18} seeds of the Phase 18 rerun finished. The CPU round "
+        f"stopped at {done} of {total} runs, when the GPU became free for the Phase 18 rerun.\n\n")
     complete = done == total
+    old18 = phase18["old"][1]
     return f"""# Experiment 019: does the torch.export branch train as well as main?
 
 {partial}## Summary
 
+{phase18_bullet(phase18)}
 {summary_bullets(cpu, done, total)}
 - **Random growth seed 1: same actions, one different target.** Both codes applied the same eight action types. After generation 3, `WidenConv` widened a different convolution, because the two codes list the same candidates in a different order. The old network ended larger (11,208 against 4,504 parameters) and higher. This is a different draw, not a worse code path (Part 3).
 - The new code changes the random numbers a run sees from the first epoch: its graph capture draws a random probe input from the global generator, which `main` does not. Same seed, same starter, same initial weights, yet the first-epoch validation already differs ({first_epoch_lines(cpu)}). Seeds of the two codes are therefore independent samples, and the comparison uses means over seeds, not seed-by-seed differences.
@@ -416,6 +507,34 @@ Actions of the Monte Carlo 2 seeds that both codes have finished:
 
 A different candidate order changes which action random growth applies, but it is not a regression: both codes offer the same actions. Monte Carlo 2 scores the candidates instead of drawing one by index. Its search has a time budget, though, so the order can still change which candidates get measured; its action tables above will show how often the two codes choose differently.
 
+## Part 4: Phase 18 rerun on the GPU (current comparison)
+
+**What we check: on the settings of the run that first learned CIFAR-10 well (Experiment 013 Phase 18, Monte Carlo 2), does the new code reach the old code's accuracy?**
+
+The old code is not run again: the reference is Phase 18's own run files. The new code (`work/generalization`) runs Phase 18's Monte Carlo 2 settings unchanged, with seeds 1–4:
+
+| | Value |
+| --- | --- |
+| Starter | BatchNorm + residual-block starter, 904 parameters |
+| Training | {GENERATIONS} generations × {EPOCHS_PER_GENERATION} epochs ({GENERATIONS * EPOCHS_PER_GENERATION} epochs, where the Phase 18 chart ends); the learning rate follows Phase 18's cosine decay over 450 epochs |
+| Search | Monte Carlo 2 after every generation, growth actions only; 10 scoring epochs on the CCS 10% simulation set; 60 s per candidate, 5–25 minutes per search |
+| Seeds | old code: Phase 18 seeds 1 and 2 (seed 2 crashed after epoch 150); new code: 1, 2, 3, 4 |
+| Device | GPU, seeds in parallel as in Phase 18; seed 3 on the CPU after a GPU crash (see below) |
+
+Script: `{PHASE18_SCRIPT}`. Run data: `{str(PHASE18_NEW.relative_to(ROOT)).replace(chr(92), '/')}`; Phase 18 data: `exp013_action_replay/v1/mc_comparison_mc2` (Experiment 013).
+
+![Phase 18 rerun, training history](/assets/experiments/019-phase18-rerun.png)
+
+> [!CAPTION] Figure 4. CIFAR-10 Monte Carlo 2 on the Phase 18 settings: Phase 18's old-code runs (black, gray) against the new code (colors). Top: training accuracy (bold) and validation accuracy (dotted) per epoch. Bottom: parameters in thousands (log scale). Gray lines are generation boundaries ({EPOCHS_PER_GENERATION} epochs per generation). A run that stopped early ends where its line ends.
+
+{table_phase18(phase18)}
+
+> [!CAPTION] Table 5. Validation accuracy (%) at the end of each generation. "—": the run did not reach that generation.
+
+**Answer so far: not decided; the finished new seed ended below the one complete old run.** The old seed 1 kept adding capacity every generation and reached {pct(old18.get('validation'), 1)} with {(old18.get('params') or 0) / 1000:,.0f} thousand parameters at epoch {len(old18['epochs'])}. The new seeds' results against it at the same epoch are in the Summary; only new seed 1 has finished. But the old code's own seed 2 was well below its seed 1 when it crashed (Table 5), so one old seed does not show how much seeds vary; seeds 2–4 of the new code and more than one complete old seed are needed for a verdict.
+
+Run history: on 2026-12-07 the four new seeds started together on the GPU; seeds 2 and 3 crashed with a CUDA illegal-memory-access error in generation 0, as two of Phase 18's four parallel runs had. Seed 3 was restarted on the CPU; seed 2 was set to wait for the GPU. On 2026-12-08 the computer crashed: seed 1 had finished, seed 4 stopped at epoch 276 and seed 3 (CPU) at epoch 120, and seed 2 had not started. A run cannot continue from where it stopped, so these seeds have to restart from epoch 0.
+
 ## Limitations
 
 - **Different random numbers from the first epoch.** `TracedModel.create` draws its probe input with `torch.randn` from the global generator; `main`'s `fx.symbolic_trace` draws nothing. Weights are identical (checked), but data order and augmentation differ, so seed *k* of the new code is not a replay of seed *k* of `main`. Drawing the probe from its own seeded generator would make the runs identical up to the first action; this fix is noted in `documentation/obsydian/generalization-todo.md` and was not applied, to keep the running queue on one code version.
@@ -432,12 +551,13 @@ A different candidate order changes which action random growth applies, but it i
 - The graph capture and the generalized width analysis alone do not explain the earlier CIFAR-10 gap; the extra resize-action changes did, and they are reverted to `main`'s rules.
 - MNIST shows no regression with the restored code.
 - In random growth both codes draw the same action types; a different candidate order can change the target of one action, which is enough to change the final size and accuracy of a run.
-- Whether CIFAR-10 growth regressed is decided by Monte Carlo 2 seeds 1–4 of both codes, which are queued after random growth.
+- On the Phase 18 settings the one finished new seed ended below Phase 18's one complete old run (Part 4). Whether that is a regression needs the remaining new seeds and more than one complete old seed.
 
 ## Next experiments
 
 - Fix the random probe draw, then rerun one seed of each code: generation 0 should match `main` exactly, which checks the training path without seed noise.
 - List each action type's candidates in an order that does not depend on how the graph was captured (for example sorted by layer name), so a seeded random draw picks the same action whatever the capture method.
+- Finish the Phase 18 rerun: restart seeds 2, 3 and 4 on the GPU, at most two at a time (four at once crashed).
 - If Monte Carlo 2 shows a gap, replay the recorded actions of a `main` run with the new code to find the first action whose effect differs.
 """
 
@@ -448,6 +568,7 @@ def main() -> None:
     chart_finals(data["cpu"], "019-finals.png")
     chart_histories(data["cpu"], "cifar10/random", "019-history-random.png")
     chart_histories(data["cpu"], "cifar10/mc2", "019-history-mc2.png")
+    chart_phase18(data["phase18"], "019-phase18-rerun.png")
     updated = datetime.now().strftime("%Y-%m-%d %H:%M")
     done, total, running = progress(data["cpu"])
     snapshot = {"updated_at": updated, "status": "complete" if done == total else "running", "done": done,
@@ -455,7 +576,9 @@ def main() -> None:
                 "cpu": {u: {c: {s: {k: v for k, v in r.items() if k != "epochs"} for s, r in by_seed.items()}
                             for c, by_seed in by_code.items()} for u, by_code in data["cpu"].items()},
                 "gpu": {u: {c: {s: {k: v for k, v in r.items() if k != "epochs"} for s, r in by_seed.items()}
-                            for c, by_seed in by_code.items()} for u, by_code in data["gpu"].items()}}
+                            for c, by_seed in by_code.items()} for u, by_code in data["gpu"].items()},
+                "phase18": {c: {s: {k: v for k, v in r.items() if k != "epochs"} for s, r in by_seed.items()}
+                            for c, by_seed in data["phase18"].items()}}
     SNAPSHOT.parent.mkdir(parents=True, exist_ok=True)
     SNAPSHOT.write_text(json.dumps(snapshot, indent=1), encoding="utf-8")
     REPORT.write_text(report(data, updated), encoding="utf-8")

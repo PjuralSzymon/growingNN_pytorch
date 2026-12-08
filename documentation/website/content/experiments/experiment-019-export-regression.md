@@ -1,14 +1,15 @@
 # Experiment 019: does the torch.export branch train as well as main?
 
-Partial: 18 of 32 runs of the CPU round finished, updated 2026-12-07 12:00. Running now: old CIFAR-10, random growth seed 2, new CIFAR-10, random growth seed 2.
+Partial, updated 2026-12-08 13:57: 1 of 4 seeds of the Phase 18 rerun finished. The CPU round stopped at 18 of 32 runs, when the GPU became free for the Phase 18 rerun.
 
 ## Summary
 
+- **CIFAR-10 Monte Carlo 2, Phase 18 settings (Part 4)**: Phase 18's old-code seed 1 reached 80.9% validation after 300 epochs. New code: seed 1 70.7% at epoch 300 (old seed 1 at that epoch: 80.9%); seed 3 69.4% at epoch 120 (old seed 1 at that epoch: 63.1%); seed 4 76.6% at epoch 276 (old seed 1 at that epoch: 79.2%). 2 of 3 new-code seeds are below the old run at the same epoch, but the old code has only one complete seed, so this is not yet a verdict.
 - **MNIST, residual-block actions on**: old 91.13% (4 seeds), new 91.11% (4 seeds); no regression: difference -0.02 pp, within the spread (1.03 pp).
 - **MNIST, residual-block actions off**: old 91.06% (4 seeds), new 90.55% (4 seeds); no regression: difference -0.51 pp, within the spread (1.13 pp).
 - **CIFAR-10, random growth**: old 70.62% (1 seed), new 62.88% (1 seed); not decided yet (1 new, 1 old seeds finished).
 - **CIFAR-10, Monte Carlo 2**: not started yet.
-- 18 of 32 CPU runs are finished. The Monte Carlo 2 comparison, which decides whether CIFAR-10 growth regressed, has not started.
+- The CPU round stopped at 18 of 32 runs, before its Monte Carlo 2 comparison; the Phase 18 rerun on the GPU replaces it.
 - **Random growth seed 1: same actions, one different target.** Both codes applied the same eight action types. After generation 3, `WidenConv` widened a different convolution, because the two codes list the same candidates in a different order. The old network ended larger (11,208 against 4,504 parameters) and higher. This is a different draw, not a worse code path (Part 3).
 - The new code changes the random numbers a run sees from the first epoch: its graph capture draws a random probe input from the global generator, which `main` does not. Same seed, same starter, same initial weights, yet the first-epoch validation already differs (seed 1: 30.5% old, 28.5% new; seed 2: 31.3% old, 27.3% new). Seeds of the two codes are therefore independent samples, and the comparison uses means over seeds, not seed-by-seed differences.
 
@@ -80,7 +81,7 @@ A code audit then compared the candidate actions of both codes on six networks. 
 | MNIST, residual-block actions off | 3 | 92.57% | 90.03% | -2.54 pp |
 | MNIST, residual-block actions off | 4 | 90.16% | 90.29% | +0.13 pp |
 | CIFAR-10, random growth | 1 | 70.62% | 62.88% | -7.74 pp |
-| CIFAR-10, random growth | 2 | running (69.50% at epoch 132) | running (69.68% at epoch 133) | — |
+| CIFAR-10, random growth | 2 | running (66.66% at epoch 159) | running (75.74% at epoch 159) | — |
 | CIFAR-10, random growth | 3 | pending | pending | — |
 | CIFAR-10, random growth | 4 | pending | pending | — |
 | CIFAR-10, Monte Carlo 2 | 1 | pending | pending | — |
@@ -129,6 +130,41 @@ No seed has finished with both codes yet.
 
 A different candidate order changes which action random growth applies, but it is not a regression: both codes offer the same actions. Monte Carlo 2 scores the candidates instead of drawing one by index. Its search has a time budget, though, so the order can still change which candidates get measured; its action tables above will show how often the two codes choose differently.
 
+## Part 4: Phase 18 rerun on the GPU (current comparison)
+
+**What we check: on the settings of the run that first learned CIFAR-10 well (Experiment 013 Phase 18, Monte Carlo 2), does the new code reach the old code's accuracy?**
+
+The old code is not run again: the reference is Phase 18's own run files. The new code (`work/generalization`) runs Phase 18's Monte Carlo 2 settings unchanged, with seeds 1–4:
+
+| | Value |
+| --- | --- |
+| Starter | BatchNorm + residual-block starter, 904 parameters |
+| Training | 10 generations × 30 epochs (300 epochs, where the Phase 18 chart ends); the learning rate follows Phase 18's cosine decay over 450 epochs |
+| Search | Monte Carlo 2 after every generation, growth actions only; 10 scoring epochs on the CCS 10% simulation set; 60 s per candidate, 5–25 minutes per search |
+| Seeds | old code: Phase 18 seeds 1 and 2 (seed 2 crashed after epoch 150); new code: 1, 2, 3, 4 |
+| Device | GPU, seeds in parallel as in Phase 18; seed 3 on the CPU after a GPU crash (see below) |
+
+Script: `experiments/train_cifar10_exp019_phase18_rerun.py`. Run data: `experiments/output/train_cifar10/runs/exp019_export_regression/phase18_rerun/mc2`; Phase 18 data: `exp013_action_replay/v1/mc_comparison_mc2` (Experiment 013).
+
+![Phase 18 rerun, training history](/assets/experiments/019-phase18-rerun.png)
+
+> [!CAPTION] Figure 4. CIFAR-10 Monte Carlo 2 on the Phase 18 settings: Phase 18's old-code runs (black, gray) against the new code (colors). Top: training accuracy (bold) and validation accuracy (dotted) per epoch. Bottom: parameters in thousands (log scale). Gray lines are generation boundaries (30 epochs per generation). A run that stopped early ends where its line ends.
+
+| Run | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Phase 18, old code, seed 1 | 43.5 | 45.6 | 59.8 | 63.1 | 66.3 | 67.9 | 70.7 | 74.5 | 73.4 | 80.9 |
+| Phase 18, old code, seed 2, stopped at epoch 150 | 46.5 | 51.8 | 56.7 | 53.7 | 53.0 | — | — | — | — | — |
+| Rerun, new code, seed 1 | 45.9 | 51.7 | 53.6 | 54.5 | 55.6 | 63.0 | 63.6 | 62.5 | 66.2 | 70.7 |
+| Rerun, new code, seed 2, not run yet | — | — | — | — | — | — | — | — | — | — |
+| Rerun, new code, seed 3, stopped at epoch 120 | 47.8 | 54.7 | 62.7 | 69.4 | — | — | — | — | — | — |
+| Rerun, new code, seed 4, stopped at epoch 276 | 40.5 | 46.7 | 51.3 | 55.7 | 57.3 | 67.0 | 69.2 | 70.9 | 76.2 | — |
+
+> [!CAPTION] Table 5. Validation accuracy (%) at the end of each generation. "—": the run did not reach that generation.
+
+**Answer so far: not decided; the finished new seed ended below the one complete old run.** The old seed 1 kept adding capacity every generation and reached 80.9% with 486 thousand parameters at epoch 300. The new seeds' results against it at the same epoch are in the Summary; only new seed 1 has finished. But the old code's own seed 2 was well below its seed 1 when it crashed (Table 5), so one old seed does not show how much seeds vary; seeds 2–4 of the new code and more than one complete old seed are needed for a verdict.
+
+Run history: on 2026-12-07 the four new seeds started together on the GPU; seeds 2 and 3 crashed with a CUDA illegal-memory-access error in generation 0, as two of Phase 18's four parallel runs had. Seed 3 was restarted on the CPU; seed 2 was set to wait for the GPU. On 2026-12-08 the computer crashed: seed 1 had finished, seed 4 stopped at epoch 276 and seed 3 (CPU) at epoch 120, and seed 2 had not started. A run cannot continue from where it stopped, so these seeds have to restart from epoch 0.
+
 ## Limitations
 
 - **Different random numbers from the first epoch.** `TracedModel.create` draws its probe input with `torch.randn` from the global generator; `main`'s `fx.symbolic_trace` draws nothing. Weights are identical (checked), but data order and augmentation differ, so seed *k* of the new code is not a replay of seed *k* of `main`. Drawing the probe from its own seeded generator would make the runs identical up to the first action; this fix is noted in `documentation/obsydian/generalization-todo.md` and was not applied, to keep the running queue on one code version.
@@ -145,10 +181,11 @@ The experiment is not finished. So far:
 - The graph capture and the generalized width analysis alone do not explain the earlier CIFAR-10 gap; the extra resize-action changes did, and they are reverted to `main`'s rules.
 - MNIST shows no regression with the restored code.
 - In random growth both codes draw the same action types; a different candidate order can change the target of one action, which is enough to change the final size and accuracy of a run.
-- Whether CIFAR-10 growth regressed is decided by Monte Carlo 2 seeds 1–4 of both codes, which are queued after random growth.
+- On the Phase 18 settings the one finished new seed ended below Phase 18's one complete old run (Part 4). Whether that is a regression needs the remaining new seeds and more than one complete old seed.
 
 ## Next experiments
 
 - Fix the random probe draw, then rerun one seed of each code: generation 0 should match `main` exactly, which checks the training path without seed noise.
 - List each action type's candidates in an order that does not depend on how the graph was captured (for example sorted by layer name), so a seeded random draw picks the same action whatever the capture method.
+- Finish the Phase 18 rerun: restart seeds 2, 3 and 4 on the GPU, at most two at a time (four at once crashed).
 - If Monte Carlo 2 shows a gap, replay the recorded actions of a `main` run with the new code to find the first action whose effect differs.
