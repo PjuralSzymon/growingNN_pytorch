@@ -2,62 +2,11 @@
 
 from __future__ import annotations
 
-import torch.fx as fx
-from torch import nn
-
 from growingnn.actions.action import Action
+from growingnn.actions.utils.normalization_factory import NormalizationFactory
 from growingnn.core.traced_model import TracedModel
-from growingnn.utils.fx import ModuleResolver
-from growingnn.utils.fx.graph_editor import _align_new_module_to_graph
-from growingnn.utils.fx.sum_nodes import _flatten_terms, is_sum_node
-
-NORMALIZATION_TYPES = (nn.BatchNorm1d, nn.BatchNorm2d, nn.BatchNorm3d, nn.LayerNorm, nn.GroupNorm,
-                       nn.InstanceNorm1d, nn.InstanceNorm2d, nn.InstanceNorm3d)
-
-
-def normalization_for(module: nn.Module, shape: tuple[int, ...]) -> tuple[str, int] | None:
-    """Normalization kind and width that fit the layer's output, or None.
-
-    Convolutions get the BatchNorm of their dimension over channels. A linear layer with a
-    (batch, features) output gets BatchNorm1d; with a longer (batch, ..., features) output,
-    such as a sequence, LayerNorm over the features.
-    """
-    if isinstance(module, nn.Conv1d) and len(shape) == 3:
-        return 'BatchNorm1d', shape[1]
-    if isinstance(module, nn.Conv2d) and len(shape) == 4:
-        return 'BatchNorm2d', shape[1]
-    if isinstance(module, nn.Conv3d) and len(shape) == 5:
-        return 'BatchNorm3d', shape[1]
-    if isinstance(module, nn.Linear):
-        if len(shape) == 2:
-            return 'BatchNorm1d', shape[1]
-        if len(shape) > 2:
-            return 'LayerNorm', shape[-1]
-    return None
-
-
-def build_normalization(kind: str, width: int) -> nn.Module:
-    """A new normalization layer with PyTorch's default initialization."""
-    return {'BatchNorm1d': nn.BatchNorm1d, 'BatchNorm2d': nn.BatchNorm2d, 'BatchNorm3d': nn.BatchNorm3d,
-            'LayerNorm': nn.LayerNorm}[kind](width)
-
-
-def output_tail(node: fx.Node) -> fx.Node | None:
-    """The node that carries the layer's full output: the layer, or the residual sum into it.
-
-    Residual branches are summed into a layer's raw output, so a normalization of that layer
-    must come after the sum. Returns None for a layer that only feeds sums as a branch.
-    """
-    trunk_sums = [user for user in node.users if is_sum_node(user) and _flatten_terms(user)[0] is node]
-    if trunk_sums:
-        return trunk_sums[0]
-    if node.users and all(is_sum_node(user) for user in node.users):
-        return None
-    return node
-
-
-def _is_normalization(node: fx.Node, gm: fx.GraphModule) -> bool:
-    return node.op == 'call_module' and isinstance(ModuleResolver.get_layer_module(node, gm), NORMALIZATION_TYPES)
+from growingnn.utils.fx import ModelStructureEditor, ModuleResolver, NodeTypeChecker
+from growingnn.utils.fx.sum_nodes import layer_output_tail
 
 
 class AddNormalization(Action):
@@ -72,16 +21,10 @@ class AddNormalization(Action):
     def _execute(self, traced: TracedModel) -> None:
         layer_name, kind, width, name = self.params
         gm = traced.gm
-        layer = ModuleResolver.find_call_module(list(gm.graph.nodes), layer_name)
-        tail = output_tail(layer)
+        tail = layer_output_tail(ModuleResolver.find_call_module(gm.graph.nodes, layer_name))
         if tail is None:
             raise ValueError(f'{layer_name!r} only feeds residual sums; there is no output to normalize.')
-        gm.add_module(name, _align_new_module_to_graph(gm, build_normalization(kind, width)))
-        with gm.graph.inserting_after(tail):
-            norm = gm.graph.call_module(name, args=(tail,))
-        tail.replace_all_uses_with(norm, delete_user_cb=lambda user: user is not norm)
-        gm.graph.lint()
-        gm.recompile()
+        ModelStructureEditor.insert_module_after(gm, tail, NormalizationFactory.create(kind, width), name)
 
     def can_be_infulenced(self, by_action):
         return False
@@ -93,16 +36,15 @@ class AddNormalization(Action):
         out_shapes, _ = traced.shapes()
         actions: list[Action] = []
         for node in gm.graph.nodes:
-            if node.op != 'call_module':
+            if node.op != 'call_module' or str(node.target) not in traced.layers():
                 continue
-            if str(node.target) not in traced.layers():
-                continue
-            module = ModuleResolver.get_layer_module(node, gm)
-            tail = output_tail(node)
-            if tail is None or any(user.op == 'output' or _is_normalization(user, gm) for user in tail.users):
+            tail = layer_output_tail(node)
+            if tail is None or any(user.op == 'output' or NodeTypeChecker.is_normalization(user, gm)
+                                   for user in tail.users):
                 continue
             shape = out_shapes.get(str(node.target))
-            norm = normalization_for(module, shape) if shape is not None else None
+            module = ModuleResolver.get_layer_module(node, gm)
+            norm = NormalizationFactory.normalization_kind_and_width_for_layer_output(module, shape) if shape is not None else None
             if norm is None:
                 continue
             name = ModuleResolver.unique_call_module_name('norm', gm)

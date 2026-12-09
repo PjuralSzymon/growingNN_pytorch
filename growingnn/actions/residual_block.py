@@ -49,7 +49,7 @@ from growingnn.utils.quaziIdentity import quasi_identity_copy, region_supports_q
 
 def discover_residual_regions(traced: TracedModel) -> list[ResidualRegion]:
     """Public read-only discovery result for diagnostics and visualizers."""
-    return ResidualRegionFinder.find(traced.gm, traced.probe())
+    return ResidualRegionFinder.find(traced)
 
 
 class ResidualBlockOperation(ABC):
@@ -143,7 +143,7 @@ class ResidualBlockAction(Action):
         operation_name, block_names = self.params[0], self.params[1:]
         if operation_name not in _OPERATIONS:
             raise ValueError(f"Unknown residual block operation: {operation_name}")
-        blocks = [ResidualRegionFinder.find_editable(traced.gm, traced.probe(), block_names[i], block_names[i + 1])
+        blocks = [ResidualRegionFinder.find_editable(traced, block_names[i], block_names[i + 1])
                   for i in range(0, len(block_names), 2)]
         _OPERATIONS[operation_name].apply(traced.gm, blocks)
 

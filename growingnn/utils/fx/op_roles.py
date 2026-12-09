@@ -39,6 +39,8 @@ import torch.fx as fx
 import torch.nn as nn
 from torch.utils._pytree import tree_map
 
+from growingnn.utils.fx.dry_run import evaluation_mode
+
 # How much an axis is enlarged during a probe.
 DELTA = 3
 # Upper bound on the parameter-axis combinations tried for one input axis.
@@ -161,19 +163,9 @@ def _record_values(gm: fx.GraphModule, example_inputs: tuple[torch.Tensor, ...])
             values[node] = result
             return result
 
-    with _evaluation_mode(gm), torch.no_grad():
+    with evaluation_mode(gm):
         Recorder(gm).run(*example_inputs)
     return values
-
-
-@contextlib.contextmanager
-def _evaluation_mode(module: nn.Module) -> Iterator[None]:
-    was_training = module.training
-    module.eval()
-    try:
-        yield
-    finally:
-        module.train(was_training)
 
 
 def _parameter_nodes(gm: fx.GraphModule) -> set[fx.Node]:
@@ -336,7 +328,7 @@ class _Prober:
 
         try:
             args, kwargs = tree_map(load, (node.args, node.kwargs))
-            with torch.no_grad(), _evaluation_mode(self.gm), self._constants_enlarged(run.constants):
+            with evaluation_mode(self.gm), self._constants_enlarged(run.constants):
                 local, meta_local = {}, {}
                 if node.op == "call_module":
                     prefix = f"{node.target}."

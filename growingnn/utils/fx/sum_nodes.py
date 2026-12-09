@@ -102,6 +102,21 @@ def sum_nodes(gm: fx.GraphModule, terms: list[fx.Node]) -> fx.Node:
     return _create_sum(gm, terms, after=_latest_node(gm, terms))
 
 
+def layer_output_tail(node: fx.Node) -> fx.Node | None:
+    """The node that carries the layer's full output: the layer, or the residual sum into it.
+
+    Residual branches are summed into a layer's raw output, so whatever follows the layer's output
+    (a normalization) must come after the sum. Returns None for a layer that only feeds sums as a
+    branch.
+    """
+    trunk_sums = [user for user in node.users if is_sum_node(user) and _flatten_terms(user)[0] is node]
+    if trunk_sums:
+        return trunk_sums[0]
+    if node.users and all(is_sum_node(user) for user in node.users):
+        return None
+    return node
+
+
 def is_merge_branch_layer(node: fx.Node) -> bool:
     """True when a layer only feeds merge sums and never carries the main trunk."""
     return bool(node.users) and all(is_sum_node(user) for user in node.users)

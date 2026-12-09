@@ -33,7 +33,7 @@ class DelNeurons(Action):
         ratio: float = config.DEFAULT_NEURONS_SHRINK_RATIO,
     ) -> List[Action]:
         """One action per hidden linear layer (weight is a matrix) whose output can be resized."""
-        hidden = set(traced.hidden_modules())
+        hidden = set(traced.hidden_layers())
         actions: List[Action] = []
         for layer_id, layer_output, weight in traced.resizable_layer_weights():
             new_size = size_scaled_by_ratio(layer_output.size, ratio)

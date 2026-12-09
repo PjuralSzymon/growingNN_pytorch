@@ -8,7 +8,7 @@ Methods. `execute(self, model)` is a stub at lines 11 to 12. Subclasses override
 
 ### Enum `Layer_Type`
 
-Values. `ZERO = 1`, `RANDOM = 2`, `EYE = 3` in `layer_Factory.py`.
+Values. `ZERO = 1`, `EYE = 3` in `layer_Factory.py`.
 
 Use. [[Residual Linear Actions]] passes `layer_types=[Layer_Type.EYE]` in regression. [[Layer Factory]] maps each value to a different init for new `nn.Linear` rows.
 

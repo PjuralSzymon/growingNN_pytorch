@@ -1,4 +1,4 @@
-Neuron width updates on traced `fx.GraphModule` live in `growingnn/actions/utils/layer_resize.py`. Used by `delete_neurons.py` and `add_neurons.py`. Reads graph structure through [[Torch.fx]] `ModuleResolver`, `NodeTypeChecker`, `NodeWidthAnalyser`, and writes modules through `NodeEditor.replace_submodule` in `node_editor.py`.
+Neuron width updates on traced `fx.GraphModule` live in `growingnn/actions/utils/layer_resize.py`. Used by `delete_neurons.py` and `add_neurons.py`. Out of date: `layer_resize.py` was replaced by `layer_output_resize.py` (`LayerOutputResizer`, `SizeAttributeFinder`); this page still describes the old file (see `generalization-todo.md`).
 
 Weight reprojection uses `get_reshsper` from [[Quasi identity]] inside `LinearFactory` and `ConvFactory` in `layer_Factory.py`.
 
@@ -53,7 +53,7 @@ Idea:
 
 1. for each node in `gm.graph.nodes`:
    1.1 if a resizable module’s input width disagrees with its producer (`NodeWidthAnalyser.node_output_width`) then rescale the input (`_rescale_input_connections` / `_apply_input_resize`)
-   1.2 if a residual sum (`NodeTypeChecker.is_add`, `nary_add`) has unequal input widths then pick a target width (`align_add_to` when that value is present among the inputs, else `min`) and rescale each branch’s nearest upstream output site (`_rescale_output_neurons` / `_rescale_sequential_output`); never change the pinned classifier’s `out_features` here
+   1.2 if a residual sum (`nary_add`) has unequal input widths then pick a target width (`align_add_to` when that value is present among the inputs, else `min`) and rescale each branch’s nearest upstream output site (`_rescale_output_neurons` / `_rescale_sequential_output`); never change the pinned classifier’s `out_features` here
    1.3 if BatchNorm `num_features` disagrees with its producer then rescale (`_rescale_batch_norm`)
    1.4 if the classifier `out_features` drifted from the snapshot then restore it (`_rescale_linear_output`)
 2. if a pass changed nothing then stop
@@ -69,7 +69,7 @@ Idea:
 
 1. when rescaling a layer's output then:
    1.1 reproject output weights and bias (`get_reshsper`, `_rescale_linear_output` / `_rescale_conv_output` / `_rescale_batch_norm`)
-   1.2 swap in the new submodule (`NodeEditor.replace_submodule`)
+   1.2 swap in the new submodule
 2. when rescaling a layer's input then:
    2.1 only if every FX call site agrees on the target width (`NodeWidthAnalyser.all_sites_match_width`)
    2.2 reproject input-side weights (`_rescale_linear_input`, `_rescale_conv_input`)

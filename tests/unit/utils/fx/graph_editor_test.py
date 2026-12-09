@@ -14,6 +14,7 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from growingnn.actions.utils.layer_Factory import Layer_Type, LinearFactory
+from growingnn.core.traced_model import TracedModel
 from growingnn.utils.fx import ModelStructureEditor, ModuleResolver
 from growingnn.utils.fx.sum_nodes import nary_add
 from tests.model_factory import ModelFactory
@@ -160,7 +161,7 @@ def test_delete_layer_removes_middle_layer_from_linear_chain():
     gm = fx.symbolic_trace(ModelFactory.simple_chain_3())
 
     # Act
-    ModelStructureEditor.delete_layer(gm, "l2", input_shape=(1, 4))
+    ModelStructureEditor.delete_layer(TracedModel.create(gm, (1, 4)), "l2")
     module_names = [str(n.target) for n in gm.graph.nodes if n.op == "call_module"]
 
     # Assert
@@ -176,7 +177,7 @@ def test_delete_layer_removes_branch_layer_from_residual_graph():
     gm = fx.symbolic_trace(ModelFactory.residual_skip())
 
     # Act
-    ModelStructureEditor.delete_layer(gm, "l2", input_shape=(1, 4))
+    ModelStructureEditor.delete_layer(TracedModel.create(gm, (1, 4)), "l2")
     module_names = [str(n.target) for n in gm.graph.nodes if n.op == "call_module"]
 
     # Assert
@@ -193,7 +194,7 @@ def test_delete_layer_after_nary_add_residual_passes_lint():
     ModelStructureEditor.add_new_residual_layer(gm, "l1", "l2", nn.Linear(4, 4), name="res1")
 
     # Act
-    ModelStructureEditor.delete_layer(gm, "res1", input_shape=(1, 4))
+    ModelStructureEditor.delete_layer(TracedModel.create(gm, (1, 4)), "res1")
 
     # Assert
     gm.graph.lint()
@@ -227,7 +228,7 @@ def test_delete_merge_branch_residual_eye_preserves_forward():
     y_before = gm(x)
 
     # Act
-    ModelStructureEditor.delete_layer(gm, "res1", input_shape=(1, 4))
+    ModelStructureEditor.delete_layer(TracedModel.create(gm, (1, 4)), "res1")
     y_after = gm(x)
 
     # Assert
@@ -246,12 +247,12 @@ def test_delete_layer_prunes_unreachable_trunk_branches():
     x = torch.randn(2, 4)
 
     # Act
-    ModelStructureEditor.delete_layer(gm, "res1", input_shape=(1, 4))
+    ModelStructureEditor.delete_layer(TracedModel.create(gm, (1, 4)), "res1")
     y = gm(x)
 
     # Assert
     from growingnn.utils.fx import GraphConnectivity
-    assert GraphConnectivity.is_connected_to_output(gm)
+    assert GraphConnectivity.nodes_reachable_from_output(gm) == set(gm.graph.nodes)
     assert y.shape == (2, 4)
     assert not hasattr(gm, "res1")
 

@@ -68,7 +68,7 @@ The root cause is the same everywhere: **a layer's role is read from its class a
 | `core/config.py:48` `PROPAGATION_RESIZABLE_MODULES` | Linear, Conv2d | Conv1d/3d widths cannot propagate |
 | `utils/fx/node_analysis.py:23` `RESHAPING_OPERATIONS` | torch functions, one aten op, strings | the "blocks" list; anything not listed is `UNKNOWN` |
 | `utils/fx/sum_nodes.py:21` `_SUM_TARGETS` | `operator.add`, `nary_add` | `torch.add`, `aten.add`, `sub`, gating `mul` are not merges |
-| `actions/add_normalization.py:14` `NORMALIZATION_TYPES` | 8 classes | a fifth list of norms |
+| `actions/utils/normalization_factory.py` `NormalizationFactory.normalization_kind_and_width_for_layer_output` | norm per layer class | the norm choice; `add_normalization.py` now uses `NORM_TYPES` |
 | `utils/fx/node_analysis.py` (top) | `_ACTIVATION_FUNCTIONS/_METHODS/_MODULES`, `_SCALE_KEEPING_*`, `NORM_TYPES`, `WEIGHTED_LAYER_TYPES` | a sixth to tenth list |
 | `utils/fx/model_export.py` `_TORCH_FUNCTIONS` | aten op to torch function | exists only so the lists above match; disappears if the lists go |
 
@@ -77,7 +77,7 @@ The root cause is the same everywhere: **a layer's role is read from its class a
 | Where | Assumption |
 |---|---|
 | `node_analysis.py:171-208` `node_output_width` | width = `out_features` / `out_channels` / `num_features` / `normalized_shape`; for `nn.Sequential`, last Conv2d/Linear inside |
-| `node_analysis.py:111-165` `is_flatten_node`, `is_pool_node`, `two_d_pool_kind`, `is_global_pool` | flatten and 2-D pools by class or function identity |
+| `node_analysis.py:111-165` `is_flatten_node`, `is_pool_node`, `two_d_pool_kind` | flatten and 2-D pools by class or function identity |
 | `node_analysis.py:222-256` `_sequential_branch_resizable`, `_width_step` | width propagation rules per class |
 | `actions/utils/layer_resize.py` (whole file, ~40 checks) | resize chains `(nn.Linear, ...)`, `(nn.Conv2d, ...)`, BN, LayerNorm, Sequential; `_find_conv_submodule`; `_width_is_absorbed` accepts only Linear and ungrouped Conv2d |
 | `actions/utils/layer_Factory.py` | builds only `nn.Linear` and `nn.Conv2d`; weight surgery assumes `(out, in)` and `(out, in, kh, kw)` layouts |

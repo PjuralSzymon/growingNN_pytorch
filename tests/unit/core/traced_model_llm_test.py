@@ -58,7 +58,7 @@ def test_graph_analysis_scales_to_a_deep_model():
 
     # Act
     traced.shapes()
-    hidden = traced.hidden_modules()
+    hidden = traced.hidden_layers()
     regions = discover_residual_regions(traced)
     seq_linear_actions = AddSeqLinearLayer.generate_all_actions(traced)  # searches paths between layers
 

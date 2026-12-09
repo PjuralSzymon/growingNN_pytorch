@@ -9,7 +9,7 @@ Code path: `growingnn/actions/add_seq_conv_layer.py` (`AddSeqConvLayer`). It use
 For each sequential pair from `module_sequential_pairs(gm)`:
 
 1. if `find_seq_conv_bridge_channels` returns `None` then skip (probed output/input shapes missing, unequal, or not the same 4-D conv tensor — cannot insert a same-shape eye conv on that edge)
-2. conv→linear sequential inserts are not generated (`find_seq_conv_before_linear_sizes` path is disabled in `add_seq_conv_layer.py`) then skip
+2. conv→linear sequential inserts are only generated right before a flatten (`LayerBridgeFinder.is_seq_conv_before_flatten`); other conv→linear pairs are skipped
 
 ---
 

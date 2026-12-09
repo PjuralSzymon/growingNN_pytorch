@@ -42,6 +42,12 @@ class LayerOutputs:
                 return self.groups.output_group(node.name)
         return None
 
+    def layer_output_size_can_change(self, layer: str) -> bool:
+        """True when the output of *layer* has one width group and the graph accepts another size
+        for it (see :attr:`WidthGroup.size_can_change`)."""
+        group = self.layer_output_group(layer)
+        return group is not None and group.size_can_change
+
     def resizable_layers(self) -> dict[str, WidthGroup]:
         """Every resizable width group, keyed by the first layer in graph order that produces it."""
         found: dict[str, WidthGroup] = {}

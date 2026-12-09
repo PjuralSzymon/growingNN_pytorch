@@ -8,9 +8,8 @@ reader of the exit, are reported with a reason and are not edited.
 
 from __future__ import annotations
 
-from typing import Iterator, NamedTuple
+from typing import TYPE_CHECKING, Iterator, NamedTuple
 
-import torch
 import torch.fx as fx
 import torch.nn as nn
 
@@ -19,6 +18,9 @@ from growingnn.utils.fx.graph_analysis import GraphConnectivity, LayerShapeAnaly
 from growingnn.utils.fx.node_analysis import NORM_TYPES, WEIGHTED_LAYER_TYPES, NodeTypeChecker
 from growingnn.utils.fx.sum_nodes import is_sum_node
 
+
+if TYPE_CHECKING:
+    from growingnn.core.traced_model import TracedModel
 
 class ResidualRegion(NamedTuple):
     """One residual block: the value it starts from, its sum, the nodes inside it, and why it cannot
@@ -34,11 +36,12 @@ class ResidualRegionFinder:
     """Finds residual blocks and answers questions about them."""
 
     @staticmethod
-    def find(gm: fx.GraphModule, probe: torch.Tensor) -> list[ResidualRegion]:
-        """Every residual block of *gm*, in graph order, with *probe* used to read boundary shapes."""
+    def find(traced: TracedModel) -> list[ResidualRegion]:
+        """Every residual block of *traced*'s graph, in graph order. Boundary shapes come from the
+        shape metadata of its (cached) shape analysis."""
+        gm = traced.gm
+        traced.shapes()  # fills the node shape metadata that node_shape reads
         order = {node: i for i, node in enumerate(gm.graph.nodes)}
-        # Populate ShapeProp metadata once. node_shape reads the metadata directly.
-        LayerShapeAnalyser.collect_layer_shapes(gm, probe)
         found = []
         for add in gm.graph.nodes:
             if not is_sum_node(add):
@@ -52,12 +55,12 @@ class ResidualRegionFinder:
         return found
 
     @staticmethod
-    def find_editable(gm: fx.GraphModule, probe: torch.Tensor, entry_name: str, exit_name: str) -> ResidualRegion:
+    def find_editable(traced: TracedModel, entry_name: str, exit_name: str) -> ResidualRegion:
         """The editable block that starts at node *entry_name* and ends at node *exit_name*.
         ValueError when there is no such block any more."""
-        by_name = {node.name: node for node in gm.graph.nodes}
+        by_name = {node.name: node for node in traced.gm.graph.nodes}
         entry, exit_node = by_name.get(entry_name), by_name.get(exit_name)
-        block = next((region for region in ResidualRegionFinder.find(gm, probe)
+        block = next((region for region in ResidualRegionFinder.find(traced)
                       if region.entry is entry and region.exit_node is exit_node), None)
         if block is None or block.reason is not None:
             raise ValueError("Residual block candidate is no longer valid")

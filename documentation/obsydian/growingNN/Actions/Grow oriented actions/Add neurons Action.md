@@ -8,7 +8,7 @@ It grows the output width of one hidden `nn.Linear` layer by a ratio and propaga
 
 ## Exclusion cases
 
-For each hidden module from `get_all_hidden_modules(gm)`:
+For each hidden layer from `traced.hidden_layers()`:
 
 1. if the module is not `nn.Linear` then skip (only linear output width is implemented)
 2. if `new_out == mod.out_features` after ratio rounding then skip (ratio does not change neuron count)

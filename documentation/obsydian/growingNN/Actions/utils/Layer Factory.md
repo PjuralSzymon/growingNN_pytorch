@@ -2,7 +2,7 @@ This page is about `growingnn/actions/utils/layer_Factory.py`. It builds `nn.Lin
 
 ### `Layer_Type`
 
-Enum at lines 16 to 19: `ZERO`, `RANDOM`, `EYE`. See [[Base action and Layer Type]].
+Enum: `ZERO`, `EYE`. See [[Base action and Layer Type]].
 
 ### `LinearFactory`
 
@@ -10,15 +10,11 @@ Enum at lines 16 to 19: `ZERO`, `RANDOM`, `EYE`. See [[Base action and Layer Typ
 
 `create_zero_linear` sets weight and bias to zero (lines 35 to 38).
 
-`create_random_linear` draws normal weights using mean and std from `ADDING_RES_LAYERS_WEIGHT_INITIALIZATION_RANGE` in [[Config]] (lines 43 to 46).
-
 `create_eye_linear` builds a near-identity map with `quaziIdentity.fill_with_eye_stretch` from [[Quasi identity]]. Used when `Layer_Type.EYE` is selected for residual linear grow.
 
 `create_linear_with_rescaled_neurons` and `create_linear_with_rescaled_connections` reproject weights when `layer_resize.py` changes `out_features` or `in_features`. They call `get_reshsper` from [[Quasi identity]].
 
 ### `ConvFactory`
-
-`create_conv` supports `ZERO` and `EYE` only at lines 62 to 67; `RANDOM` raises.
 
 `create_zero_conv` zero initialises weight and bias (lines 70 to 74).
 

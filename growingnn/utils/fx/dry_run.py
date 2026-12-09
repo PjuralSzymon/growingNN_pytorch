@@ -1,25 +1,35 @@
-"""Check an architecture edit by running the network."""
+"""Run the network on a probe: in evaluation mode, and to check an architecture edit."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+import contextlib
+from typing import TYPE_CHECKING, Iterator
 
 import torch
 import torch.fx as fx
+import torch.nn as nn
 
 if TYPE_CHECKING:
     from growingnn.core.traced_model import TracedModel
 
 
-def output_shapes(gm: fx.GraphModule, probe: torch.Tensor):
-    """Shapes of the network's output(s) for *probe*, computed in evaluation mode."""
-    was_training = gm.training
-    gm.eval()
+@contextlib.contextmanager
+def evaluation_mode(module: nn.Module) -> Iterator[None]:
+    """Run the block with *module* in evaluation mode and without gradients, then restore its mode.
+    Every probe run uses it, so dropout and batch statistics never change what a probe measures."""
+    was_training = module.training
+    module.eval()
     try:
         with torch.no_grad():
-            out = gm(probe)
+            yield
     finally:
-        gm.train(was_training)
+        module.train(was_training)
+
+
+def output_shapes(gm: fx.GraphModule, probe: torch.Tensor):
+    """Shapes of the network's output(s) for *probe*, computed in evaluation mode."""
+    with evaluation_mode(gm):
+        out = gm(probe)
     if isinstance(out, (tuple, list)):
         return tuple(tuple(item.shape) for item in out)
     return tuple(out.shape)

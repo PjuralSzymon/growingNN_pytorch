@@ -30,18 +30,16 @@ def test_create_zero_linear_has_zero_weights_and_bias():
     assert torch.all(layer.bias == 0)
 
 
-def test_create_linear_dispatches_to_zero_random_and_eye():
+def test_create_linear_dispatches_to_zero_and_eye():
     """
     create_linear should delegate to the matching factory for each Layer_Type.
     """
     # Arrange / Act
     zero = LinearFactory.create_linear(3, 4, Layer_Type.ZERO)
-    random_layer = LinearFactory.create_linear(3, 4, Layer_Type.RANDOM)
     eye = LinearFactory.create_linear(4, 4, Layer_Type.EYE)
 
     # Assert
     assert torch.all(zero.weight == 0)
-    assert not torch.all(random_layer.weight == 0)
     assert eye.weight.shape == (4, 4)
 
 
@@ -88,28 +86,6 @@ def test_create_eye_conv_places_center_tap_on_channel_diagonal():
     # Assert
     assert conv.weight[0, 0, 1, 1].item() == 1.0
     assert conv.weight.detach().sum().item() == pytest.approx(4.0)
-
-
-def test_create_conv_dispatches_zero_and_eye():
-    """
-    create_conv should build ZERO and EYE conv layers.
-    """
-    # Arrange / Act
-    zero = ConvFactory.create_conv(3, 4, 3, 1, 1, Layer_Type.ZERO)
-    eye = ConvFactory.create_conv(2, 2, 3, 1, 1, Layer_Type.EYE)
-
-    # Assert
-    assert torch.all(zero.weight == 0)
-    assert eye.weight[0, 0, 1, 1] == 1.0
-
-
-def test_create_conv_raises_for_random_type():
-    """
-    create_conv should not support Layer_Type.RANDOM.
-    """
-    # Arrange / Act / Assert
-    with pytest.raises(ValueError, match="Unsupported layer type"):
-        ConvFactory.create_conv(3, 3, 3, 1, 1, Layer_Type.RANDOM)
 
 
 def test_create_zero_conv_before_linear_returns_sequential():

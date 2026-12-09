@@ -105,33 +105,6 @@ def test_unique_call_module_name_avoids_existing_targets():
     assert name == "seq_linear_1"
 
 
-def test_is_fork_true_when_node_has_multiple_users():
-    """
-    is_fork should be true when a node feeds more than one successor.
-    """
-    # Arrange
-    gm = fx.symbolic_trace(ModelFactory.residual_skip())
-    l1 = next(n for n in gm.graph.nodes if n.target == "l1")
-
-    # Act / Assert
-    assert NodeTypeChecker.is_fork(l1) is True
-
-
-def test_is_add_true_for_operator_add_node():
-    """
-    is_add should detect operator.add call_function nodes.
-    """
-    # Arrange
-    gm = fx.symbolic_trace(ModelFactory.residual_skip())
-    add_node = next(
-        n for n in gm.graph.nodes
-        if n.op == "call_function" and n.target == operator.add
-    )
-
-    # Act / Assert
-    assert NodeTypeChecker.is_add(add_node) is True
-
-
 def test_is_flatten_node_true_for_module_and_function_forms():
     """
     is_flatten_node should be true for nn.Flatten and torch.flatten sites.

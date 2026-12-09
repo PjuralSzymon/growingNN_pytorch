@@ -46,44 +46,6 @@ def _bn1d_params(num_features: int) -> int:
     return 2 * num_features
 
 
-def test_uniform_activation_shape_returns_shared_shape_when_all_match():
-    """
-    uniform_activation_shape should return the common tuple when every shape is equal.
-    """
-
-    # Arrange / Act
-    shape = LayerBridgeFinder.uniform_activation_shape([(1, 8), (1, 8)])
-
-    # Assert
-    assert shape == (1, 8)
-
-
-def test_find_conv_before_linear_sizes_sequential_keeps_channel_width():
-    """
-    Sequential conv-before-linear should use equal in/out channels on the conv.
-    """
-
-    # Arrange / Act
-    sizes = LayerBridgeFinder.find_seq_conv_before_linear_sizes((1, 8, 7, 7), (1, 64))
-
-    # Assert
-    assert sizes == (8, 8)
-
-
-def test_find_conv_before_linear_sizes_residual_uses_linear_output_width():
-    """
-    Residual conv-before-linear should map conv channels to linear output features.
-    """
-
-    # Arrange / Act
-    sizes = LayerBridgeFinder.find_conv_before_linear_sizes(
-        (1, 8, 7, 7), (1, 64), (1, 32), for_residual=True
-    )
-
-    # Assert
-    assert sizes == (8, 32)
-
-
 def test_find_equal_conv_output_shapes_requires_matching_rank4():
     """
     find_equal_conv_output_shapes should be true only for equal 4D shapes.
@@ -105,15 +67,13 @@ def test_find_equal_conv_output_shapes_returns_false_when_shape_is_none():
     assert LayerBridgeFinder.find_equal_conv_output_shapes((1, 8, 7, 7), None) is False
 
 
-def test_find_conv_before_linear_sizes_returns_none_when_linear_features_not_multiple_of_channels():
+def test_find_res_conv_before_linear_sizes_returns_none_when_linear_features_not_multiple_of_channels():
     """
-    find_conv_before_linear_sizes should reject linear inputs that are not divisible by conv channels.
+    find_res_conv_before_linear_sizes should reject linear inputs that are not divisible by conv channels.
     """
 
     # Arrange / Act
-    sizes = LayerBridgeFinder.find_conv_before_linear_sizes(
-        (1, 8, 7, 7), (1, 10), for_residual=False
-    )
+    sizes = LayerBridgeFinder.find_res_conv_before_linear_sizes((1, 8, 7, 7), (1, 10), (1, 32))
 
     # Assert
     assert sizes is None
@@ -121,7 +81,7 @@ def test_find_conv_before_linear_sizes_returns_none_when_linear_features_not_mul
 
 def test_find_res_conv_before_linear_sizes_maps_channels_to_linear_output():
     """
-    find_res_conv_before_linear_sizes should delegate to the residual conv-before-linear path.
+    find_res_conv_before_linear_sizes should map conv channels to the linear output features.
     """
 
     # Arrange / Act
@@ -157,9 +117,9 @@ def test_find_seq_conv_bridge_channels_returns_none_when_shapes_differ():
     assert channels is None
 
 
-def test_get_layer_output_shapes_records_conv_outputs():
+def test_collect_layer_shapes_records_conv_outputs():
     """
-    After ShapeProp, get_layer_output_shapes should list a shape tuple for each
+    After ShapeProp, collect_layer_shapes should list a shape tuple for each
     traced Conv2d submodule (e.g. c1, c2).
     """
 
@@ -169,7 +129,7 @@ def test_get_layer_output_shapes_records_conv_outputs():
     x = torch.randn(1, 4, 16, 16)
 
     # Act
-    shapes = LayerShapeAnalyser.get_layer_output_shapes(gm, x)
+    shapes, _ = LayerShapeAnalyser.collect_layer_shapes(gm, x)
 
     # Assert
     assert "c1" in shapes and "c2" in shapes
@@ -177,9 +137,9 @@ def test_get_layer_output_shapes_records_conv_outputs():
     assert shapes["c2"] == (1, 4, 16, 16)
 
 
-def test_get_layer_input_shapes_matches_predecessor_output():
+def test_collect_layer_shapes_input_matches_predecessor_output():
     """
-    get_layer_input_shapes for c2 should match the output shape recorded for c1.
+    The input shape collect_layer_shapes records for c2 should match the output shape recorded for c1.
     """
 
     # Arrange
@@ -188,8 +148,7 @@ def test_get_layer_input_shapes_matches_predecessor_output():
     x = torch.randn(1, 4, 16, 16)
 
     # Act
-    out_shapes = LayerShapeAnalyser.get_layer_output_shapes(gm, x)
-    in_shapes = LayerShapeAnalyser.get_layer_input_shapes(gm, x)
+    out_shapes, in_shapes = LayerShapeAnalyser.collect_layer_shapes(gm, x)
 
     # Assert
     assert in_shapes["c2"] == out_shapes["c1"]
@@ -330,23 +289,6 @@ def test_is_hidden_module_true_for_middle_module():
     assert result is True
 
 
-def test_is_edge_into_hidden_module_accepts_visible_or_hidden_to_hidden():
-    """
-    is_edge_into_hidden_module is true for visible→hidden and hidden→hidden only.
-    """
-    # Arrange
-    gm = fx.symbolic_trace(ModelFactory.simple_chain_3())
-    l1 = next(n for n in gm.graph.nodes if n.op == "call_module" and n.target == "l1")
-    l2 = next(n for n in gm.graph.nodes if n.op == "call_module" and n.target == "l2")
-    l3 = next(n for n in gm.graph.nodes if n.op == "call_module" and n.target == "l3")
-
-    # Act / Assert
-    assert ModuleClassifier.is_edge_into_hidden_module(l1, l2) is True
-    assert ModuleClassifier.is_edge_into_hidden_module(l2, l3) is False
-    assert ModuleClassifier.is_edge_into_hidden_module(l2, l1) is False
-    assert ModuleClassifier.is_edge_into_hidden_module(l1, l3) is False
-
-
 def test_get_all_hidden_modules_returns_only_hidden_linear_chain_modules():
     """
     get_all_hidden_modules on a 3-layer chain should list only the middle layer.
@@ -375,6 +317,21 @@ def test_get_all_hidden_modules_returns_only_hidden_conv_chain_modules():
     assert result == ["c2", "pool", "l1"]
 
 
+def test_get_all_hidden_layers_keeps_only_hidden_modules_that_are_layers():
+    """
+    get_all_hidden_layers should drop hidden modules that are not layers (the pool) and layers
+    that are not hidden (the first conv).
+    """
+    # Arrange
+    gm = fx.symbolic_trace(ModelFactory.simple_conv_chain_2())
+
+    # Act
+    result = GraphStructureQuery.get_all_hidden_layers(gm, {"c1", "c2", "l1"})
+
+    # Assert
+    assert result == ["c2", "l1"]
+
+
 def test_linear_layers_and_home_made_layers_are_layers_and_activations_are_not():
     """
     Layers are recognized by what they do (their parameters create a width), not by their class.
@@ -401,19 +358,6 @@ def test_linear_layers_and_home_made_layers_are_layers_and_activations_are_not()
 
     # Assert
     assert layers == {"l1", "dense"}
-
-
-def test_is_at_least_one_hidden_module_when_one_endpoint_is_hidden():
-    """
-    is_at_least_one_hidden_module should be true when either node is hidden.
-    """
-    # Arrange
-    gm = fx.symbolic_trace(ModelFactory.simple_chain_3())
-    l1 = next(n for n in gm.graph.nodes if n.target == "l1")
-    l2 = next(n for n in gm.graph.nodes if n.target == "l2")
-
-    # Act / Assert
-    assert ModuleClassifier.is_at_least_one_hidden_module(l1, l2) is True
 
 
 def test_get_amount_of_parameters_single_linear_layer():
@@ -631,8 +575,9 @@ def test_get_input_layers_and_output_layers_for_middle_layer():
     gm = fx.symbolic_trace(ModelFactory.simple_chain_3())
 
     # Act
-    inputs = GraphStructureQuery.get_input_layers("l2", gm, _layers(gm, (1, 4)))
-    outputs = GraphStructureQuery.get_output_layers("l2", gm, _layers(gm, (1, 4)))
+    pairs = GraphStructureQuery.module_sequential_pairs(gm, _layers(gm, (1, 4)))
+    inputs = GraphStructureQuery.get_input_layers("l2", pairs)
+    outputs = GraphStructureQuery.get_output_layers("l2", pairs)
 
     # Assert
     assert inputs == ["l1"]
@@ -732,58 +677,6 @@ def test_linear_feature_dim_and_conv_channels():
     assert LayerBridgeFinder.conv_channels((1, 8)) is None
 
 
-def test_find_seq_conv_before_linear_sizes_matches_sequential_path():
-    """
-    find_seq_conv_before_linear_sizes should return equal channel width for valid 4D→2D pair.
-    """
-    # Arrange / Act
-    sizes = LayerBridgeFinder.find_seq_conv_before_linear_sizes((1, 8, 7, 7), (1, 64))
-
-    # Assert
-    assert sizes == (8, 8)
-
-
-def test_uniform_activation_shape_returns_none_when_shapes_differ():
-    """
-    uniform_activation_shape should return None when any shape in the list differs.
-    """
-    # Arrange / Act
-    shape = LayerBridgeFinder.uniform_activation_shape([(1, 8), (1, 16)])
-
-    # Assert
-    assert shape is None
-
-
-def test_graph_connectivity_detects_unreachable_modules_after_orphan_branch():
-    """
-    explain_connectivity should report dangling and unreachable modules on dead side branches.
-    """
-
-    # Arrange
-    class DeadBranch(nn.Module):
-        def __init__(self):
-            super().__init__()
-            self.stem = nn.Linear(4, 4)
-            self.orphan = nn.Linear(4, 4)
-            self.head = nn.Linear(4, 4)
-
-        def forward(self, x):
-            h = self.stem(x)
-            self.orphan(h)
-            return self.head(h)
-
-    gm = fx.symbolic_trace(DeadBranch())
-
-    # Act
-    issues = GraphConnectivity.explain_connectivity(gm)
-
-    # Assert
-    assert GraphConnectivity.is_connected_to_output(gm) is False
-    assert GraphConnectivity.unreachable_module_ids(gm) == ["orphan"]
-    assert any("dangling leaves" in issue for issue in issues)
-    assert any("unreachable modules" in issue for issue in issues)
-
-
 def test_prune_unreachable_nodes_removes_dangling_branch():
     """
     prune_unreachable_nodes should erase side branches that no longer reach the graph output.
@@ -811,8 +704,8 @@ def test_prune_unreachable_nodes_removes_dangling_branch():
     # Assert
     assert "orphan" in removed
     assert not hasattr(gm, "orphan")
-    assert GraphConnectivity.is_connected_to_output(gm)
-    assert GraphConnectivity.live_module_ids(gm) == ["stem", "head"]
+    assert GraphConnectivity.nodes_reachable_from_output(gm) == set(gm.graph.nodes)
+    assert [node.target for node in gm.graph.nodes if node.op == "call_module"] == ["stem", "head"]
 
 
 
@@ -844,14 +737,14 @@ def test_path_search_stays_fast_with_many_residual_sums():
     unreachable = next(n for n in nodes if n.op == "placeholder")
 
     # Act
-    path = LayerBridgeFinder.path_dst_to_src(last, first)
-    no_path = LayerBridgeFinder.path_dst_to_src(first, last)
+    path = GraphConnectivity.path_dst_to_src(last, first)
+    no_path = GraphConnectivity.path_dst_to_src(first, last)
 
     # Assert
     assert path[0] is last and path[-1] is first
     assert all(later in earlier.all_input_nodes for earlier, later in zip(path, path[1:]))
     assert no_path is None
-    assert LayerBridgeFinder.path_dst_to_src(unreachable, unreachable) == [unreachable]
+    assert GraphConnectivity.path_dst_to_src(unreachable, unreachable) == [unreachable]
 
 
 if __name__ == "__main__":
@@ -859,7 +752,7 @@ if __name__ == "__main__":
 
 
 def test_residual_linear_bridge_needs_features_on_the_last_axis_of_matching_outputs():
-    from growingnn.utils.fx.graph_analysis import LayerBridgeFinder
+    from growingnn.utils.fx.layer_bridges import LayerBridgeFinder
 
     assert LayerBridgeFinder.find_bridge_res_linear_sizes((2, 5, 8), (2, 5, 16), 2, 2) == (8, 16)
     assert LayerBridgeFinder.find_bridge_res_linear_sizes((2, 5, 8), (2, 6, 16), 2, 2) is None
@@ -867,7 +760,7 @@ def test_residual_linear_bridge_needs_features_on_the_last_axis_of_matching_outp
 
 
 def test_seq_linear_bridge_keeps_the_features_the_next_layer_reads():
-    from growingnn.utils.fx.graph_analysis import LayerBridgeFinder
+    from growingnn.utils.fx.layer_bridges import LayerBridgeFinder
 
     assert LayerBridgeFinder.find_seq_linear_sizes((2, 5, 8), 2) == (8, 8)
     assert LayerBridgeFinder.find_seq_linear_sizes((2, 8, 4, 4), 1) is None

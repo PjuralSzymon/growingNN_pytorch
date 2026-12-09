@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-import torch
+from typing import TYPE_CHECKING
+
 import torch.fx as fx
 import torch.nn as nn
 import torch.nn.functional as F
@@ -10,27 +11,33 @@ import torch.nn.functional as F
 from growingnn.utils.delayed_build import build_delayed_layer
 from growingnn.utils.fx.graph_analysis import (
     GraphStructureQuery,
-    LayerShapeAnalyser,
     GraphConnectivity,
-    LayerBridgeFinder,
 )
+from growingnn.utils.fx.layer_bypass import LayerBypassFinder
 from growingnn.utils.fx.node_analysis import ModuleResolver
-from growingnn.utils.fx.node_editor import NodeEditor
-from growingnn.utils.fx.op_roles import analyse_graph_roles, layer_modules
 from growingnn.utils.fx.sum_nodes import connect_residual_branch, is_merge_branch_layer, is_sum_node, remove_layer_from_sums
 
+if TYPE_CHECKING:
+    from growingnn.core.traced_model import TracedModel
 
-def _insert_call_module_after(gm, insert_after, module_name, module_input):
-    with gm.graph.inserting_after(insert_after):
-        return gm.graph.call_module(module_name, args=(module_input,))
+
+def _add_module(gm: fx.GraphModule, name: str, new_module) -> nn.Module:
+    """Add *new_module* to *gm* as *name*, built and moved onto the graph's device and dtype."""
+    new_module = _align_new_module_to_graph(gm, new_module)
+    gm.add_module(name, new_module)
+    return new_module
+
+
+def _call_module_after(gm: fx.GraphModule, node: fx.Node, name: str) -> fx.Node:
+    with gm.graph.inserting_after(node):
+        return gm.graph.call_module(name, args=(node,))
 
 
 def _append_batchnorm_and_relu(gm, conv_node, conv_module: nn.Conv2d, name: str):
     """Place BatchNorm and ReLU after a new conv so stacked inserts stay nonlinear."""
     bn_name = f"{name}_bn"
-    bn = _align_new_module_to_graph(gm, nn.BatchNorm2d(conv_module.out_channels))
-    gm.add_module(bn_name, bn)
-    bn_node = _insert_call_module_after(gm, conv_node, bn_name, conv_node)
+    _add_module(gm, bn_name, nn.BatchNorm2d(conv_module.out_channels))
+    bn_node = _call_module_after(gm, conv_node, bn_name)
     with gm.graph.inserting_after(bn_node):
         return gm.graph.call_function(F.relu, args=(bn_node,))
 
@@ -51,67 +58,6 @@ def _align_new_module_to_graph(gm: fx.GraphModule, new_layer):
         return new_layer
 
 
-def bypass_shapes_compatible(
-    predecessor_output_shape: tuple[int, ...] | None,
-    successor_input_shape: tuple[int, ...] | None,
-) -> bool:
-    """True when a predecessor output can feed a successor input without a bridge layer."""
-    return (
-        predecessor_output_shape is not None
-        and successor_input_shape is not None
-        and predecessor_output_shape == successor_input_shape
-    )
-
-
-def compute_bypass_matching(
-    input_layers: list[str],
-    output_layers: list[str],
-    output_shapes: dict[str, tuple[int, ...]],
-    input_shapes: dict[str, tuple[int, ...]],
-) -> dict[str, str] | None:
-    """Map each successor to one compatible predecessor using the fewest pairwise skips."""
-    if not input_layers or not output_layers:
-        return None
-
-    matching: dict[str, str] = {}
-    used_inputs: set[str] = set()
-
-    for out_id in output_layers:
-        succ_in_shape = input_shapes.get(out_id)
-        if succ_in_shape is None:
-            return None
-        candidates = [
-            in_id for in_id in input_layers
-            if bypass_shapes_compatible(output_shapes.get(in_id), succ_in_shape)
-        ]
-        if not candidates:
-            return None
-        picked = next((c for c in candidates if c not in used_inputs), candidates[0])
-        matching[out_id] = picked
-        used_inputs.add(picked)
-
-    return matching
-
-
-def branch_only_bypass_compatible(
-    layer_node: fx.Node,
-    input_shapes: dict[str, tuple[int, ...]],
-) -> bool:
-    """True when a layer without sequential successors can be skipped via one FX input."""
-    inputs = list(layer_node.all_input_nodes)
-    if len(inputs) != 1:
-        return False
-    replacement_shape = LayerShapeAnalyser.node_shape(inputs[0])
-    if replacement_shape is None or not layer_node.users:
-        return False
-    for user in layer_node.users:
-        if is_sum_node(user) or user.op != "call_module":
-            return False
-        if not bypass_shapes_compatible(replacement_shape, input_shapes.get(str(user.target))):
-            return False
-    return True
-
-
 def _producer_before_layer(
     gm: fx.GraphModule,
     layer_node: fx.Node,
@@ -119,30 +65,8 @@ def _producer_before_layer(
 ) -> fx.Node:
     """Return the FX node that feeds layer_node on the path from input_layer_id."""
     src = ModuleResolver.find_call_module(gm.graph.nodes, input_layer_id)
-    path = LayerBridgeFinder.path_dst_to_src(layer_node, src)
-    if path is None:
-        return src
-    return path[1] if len(path) >= 2 else src
-
-
-def _reachable_output_layers(
-    start: fx.Node,
-    output_layer_ids: set[str],
-) -> list[str]:
-    """Return output layer ids reachable forward from start without crossing another call_module target."""
-    found: list[str] = []
-    stack = [start]
-    seen: set[fx.Node] = set()
-    while stack:
-        node = stack.pop()
-        if node in seen:
-            continue
-        seen.add(node)
-        if node.op == "call_module" and str(node.target) in output_layer_ids:
-            found.append(str(node.target))
-            continue
-        stack.extend(node.users)
-    return list(dict.fromkeys(found))
+    path = GraphConnectivity.path_dst_to_src(layer_node, src)
+    return path[1] if path is not None and len(path) >= 2 else src
 
 
 def _rewire_branch_only_layer(layer_node: fx.Node) -> None:
@@ -170,7 +94,7 @@ def _rewire_layer_users(
 
     default_out = output_layers[0]
     for user in layer_node.users.copy():
-        reached = _reachable_output_layers(user, set(matching))
+        reached = GraphStructureQuery.layers_reached_from([user], set(matching))
         out_id = reached[0] if reached else default_out
         replacement = _producer_before_layer(gm, layer_node, matching[out_id])
         user.replace_input_with(layer_node, replacement)
@@ -207,8 +131,7 @@ class ModelStructureEditor:
     @staticmethod
     def add_new_residual_layer(gm, src_name, dst_name, new_layer, name):
         """Insert *new_layer* as a residual branch from *src_name* added to *dst_name* output."""
-        new_layer = _align_new_module_to_graph(gm, new_layer)
-        gm.add_module(name, new_layer)
+        _add_module(gm, name, new_layer)
         nodes = list(gm.graph.nodes)
         connect_residual_branch(
             gm,
@@ -221,24 +144,11 @@ class ModelStructureEditor:
 
     @staticmethod
     def add_new_seq_layer(gm, src_name, dst_name, new_layer, name, add_batchnorm_and_relu: bool = False):
-        """Insert *new_layer* sequentially on the path from *src_name* to *dst_name*."""
-        new_layer = _align_new_module_to_graph(gm, new_layer)
-        gm.add_module(name, new_layer)
-        nodes = list(gm.graph.nodes)
-        src = ModuleResolver.find_call_module(nodes, src_name)
-        dst = ModuleResolver.find_call_module(nodes, dst_name)
-        if src is dst:
-            raise ValueError("src and dst must differ.")
-
-        path = LayerBridgeFinder.path_dst_to_src(dst, src)
-        if path is None:
-            raise ValueError(f"No path from {dst_name!r} back to {src_name!r} in the FX graph.")
-
-        new_out = _insert_call_module_after(gm, path[1], name, path[1])
-        tail = _append_batchnorm_and_relu(gm, new_out, new_layer, name) if add_batchnorm_and_relu else new_out
-        NodeEditor.swap_node_input(dst, path[1], tail)
-        gm.graph.lint()
-        gm.recompile()
+        """Insert *new_layer* sequentially on the path from *src_name* to *dst_name*, right before
+        *dst_name*."""
+        path = ModelStructureEditor._path_for_insert(gm, src_name, dst_name)
+        ModelStructureEditor.insert_module_after(gm, path[1], new_layer, name, readers=[path[0]],
+                                                 add_batchnorm_and_relu=add_batchnorm_and_relu)
 
     @staticmethod
     def add_new_seq_layer_before_flatten(
@@ -247,19 +157,7 @@ class ModelStructureEditor:
         before_global_pool: bool = True,
     ):
         """Insert *new_layer* immediately before the flatten node on the src→dst sequential path."""
-        from growingnn.utils.fx.graph_analysis import GraphStructureQuery
-
-        new_layer = _align_new_module_to_graph(gm, new_layer)
-        gm.add_module(name, new_layer)
-        nodes = list(gm.graph.nodes)
-        src = ModuleResolver.find_call_module(nodes, src_name)
-        dst = ModuleResolver.find_call_module(nodes, dst_name)
-        if src is dst:
-            raise ValueError("src and dst must differ.")
-
-        path_destination_to_source = LayerBridgeFinder.path_dst_to_src(dst, src)
-        if path_destination_to_source is None:
-            raise ValueError(f"No path from {dst_name!r} back to {src_name!r} in the FX graph.")
+        path_destination_to_source = ModelStructureEditor._path_for_insert(gm, src_name, dst_name)
 
         flatten_node = GraphStructureQuery.find_flatten_node_on_path_toward_source(
             path_destination_to_source, gm,
@@ -282,44 +180,31 @@ class ModelStructureEditor:
         insert_index = path_destination_to_source.index(insert_after_node)
         consumer = path_destination_to_source[insert_index - 1] if insert_index > flatten_index else flatten_node
 
-        new_out = _insert_call_module_after(gm, insert_after_node, name, insert_after_node)
-        tail = _append_batchnorm_and_relu(gm, new_out, new_layer, name) if add_batchnorm_and_relu else new_out
-        NodeEditor.swap_node_input(consumer, insert_after_node, tail)
-        gm.graph.lint()
-        gm.recompile()
+        ModelStructureEditor.insert_module_after(gm, insert_after_node, new_layer, name, readers=[consumer],
+                                                 add_batchnorm_and_relu=add_batchnorm_and_relu)
 
     @staticmethod
-    def delete_layer(
-        gm: fx.GraphModule,
-        layer_id: str,
-        input_shape: tuple[int, ...] | None = None,
-        example: torch.Tensor | None = None,
-    ) -> fx.GraphModule:
+    def delete_layer(traced: TracedModel, layer_id: str) -> fx.GraphModule:
         """Remove *layer_id* and wire shape-compatible predecessor branches to successors only.
 
-        Shapes come from running *example*, or a random input of *input_shape* without one.
+        Layers and shapes come from *traced*'s cached analysis of the graph before the edit.
         """
+        gm = traced.gm
+        output_shapes, input_shapes = traced.shapes()
         layer_node = ModuleResolver.find_call_module(gm.graph.nodes, layer_id)
-        if example is None:
-            example = LayerShapeAnalyser.make_probe(gm, input_shape)
-        layers = layer_modules(gm, analyse_graph_roles(gm, example))
-        input_layers = GraphStructureQuery.get_input_layers(layer_id, gm, layers)
-        output_layers = GraphStructureQuery.get_output_layers(layer_id, gm, layers)
-        output_shapes, input_shapes = LayerShapeAnalyser.collect_layer_shapes(gm, example)
+        input_layers = GraphStructureQuery.get_input_layers(layer_id, traced.sequential_pairs())
+        output_layers = GraphStructureQuery.get_output_layers(layer_id, traced.sequential_pairs())
         if is_merge_branch_layer(layer_node):
             remove_layer_from_sums(gm, layer_node)
         else:
-            matching = compute_bypass_matching(input_layers, output_layers, output_shapes, input_shapes)
-            if not output_layers:
-                if not input_layers:
-                    raise ValueError(f"Cannot delete {layer_id!r}: layer has no sequential neighbours")
-                if not branch_only_bypass_compatible(layer_node, input_shapes):
-                    raise ValueError(f"Cannot delete {layer_id!r}: no shape-compatible branch-only bypass")
-                _rewire_branch_only_layer(layer_node)
-            elif matching is None:
-                raise ValueError(f"Cannot delete {layer_id!r}: no shape-compatible bypass matching")
-            else:
+            if not LayerBypassFinder.can_delete_layer_by_connecting_layers_before_to_layers_after(traced, layer_id):
+                raise ValueError(f"Cannot delete {layer_id!r}: no shape-compatible bypass")
+            if output_layers:
+                matching = LayerBypassFinder.layer_before_for_each_layer_after(
+                    input_layers, output_layers, output_shapes, input_shapes)
                 _rewire_layer_users(gm, layer_node, matching, output_layers)
+            else:
+                _rewire_branch_only_layer(layer_node)
 
         gm.graph.erase_node(layer_node)
         gm.delete_submodule(layer_id)  # handles nested names such as "layer1.0.bn2"
@@ -407,3 +292,36 @@ class ModelStructureEditor:
         gm.graph.lint()
         gm.recompile()
         return copied_exit
+
+    @staticmethod
+    def insert_module_after(
+        gm: fx.GraphModule,
+        node: fx.Node,
+        new_module: nn.Module,
+        name: str,
+        readers: list[fx.Node] | None = None,
+        add_batchnorm_and_relu: bool = False,
+    ) -> fx.Node:
+        """Add *new_module* as *name* and call it on *node*'s output. *readers* (every former reader
+        of *node* when None) read the new output instead. With *add_batchnorm_and_relu*, a new
+        convolution is followed by BatchNorm and ReLU. Returns the node the readers now read."""
+        readers = list(node.users) if readers is None else readers
+        module = _add_module(gm, name, new_module)
+        new_node = _call_module_after(gm, node, name)
+        tail = _append_batchnorm_and_relu(gm, new_node, module, name) if add_batchnorm_and_relu else new_node
+        for reader in readers:
+            reader.replace_input_with(node, tail)
+        gm.graph.lint()
+        gm.recompile()
+        return tail
+
+    @staticmethod
+    def _path_for_insert(gm: fx.GraphModule, src_name: str, dst_name: str) -> list[fx.Node]:
+        """The path from layer *dst_name* back to layer *src_name*; ValueError when they are the same
+        layer or no path joins them."""
+        if src_name == dst_name:
+            raise ValueError("src and dst must differ.")
+        path = GraphConnectivity.path_between_layers(gm, src_name, dst_name)
+        if path is None:
+            raise ValueError(f"No path from {dst_name!r} back to {src_name!r} in the FX graph.")
+        return path

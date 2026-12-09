@@ -7,7 +7,6 @@ import torch.nn as nn
 import torch.nn.functional as F
 import torch.fx as fx
 
-from growingnn.utils.fx.sum_nodes import is_sum_node
 
 NORM_TYPES = (
     nn.BatchNorm1d, nn.BatchNorm2d, nn.BatchNorm3d,
@@ -73,16 +72,6 @@ class NodeTypeChecker:
     """Boolean queries about a single FX node's role in the graph."""
 
     @staticmethod
-    def is_fork(n: fx.Node) -> bool:
-        """True when the node has more than one user."""
-        return len(n.users) > 1
-
-    @staticmethod
-    def is_add(n: fx.Node) -> bool:
-        """True for binary or variadic tensor-sum call_function nodes."""
-        return is_sum_node(n)
-
-    @staticmethod
     def is_activation(node: fx.Node, gm: fx.GraphModule) -> bool:
         """True for an elementwise activation (ReLU, GELU, tanh, ...) applied to one input."""
         if len(node.all_input_nodes) != 1:
@@ -94,6 +83,11 @@ class NodeTypeChecker:
         if node.op == "call_module":
             return isinstance(gm.get_submodule(str(node.target)), _ACTIVATION_MODULES)
         return False
+
+    @staticmethod
+    def is_normalization(node: fx.Node, gm: fx.GraphModule) -> bool:
+        """True for a call of a normalization module (BatchNorm, LayerNorm, GroupNorm, ...)."""
+        return node.op == "call_module" and isinstance(ModuleResolver.get_layer_module(node, gm), NORM_TYPES)
 
     @staticmethod
     def is_scale_keeping_function(node: fx.Node) -> bool:
@@ -122,19 +116,6 @@ class NodeTypeChecker:
     def is_pool_node(node: fx.Node, gm: fx.GraphModule) -> bool:
         """True when the node is a functional or module 2-D pooling site."""
         return NodeTypeChecker.two_d_pool_kind(node, gm) is not None
-
-    @staticmethod
-    def is_global_pool(node: fx.Node, gm: fx.GraphModule) -> bool:
-        """True for adaptive 2-D pooling to a 1x1 output."""
-        if NodeTypeChecker.two_d_pool_kind(node, gm) not in ("adaptive_max", "adaptive_avg"):
-            return False
-        if node.op == "call_module":
-            size = ModuleResolver.get_layer_module(node, gm).output_size
-        else:
-            size = node.args[1] if len(node.args) > 1 else node.kwargs.get("output_size")
-        if isinstance(size, list):  # exported graphs write sizes as lists
-            size = tuple(size)
-        return size in (1, (1, 1))
 
     @staticmethod
     def two_d_pool_kind(node: fx.Node, gm: fx.GraphModule) -> str | None:

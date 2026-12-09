@@ -10,7 +10,6 @@ One file keeps numbers for init ranges, cache limits, which module types count a
 
 `RESHEPERS_CACHE_MAX_SIZE` is `10` at line 10. `RESHEPERS_CACHE_MAX_MEMORY_MB` is `100` at line 11. `RESHEPERS_CACHE_ENABLE_MONITORING` is `True` at line 12. These feed `RESHEPERS` in [[Quasi identity]] (`growingnn/utils/quaziIdentity.py` lines 50 to 54).
 
-`ADDING_RES_LAYERS_WEIGHT_INITIALIZATION_RANGE` is `(0.0, 0.01)` at lines 12 and 13. Used in `LinearFactory.create_random_linear` in `growingnn/actions/utils/layer_Factory.py` lines 43 to 46.
 
 `RES_CONV_TO_LINEAR_GLOBAL_POOL_TYPE` is the string `"max"` at line 13. Allowed values in code are `"avg"` or `"max"`. Used in `ConvFactory.create_zero_conv_before_linear` in `layer_Factory.py` lines 103 to 110.
 

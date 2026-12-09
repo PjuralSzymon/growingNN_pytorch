@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from enum import Enum
 
 import torch.nn as nn
@@ -13,7 +12,6 @@ from growingnn.utils import quaziIdentity
 
 class Layer_Type(Enum):
     ZERO = 1
-    RANDOM = 2
     EYE = 3
 
 
@@ -23,8 +21,6 @@ class LinearFactory:
     def create_linear(in_features: int, out_features: int, type: Layer_Type) -> nn.Linear:
         if type == Layer_Type.ZERO:
             return LinearFactory.create_zero_linear(in_features, out_features)
-        elif type == Layer_Type.RANDOM:
-            return LinearFactory.create_random_linear(in_features, out_features)
         elif type == Layer_Type.EYE:
             return LinearFactory.create_eye_linear(in_features, out_features)
         else:
@@ -38,14 +34,6 @@ class LinearFactory:
         return layer
 
     @staticmethod
-    def create_random_linear(in_features: int, out_features: int) -> nn.Linear:
-        mean, std = config.ADDING_RES_LAYERS_WEIGHT_INITIALIZATION_RANGE
-        layer = nn.Linear(in_features, out_features)
-        layer.weight.data.normal_(mean, std)
-        layer.bias.data.normal_(mean, std)
-        return layer
-
-    @staticmethod
     def create_eye_linear(in_features: int, out_features: int) -> nn.Linear:
         layer = nn.Linear(in_features, out_features)
         quaziIdentity.fill_with_eye_stretch(layer.weight)
@@ -53,15 +41,6 @@ class LinearFactory:
         return layer
 
 class ConvFactory:
-
-    @staticmethod
-    def create_conv(in_channels: int, out_channels: int, kernel_size: int, stride: int, padding: int, type: Layer_Type) -> nn.Conv2d:
-        if type == Layer_Type.ZERO:
-            return ConvFactory.create_zero_conv(in_channels, out_channels, kernel_size, stride, padding)
-        if type == Layer_Type.EYE:
-            return ConvFactory.create_eye_conv(in_channels, out_channels, kernel_size, stride, padding)
-        else:
-            raise ValueError(f"Unsupported layer type: {type}")
 
     @staticmethod
     def create_zero_conv(in_channels: int, out_channels: int, kernel_size: int, stride: int, padding: int) -> nn.Conv2d:

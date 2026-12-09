@@ -45,10 +45,10 @@ Experiment drivers still pass a plain `nn.Module` or `fx.GraphModule` into `trai
 | `_out_shapes`, `_in_shapes` | `shapes()` → `LayerShapeAnalyser.collect_layer_shapes` | seq/res insert eligibility, delete bypass checks |
 | `_sequential_pairs` | `sequential_pairs()` → `GraphStructureQuery.module_sequential_pairs` | AddSeqLinear, AddSeqConv, AddSeqDropout |
 | `_dependency_pairs` | `dependency_pairs()` → `GraphStructureQuery.module_dependency_pairs` | AddResLinear, AddResConv |
-| `_hidden_modules` | `hidden_modules()` → `GraphStructureQuery.get_all_hidden_modules` | DelLayer, AddNeurons, DelNeurons |
+| `_hidden_layers` | `hidden_layers()` → `GraphStructureQuery.get_all_hidden_layers` (hidden modules that are also `layers()`) | DelLayer, AddNeurons, DelNeurons |
 | `_param_count` | `param_count()` → `GraphStructureQuery.get_amount_of_parameters` | trainer metrics, simulation scoring |
 
-Public accessors: `shapes()`, `sequential_pairs()`, `dependency_pairs()`, `hidden_modules()`, `param_count()`, `probe()`, `update_shapes()`, `invalidate()`.
+Public accessors: `shapes()`, `sequential_pairs()`, `dependency_pairs()`, `hidden_layers()`, `param_count()`, `probe()`, `update_shapes()`, `invalidate()`.
 
 ---
 

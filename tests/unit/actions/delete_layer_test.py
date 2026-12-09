@@ -11,87 +11,11 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 
-from growingnn.actions.delete_layer import DelLayer, can_bypass_delete_layer
-from growingnn.utils.fx import LayerBridgeFinder, LayerShapeAnalyser, ModelStructureEditor
-from growingnn.utils.fx.graph_editor import compute_bypass_matching
+from growingnn.actions.delete_layer import DelLayer
+from growingnn.utils.fx import ModelStructureEditor
+from growingnn.utils.fx import LayerBypassFinder
 from tests.model_factory import ModelFactory
 from growingnn.core.traced_model import TracedModel
-
-
-def _uniform_layer_shape(
-    shape_map: dict[str, tuple[int, ...]],
-    layer_ids: list[str],
-) -> tuple[int, ...] | None:
-    shapes = [shape_map.get(layer_id) for layer_id in layer_ids]
-    return LayerBridgeFinder.uniform_activation_shape(shapes)
-
-
-def test_uniform_activation_shape_rejects_mismatched_rank2_shapes():
-    """
-    uniform_activation_shape should return None when layer shapes differ.
-    """
-
-    # Arrange / Act
-    shape = LayerBridgeFinder.uniform_activation_shape([(1, 8), (1, 16)])
-
-    # Assert
-    assert shape is None
-
-
-def test_uniform_layer_shape_true_for_matching_probed_outputs():
-    """
-    Probed output shapes for predecessors should share one activation tuple when widths match.
-    """
-
-    # Arrange
-    gm = fx.symbolic_trace(ModelFactory.simple_chain_3())
-    output_shapes = LayerShapeAnalyser.get_layer_output_shapes(gm, input_shape=(1, 4))
-
-    # Act
-    shape = _uniform_layer_shape(output_shapes, ["l1"])
-
-    # Assert
-    assert shape == output_shapes["l1"]
-
-
-def test_uniform_layer_shape_false_when_successor_inputs_differ():
-    """
-    uniform_layer_shape should be None when probed successor input shapes differ.
-    """
-
-    # Arrange / Act
-    shape = _uniform_layer_shape({"l2": (1, 8), "l3": (1, 16)}, ["l2", "l3"])
-
-    # Assert
-    assert shape is None
-
-
-def test_uniform_layer_shape_true_when_successor_inputs_agree():
-    """
-    uniform_layer_shape should return the shared tuple when successor inputs agree.
-    """
-
-    # Arrange
-    gm = fx.symbolic_trace(ModelFactory.simple_chain_3())
-    input_shapes = LayerShapeAnalyser.get_layer_input_shapes(gm, input_shape=(1, 4))
-
-    # Act
-    shape = _uniform_layer_shape(input_shapes, ["l3"])
-
-    # Assert
-    assert shape == input_shapes["l3"]
-
-
-def test_uniform_layer_shape_returns_none_for_empty_layers():
-    """
-    uniform_layer_shape should return None when no layer ids are given.
-    """
-
-    # Arrange / Act
-    shape = _uniform_layer_shape({}, [])
-
-    # Assert
-    assert shape is None
 
 
 def test_del_layer_generate_finds_removable_middle_layer():
@@ -109,9 +33,9 @@ def test_del_layer_generate_finds_removable_middle_layer():
     assert any(action.params == ["l2"] for action in actions)
 
 
-def test_compute_bypass_matching_pairs_different_predecessor_shapes():
+def test_layer_before_for_each_layer_after_pairs_different_predecessor_shapes():
     """
-    compute_bypass_matching should pair predecessors to successors individually instead of requiring one uniform width.
+    LayerBypassFinder.layer_before_for_each_layer_after should pair predecessors to successors individually instead of requiring one uniform width.
     """
 
     # Arrange
@@ -119,16 +43,15 @@ def test_compute_bypass_matching_pairs_different_predecessor_shapes():
     input_shapes = {"ca": (1, 8), "cb": (1, 16)}
 
     # Act
-    matching = compute_bypass_matching(["a", "b"], ["ca", "cb"], output_shapes, input_shapes)
+    matching = LayerBypassFinder.layer_before_for_each_layer_after(["a", "b"], ["ca", "cb"], output_shapes, input_shapes)
 
     # Assert
     assert matching == {"ca": "a", "cb": "b"}
-    assert LayerBridgeFinder.uniform_activation_shape([(1, 8), (1, 16)]) is None
 
 
-def test_can_bypass_delete_layer_true_for_pairwise_branch_mids():
+def test_can_delete_layer_by_connecting_layers_before_to_layers_after_true_for_pairwise_branch_mids():
     """
-    can_bypass_delete_layer should allow deleting one branch middle layer without requiring all predecessors to share one width.
+    LayerBypassFinder.can_delete_layer_by_connecting_layers_before_to_layers_after should allow deleting one branch middle layer without requiring all predecessors to share one width.
     """
 
     # Arrange
@@ -148,13 +71,13 @@ def test_can_bypass_delete_layer_true_for_pairwise_branch_mids():
     gm = fx.symbolic_trace(PairwiseBranches())
 
     # Act
-    result = can_bypass_delete_layer(gm, "mid_a", input_shape=(1, 4))
+    result = LayerBypassFinder.can_delete_layer_by_connecting_layers_before_to_layers_after(TracedModel.create(gm, (1, 4)), "mid_a")
 
     # Assert
     assert result is True
 
 
-def test_can_bypass_delete_layer_true_for_merge_branch_residual():
+def test_can_delete_layer_by_connecting_layers_before_to_layers_after_true_for_merge_branch_residual():
     """
     Residual branches that only feed nary_add should be deletable without uniform bypass shapes.
     """
@@ -164,7 +87,7 @@ def test_can_bypass_delete_layer_true_for_merge_branch_residual():
     ModelStructureEditor.add_new_residual_layer(gm, "l1", "l2", nn.Linear(4, 4), name="res1")
 
     # Act
-    result = can_bypass_delete_layer(gm, "res1", input_shape=(1, 4))
+    result = LayerBypassFinder.can_delete_layer_by_connecting_layers_before_to_layers_after(TracedModel.create(gm, (1, 4)), "res1")
 
     # Assert
     assert result is True
@@ -193,9 +116,24 @@ def test_delete_pairwise_branch_mid_preserves_forward_shape():
     x = torch.randn(2, 4)
 
     # Act
-    ModelStructureEditor.delete_layer(gm, "mid_a", input_shape=(1, 4))
+    ModelStructureEditor.delete_layer(TracedModel.create(gm, (1, 4)), "mid_a")
     y = gm(x)
 
     # Assert
     assert y.shape == (2, 4)
     assert not hasattr(gm, "mid_a")
+
+
+def test_can_delete_layer_by_connecting_layers_before_to_layers_after_false_when_no_predecessor_fits_the_successor():
+    """
+    The middle of 4 -> 6 -> 8 -> 2 cannot be bypassed: the last layer reads 8 features, the first
+    gives 6.
+    """
+    # Arrange
+    traced = TracedModel.create(nn.Sequential(nn.Linear(4, 6), nn.Linear(6, 8), nn.Linear(8, 2)), (1, 4))
+
+    # Act
+    result = LayerBypassFinder.can_delete_layer_by_connecting_layers_before_to_layers_after(traced, "1")
+
+    # Assert
+    assert result is False

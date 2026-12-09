@@ -31,7 +31,7 @@ class TracedModel:
     _in_shapes: dict[str, tuple[int, ...]] | None = field(default=None, repr=False)
     _sequential_pairs: list[tuple[str, str]] | None = field(default=None, repr=False)
     _dependency_pairs: list[tuple[str, str]] | None = field(default=None, repr=False)
-    _hidden_modules: list[str] | None = field(default=None, repr=False)
+    _hidden_layers: list[str] | None = field(default=None, repr=False)
     _param_count: int | None = field(default=None, repr=False)
     _width_groups: WidthGroups | None = field(default=None, repr=False)
     _layers: frozenset[str] | None = field(default=None, repr=False)
@@ -87,10 +87,11 @@ class TracedModel:
             self._dependency_pairs = GraphStructureQuery.module_dependency_pairs(self.gm, self.layers())
         return self._dependency_pairs
 
-    def hidden_modules(self) -> list[str]:
-        if self._hidden_modules is None:
-            self._hidden_modules = GraphStructureQuery.get_all_hidden_modules(self.gm)
-        return self._hidden_modules
+    def hidden_layers(self) -> list[str]:
+        """Layers (see ``layers``) that sit strictly between the network input and output, in graph order."""
+        if self._hidden_layers is None:
+            self._hidden_layers = GraphStructureQuery.get_all_hidden_layers(self.gm, self.layers())
+        return self._hidden_layers
 
     def param_count(self) -> int:
         if self._param_count is None:
@@ -124,6 +125,9 @@ class TracedModel:
     def layer_output_group(self, layer: str) -> WidthGroup | None:
         return self.layer_outputs().layer_output_group(layer)
 
+    def layer_output_size_can_change(self, layer: str) -> bool:
+        return self.layer_outputs().layer_output_size_can_change(layer)
+
     def resizable_layers(self) -> dict[str, WidthGroup]:
         return self.layer_outputs().resizable_layers()
 
@@ -136,7 +140,7 @@ class TracedModel:
         self._in_shapes = None
         self._sequential_pairs = None
         self._dependency_pairs = None
-        self._hidden_modules = None
+        self._hidden_layers = None
         self._param_count = None
         self._width_groups = None
         self._layers = None

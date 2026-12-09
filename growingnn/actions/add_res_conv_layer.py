@@ -42,12 +42,7 @@ class AddResConvLayer(Action):
                 logger.debug("AddResConvLayer %s -> %s: conv residual %s", layer_from_id, layer_to_id, s_from)
                 actions.append(AddResConvLayer([layer_from_id, layer_to_id, layer, name]))
                 continue
-            sizes = LayerBridgeFinder.find_conv_before_linear_sizes(
-                s_from,
-                in_shapes.get(layer_to_id),
-                s_to,
-                for_residual=True,
-            )
+            sizes = LayerBridgeFinder.find_res_conv_before_linear_sizes(s_from, in_shapes.get(layer_to_id), s_to)
             if sizes is None:
                 continue
             name = ModuleResolver.unique_call_module_name("res_conv_", gm)

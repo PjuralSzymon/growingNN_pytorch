@@ -49,10 +49,16 @@ class WidthGroup:
         return list(dict.fromkeys(production.output.node for production in self.producers))
 
     @property
+    def size_can_change(self) -> bool:
+        """The graph accepts another size here: it reaches neither the model's input nor output
+        (not pinned), and no operation fixes it (not blocked)."""
+        return not self.pinned and not self.blocked
+
+    @property
     def resizable(self) -> bool:
-        """Not pinned, not blocked, produced by parameters, and no parameter axis that must be
-        both random (producer) and zero (absorber), as with tied input and output embeddings."""
-        return (not self.pinned and not self.blocked and bool(self.producers)
+        """The size can change, parameters produce it, and no parameter axis must be both random
+        (producer) and zero (absorber), as with tied input and output embeddings."""
+        return (self.size_can_change and bool(self.producers)
                 and not (self.producer_params & self.absorbers))
 
     def params(self) -> set[ParamAxis]:
