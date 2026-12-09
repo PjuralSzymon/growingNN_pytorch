@@ -121,3 +121,12 @@ def test_reproject_axis_shrinks_and_grows_the_same_way():
     assert torch.allclose(shrunk, tensor @ get_reshsper(6, 4))
     assert torch.allclose(grown, tensor @ get_reshsper(6, 9))
     assert integers.tolist() == get_reshsper(6, 9).argmax(dim=0).tolist()
+
+
+def test_growing_more_than_twice_keeps_per_feature_values_and_integers_defined():
+    """Past 2x some new features get no old feature from the reshaper; they take the nearest one."""
+    running_variance = reproject_axis(torch.full((8,), 2.0), 0, 32, average=True)
+    indices = reproject_axis(torch.arange(8), 0, 32)
+
+    torch.testing.assert_close(running_variance, torch.full((32,), 2.0))
+    assert indices.tolist() == sorted(indices.tolist()) and set(indices.tolist()) == set(range(8))

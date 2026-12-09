@@ -20,6 +20,17 @@ Work left after moving graph capture to `torch.export` (see `growingNN/Utils/tor
 
 - [ ] **A more general task.** The task (`growingnn/training/task.py`) really defines training: what the model reads, the loss, the metric, how examples are grouped for the simulation set. Today a user picks `ClassificationTask` or `NextTokenTask`. Idea: keep these as defaults, but let a user pass their own functions (a loss, a metric, a lambda) or a whole task definition. Discuss after the `gnn.*` API (`growingnn/api.py`) settles.
 
+## Action initialization
+
+- [ ] Check every action's initialization with a before/after test in evaluation and training mode: sequential conv/linear with BatchNorm after the identity layer, residual layers, dropout, delete layer, delete neurons. Confirm the output is kept (where it should be) and that the new weights get a non-zero gradient.
+
+## Convolutions (WidenConv: channels, groups, kernel)
+
+- [ ] LFM-style short convolutions get neither new kind yet: the weight goes through `squeeze(1).unsqueeze(1)` before `F.conv1d` (groups cannot change), and the convolution is causal (a kernel that grows on both sides would see ahead). Next: grow a causal kernel on the past side only, which needs the following cut (`[:, :, :L]`) adjusted too.
+- [ ] `TracedModel.param_count` counts only parameters of called modules; weights used through function calls (LFM's convolution) are missed, so the score's parameter term is too low for such models.
+- [ ] Widening the layer before a depthwise convolution updates its weight and `groups` but leaves `in_channels` and `out_channels` at the old value.
+- [ ] Conv inserts (`AddSeqConvLayer`, `AddResConvLayer`) still build `Conv2d` on 4-D activations only.
+
 ## Graph analysis (generalization)
 
 Operation roles (`utils/fx/op_roles.py`), width groups (`utils/fx/width_groups.py`) and the generic resize (`actions/utils/layer_output_resize.py`) are in place; see [[generalization-analysis]] for the design.

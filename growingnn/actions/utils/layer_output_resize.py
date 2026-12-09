@@ -79,15 +79,36 @@ def reproject_axis(tensor: torch.Tensor, axis: int, new_size: int, *, average: b
     growing or shrinking, so the values stay as close to the old ones as possible. With *average*
     (one value per feature, such as a BatchNorm scale or running variance) each new entry is a
     weighted average of the old ones, so the values keep their size. Integer tensors take the
-    entry of the nearest old feature."""
-    matrix = get_reshsper(tensor.shape[axis], new_size, device=tensor.device,
+    entry of the nearest old feature.
+
+    Growing more than twice, some new features get no old feature from the reshaper (an all-zero
+    column): their weights start at zero, and their per-feature values and integers are taken from
+    the nearest old feature, so nothing is divided by zero."""
+    old_size = tensor.shape[axis]
+    matrix = get_reshsper(old_size, new_size, device=tensor.device,
                           dtype=tensor.dtype if tensor.dtype.is_floating_point else None)
+    if average or not tensor.dtype.is_floating_point:
+        matrix = _nearest_old_feature_for_empty_columns(matrix, old_size, new_size)
     if not tensor.dtype.is_floating_point:
         return tensor.index_select(axis, matrix.argmax(dim=0)).contiguous()
     if average:
         matrix = matrix / matrix.sum(dim=0, keepdim=True)
     moved = tensor.movedim(axis, -1) @ matrix
     return moved.movedim(-1, axis).contiguous()
+
+
+
+def _nearest_old_feature_for_empty_columns(matrix: torch.Tensor, old_size: int, new_size: int) -> torch.Tensor:
+    """*matrix* with each all-zero column (a new feature no old feature maps to) replaced by a one
+    at the old feature nearest to it in relative position."""
+    empty = matrix.sum(dim=0) == 0
+    if not empty.any():
+        return matrix
+    matrix = matrix.clone()
+    for column in torch.nonzero(empty).flatten().tolist():
+        nearest = min(old_size - 1, int((column + 0.5) * old_size / new_size))
+        matrix[nearest, column] = 1
+    return matrix
 
 
 class LayerOutputResizer:

@@ -2,7 +2,7 @@ import torch
 import pytest
 
 from experiments.train_cifar10_exp010_mcts_meta import TinyCifar10Starter
-from growingnn.actions.widen_conv import WidenConv
+from growingnn.actions.widen_conv import CHANNELS, WidenConv
 from growingnn.core.traced_model import TracedModel
 from growingnn.core.config import RunningConfig
 from growingnn.simulation.score_functions.simulation_score import SimulationScore
@@ -33,8 +33,8 @@ class TwoConvNet(torch.nn.Module):
 
 def test_widen_tiny_starter_keeps_classifier_shape_and_trains():
     traced = TracedModel.create(TinyCifar10Starter(), (1, 3, 32, 32))
-    actions = WidenConv.generate_all_actions(traced)
-    action = next(a for a in actions if a.params[:2] == ['conv1', 16])
+    actions = WidenConv.generate_all_actions(traced, kinds=(CHANNELS,))
+    action = next(a for a in actions if a.params == ['conv1', CHANNELS, 16])
     inputs = torch.randn(2, 3, 32, 32)
     before = traced.gm(inputs).detach()
     action.execute(traced)
@@ -52,9 +52,9 @@ def test_widen_tiny_starter_keeps_classifier_shape_and_trains():
 
 def test_widening_after_convolution_has_been_added():
     traced = TracedModel.create(TwoConvNet(), (1, 3, 32, 32))
-    actions = WidenConv.generate_all_actions(traced)
-    assert ['first', 16] in [action.params[:2] for action in actions]
-    assert ['second', 24] in [action.params[:2] for action in actions]
+    actions = WidenConv.generate_all_actions(traced, kinds=(CHANNELS,))
+    assert ['first', CHANNELS, 16] in [action.params for action in actions]
+    assert ['second', CHANNELS, 24] in [action.params for action in actions]
     for action in actions:
         candidate = TracedModel.create(TwoConvNet(), (1, 3, 32, 32))
         action.execute(candidate)
@@ -77,7 +77,7 @@ def test_search_can_score_and_execute_widening(monkeypatch):
                            simulation_scheduler=AlwaysSimulationScheduler(0, 1),
                            device='cpu')
     config.set_simulation_loaders(loader, loader)
-    action = next(a for a in WidenConv.generate_all_actions(traced) if a.params[:2] == ['conv1', 16])
+    action = next(a for a in WidenConv.generate_all_actions(traced, kinds=(CHANNELS,)) if a.params == ['conv1', CHANNELS, 16])
     monkeypatch.setattr(montecarlo_alg_2, 'generate_all_actions',
                         lambda model, cfg: [action] if model is traced else [])
     monkeypatch.setattr('growingnn.core.config.MCTS_ROLLOUT_DEPTH', 0)
@@ -94,7 +94,7 @@ def test_widen_upstream_conv_keeps_the_network_running_and_replays_identically()
 
     traced = TracedModel.create(TwoConvNet(), (1, 3, 32, 32))
     traced.gm.eval()
-    action = next(a for a in WidenConv.generate_all_actions(traced) if a.params[:2] == ['first', 16])
+    action = next(a for a in WidenConv.generate_all_actions(traced, kinds=(CHANNELS,)) if a.params == ['first', CHANNELS, 16])
     twin = copy.deepcopy(traced)
     inputs = torch.randn(4, 3, 32, 32)
     before = traced.gm(inputs).detach()
@@ -117,7 +117,7 @@ def test_widen_after_sequential_conv_with_batchnorm():
         for _ in range(3):
             traced.gm(torch.randn(8, 3, 32, 32) + 1.0)
     traced.gm.eval()
-    action = next(a for a in WidenConv.generate_all_actions(traced) if a.params[:2] == ['conv1', 16])
+    action = next(a for a in WidenConv.generate_all_actions(traced, kinds=(CHANNELS,)) if a.params == ['conv1', CHANNELS, 16])
     inputs = torch.randn(4, 3, 32, 32)
     before = traced.gm(inputs).detach()
     action.execute(traced)
@@ -130,7 +130,7 @@ def test_widen_keeps_batchnorm_graph_running_on_cuda():
     AddSeqConvLayer.generate_all_actions(
         traced, add_batchnorm_and_relu=True, before_global_pool=True)[0].execute(traced)
     traced.gm.eval()
-    action = next(a for a in WidenConv.generate_all_actions(traced) if a.params[:2] == ['conv1', 16])
+    action = next(a for a in WidenConv.generate_all_actions(traced, kinds=(CHANNELS,)) if a.params == ['conv1', CHANNELS, 16])
     inputs = torch.randn(8, 3, 32, 32, device='cuda')
     before = traced.gm(inputs).detach()
     action.execute(traced)
@@ -157,7 +157,7 @@ def test_widening_is_offered_after_a_residual_branch_and_keeps_the_network_runni
         for _ in range(3):
             traced.gm(torch.randn(8, 3, 32, 32) + 1)
     traced.gm.eval()
-    action = next(a for a in WidenConv.generate_all_actions(traced) if a.params[:2] == ['conv1', 16])
+    action = next(a for a in WidenConv.generate_all_actions(traced, kinds=(CHANNELS,)) if a.params == ['conv1', CHANNELS, 16])
     twin = copy.deepcopy(traced)
     inputs = torch.randn(8, 3, 32, 32)
     before = traced.gm(inputs).detach()
@@ -181,7 +181,7 @@ def test_widening_through_dropout_branch_keeps_the_network_running():
     next(a for a in AddSeqDropoutLayer.generate_all_actions(traced)
          if a.params[:2] == ['conv1', 'res_conv__0']).execute(traced)
     traced.gm.eval()
-    action = next(a for a in WidenConv.generate_all_actions(traced) if a.params[:2] == ['conv1', 16])
+    action = next(a for a in WidenConv.generate_all_actions(traced, kinds=(CHANNELS,)) if a.params == ['conv1', CHANNELS, 16])
     inputs = torch.randn(4, 3, 32, 32)
     before = traced.gm(inputs).detach()
     action.execute(traced)
@@ -198,7 +198,7 @@ def test_unsupported_consumer_is_not_offered():
             return self.conv(x).flatten(1)
 
     traced = TracedModel.create(Unsupported(), (1, 3, 32, 32))
-    assert WidenConv.generate_all_actions(traced) == []
+    assert WidenConv.generate_all_actions(traced, kinds=(CHANNELS,)) == []
     assert traced.gm.conv.out_channels == 8
 
 
@@ -217,7 +217,7 @@ def _with_trained_batchnorm_statistics(traced):
 def test_every_convolution_is_offered_including_those_feeding_batchnorm_and_residual_sums():
     traced = _starter_with_residual_after_conv1()
 
-    offered = {tuple(action.params[:2]) for action in WidenConv.generate_all_actions(traced)}
+    offered = {(action.params[0], action.params[2]) for action in WidenConv.generate_all_actions(traced, kinds=(CHANNELS,))}
 
     assert offered == {(name, width) for name in ('conv1', 'seq_conv_0', 'res_conv__0') for width in (16, 32)}
 
@@ -228,7 +228,7 @@ def test_widening_through_batchnorm_residual_sum_and_classifier_keeps_the_networ
     import copy
 
     traced = _with_trained_batchnorm_statistics(_starter_with_residual_after_conv1())
-    action = WidenConv([name, 16])
+    action = WidenConv([name, 'channels', 16])
     reference = copy.deepcopy(traced.gm)
     getattr(reference, mode)()
     inputs = torch.randn(8, 3, 32, 32)
@@ -247,7 +247,7 @@ def test_widening_through_batchnorm_residual_sum_and_classifier_keeps_the_networ
 
 def test_widening_the_last_residual_group_widens_the_classifier_input_and_the_new_weights_learn():
     traced = _starter_with_residual_after_conv1()
-    action = next(a for a in WidenConv.generate_all_actions(traced) if a.params[:2] == ['seq_conv_0', 16])
+    action = next(a for a in WidenConv.generate_all_actions(traced, kinds=(CHANNELS,)) if a.params == ['seq_conv_0', CHANNELS, 16])
 
     action.execute(traced)
 
@@ -270,7 +270,7 @@ def test_convolution_before_a_windowed_pool_and_flatten_is_not_offered():
 
     traced = TracedModel.create(PooledFlatten(), (1, 3, 32, 32))
 
-    assert WidenConv.generate_all_actions(traced) == []
+    assert WidenConv.generate_all_actions(traced, kinds=(CHANNELS,)) == []
 
 
 def test_width_of_a_functional_pool_is_its_input_channel_count():
@@ -300,12 +300,12 @@ def test_widening_before_a_spatial_flatten_leaves_the_classifier_alone():
     AddSeqConvLayer.generate_all_actions(traced, add_batchnorm_and_relu=False, before_global_pool=True)[0].execute(traced)
     inputs = torch.randn(2, 1, 8, 8)
     before = traced.gm(inputs).detach()
-    WidenConv(['conv', 8]).execute(traced)
+    WidenConv(['conv', 'channels', 8]).execute(traced)
     assert traced.gm.conv.out_channels == 8
     assert traced.gm.seq_conv_0.in_channels == 8
     assert traced.gm.fc.in_features == 4 * 8 * 8
     _assert_runs_like_before(traced.gm(inputs), before)
-    assert all(action.params[0] != 'seq_conv_0' for action in WidenConv.generate_all_actions(traced))
+    assert all(action.params[0] != 'seq_conv_0' for action in WidenConv.generate_all_actions(traced, kinds=(CHANNELS,)))
 
 
 def test_new_channels_are_quasi_identity_rescaled():
@@ -320,7 +320,7 @@ def test_new_channels_are_quasi_identity_rescaled():
     reshaper = get_reshsper(8, 16)
 
     # Act
-    WidenConv(['first', 16]).execute(traced)
+    WidenConv(['first', 'channels', 16]).execute(traced)
 
     # Assert
     expected_filters = (old_filters.movedim(0, -1) @ reshaper).movedim(-1, 0)
@@ -334,4 +334,4 @@ def test_linear_layers_are_not_offered_widening():
                                 torch.nn.ReLU(), torch.nn.Linear(8, 2))
     traced = TracedModel.create(model, (1, 4))
 
-    assert WidenConv.generate_all_actions(traced) == []
+    assert WidenConv.generate_all_actions(traced, kinds=(CHANNELS,)) == []

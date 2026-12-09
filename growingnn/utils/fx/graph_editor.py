@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 import torch.fx as fx
 import torch.nn as nn
 import torch.nn.functional as F
+from torch.nn.modules.utils import _reverse_repeat_tuple
 
 from growingnn.utils.delayed_build import build_delayed_layer
 from growingnn.utils.fx.graph_analysis import (
@@ -14,7 +15,7 @@ from growingnn.utils.fx.graph_analysis import (
     GraphConnectivity,
 )
 from growingnn.utils.fx.layer_bypass import LayerBypassFinder
-from growingnn.utils.fx.node_analysis import ModuleResolver
+from growingnn.utils.fx.node_analysis import ModuleResolver, convolution_argument_index, convolution_weight_name
 from growingnn.utils.fx.sum_nodes import connect_residual_branch, is_merge_branch_layer, is_sum_node, remove_layer_from_sums
 
 if TYPE_CHECKING:
@@ -314,6 +315,37 @@ class ModelStructureEditor:
         gm.graph.lint()
         gm.recompile()
         return tail
+
+    @staticmethod
+    def replace_parameter(gm: fx.GraphModule, name: str, value) -> None:
+        """Replace parameter *name* of *gm* with *value*, keeping whether it is trained."""
+        owner, _, local = name.rpartition(".")
+        module = gm.get_submodule(owner) if owner else gm
+        module._parameters[local] = nn.Parameter(value, requires_grad=module._parameters[local].requires_grad)
+
+    @staticmethod
+    def set_convolution(gm: fx.GraphModule, node: fx.Node, weight, **settings) -> None:
+        """Give a convolution node a new *weight* and new settings (``groups``, ``padding``): on the
+        module for a module call, as arguments of the node for a function call (see
+        ``node_analysis.convolution_nodes``)."""
+        ModelStructureEditor.replace_parameter(gm, convolution_weight_name(node), weight)
+        if node.op == "call_module":
+            module = gm.get_submodule(str(node.target))
+            module.kernel_size = tuple(weight.shape[2:])
+            for setting, value in settings.items():
+                setattr(module, setting, value)
+            if not isinstance(module.padding, str):  # used instead of `padding` when padding_mode is not "zeros"
+                module._reversed_padding_repeated_twice = _reverse_repeat_tuple(module.padding, 2)
+            return
+        args = list(node.args)
+        for setting, value in settings.items():
+            index = convolution_argument_index(node, setting)
+            if index < len(args):
+                args[index] = value
+            else:
+                node.kwargs = {**node.kwargs, setting: value}
+        node.args = tuple(args)
+        gm.recompile()
 
     @staticmethod
     def _path_for_insert(gm: fx.GraphModule, src_name: str, dst_name: str) -> list[fx.Node]:

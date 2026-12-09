@@ -30,6 +30,7 @@ RES_CONV_TO_LINEAR_GLOBAL_POOL_TYPE = "max"  # "avg" | "max"
 
 MINIMUM_MATRIX_SIZE_FOR_NEURONS_REMOVAL = 5
 MAX_ADD_SEQ_LAYER_WEIGHT_MATRIX_SIZE = 1_000_000
+WIDEN_CONV_MAX_KERNEL_SIZE = 7  # the largest kernel side WidenConv grows a kernel to
 DEFAULT_NEURONS_SHRINK_RATIO = 0.5
 DEFAULT_NEURONS_GROW_RATIO = 1.5
 DEFAULT_DROPOUT_RATE = 0.2
@@ -146,6 +147,8 @@ class RunningConfig:
         self.ACTIONS_ENABLE_ADD_SEQ_DROPOUT_02 = True
         self.ACTIONS_ENABLE_ADD_SEQ_DROPOUT_05 = True
         self.ACTIONS_ENABLE_WIDEN_CONV = True
+        self.ACTIONS_ENABLE_WIDEN_CONV_GROUPS = True  # fewer groups: depthwise -> grouped -> full
+        self.ACTIONS_ENABLE_WIDEN_CONV_KERNEL = True  # a larger kernel
         self.ACTIONS_ENABLE_ADD_NORMALIZATION = True
 
         self.finalist_val_loader: DataLoader | None = None  # None: finalists use the simulation validation set
@@ -167,6 +170,8 @@ class RunningConfig:
         self.ACTIONS_ENABLE_ADD_SEQ_DROPOUT_02 = is_enabled
         self.ACTIONS_ENABLE_ADD_SEQ_DROPOUT_05 = is_enabled
         self.ACTIONS_ENABLE_WIDEN_CONV = is_enabled
+        self.ACTIONS_ENABLE_WIDEN_CONV_GROUPS = is_enabled
+        self.ACTIONS_ENABLE_WIDEN_CONV_KERNEL = is_enabled
         self.ACTIONS_ENABLE_ADD_NORMALIZATION = is_enabled
 
     @property

@@ -94,7 +94,7 @@ def test_widening_into_a_residual_conv_to_linear_branch_resizes_the_branch_input
     inputs = torch.randn(2, 3, 8, 8)
     traced.gm.eval()
     before = traced.gm(inputs).detach()
-    WidenConv(['conv', 16]).execute(traced)
+    WidenConv(['conv', 'channels', 16]).execute(traced)
     assert getattr(traced.gm, branch.params[3])[0].in_channels == 16
     assert traced.gm(inputs).shape == before.shape
 

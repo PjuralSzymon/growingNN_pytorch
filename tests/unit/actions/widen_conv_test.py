@@ -1,0 +1,184 @@
+"""WidenConv: more output channels, fewer groups or a larger kernel, on 1-D, 2-D and 3-D
+convolutions, whether the model calls the module or the function."""
+
+import pytest
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+import growingnn.core.config as config
+from growingnn.actions.widen_conv import CHANNELS, GROUPS, KERNEL, WidenConv
+from growingnn.actions.registry import generate_all_actions
+from growingnn.core.traced_model import TracedModel
+
+CONVOLUTION_CLASSES = {1: nn.Conv1d, 2: nn.Conv2d, 3: nn.Conv3d}
+FUNCTIONS = {1: F.conv1d, 2: F.conv2d, 3: F.conv3d}
+
+
+class ConvolutionNet(nn.Module):
+    """stem -> the convolution under test -> head, on *dims* spatial axes."""
+
+    def __init__(self, dims=2, groups=1, kernel_size=3, padding=1, stride=1, dilation=1,
+                 padding_mode="zeros", functional=False, channels=8):
+        super().__init__()
+        conv = CONVOLUTION_CLASSES[dims]
+        self.dims, self.functional = dims, functional
+        self.stem = conv(3, channels, 1)
+        self.middle = conv(channels, channels, kernel_size, stride=stride, padding=padding,
+                           dilation=dilation, groups=groups, padding_mode=padding_mode)
+        self.head = nn.Linear(channels, 4)
+
+    def forward(self, x):
+        h = torch.relu(self.stem(x))
+        if self.functional:
+            m = self.middle
+            h = FUNCTIONS[self.dims](h, m.weight, m.bias, m.stride, m.padding, m.dilation, m.groups)
+        else:
+            h = self.middle(h)
+        return self.head(h.flatten(2).mean(-1))
+
+
+def _traced(dims=2, size=9, **settings):
+    torch.manual_seed(0)
+    return TracedModel.create(ConvolutionNet(dims, **settings), (1, 3) + (size,) * dims)
+
+
+def _grow(traced, kind, value, name="middle"):
+    x = torch.randn((2,) + traced.input_shape[1:])
+    before_output, before_parameters = traced.gm(x), _parameters(traced)
+    WidenConv([name, kind, value]).execute(traced)
+    return before_output, traced.gm(x), before_parameters, _parameters(traced)
+
+
+def _offered(traced, kind):
+    return [action.params for action in WidenConv.generate_all_actions(traced, kinds=(kind,))]
+
+
+def _parameters(traced):
+    return sum(parameter.numel() for parameter in traced.gm.parameters())
+
+
+@pytest.mark.parametrize("dims", [1, 2, 3])
+@pytest.mark.parametrize("functional", [False, True])
+def test_fewer_groups_keeps_the_output_exactly(dims, functional):
+    traced = _traced(dims, groups=8, functional=functional)
+
+    before, after, parameters_before, parameters_after = _grow(traced, GROUPS, 4)
+
+    torch.testing.assert_close(after, before)
+    assert traced.gm.middle.weight.shape[1] == 2
+    assert parameters_after > parameters_before
+
+
+@pytest.mark.parametrize("dims", [1, 2, 3])
+@pytest.mark.parametrize("functional", [False, True])
+def test_a_larger_kernel_keeps_the_output_exactly(dims, functional):
+    traced = _traced(dims, functional=functional)
+
+    before, after, parameters_before, parameters_after = _grow(traced, KERNEL, (5,) * dims)
+
+    torch.testing.assert_close(after, before)
+    assert tuple(traced.gm.middle.weight.shape[2:]) == (5,) * dims
+    assert parameters_after > parameters_before
+
+
+@pytest.mark.parametrize("settings", [
+    {"stride": 2},
+    {"dilation": 2, "padding": 2},
+    {"padding": 0},
+    {"padding": "same"},
+    {"padding_mode": "reflect"},
+    {"kernel_size": 1, "padding": 0},
+], ids=lambda s: ",".join(f"{k}={v}" for k, v in s.items()))
+def test_a_larger_kernel_keeps_the_output_with_other_settings(settings):
+    traced = _traced(2, **settings)
+    new_kernel = tuple(size + 2 for size in traced.gm.middle.weight.shape[2:])
+
+    before, after, _, _ = _grow(traced, KERNEL, new_kernel)
+
+    torch.testing.assert_close(after, before)
+
+
+def test_depthwise_goes_to_full_in_steps():
+    traced = _traced(2, groups=8)
+
+    for groups in (4, 2, 1):
+        before, after, _, _ = _grow(traced, GROUPS, groups)
+        torch.testing.assert_close(after, before)
+
+    assert traced.gm.middle.groups == 1
+    assert _offered(traced, GROUPS) == []
+
+
+def test_output_channels_kind_widens_like_widen_conv():
+    traced = _traced(2)
+
+    _grow(traced, CHANNELS, 16)
+
+    assert traced.gm.middle.out_channels == 16
+    assert traced.gm.head.in_features == 16
+
+
+def test_the_grown_convolution_trains():
+    traced = _traced(1, groups=8)
+    WidenConv(["middle", GROUPS, 2]).execute(traced)
+    WidenConv(["middle", KERNEL, (5,)]).execute(traced)
+    optimizer = torch.optim.SGD(traced.gm.parameters(), lr=0.1)
+    x, y = torch.randn(8, 3, 9), torch.randint(0, 4, (8,))
+
+    loss = F.cross_entropy(traced.gm(x), y)
+    loss.backward()
+    new_weights_gradient = traced.gm.middle.weight.grad[:, :, 0]
+    optimizer.step()
+
+    assert new_weights_gradient.abs().sum() > 0  # the zero-initialized kernel positions learn
+
+
+def test_causal_convolutions_do_not_get_a_larger_kernel():
+    """padding == dilation * (kernel - 1), then cut: new positions on the future side would see ahead."""
+    traced = _traced(1, kernel_size=3, padding=2)
+
+    assert ["middle", KERNEL, (5,)] not in _offered(traced, KERNEL)
+
+
+def test_kernel_growth_stops_at_the_largest_size():
+    traced = _traced(2, kernel_size=7, padding=3)
+
+    assert all(params[0] != "middle" for params in _offered(traced, KERNEL))
+
+
+def test_a_reshaped_weight_is_not_offered():
+    """LFM-style ``F.conv1d(x, w.squeeze(1).unsqueeze(1))``: the reshape would not fit a new weight."""
+
+    class ReshapedWeight(ConvolutionNet):
+        def forward(self, x):
+            h = torch.relu(self.stem(x))
+            m = self.middle
+            h = F.conv1d(h, m.weight.squeeze(1).unsqueeze(1), m.bias, padding=1, groups=m.groups)
+            return self.head(h.flatten(2).mean(-1))
+
+    traced = TracedModel.create(ReshapedWeight(1, groups=8), (1, 3, 9))
+
+    assert all(params[0] != "middle" for params in _offered(traced, GROUPS))
+
+
+def test_the_search_offers_every_kind():
+    traced = _traced(2, groups=8)
+    running = config.RunningConfig(generations=1, epochs=1)
+
+    kinds = {action.params[1] for action in generate_all_actions(traced, running) if isinstance(action, WidenConv)}
+
+    assert kinds == {CHANNELS, GROUPS, KERNEL}
+    running.ACTIONS_ENABLE_WIDEN_CONV_GROUPS = running.ACTIONS_ENABLE_WIDEN_CONV_KERNEL = False
+    kinds = {action.params[1] for action in generate_all_actions(traced, running) if isinstance(action, WidenConv)}
+    assert kinds == {CHANNELS}
+
+
+@pytest.mark.parametrize("ratio", [2, 4])
+def test_widening_before_a_depthwise_convolution_keeps_the_network_finite(ratio):
+    traced = _traced(2, groups=8)  # middle is depthwise and reads stem's output
+
+    WidenConv(["stem", CHANNELS, 8 * ratio]).execute(traced)
+
+    assert traced.gm.middle.weight.shape[0] == 8 * ratio
+    assert torch.isfinite(traced.gm(torch.randn(2, 3, 9, 9))).all()
