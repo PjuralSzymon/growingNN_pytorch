@@ -97,6 +97,6 @@ All of them should preserve the function (the network output right after the act
 
 ## 6. Where to plug new actions in
 
-- Implement an `Action` subclass in `growingnn/actions/` with `_execute(traced)`, `generate_all_actions(traced, ...)`, `can_be_infulenced`, and `__str__`.
+- Implement an `Action` subclass in `growingnn/actions/` with `_execute(traced)`, `generate_all_actions(traced, ...)` and `__str__`.
 - Register it in `growingnn/actions/registry.py` behind a new `RunningConfig.ACTIONS_ENABLE_*` flag in `growingnn/core/config.py`. Also add the flag to `update_grow_actions` / `update_shrink_actions`.
 - The MCTS uses `generate_all_actions` output directly. Each extra candidate competes in a search with ~150 candidates and noisy one-epoch scores (Experiment 015), so keep the candidate count per action type moderate.

@@ -39,7 +39,6 @@ It calls `shrink_layer_output(model, layer_id, ratio)` which:
 
 `resize_layer_output` replaces the linear with `LinearFactory.create_linear_with_rescaled_neurons`, then runs `fix_graph_widths` (sequential whole-graph sweep that syncs `nary_add` sibling branches and rescales downstream `in_features` / `out_features` / BatchNorm channels). Full repair rules are in `layer_resize.py`.
 
-`can_be_infulenced` returns `False`; no action chains off a neuron delete in the current design.
 
 ---
 

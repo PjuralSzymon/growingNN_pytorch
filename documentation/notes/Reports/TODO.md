@@ -1,8 +1,8 @@
 1. [  ] Generators of actions are missing implementation with safeguards against creating layers that are too large.
 2.  [  ] Residual and sequential actions currently do not support convolutional layers as input layers.
 3.  [  ] Adding linear layers have no check to edit only LInear layers it only cahnges not convolutional but there can be others in bigger modules 
-4.  [  ] Action generation is not general enought we are specifying very specific types of conenction and cahnges beetwen very specific types what about more general types or very specific types like dropout , norms and so on ( Remove EDITABLE_MODULES)
-5. [  ] Detecting if a layer is hidden is badly written
+4.  [x] Action generation is not general enought we are specifying very specific types of conenction and cahnges beetwen very specific types what about more general types or very specific types like dropout , norms and so on ( Remove EDITABLE_MODULES)
+5. [x] Detecting if a layer is hidden is badly written
 6. [  ] Generating seimualiton dataset is depracated and need more reaserch 
 7. [  ] Monte Carlo 2: UCB1 cannot tell candidates apart. Scores are accuracies about 0.50-0.58 that differ by 0.01-0.03, while the legacy exploration term C*log(N)/n is about 3.9 at 50 candidates, so visits are handed out in turn. Normalize the reward at each node (gain over the parent, divided by measurement noise, or min-max among siblings), use the sqrt form (MCTS_UCB1_USE_SQRT=True) and tune C on that scale. Check offline first on the Experiment 013 Phase 15a measurements (16 arms x 3 measurements x 5 settings, real result known).
 8. [  ] Monte Carlo 2: the search budget is too small for UCB1 to exploit: 24 s per candidate at 16-25 s per measurement is about 1 visit each. UCB1 needs many more visits than candidates. Give about 75-100 s per candidate (3-4 measurements) and drop Dropout and shrinking actions from the candidates.
@@ -12,6 +12,31 @@
 
 
 
+
+# Generalization follow-ups (torch.export, any layer type)
+1. [ ] User guide to model capture: which models export, what an export error means and how to fix it. Update the pages that still describe `fx.symbolic_trace` (Torch.fx, Training loop, Actions, Registry, Residual Conv Action, Node analysis, Layer resize).
+2. [ ] Keep a submodule that cannot be exported (value-dependent `if`) as one closed node instead of failing the whole import.
+3. [ ] Models with several or keyword inputs (`input_ids`, `attention_mask`): `TracedModel` holds one input shape and dtype.
+4. [ ] Helpers that still call `fx.symbolic_trace` on a plain `nn.Module`: route them through `TracedModel`. Same for most regression scripts.
+5. [ ] Text generation from a grown model needs a KV cache; decide how grown models are exported for generation.
+6. [ ] Task: let a user pass their own loss or metric (or a whole task) next to `ClassificationTask` and `NextTokenTask`.
+7. [ ] Check every action's initialization with a before/after test in evaluation and training mode.
+8. [ ] Convolutions: LFM-style short convolutions (weight reshaped before the call, causal) cannot grow groups or kernel; conv inserts still build `Conv2d` on 4-D activations only; widening before a depthwise convolution leaves its `in_channels`/`out_channels` stale.
+9. [ ] `TracedModel.param_count` misses weights used through function calls, so the parameter score is too low for such models.
+10. [ ] Hand-kept lists left: `_SUM_TARGETS`, the norm choice per class, the activation/norm lists in `node_analysis.py`, `_TORCH_FUNCTIONS`.
+11. [ ] Growing a width that a norm averages over (LayerNorm, RMSNorm) changes the output; the residual block duplicate is not offered on RMSNorm blocks.
+12. [ ] Layers written as functions (`get_attr` + `matmul`) are resized but not offered to insertion or delete actions.
+13. [ ] The probe input of `TracedModel.create` uses the global random generator, and candidate order follows the capture, so a seed does not replay `main`'s run. Use a seeded generator and a capture-independent order.
+14. [ ] A gated MLP's width is listed once per producing layer (two identical candidates).
+15. [ ] Scale: candidates grow with the square of depth; every candidate deep-copies the model; repeated blocks should give one action; size limits are absolute (`MAX_ADD_SEQ_LAYER_WEIGHT_MATRIX_SIZE` blocks every LLM-sized layer); role analysis could run on `meta` tensors.
+16. [ ] DelLayer on the last module of a residual branch removes the whole branch, but is named after the module.
+
+# Documentation website cleanup
+1. [ ] The docs (vault `documentation/obsydian/growingNN/`, every page is published) are getting messy: go over every page and keep only user documentation; move plans and notes to `documentation/notes/`.
+2. [ ] Pages out of date with the code: `Layer resize.md` (describes the removed `layer_resize.py`), `Node analysis.md`, and every page that still describes `fx.symbolic_trace`.
+3. [ ] Decide if `Candidate Simulation Algorithms.md` and `Simulation Search Common Steps.md` are docs or notes (written from an experiment's point of view).
+4. [ ] Decide if the `tests/regression/` pages belong on the website.
+5. [ ] One clear structure and entry page (`General.md`): how to install, train with `import growingnn as gnn`, what the actions do.
 
 # Nice to haves/Ideas
 1. [ ] It would be nice to also add posibility to change the default type on which we are working for example somone created a block called FeedForward and wants to operate on this as a deafult layer used to grow not nn.Linear for example in LLMs it can ba a single transormer block 

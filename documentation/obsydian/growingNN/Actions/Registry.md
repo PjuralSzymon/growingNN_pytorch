@@ -77,7 +77,7 @@ The paper treats architecture moves as a search space. R5 splits move generators
 
 1. No shared protocol type for `simulation_alg`; any module with `get_action(traced, running_config)` works.
 
-2. `can_be_infulenced` is always `False` on every action; the registry never builds compound move sequences.
+2. The registry never builds compound move sequences.
 
 3. Neuron ratios and dropout rates are fixed per flag name; new ratios need a new flag and one registry line.
 

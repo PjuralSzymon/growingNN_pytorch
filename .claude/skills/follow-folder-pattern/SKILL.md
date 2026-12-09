@@ -17,7 +17,7 @@ file is different. Keeping the shape is part of the task, not a matter of taste.
 1. **Read the siblings first.** Before writing, open two or three files in the same folder and
    write down, in a few lines, what they share:
    - one class per file and how file and class are named;
-   - the methods and their signatures (for an action: `_execute`, `can_be_infulenced`, a static
+   - the methods and their signatures (for an action: `_execute`, a static
      `generate_all_actions(traced, ...)` that returns ready actions, `__str__`);
    - the form of the parameters (for an action: `params` is a plain list);
    - where helpers live (graph work in `growingnn/utils/fx/`, weight work in

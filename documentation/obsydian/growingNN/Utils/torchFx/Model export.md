@@ -32,8 +32,8 @@ These limits come from capturing a model as one fixed graph. No graph tool avoid
 
 | Limit | Example | What happens |
 |---|---|---|
-| An `if` on tensor **values** cannot be exported | `if x.sum() > 0:`; mixture-of-experts routing; early exit | The import fails with `GuardOnDataDependentSymNode` |
-| Other `if` statements keep the branch taken during export | `if self.config.use_qk_norm:`, `if mask is None:` | The graph always takes that branch. Changing the setting later needs a new import |
+| An `if` on tensor **values** cannot be exported | `if x.sum() > 0:`; mixture-of-experts routing; early exit | The import fails with `GuardOnDataDependentSymNode`. Only models whose path depends on the data are affected; CNNs and ordinary transformers (GPT-2, Qwen, LFM) export |
+| An `if` inside `forward` on a setting keeps the branch taken during export | `if self.config.use_qk_norm:`, `if mask is None:` | The graph follows the model's settings at import time (not defaults) and always takes that branch. Changing the setting later needs a new import. An `if` in `__init__` runs before export and is not affected |
 | The export runs in evaluation mode | `F.dropout(x, training=self.training)` written as a function | Recorded as switched off, then turned into a dropout module (`functional_dropout_N`), so it follows `train()`/`eval()` like `nn.Dropout`. Other code that reads `self.training` keeps its evaluation branch |
 | Input dimensions of size one in the example stay fixed | an MNIST input with 1 channel | That dimension cannot change later; other dimensions can unless the model fixes them |
 | Some operations stay low-level | `aten.view`, `aten.mul`, `aten.mean` | The graph analysis does not know them: width changes through them are refused or tested on a copy |
@@ -47,4 +47,3 @@ The rest of the graph code is unchanged: layers are `call_module` nodes, sums ar
 - `tests/unit/utils/fx/model_export_test.py`: layers restored, same output, train/eval, shared parameters, other input sizes, value branches fail.
 - `tests/unit/core/traced_model_llm_test.py`: graph analysis and actions on `tests/qwen_like_model.py`, a small Qwen-like model with the same kinds of `if` statements as the real one (no download), including a 24-layer model.
 
-Open work is listed in `documentation/obsydian/generalization-todo.md`.

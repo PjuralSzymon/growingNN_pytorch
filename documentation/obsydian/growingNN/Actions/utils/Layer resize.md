@@ -1,4 +1,4 @@
-Neuron width updates on traced `fx.GraphModule` live in `growingnn/actions/utils/layer_resize.py`. Used by `delete_neurons.py` and `add_neurons.py`. Out of date: `layer_resize.py` was replaced by `layer_output_resize.py` (`LayerOutputResizer`, `SizeAttributeFinder`); this page still describes the old file (see `generalization-todo.md`).
+Neuron width updates on traced `fx.GraphModule` live in `growingnn/actions/utils/layer_resize.py`. Used by `delete_neurons.py` and `add_neurons.py`. Out of date: `layer_resize.py` was replaced by `layer_output_resize.py` (`LayerOutputResizer`, `SizeAttributeFinder`); this page still describes the old file.
 
 Weight reprojection uses `get_reshsper` from [[Quasi identity]] inside `LinearFactory` and `ConvFactory` in `layer_Factory.py`.
 

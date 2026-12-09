@@ -24,7 +24,7 @@ Algorithm 1 Training algorithm.
 
 - `growingnn/` — the algorithm: model/configuration, generation training, simulation/MCTS, graph actions, and `torch.fx` graph tools.
 - `experiments/` — experiment definitions and scripts that run configured training studies.
-- `documentation/` — project notes and the website, including published experiment reports and their data/charts.
+- `documentation/` — the website: user documentation (the Obsidian vault `obsydian/growingNN/`, every page is published) and experiment reports with their data/charts. Internal plans, to-dos and progress notes go in `documentation/notes/`, which is not published.
 - `tests/` — unit, integration, and regression checks for the implementation.
 - `growingnn_board/` — experiment board UI and support code for inspecting runs.
 - `scripts/` — helper scripts for repository and experiment workflows.

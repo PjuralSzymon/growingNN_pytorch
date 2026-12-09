@@ -46,7 +46,7 @@ Useful structure inside `A(s)`:
 2. Weak discrimination. Candidate grades are often nearly tied, so UCB exploration noise can dominate.
 3. Random deep rollouts. Future random adds and deletes can hide which first action was bad.
 4. Expensive and uneven evaluation. Expand, rollout, and scoring each may train. Greedy search scores differently from MCTS, so comparisons are unfair.
-5. Unused structure. Action type and layer identity do not guide pruning. `can_be_infulenced` is unused.
+5. Unused structure. Action type and layer identity do not guide pruning.
 6. Exponential branching. More layers mean more legal actions. Full expand-all trees do not scale.
 7. Signal mismatch. Simulation set, short epochs, and live recovery LR are not the same as the next real generation.
 
