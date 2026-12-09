@@ -113,7 +113,7 @@ class TreeNode:
         return self.get_best_child()
 
     def rollout(self) -> float:
-        """Measure this node's model once more, then up to MCTS_ROLLOUT_DEPTH random follow-up actions.
+        """Measure this node's model once more, then up to ``mcts_rollout_depth`` random follow-up actions.
 
         Each follow-up is applied to the model trained in the previous step. Returns the average of
         the scores weighted 1, decay, decay**2, ...
@@ -124,7 +124,7 @@ class TreeNode:
         self._own_scores.append(own_score)
         if self.trained is None:
             self.trained = current
-        depth = project_config.MCTS_ROLLOUT_DEPTH
+        depth = cfg.mcts_rollout_depth
         weight = 1.0
         weighted_score = own_score
         total_weight = weight
@@ -155,8 +155,8 @@ class TreeNode:
             if project_config.MCTS_UCB1_USE_SQRT:
                 n = node.visit_counter
                 explore = math.sqrt(math.log(max(self.visit_counter, 1)) / n)
-                return node.value / n + project_config.MCTS_UCB1_C * explore
-            return node.value / node.visit_counter + project_config.MCTS_UCB1_C * _protected_divide(
+                return node.value / n + self.running_config.mcts_ucb1_c * explore
+            return node.value / node.visit_counter + self.running_config.mcts_ucb1_c * _protected_divide(
                 math.log(max(self.visit_counter, 1)),
                 node.visit_counter,
             )

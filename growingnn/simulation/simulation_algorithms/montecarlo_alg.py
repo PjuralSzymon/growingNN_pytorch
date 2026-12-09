@@ -72,7 +72,7 @@ class TreeNode:
     def rollout(self) -> float:
         cfg = self.running_config
         traced_copy = copy.deepcopy(self.traced)
-        depth = project_config.MCTS_ROLLOUT_DEPTH
+        depth = cfg.mcts_rollout_depth
         while depth > 0:
             actions = generate_all_actions(traced_copy, cfg)
             if not actions:
@@ -114,8 +114,8 @@ class TreeNode:
             if project_config.MCTS_UCB1_USE_SQRT:
                 n = node.visit_counter
                 explore = math.sqrt(math.log(max(self.visit_counter, 1)) / n)
-                return node.value / n + project_config.MCTS_UCB1_C * explore
-            return node.value + project_config.MCTS_UCB1_C * _protected_divide(
+                return node.value / n + self.running_config.mcts_ucb1_c * explore
+            return node.value + self.running_config.mcts_ucb1_c * _protected_divide(
                 math.log(max(self.visit_counter, 1)),
                 node.visit_counter,
             )

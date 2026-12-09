@@ -561,11 +561,11 @@ class ExperimentBoard:
                 ucb = float("inf")
             elif project_config.MCTS_UCB1_USE_SQRT:
                 n = child.visit_counter
-                ucb = child.value / n + project_config.MCTS_UCB1_C * math.sqrt(
+                ucb = child.value / n + config.mcts_ucb1_c * math.sqrt(
                     math.log(max(root.visit_counter, 1)) / n
                 )
             else:
-                ucb = child.value + project_config.MCTS_UCB1_C * (
+                ucb = child.value + config.mcts_ucb1_c * (
                     math.log(max(root.visit_counter, 1)) / child.visit_counter
                 )
             action_str = str(child.action) if child.action is not None else None
@@ -600,10 +600,10 @@ class ExperimentBoard:
             return float("inf")
         if project_config.MCTS_UCB1_USE_SQRT:
             n = child.visit_counter
-            return child.value / n + project_config.MCTS_UCB1_C * math.sqrt(
+            return child.value / n + child.running_config.mcts_ucb1_c * math.sqrt(
                 math.log(max(parent.visit_counter, 1)) / n
             )
-        return child.value + project_config.MCTS_UCB1_C * (
+        return child.value + child.running_config.mcts_ucb1_c * (
             math.log(max(parent.visit_counter, 1)) / child.visit_counter
         )
 

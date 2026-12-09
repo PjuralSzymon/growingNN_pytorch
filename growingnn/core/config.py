@@ -100,6 +100,8 @@ class RunningConfig:
         max_grad_norm: float | None = None,
         seq_conv_insert_before_global_pool: bool = True,
         task: Task | None = None,
+        mcts_ucb1_c: float | None = None,
+        mcts_rollout_depth: int | None = None,
     ):
         self.generations = generations
         self.epochs = epochs
@@ -120,6 +122,9 @@ class RunningConfig:
         self.weight_decay = float(weight_decay)
         self.max_grad_norm = None if max_grad_norm is None else float(max_grad_norm)
         self.task = task  # None: classification (see growingnn.training.task)
+        # Monte Carlo search tree settings; None reads the module value (MCTS_UCB1_C, ...) when used.
+        self._mcts_ucb1_c = None if mcts_ucb1_c is None else float(mcts_ucb1_c)
+        self._mcts_rollout_depth = None if mcts_rollout_depth is None else int(mcts_rollout_depth)
         self.seq_conv_insert_before_global_pool = bool(seq_conv_insert_before_global_pool)
         self.ACTIONS_ENABLE_ADD_SEQ_LAYER = True
         self.ACTIONS_ENABLE_ADD_RES_LAYER = True
@@ -160,6 +165,16 @@ class RunningConfig:
         self.ACTIONS_ENABLE_ADD_SEQ_DROPOUT_05 = is_enabled
         self.ACTIONS_ENABLE_WIDEN_CONV = is_enabled
         self.ACTIONS_ENABLE_ADD_NORMALIZATION = is_enabled
+
+    @property
+    def mcts_ucb1_c(self) -> float:
+        """Exploration weight of the Monte Carlo search's UCB1."""
+        return MCTS_UCB1_C if self._mcts_ucb1_c is None else self._mcts_ucb1_c
+
+    @property
+    def mcts_rollout_depth(self) -> int:
+        """Random follow-up actions after a Monte Carlo candidate is scored (0: score it alone)."""
+        return MCTS_ROLLOUT_DEPTH if self._mcts_rollout_depth is None else self._mcts_rollout_depth
 
     def update_shrink_actions(self, is_enabled: bool):
         self.ACTIONS_ENABLE_DEL_LAYER = is_enabled
