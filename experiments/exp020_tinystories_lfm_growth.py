@@ -3,9 +3,15 @@
 Can growingnn start a language model at the smallest size that still has the parts of a modern one
 and grow it into a better one? The starting model follows LFM2 (Liquid AI): token embedding, one
 pre-norm block with a gated short convolution and a SwiGLU feed-forward, a final RMSNorm, and an
-output layer that shares its weights with the embedding. It has 106,880 parameters, about a tenth
-of the 1M-parameter miniLFM3 it is cut down from (6 blocks, hidden size 128). The search then picks
-one growth action after every generation.
+output layer. The search then picks one growth action after every generation. Two starts, each in
+its own output folder:
+
+* ``v1``: width 64, output layer sharing its weights with the embedding, 106,880 parameters (a tenth
+  of the 1M-parameter miniLFM3 it is cut down from), 10 generations. The search can grow only the
+  feed-forward: a weight shared by the embedding and the output layer cannot grow, and neither can
+  the short convolution's channels when one projection is cut in three.
+* ``v3_width8``: width 8, written so every width can grow (``GrowableTinyLFM``), 16,880 parameters,
+  20 generations. Ten doublings bring it back to the widths of ``v1``.
 
 The script is written as a user of growingnn would write it: it imports only ``growingnn``,
 ``torch``, ``datasets`` and ``tokenizers``, nothing from other experiment scripts.
@@ -20,8 +26,9 @@ The script is written as a user of growingnn would write it: it imports only ``g
 * An epoch is 100,000 training windows: the next slice of a shuffled order of all windows. Slices do
   not overlap until every window has been used once (about 20 epochs for 2 million windows); then a
   new shuffled order starts.
-* 10 generations of 30 epochs (300 epochs, about 15 passes over the training set). SGD with momentum
-  0.9 and gradient clipping; the learning rate falls from 0.3 to 0.003 on a cosine over the 300 epochs.
+* Generations of 30 epochs (10 generations are 300 epochs, about 15 passes over the training set).
+  SGD with momentum 0.9 and gradient clipping; the learning rate falls from 0.3 to 0.003 on a cosine
+  over all epochs of the run.
 * After every generation a Monte Carlo 2 search picks one growth action. Each candidate is scored
   by its next-token validation loss after 2 epochs on the simulation set: 20,000 training windows,
   one from each of 20,000 randomly drawn stories, and 5,000 validation windows. Each search gets
@@ -29,8 +36,9 @@ The script is written as a user of growingnn would write it: it imports only ``g
 * The simulation set is drawn at random per story (``stratified_random``). The library's default
   (Moderate) needs a feature row for every window, which is too slow for millions of windows.
 
-Results are written as each seed ends: ``seed_<n>/run.json`` and ``history.pt``, ``progress.json``
-and ``summary.json``. The experiment board in ``seed_<n>/board`` shows a running seed epoch by epoch.
+Results are written to each start's folder as each seed ends: ``seed_<n>/run.json`` and
+``history.pt``, ``progress.json`` and ``summary.json``. The experiment board in ``seed_<n>/board``
+shows a running seed epoch by epoch. A start whose seeds have all finished is skipped.
 
 Run from the repository root (one training at a time on the GPU):
 
@@ -59,14 +67,13 @@ import growingnn as gnn
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "experiments/data/tinystories"
-OUTPUT = ROOT / "experiments/output/llm/runs/exp020_tinystories_lfm_growth/v1"
+OUTPUT = ROOT / "experiments/output/llm/runs/exp020_tinystories_lfm_growth"
 SEEDS = [1]
 
 VOCABULARY_SIZE = 1024
 SEQUENCE_LENGTH = 256
 END_OF_TEXT = "<|endoftext|>"
 
-GENERATIONS = 10
 EPOCHS = 30
 EPOCH_WINDOWS = 100_000  # a new, non-overlapping slice of the training windows every epoch
 BATCH_SIZE = 128
@@ -248,15 +255,56 @@ class TinyLFM(nn.Module):
         return self.lm_head(self.final_norm(x))
 
 
+class GrowableShortConv(nn.Module):
+    """ShortConv written so the search can grow it: three projections instead of one cut in three (the
+    cut fixes the channel count), and the causal padding inside the convolution with the extra outputs
+    cut off, so the library sees the convolution is causal and never widens its kernel into the future."""
+
+    def __init__(self, hidden: int, channels: int, kernel_size: int = 3) -> None:
+        super().__init__()
+        self.b_proj = nn.Linear(hidden, channels, bias=False)
+        self.c_proj = nn.Linear(hidden, channels, bias=False)
+        self.h_proj = nn.Linear(hidden, channels, bias=False)
+        self.conv = nn.Conv1d(channels, channels, kernel_size, padding=kernel_size - 1, groups=channels, bias=False)
+        self.out_proj = nn.Linear(channels, hidden, bias=False)
+
+    def forward(self, x):
+        h = (self.b_proj(x) * self.h_proj(x)).transpose(1, 2)
+        h = self.conv(h)[..., :x.shape[1]].transpose(1, 2)
+        return self.out_proj(self.c_proj(x) * h)
+
+
+class GrowableTinyLFM(TinyLFM):
+    """TinyLFM whose every width can grow: GrowableShortConv, and an output layer with its own weights
+    (a weight shared by the embedding and the output layer cannot grow). 16,880 parameters at width 8."""
+
+    def __init__(self, width: int = 8) -> None:
+        super().__init__(hidden=width, intermediate=width)
+        self.mixer = GrowableShortConv(width, width)
+        self.lm_head = nn.Linear(width, VOCABULARY_SIZE, bias=False)
+        for module in (*self.mixer.modules(), self.lm_head):
+            if isinstance(module, nn.Linear):
+                nn.init.normal_(module.weight, std=0.02)
+        nn.init.normal_(self.mixer.out_proj.weight, std=0.02 / math.sqrt(2))
+
+
+# Each start: its starting network and generations; its results go to OUTPUT / <name>.
+STARTS = {
+    "v1": (TinyLFM, 10),
+    "v3_width8": (GrowableTinyLFM, 20),
+}
+
+
 # Training ---------------------------------------------------------------------------------------
 
-def train_seed(seed: int, folder: Path) -> dict:
+def train_seed(start: str, seed: int, folder: Path) -> dict:
+    starting_network, generations = STARTS[start]
     gnn.seed_all(seed)
-    model = TinyLFM()
+    model = starting_network()
     train, val, test = tinystories_loaders(seed)
     _grown, history = gnn.train_generations(
         model, train, val, test=test,
-        generations=GENERATIONS,
+        generations=generations,
         epochs=EPOCHS,
         task=gnn.NextTokenTask(VOCABULARY_SIZE),
         criterion=nn.CrossEntropyLoss(),
@@ -267,12 +315,14 @@ def train_seed(seed: int, folder: Path) -> dict:
                               score=gnn.Score(accuracy=0.0, loss=1.0, parameters=0.0)),
         simulation_set=gnn.SimulationSet("stratified_random", size=SIMULATION_SET_WINDOWS, seed=seed),
         actions=gnn.Actions(shrink=False, dropout=False),
-        board=gnn.Board(folder / "board", name="Experiment 020 (TinyStories, tiny LFM growth)",
-                        dataset="tinystories", experiment_id=f"exp020_tinystories_seed{seed}"),
+        board=gnn.Board(folder / "board", name=f"Experiment 020 (TinyStories, tiny LFM growth, {start})",
+                        dataset="tinystories", experiment_id=f"exp020_tinystories_{start}_seed{seed}"),
     )
     torch.save(history, folder / "history.pt")
     return {
         "seed": seed,
+        "start": start,
+        "generations": generations,
         "final_validation_loss": history["val_loss"][-1],
         "final_validation_perplexity": math.exp(history["val_loss"][-1]),
         "final_validation_token_accuracy": history["val_acc"][-1],
@@ -323,24 +373,29 @@ def main() -> None:
     parser.add_argument("--seeds", nargs="+", type=int, default=SEEDS)
     parser.add_argument("--output", type=Path, default=OUTPUT)
     args = parser.parse_args()
-    started = time.time()
-    status = "failed"
-    try:
-        for seed in args.seeds:
-            folder = args.output / f"seed_{seed}"
-            if (folder / "run.json").is_file():
-                log(f"SKIP seed {seed}: already finished")
-                continue
-            write_summary(args.output, "running", args.seeds, seed, started)
-            log(f"START seed {seed}")
-            result = train_seed(seed, folder)
-            write_json(folder / "run.json", result)
-            log(f"DONE seed {seed}: test loss {result['final_test_loss']:.4f} "
-                f"(perplexity {result['final_test_perplexity']:.1f}), "
-                f"{result['parameters']} parameters, {len(result['actions'])} actions")
-        status = "complete"
-    finally:
-        write_summary(args.output, status, args.seeds, None, started)
+    for start in STARTS:
+        output = args.output / start
+        if all((output / f"seed_{seed}" / "run.json").is_file() for seed in args.seeds):
+            log(f"SKIP {start}: seeds {args.seeds} already finished")
+            continue
+        started = time.time()
+        status = "failed"
+        try:
+            for seed in args.seeds:
+                folder = output / f"seed_{seed}"
+                if (folder / "run.json").is_file():
+                    log(f"SKIP {start} seed {seed}: already finished")
+                    continue
+                write_summary(output, "running", args.seeds, seed, started)
+                log(f"START {start} seed {seed}")
+                result = train_seed(start, seed, folder)
+                write_json(folder / "run.json", result)
+                log(f"DONE {start} seed {seed}: test loss {result['final_test_loss']:.4f} "
+                    f"(perplexity {result['final_test_perplexity']:.1f}), "
+                    f"{result['parameters']} parameters, {len(result['actions'])} actions")
+            status = "complete"
+        finally:
+            write_summary(output, status, args.seeds, None, started)
 
 
 if __name__ == "__main__":
