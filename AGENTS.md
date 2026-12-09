@@ -33,7 +33,7 @@ Algorithm 1 Training algorithm.
 
 ## Experiments and reports
 
-Add and run experiment scripts in `experiments/`. `experiments/createsummary.py` processes run output into summaries. Website content and chart-generation scripts live in `documentation/website/scripts/` (for example, `generate_content.py` and `generate_experiment_005_charts.py`). Published report pages are in `documentation/website/content/experiments/`; reusable snapshots are in `documentation/website/data/experiments/`, with generated charts in the website assets.
+Add and run experiment scripts in `experiments/`. Experiments, scripts and integration tests use growingnn only through its public API (`import growingnn as gnn`, see `growingnn/api.py`); when something is missing, propose an API change instead of importing internals. `experiments/createsummary.py` processes run output into summaries. Website content and chart-generation scripts live in `documentation/website/scripts/` (for example, `generate_content.py` and `generate_experiment_005_charts.py`). Published report pages are in `documentation/website/content/experiments/`; reusable snapshots are in `documentation/website/data/experiments/`, with generated charts in the website assets.
 
 A typical report should include:
 
