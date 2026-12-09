@@ -56,19 +56,6 @@ from torch import nn
 from torch.utils.data import DataLoader, Dataset, Sampler
 
 import growingnn as gnn
-# growingnn/__init__.py does not export these yet, so each module used below is imported once; that
-# makes it reachable as gnn.<package>.<module>.
-import growingnn.board.experiment_board
-import growingnn.core.config
-import growingnn.simulation.score_functions.simulation_score
-import growingnn.simulation.simulation_algorithms.montecarlo_alg_2
-import growingnn.simulation.simulation_schedulers
-import growingnn.simulation.simulation_set
-import growingnn.training.lr_scheduler_action
-import growingnn.training.lr_scheduler_global
-import growingnn.training.task
-import growingnn.training.trainer
-import growingnn.utils.seed
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "experiments/data/tinystories"
@@ -261,76 +248,28 @@ class TinyLFM(nn.Module):
         return self.lm_head(self.final_norm(x))
 
 
-# Search -----------------------------------------------------------------------------------------
-
-def use_growth_actions_only(config: gnn.core.config.RunningConfig) -> None:
-    """No dropout, no deleting layers or neurons, no shrinking residual blocks."""
-    config.update_shrink_actions(False)
-    config.ACTIONS_ENABLE_ADD_SEQ_DROPOUT_01 = False
-    config.ACTIONS_ENABLE_ADD_SEQ_DROPOUT_02 = False
-    config.ACTIONS_ENABLE_ADD_SEQ_DROPOUT_05 = False
-
-
-# The search's tree settings are module-level values in growingnn.core.config.
-gnn.core.config.MCTS_UCB1_C = 1.0
-gnn.core.config.MCTS_ROLLOUT_DEPTH = 0  # score each candidate itself, no random follow-up actions
-
-
 # Training ---------------------------------------------------------------------------------------
 
-def cosine_learning_rate() -> gnn.training.lr_scheduler_global.ComposedLearningRateScheduler:
-    """Cosine from INITIAL_LEARNING_RATE down to FINAL_LEARNING_RATE over the run, not changed by growth actions.
-
-    ``ComposedLearningRateScheduler`` is the library's adapter from a curve to a scheduler; its
-    factor that recovers after growth actions is a constant 1.0 here (see Experiment 019).
-    """
-    schedules = gnn.training.lr_scheduler_global
-    total_epochs = GENERATIONS * EPOCHS
-    no_recovery = gnn.training.lr_scheduler_action.ActionLearningRateScheduler(
-        gnn.training.lr_scheduler_action.ScheduleMode.CONSTANT, alpha=1.0)
-    return schedules.ComposedLearningRateScheduler(
-        schedules.CosineAnnealingLearningRate(
-            t_max=total_epochs - 1, eta_min=FINAL_LEARNING_RATE, initial_lr=INITIAL_LEARNING_RATE),
-        no_recovery,
-        total_epochs=total_epochs,
-    )
-
-
 def train_seed(seed: int, folder: Path) -> dict:
-    gnn.utils.seed.seed_all(seed)
+    gnn.seed_all(seed)
     model = TinyLFM()
     train, val, test = tinystories_loaders(seed)
-    task = gnn.training.task.NextTokenTask(VOCABULARY_SIZE)
-    sim_train, sim_val = gnn.simulation.simulation_set.sample_loaders(
-        train, val, SIMULATION_SET_WINDOWS, seed=seed, method="stratified_random", task=task)
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-
-    config = gnn.core.config.RunningConfig(
+    _grown, history = gnn.train_generations(
+        model, train, val, test=test,
         generations=GENERATIONS,
         epochs=EPOCHS,
-        lr_scheduler=cosine_learning_rate(),
-        simulation_alg=gnn.simulation.simulation_algorithms.montecarlo_alg_2,
-        simulation_scheduler=gnn.simulation.simulation_schedulers.AlwaysSimulationScheduler(
-            SEARCH_SECONDS, SCORING_EPOCHS),
-        simulation_score=gnn.simulation.score_functions.simulation_score.SimulationScore(
-            weight_acc=0.0, weight_loss=1.0, weight_countW=0.0),
-        simulation_set_size=SIMULATION_SET_WINDOWS,
+        task=gnn.NextTokenTask(VOCABULARY_SIZE),
         criterion=nn.CrossEntropyLoss(),
-        device=device,
-        momentum=0.9,
-        max_grad_norm=1.0,
-        task=task,
-        enable_experiment_board=True,
-        experiment_board=gnn.board.experiment_board.ExperimentBoard(
-            folder / "board", experiment_id=f"exp020_tinystories_seed{seed}",
-            experiment_name="Experiment 020 (TinyStories, tiny LFM growth)", dataset="tinystories",
-            device=device),
+        optimizer=gnn.SGD(momentum=0.9, max_grad_norm=1.0),
+        learning_rate=gnn.Cosine(start=INITIAL_LEARNING_RATE, end=FINAL_LEARNING_RATE),
+        search=gnn.MonteCarlo(seconds=SEARCH_SECONDS, scoring_epochs=SCORING_EPOCHS, ucb_c=1.0,
+                              rollout_depth=0,  # score each candidate itself, no random follow-up actions
+                              score=gnn.Score(accuracy=0.0, loss=1.0, parameters=0.0)),
+        simulation_set=gnn.SimulationSet("stratified_random", size=SIMULATION_SET_WINDOWS, seed=seed),
+        actions=gnn.Actions(shrink=False, dropout=False),
+        board=gnn.Board(folder / "board", name="Experiment 020 (TinyStories, tiny LFM growth)",
+                        dataset="tinystories", experiment_id=f"exp020_tinystories_seed{seed}"),
     )
-    use_growth_actions_only(config)
-
-    _grown, history = gnn.training.trainer.train_generations(
-        model, train, val, config, sim_train_loader=sim_train, sim_val_loader=sim_val, test_loader=test,
-        task=task)
     torch.save(history, folder / "history.pt")
     return {
         "seed": seed,

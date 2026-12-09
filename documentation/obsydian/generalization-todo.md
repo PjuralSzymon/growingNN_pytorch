@@ -16,6 +16,10 @@ Work left after moving graph capture to `torch.export` (see `growingNN/Utils/tor
 - [ ] The helpers that still call `fx.symbolic_trace` when given a plain `nn.Module` (`GraphStructureQuery`, `layer_resize`, `add_neurons`, `delete_neurons`, `delete_layer`) have no example input; route them through `TracedModel` or remove the fallback.
 - [ ] Text generation from a grown model needs a KV cache. Training does not. Decide how grown models are exported for generation (copy weights back into a Hugging Face class when the change fits its config; otherwise export with a static cache).
 
+## User API and task (next discussion)
+
+- [ ] **A more general task.** The task (`growingnn/training/task.py`) really defines training: what the model reads, the loss, the metric, how examples are grouped for the simulation set. Today a user picks `ClassificationTask` or `NextTokenTask`. Idea: keep these as defaults, but let a user pass their own functions (a loss, a metric, a lambda) or a whole task definition. Discuss after the `gnn.*` API (`growingnn/api.py`) settles.
+
 ## Graph analysis (generalization)
 
 Operation roles (`utils/fx/op_roles.py`), width groups (`utils/fx/width_groups.py`) and the generic resize (`actions/utils/layer_output_resize.py`) are in place; see [[generalization-analysis]] for the design.

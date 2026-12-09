@@ -595,15 +595,15 @@ class ExperimentBoard:
         return out
 
     @staticmethod
-    def _mcts_ucb_score(parent: Any, child: Any) -> float:
+    def _mcts_ucb_score(parent: Any, child: Any, ucb1_c: float) -> float:
         if child.visit_counter == 0:
             return float("inf")
         if project_config.MCTS_UCB1_USE_SQRT:
             n = child.visit_counter
-            return child.value / n + child.running_config.mcts_ucb1_c * math.sqrt(
+            return child.value / n + ucb1_c * math.sqrt(
                 math.log(max(parent.visit_counter, 1)) / n
             )
-        return child.value + child.running_config.mcts_ucb1_c * (
+        return child.value + ucb1_c * (
             math.log(max(parent.visit_counter, 1)) / child.visit_counter
         )
 
@@ -623,7 +623,7 @@ class ExperimentBoard:
             action_str = str(node.action) if node.action is not None else None
             ucb_score = None
             if node.parent is not None:
-                ucb = self._mcts_ucb_score(node.parent, node)
+                ucb = self._mcts_ucb_score(node.parent, node, config.mcts_ucb1_c)
                 ucb_score = None if ucb == float("inf") else round(ucb, 6)
             sim_metrics = dict(getattr(node, "rollout_metrics", None) or {})
             composite = sim_metrics.get("composite_score")

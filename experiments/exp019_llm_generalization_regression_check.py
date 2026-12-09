@@ -52,19 +52,6 @@ from torch.utils.data import DataLoader, Subset, random_split
 from torchvision import datasets, transforms
 
 import growingnn as gnn
-# growingnn/__init__.py does not export these yet, so each module used below is imported once; that
-# makes it reachable as gnn.<package>.<module>.
-import growingnn.board.experiment_board
-import growingnn.core.config
-import growingnn.simulation.score_functions.simulation_score
-import growingnn.simulation.simulation_algorithms.montecarlo_alg_2
-import growingnn.simulation.simulation_schedulers
-import growingnn.simulation.simulation_set
-import growingnn.training.lr_scheduler_action
-import growingnn.training.lr_scheduler_global
-import growingnn.training.stoppers
-import growingnn.training.trainer
-import growingnn.utils.seed
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "experiments/data/cifar10"
@@ -129,77 +116,29 @@ class ResidualStarter(nn.Module):
         return self.linear2(x.flatten(1))
 
 
-# Search -----------------------------------------------------------------------------------------
-
-def use_growth_actions_only(config: gnn.core.config.RunningConfig) -> None:
-    """No dropout, no deleting layers or neurons, no shrinking residual blocks."""
-    config.update_shrink_actions(False)
-    config.ACTIONS_ENABLE_ADD_SEQ_DROPOUT_01 = False
-    config.ACTIONS_ENABLE_ADD_SEQ_DROPOUT_02 = False
-    config.ACTIONS_ENABLE_ADD_SEQ_DROPOUT_05 = False
-
-
-# The search's tree settings are module-level values in growingnn.core.config.
-gnn.core.config.MCTS_UCB1_C = 1.0
-gnn.core.config.MCTS_ROLLOUT_DEPTH = 0  # score each candidate itself, no random follow-up actions
-
-
 # Training ---------------------------------------------------------------------------------------
 
-def cosine_learning_rate() -> gnn.training.lr_scheduler_global.ComposedLearningRateScheduler:
-    """Cosine from 0.1 down to 0.001 over SCHEDULE_EPOCHS, not changed by growth actions.
-
-    Only the cosine matters. The trainer needs a LearningRateScheduler (``alpha_scheduler``,
-    ``restarted``, ``structure_changed``), while ``CosineAnnealingLearningRate`` is only a curve
-    (``lr_at``). ``ComposedLearningRateScheduler`` is the library's one adapter from a curve to a
-    scheduler, and it always multiplies by a factor that recovers after growth actions; a constant
-    factor of 1.0 turns that recovery off.
-    """
-    schedules = gnn.training.lr_scheduler_global
-    no_recovery = gnn.training.lr_scheduler_action.ActionLearningRateScheduler(
-        gnn.training.lr_scheduler_action.ScheduleMode.CONSTANT, alpha=1.0)
-    return schedules.ComposedLearningRateScheduler(
-        schedules.CosineAnnealingLearningRate(t_max=SCHEDULE_EPOCHS - 1, eta_min=0.001, initial_lr=0.1),
-        no_recovery,
-        total_epochs=SCHEDULE_EPOCHS,
-    )
-
-
 def train_seed(seed: int, folder: Path) -> dict:
-    gnn.utils.seed.seed_all(seed)
+    gnn.seed_all(seed)
     model = ResidualStarter()
     train, val, clean_train, test = cifar10_loaders()
-    simulation_size = round(SIMULATION_SET_FRACTION * len(clean_train.dataset))
-    sim_train, sim_val = gnn.simulation.simulation_set.sample_loaders(
-        clean_train, val, simulation_size, seed=seed, method="ccs")
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-
-    config = gnn.core.config.RunningConfig(
+    _grown, history = gnn.train_generations(
+        model, train, val, test=test,
         generations=GENERATIONS,
         epochs=EPOCHS,
-        lr_scheduler=cosine_learning_rate(),
-        stopper=gnn.training.stoppers.AccuracyStopper(target_accuracy=0.999),
-        simulation_alg=gnn.simulation.simulation_algorithms.montecarlo_alg_2,
-        simulation_scheduler=gnn.simulation.simulation_schedulers.AlwaysSimulationScheduler(
-            SEARCH_SECONDS, SCORING_EPOCHS),
-        simulation_score=gnn.simulation.score_functions.simulation_score.SimulationScore(
-            weight_acc=1.0, weight_countW=0.0, average_last_epochs=2),
-        simulation_set_size=simulation_size,
         criterion=nn.CrossEntropyLoss(label_smoothing=0.1),
-        device=device,
-        momentum=0.9,
-        weight_decay=0.0001,
-        max_grad_norm=1.0,
-        enable_experiment_board=True,
-        experiment_board=gnn.board.experiment_board.ExperimentBoard(
-            folder / "board", experiment_id=f"exp019_regression_check_seed{seed}",
-            experiment_name="Experiment 019 (Phase 18 rerun, regression check)", dataset="cifar10",
-            device=device),
+        optimizer=gnn.SGD(momentum=0.9, weight_decay=0.0001, max_grad_norm=1.0),
+        learning_rate=gnn.Cosine(start=0.1, end=0.001, epochs=SCHEDULE_EPOCHS),
+        search=gnn.MonteCarlo(seconds=SEARCH_SECONDS, scoring_epochs=SCORING_EPOCHS, ucb_c=1.0,
+                              rollout_depth=0,  # score each candidate itself, no random follow-up actions
+                              score=gnn.Score(accuracy=1.0, parameters=0.0, average_last_epochs=2)),
+        # Drawn from the un-augmented training images.
+        simulation_set=gnn.SimulationSet("ccs", fraction=SIMULATION_SET_FRACTION, source=clean_train, seed=seed),
+        actions=gnn.Actions(shrink=False, dropout=False),
+        stop=gnn.AccuracyStopper(target_accuracy=0.999),
+        board=gnn.Board(folder / "board", name="Experiment 019 (Phase 18 rerun, regression check)",
+                        dataset="cifar10", experiment_id=f"exp019_regression_check_seed{seed}"),
     )
-    use_growth_actions_only(config)
-
-    _grown, history = gnn.training.trainer.train_generations(
-        model, train, val, config, sim_train_loader=sim_train, sim_val_loader=sim_val, test_loader=test)
     torch.save(history, folder / "history.pt")
     return {
         "seed": seed,

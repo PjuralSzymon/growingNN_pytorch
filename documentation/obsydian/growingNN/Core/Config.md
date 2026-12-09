@@ -19,7 +19,7 @@ Logging block: `ENABLE_LOGGING` `True` line 18. `LOG_LEVEL` `"DEBUG"` line 19. `
 
 ### Running config
 
-`RunningConfig` in the same file holds per-run training and search wiring. Experiment drivers build one instance and pass it to `train_generations` in `growingnn/training/trainer.py`.
+`RunningConfig` in the same file holds per-run training and search wiring. Users do not build it: `gnn.train_generations` in `growingnn/api.py` builds one from its arguments (`SGD`, `Cosine`, `MonteCarlo`, `Score`, `SimulationSet`, `Actions`, `Board`) and passes it to `train_generations` in `growingnn/training/trainer.py`. Older experiment drivers still build it themselves.
 
 Training fields: `generations`, `epochs`, `lr_scheduler`, `stopper`, `criterion`, `device`, `simulation_set_size`.
 
@@ -34,4 +34,4 @@ Action enable flags (default all `True` in `__init__`):
 
 Helpers: `update_grow_actions(bool)` and `update_shrink_actions(bool)` flip whole groups. `registry.py` reads these flags when building the move list.
 
-MCTS constants on the module (not on `RunningConfig`): `MCTS_UCB1_C`, `MCTS_ROLLOUT_DEPTH`, `MCTS_ROLLOUT_EPOCHS`, `MCTS_UCB1_USE_SQRT`, `MCTS_PROPAGATE_ROLLOUT_VALUE`.
+MCTS constants on the module: `MCTS_UCB1_C`, `MCTS_ROLLOUT_DEPTH`, `MCTS_ROLLOUT_EPOCHS`, `MCTS_UCB1_USE_SQRT`, `MCTS_PROPAGATE_ROLLOUT_VALUE`. `RunningConfig(mcts_ucb1_c=..., mcts_rollout_depth=...)` sets the first two for one run (`gnn.MonteCarlo(ucb_c=..., rollout_depth=...)`); left out, the module values are used.

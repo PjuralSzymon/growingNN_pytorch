@@ -58,6 +58,9 @@ MCTS_PROPAGATE_ROLLOUT_VALUE = False  # montecarlo_alg only (False: return node.
 # Complete these even if simulation_time is already gone.
 SIMULATION_MIN_ALGORITHM_ITERATION_RUNS = 3
 
+# Training examples in the simulation set when no size is given.
+SIMULATION_SET_SIZE = 32
+
 # LOGGING
 ENABLE_LOGGING = True
 LOG_LEVEL = "INFO"  # str: NOTSET | DEBUG | INFO | WARNING | WARN | ERROR | CRITICAL; or int
@@ -87,7 +90,7 @@ class RunningConfig:
         simulation_alg: Any | None = None,
         simulation_scheduler: SimulationScheduler = NeverSimulationScheduler(),
         simulation_score: Any | None = None,
-        simulation_set_size: int = 32,
+        simulation_set_size: int = SIMULATION_SET_SIZE,
         simulation_set: str = "moderate",
         criterion: nn.Module | None = None,
         quiet: bool = False,
