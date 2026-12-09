@@ -45,7 +45,9 @@ stay as they are, and the new ones only add terms to what the next layers comput
 
 **Do not duplicate weights.** Copies preserve the output only with a matching split in the
 consumer, start as identical units that need noise to separate, and learn slowly. Zero outgoing
-weights preserve the output exactly and leave the new units free.
+weights preserve the output exactly and leave the new units free. (Growing a width in this
+repository is an exception: it uses the quasi-identity, see "Growing a width is a deliberate
+exception" below.)
 
 **Keep gradients flowing.** At least one side of a new unit must be non-zero. With random incoming
 and zero outgoing weights, the outgoing weights get a gradient from the first step (it is
@@ -78,7 +80,7 @@ For each action, a unit test that:
 | --- | --- | --- | --- |
 | Residual conv / linear | addition | zero (`create_zero_conv`) | yes |
 | Sequential conv / linear | composition | identity (`create_eye_conv`, `Layer_Type.EYE`) | yes, except with BatchNorm after it |
-| Add neurons, widen conv | addition | old weights kept; new entries on the producing axes from the layer's default initialization (`reset_parameters`), zero on the reading axes, identity values for per-feature parameters such as BatchNorm (`layer_output_resize.resize_layer_output`) | yes, in both modes, except where a norm averages over the grown width (LayerNorm, RMSNorm) |
+| Add neurons, widen conv | addition | quasi-identity rescaling of every axis in the width group (`layer_output_resize.reproject_axis`); per-feature values such as BatchNorm statistics are averaged | no, close (a small output change, by choice) |
 | Delete neurons | removal | quasi-identity re-projection of every axis in the width group | no (removal cannot preserve the output) |
 | Add normalization (`AddNormalization`) | composition | PyTorch default (BatchNorm: weight 1, bias 0, running mean 0, variance 1; LayerNorm: weight 1, bias 0) | BatchNorm: in evaluation mode only; LayerNorm: no |
 
@@ -94,15 +96,15 @@ or calibrated weight and bias without asking.
   For each, confirm the output is preserved and that the new weights get a non-zero gradient (one
   side must be non-zero, or the new part never learns).
 
-### Reference: growing a width
+### Growing a width is a deliberate exception
 
-`layer_output_resize.resize_layer_output` shows how to grow a width without changing the output.
-The width groups (`utils/fx/width_groups.py`) give each parameter axis a role, whatever the layer is
-called, and the resize fills the new entries by that role:
+`AddNeurons` and `WidenConv` rescale the old weights with the quasi-identity
+(`get_reshsper`) instead of adding zero outgoing weights. The user chose this: quasi-identity was
+analysed and tested in depth, keeps what the old weights learned, and lets the new features take
+part from the first step. It changes the output a little (up to 1.07 on convolutions in Experiment
+013, 20 widenings). Do not switch it back to zero outgoing weights without asking.
 
-- **creates the width** (a layer's output): default initialization, so the new features can learn;
-- **reads the width** (the next layer's input): zero, so the new features add nothing yet;
-- **one value per feature** (BatchNorm): its neutral value.
-
-The old weights are kept as they are. The quasi-identity rescaling used before changed the output
-by up to 1.07 (Experiment 013, 20 widenings).
+`layer_output_resize.resize_layer_output` does it for any layer: the width groups
+(`utils/fx/width_groups.py`) list every parameter axis that has the width, and `reproject_axis`
+rescales each one, growing or shrinking. Per-feature values (BatchNorm scale and running
+statistics) are averaged, so they keep their size.

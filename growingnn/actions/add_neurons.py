@@ -18,8 +18,9 @@ class AddNeurons(Action):
     """params: [layer, ratio]. Grow a linear layer's output, and every layer that reads it.
 
     *layer* is any layer whose weight is a matrix (``nn.Linear``, GPT-2's ``Conv1D``, a home-made
-    dense layer). Every layer that reads the output grows with it. New features get the layer's
-    default initialization and zero outgoing weights, so the network computes what it did before.
+    dense layer). Every layer that reads the output grows with it. The weights are rescaled with
+    the quasi-identity (see ``layer_output_resize.reproject_axis``), so the network computes almost
+    what it did before.
     """
 
     def _execute(self, traced: TracedModel):

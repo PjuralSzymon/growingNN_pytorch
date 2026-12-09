@@ -9,10 +9,8 @@ from growingnn.actions.utils.layer_output_resize import (
     can_resize_layer_output,
     resize_layer_output,
 )
-from growingnn.actions.utils.layer_output_resize import (
-    SizeAttributeFinder,
-    new_entries_for_role,
-)
+from growingnn.actions.utils.layer_output_resize import SizeAttributeFinder, reproject_axis
+from growingnn.utils.quaziIdentity import get_reshsper
 from growingnn.core import config
 from growingnn.core.traced_model import TracedModel
 from tests.model_factory import ModelFactory
@@ -86,15 +84,40 @@ def test_layer_with_an_unhashable_constructor_argument_is_resized():
     assert traced.gm(torch.randn(2, 4)).shape == (2, 3)
 
 
-def test_new_entries_for_role_follow_the_role():
+def test_growing_rescales_weights_with_the_quasi_identity():
+    """
+    Growing a layer from 6 to 9 neurons re-projects its rows and the next layer's columns with
+    get_reshsper, as before the width groups; per-feature values keep their size.
+    """
+    # Arrange
     traced = TracedModel.create(nn.Sequential(nn.Linear(4, 6), nn.BatchNorm1d(6), nn.Linear(6, 3)), (2, 4))
-    layer_output = traced.layer_output_group("0")
-    params = {param.name: param for param in layer_output.params()}
+    old_rows = traced.gm.get_submodule("0").weight.detach().clone()
+    old_columns = traced.gm.get_submodule("2").weight.detach().clone()
+    reshaper = get_reshsper(6, 9)
 
-    def entries(name):
-        return new_entries_for_role(traced.gm.get_parameter(name) if "running" not in name
-                                    else traced.gm.get_buffer(name), [2, 4], params[name], layer_output)
+    # Act
+    resize_layer_output(traced.gm, traced.layer_output_group("0"), 9)
 
-    assert entries("0.weight").abs().sum() > 0
-    assert torch.all(entries("2.weight") == 0)
-    assert torch.all(entries("1.running_var") == 1)
+    # Assert
+    assert torch.allclose(traced.gm.get_submodule("0").weight, reshaper.T @ old_rows)
+    assert torch.allclose(traced.gm.get_submodule("2").weight, old_columns @ reshaper)
+    assert torch.allclose(traced.gm.get_submodule("1").running_var, torch.ones(9))
+    assert traced.gm(torch.randn(2, 4)).shape == (2, 3)
+
+
+def test_reproject_axis_shrinks_and_grows_the_same_way():
+    """
+    Shrinking and growing use the same quasi-identity; integer entries take the nearest old feature.
+    """
+    # Arrange
+    tensor = torch.arange(12, dtype=torch.float32).reshape(2, 6)
+
+    # Act
+    shrunk = reproject_axis(tensor, 1, 4)
+    grown = reproject_axis(tensor, 1, 9)
+    integers = reproject_axis(torch.arange(6), 0, 9)
+
+    # Assert
+    assert torch.allclose(shrunk, tensor @ get_reshsper(6, 4))
+    assert torch.allclose(grown, tensor @ get_reshsper(6, 9))
+    assert integers.tolist() == get_reshsper(6, 9).argmax(dim=0).tolist()

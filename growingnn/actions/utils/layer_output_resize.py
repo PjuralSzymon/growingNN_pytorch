@@ -13,15 +13,14 @@ them at once; ``AddNeurons``, ``DelNeurons`` and ``WidenConv`` use it.
 How it is built:
 
 - ``LayerOutputResizer`` changes every parameter axis of one layer output, in place;
-- ``shrink_axis`` and ``grow_axis`` change one axis; ``new_entries_for_role`` picks what a grown
-  axis gets by its role (output side, reader, per-feature value);
+- ``reproject_axis`` rescales one axis, growing or shrinking, with the quasi-identity reshaper
+  (``get_reshsper``), so the new weights behave as close to the old ones as possible;
 - ``SizeAttributeFinder`` finds the attributes (``out_features``, ``num_features``, ...) that
   describe a parameter's size, so they are kept in step.
 """
 
 from __future__ import annotations
 
-import copy
 import inspect
 from functools import lru_cache
 
@@ -75,43 +74,20 @@ def fits_linear_matrix_size_limit(size: int, weights: int, new_size: int) -> boo
     return max(size, new_size) ** 2 <= limit and inputs * new_size <= limit
 
 
-def shrink_axis(tensor: torch.Tensor, axis: int, new_size: int) -> torch.Tensor:
-    """*tensor* with *axis* cut to *new_size*: the quasi-identity reshaper re-projects it (integer
-    tensors keep their first entries). The same for every role."""
+def reproject_axis(tensor: torch.Tensor, axis: int, new_size: int, *, average: bool = False) -> torch.Tensor:
+    """*tensor* with *axis* rescaled to *new_size* by the quasi-identity reshaper (``get_reshsper``),
+    growing or shrinking, so the values stay as close to the old ones as possible. With *average*
+    (one value per feature, such as a BatchNorm scale or running variance) each new entry is a
+    weighted average of the old ones, so the values keep their size. Integer tensors take the
+    entry of the nearest old feature."""
+    matrix = get_reshsper(tensor.shape[axis], new_size, device=tensor.device,
+                          dtype=tensor.dtype if tensor.dtype.is_floating_point else None)
     if not tensor.dtype.is_floating_point:
-        return tensor.narrow(axis, 0, new_size).contiguous()
-    matrix = get_reshsper(tensor.shape[axis], new_size, dtype=tensor.dtype, device=tensor.device)
+        return tensor.index_select(axis, matrix.argmax(dim=0)).contiguous()
+    if average:
+        matrix = matrix / matrix.sum(dim=0, keepdim=True)
     moved = tensor.movedim(axis, -1) @ matrix
     return moved.movedim(-1, axis).contiguous()
-
-
-def grow_axis(tensor: torch.Tensor, param: ParamAxis, layer_output: WidthGroup, extra: int) -> torch.Tensor:
-    """*tensor* with *extra* entries added at the end of *param*'s axis, chosen by its role in
-    *layer_output* (see :func:`new_entries_for_role`)."""
-    shape = list(tensor.shape)
-    shape[param.axis] = extra
-    return torch.cat([tensor, new_entries_for_role(tensor, shape, param, layer_output)], dim=param.axis).contiguous()
-
-
-def new_entries_for_role(tensor: torch.Tensor, shape: list[int], param: ParamAxis,
-                         layer_output: WidthGroup) -> torch.Tensor:
-    """The entries of *shape* added to *tensor*, by *param*'s role in *layer_output*:
-
-    - the layer's output side: random weights with the spread of the existing ones (the layer's own
-      default initialization replaces them afterwards when it has one, see
-      :meth:`LayerOutputResizer._initialize_new_features`), zero biases;
-    - the input side of a layer that reads the output: zeros, so new features change nothing yet;
-    - one value per feature (norm weights, running statistics, biases on the way): the neutral value
-      the operation roles found, which keeps the new features finite."""
-    like = {"dtype": tensor.dtype, "device": tensor.device}
-    if param in layer_output.producer_params:
-        if tensor.dim() < 2 or not tensor.dtype.is_floating_point:
-            return torch.zeros(shape, **like)
-        spread = float(tensor.float().std()) if tensor.numel() > 1 else 0.0
-        return torch.randn(shape, **like) * (spread or 0.02)
-    if param in layer_output.absorbers:
-        return torch.zeros(shape, **like)
-    return torch.full(shape, layer_output.features.get(param, 0.0), **like)
 
 
 class LayerOutputResizer:
@@ -122,7 +98,7 @@ class LayerOutputResizer:
 
     def resize(self, layer_output: WidthGroup, new_size: int) -> None:
         """Resize every parameter axis of *layer_output* to *new_size*. Raises ValueError when it is
-        not resizable. Growing keeps the network's output (see :func:`new_entries_for_role`);
+        not resizable. Every axis is rescaled with the quasi-identity (see :func:`reproject_axis`);
         size attributes such as ``out_features`` are kept in step with the parameters."""
         if not layer_output.resizable:
             raise ValueError("the layer output is pinned, blocked or has no producing layer")
@@ -133,43 +109,13 @@ class LayerOutputResizer:
             return
         with torch.no_grad():
             for param in sorted(layer_output.params(), key=lambda p: (p.name, p.axis)):
-                tensor = self._tensor(param.name)
-                if new_size > old_size:
-                    resized = grow_axis(tensor, param, layer_output, new_size - old_size)
-                else:
-                    resized = shrink_axis(tensor, param.axis, new_size)
+                resized = reproject_axis(self._tensor(param.name), param.axis, new_size,
+                                         average=param in layer_output.features)
                 self._replace_tensor(param.name, resized)
             for slot in layer_output.constants:
                 self._set_constant(slot, old_size, new_size)
             self._refresh_size_attributes(layer_output.params(), old_size, new_size)
-            if new_size > old_size:
-                self._initialize_new_features(layer_output.producer_params, layer_output.absorbers, old_size)
         layer_output.size = new_size
-
-    def _initialize_new_features(self, producers: set[ParamAxis], absorbers: set[ParamAxis],
-                                 old_size: int) -> None:
-        """Give the new entries of every producer axis the default initialization of its layer: the
-        values ``reset_parameters`` draws for a layer of the new size (Kaiming-uniform weights and
-        uniform bias for linear layers and convolutions). Entries that read a new feature stay
-        zero, also in a layer that both reads and produces the output (a convolution in a residual
-        block)."""
-        by_owner: dict[str, list[ParamAxis]] = {}
-        for param in sorted(producers, key=lambda p: (p.name, p.axis)):
-            by_owner.setdefault(param.name.rpartition(".")[0], []).append(param)
-        for owner, params in by_owner.items():
-            module = self._module(owner)
-            if not callable(getattr(module, "reset_parameters", None)):
-                continue
-            fresh = copy.deepcopy(module)
-            fresh.reset_parameters()
-            for param in params:
-                local = param.name.rpartition(".")[2]
-                target, source = getattr(module, local), getattr(fresh, local)
-                new = target.narrow(param.axis, old_size, target.shape[param.axis] - old_size)
-                new.copy_(source.narrow(param.axis, old_size, source.shape[param.axis] - old_size))
-        for param in absorbers:
-            tensor = self._tensor(param.name)
-            tensor.narrow(param.axis, old_size, tensor.shape[param.axis] - old_size).zero_()
 
     def _module(self, path: str) -> nn.Module:
         return self.gm.get_submodule(path) if path else self.gm

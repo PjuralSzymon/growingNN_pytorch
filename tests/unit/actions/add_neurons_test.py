@@ -15,6 +15,7 @@ if str(_REPO_ROOT) not in sys.path:
 from growingnn.actions.add_neurons import AddNeurons
 from growingnn.core import config
 from growingnn.core.traced_model import TracedModel
+from growingnn.utils.quaziIdentity import get_reshsper
 from tests.model_factory import ModelFactory
 
 
@@ -81,7 +82,10 @@ class SequenceMlp(nn.Module):
         return self.norm(x + self.down(torch.relu(self.up(x))))
 
 
-def _assert_grow_keeps_outputs(model, input_shape, layer_id):
+def _grow_and_check_the_network_still_runs(model, input_shape, layer_id):
+    """Grow *layer_id* by 1.5: the network still gives finite outputs of the same shape and has
+    more parameters. The quasi-identity rescaling changes the outputs a little, so values are not
+    compared."""
     torch.manual_seed(0)
     traced = TracedModel.create(model, input_shape)
     traced.gm.eval()
@@ -92,7 +96,8 @@ def _assert_grow_keeps_outputs(model, input_shape, layer_id):
     AddNeurons([layer_id, 1.5]).execute(traced)
     with torch.no_grad():
         after = traced.gm(x)
-    torch.testing.assert_close(after, before, rtol=0, atol=1e-6)
+    assert after.shape == before.shape
+    assert torch.isfinite(after).all()
     assert traced.param_count() > parameters
     return traced
 
@@ -133,7 +138,7 @@ def test_only_linear_layers_are_offered_even_when_a_convolution_shares_the_width
 
 @pytest.mark.parametrize("layer_id", ["conv", "linear_hidden"])
 def test_growing_either_producer_of_a_sum_grows_both(layer_id):
-    traced = _assert_grow_keeps_outputs(LinearConvAdd(), (1, 3, 8, 8), layer_id)
+    traced = _grow_and_check_the_network_still_runs(LinearConvAdd(), (1, 3, 8, 8), layer_id)
 
     assert traced.gm.linear_hidden.out_features == 15
     assert traced.gm.conv.out_channels == 15
@@ -142,7 +147,7 @@ def test_growing_either_producer_of_a_sum_grows_both(layer_id):
 
 
 def test_grow_residual_branch_updates_skip_and_fork_inputs():
-    traced = _assert_grow_keeps_outputs(ModelFactory.complex_residual_many_widths(), (1, 4), "r4_b")
+    traced = _grow_and_check_the_network_still_runs(ModelFactory.complex_residual_many_widths(), (1, 4), "r4_b")
 
     assert traced.gm.r4_b.out_features == 16
     assert traced.gm.merge.out_features == 16
@@ -150,17 +155,29 @@ def test_grow_residual_branch_updates_skip_and_fork_inputs():
     assert traced.gm.head.in_features == 16
 
 
-def test_new_neurons_have_zero_outgoing_weights_and_learn():
-    traced = _assert_grow_keeps_outputs(ModelFactory.simple_chain_3(neurons=10), (1, 4), "l2")
+def test_new_neurons_are_quasi_identity_rescaled_and_learn():
+    """
+    The grown layer's rows and the next layer's columns are the old ones rescaled by get_reshsper,
+    and every new weight gets a gradient.
+    """
+    # Arrange
+    model = ModelFactory.simple_chain_3(neurons=10)
+    old_rows, old_columns = model.l2.weight.detach().clone(), model.l3.weight.detach().clone()
+    reshaper = get_reshsper(10, 15)
 
-    assert torch.count_nonzero(traced.gm.l3.weight[:, 10:]) == 0
-    assert torch.count_nonzero(traced.gm.l2.weight[10:]) > 0
+    # Act
+    traced = _grow_and_check_the_network_still_runs(model, (1, 4), "l2")
     traced.gm(torch.randn(4, 4)).square().mean().backward()
+
+    # Assert
+    torch.testing.assert_close(traced.gm.l2.weight.detach(), reshaper.T @ old_rows)
+    torch.testing.assert_close(traced.gm.l3.weight.detach(), old_columns @ reshaper)
+    assert torch.count_nonzero(traced.gm.l2.weight.grad[10:]) > 0
     assert torch.count_nonzero(traced.gm.l3.weight.grad[:, 10:]) > 0
 
 
 def test_home_made_dense_layer_is_grown_like_a_linear_layer():
-    traced = _assert_grow_keeps_outputs(HomeMadeMlp(), (1, 8), "first")
+    traced = _grow_and_check_the_network_still_runs(HomeMadeMlp(), (1, 8), "first")
 
     assert traced.gm.first.w.shape == (24, 8)
     assert traced.gm.first.b.shape == (24,)
@@ -168,20 +185,20 @@ def test_home_made_dense_layer_is_grown_like_a_linear_layer():
 
 
 def test_conv1d_channels_are_grown():
-    traced = _assert_grow_keeps_outputs(TimeSeriesConv(), (1, 4, 32), "c1")
+    traced = _grow_and_check_the_network_still_runs(TimeSeriesConv(), (1, 4, 32), "c1")
 
     assert traced.gm.c1.out_channels == 24
     assert traced.gm.c2.in_channels == 24
 
 
 def test_linear_on_sequences_grows_the_last_axis():
-    traced = _assert_grow_keeps_outputs(SequenceMlp(), (1, 6, 8), "up")
+    traced = _grow_and_check_the_network_still_runs(SequenceMlp(), (1, 6, 8), "up")
 
     assert traced.gm.up.out_features == 48
     assert traced.gm.down.in_features == 48
 
 
-def test_batchnorm_after_a_grown_convolution_keeps_its_statistics_and_outputs():
+def test_batchnorm_after_a_grown_convolution_keeps_its_statistics_in_range():
     class ConvBn(nn.Module):
         def __init__(self):
             super().__init__()
@@ -196,11 +213,11 @@ def test_batchnorm_after_a_grown_convolution_keeps_its_statistics_and_outputs():
     with torch.no_grad():
         model.bn.running_mean.normal_()
         model.bn.running_var.uniform_(0.5, 2.0)
-    traced = _assert_grow_keeps_outputs(model, (1, 3, 8, 8), "conv")
+    traced = _grow_and_check_the_network_still_runs(model, (1, 3, 8, 8), "conv")
 
+    # Each new statistic is a weighted average of the old ones, so it stays in their range.
     assert traced.gm.bn.num_features == 12
-    torch.testing.assert_close(traced.gm.bn.running_var[8:], torch.ones(4))
-    torch.testing.assert_close(traced.gm.bn.running_mean[8:], torch.zeros(4))
+    assert traced.gm.bn.running_var.min() >= 0.5 and traced.gm.bn.running_var.max() <= 2.0
 
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required")

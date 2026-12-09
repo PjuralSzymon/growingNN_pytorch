@@ -1,8 +1,4 @@
-"""Widen a convolution's output by a whole factor without changing the network's outputs."""
-
-import random
-
-import torch
+"""Widen a convolution's output by a whole factor, rescaling its weights with the quasi-identity."""
 
 from growingnn.actions.action import Action
 from growingnn.actions.utils.layer_output_resize import (
@@ -15,10 +11,11 @@ from growingnn.utils.fx.node_analysis import acts_as_convolution
 
 
 class WidenConv(Action):
-    """params: [layer name, new number of channels, seed for the new channels' random weights].
+    """params: [layer name, new number of channels].
 
     Works on any convolution (a layer whose weight has three or more axes) that produces a
-    resizable output; every layer that reads the output grows with it.
+    resizable output; every layer that reads the output grows with it. The weights are rescaled
+    with the quasi-identity (see ``layer_output_resize.reproject_axis``).
     """
 
     def _execute(self, traced):
@@ -26,15 +23,8 @@ class WidenConv(Action):
         layer_output = layer_output_with_its_readers(traced, name)
         if new_size <= layer_output.size:
             raise ValueError("widening must increase the number of channels")
-        if len(self.params) < 3:
-            resize_layer_output(traced.gm, layer_output, new_size)
-            raise_if_network_output_shapes_changed(traced)
-            return
-        # A fixed seed makes replaying the same action reproduce the same weights.
-        with torch.random.fork_rng(devices=range(torch.cuda.device_count())):
-            torch.manual_seed(self.params[2])
-            resize_layer_output(traced.gm, layer_output, new_size)
-            raise_if_network_output_shapes_changed(traced)
+        resize_layer_output(traced.gm, layer_output, new_size)
+        raise_if_network_output_shapes_changed(traced)
 
     @staticmethod
     def generate_all_actions(traced, ratios=(2, 4), max_channels=256):
@@ -46,7 +36,7 @@ class WidenConv(Action):
             for ratio in ratios:
                 new_size = layer_output.size * ratio
                 if new_size <= max_channels and can_resize_layer_output(layer_output, new_size):
-                    actions.append(WidenConv([name, new_size, random.randrange(2**32)]))
+                    actions.append(WidenConv([name, new_size]))
         return actions
 
     def __str__(self):

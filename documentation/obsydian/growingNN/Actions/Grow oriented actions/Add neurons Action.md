@@ -28,7 +28,7 @@ Items 2–5 are checked by `can_resize_linear_output(gm, layer_id, new_out)`.
 
 ## Executing actions
 
-`AddNeurons.execute` calls `expand_layer_output(model, layer_id, ratio)` which delegates to `resize_layer_output` after the same guards as shrink.
+`AddNeurons.execute` grows the layer output with `resize_layer_output` (`growingnn/actions/utils/layer_output_resize.py`). Every axis that has the width is rescaled with the quasi-identity (`reproject_axis`, built on `get_reshsper`), the same as when deleting neurons; per-feature values such as BatchNorm statistics are averaged.
 
 ---
 

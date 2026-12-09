@@ -34,7 +34,7 @@ class WidthGroup:
     size: int
     tensors: list[TensorAxis] = field(default_factory=list)
     producers: list[Production] = field(default_factory=list)
-    absorbers: set[ParamAxis] = field(default_factory=set)      # read the width; new entries zero
+    absorbers: set[ParamAxis] = field(default_factory=set)      # read the width
     features: dict[ParamAxis, float] = field(default_factory=dict)  # one value per feature
     constants: set[ConstantSlot] = field(default_factory=set)
     pinned: bool = False
