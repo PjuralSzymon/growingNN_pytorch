@@ -29,9 +29,6 @@ class AddSeqConvLayer(Action):
             traced.gm, from_id, to_id, layer, name, add_batchnorm_and_relu=add_batchnorm_and_relu,
         )
 
-    def can_be_infulenced(self, by_action):
-        return False
-
     @staticmethod
     def generate_all_actions(
         traced: TracedModel,

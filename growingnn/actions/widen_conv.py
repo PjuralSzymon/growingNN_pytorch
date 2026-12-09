@@ -54,9 +54,6 @@ class WidenConv(Action):
             raise ValueError(f"unknown kind of widening: {kind}")
         raise_if_network_output_shapes_changed(traced)
 
-    def can_be_infulenced(self, by_action):
-        return False
-
     @staticmethod
     def generate_all_actions(
         traced: TracedModel,

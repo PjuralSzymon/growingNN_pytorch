@@ -26,9 +26,6 @@ class AddNormalization(Action):
             raise ValueError(f'{layer_name!r} only feeds residual sums; there is no output to normalize.')
         ModelStructureEditor.insert_module_after(gm, tail, NormalizationFactory.create(kind, width), name)
 
-    def can_be_infulenced(self, by_action):
-        return False
-
     @staticmethod
     def generate_all_actions(traced: TracedModel) -> list[Action]:
         """Offer a normalization after every editable layer that has none and does not feed the output."""

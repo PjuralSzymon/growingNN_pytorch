@@ -147,9 +147,6 @@ class ResidualBlockAction(Action):
                   for i in range(0, len(block_names), 2)]
         _OPERATIONS[operation_name].apply(traced.gm, blocks)
 
-    def can_be_infulenced(self, by_action):
-        return False
-
     @staticmethod
     def generate_all_actions(
         traced: TracedModel,

@@ -17,9 +17,6 @@ class AddSeqLinearLayer(Action):
     def _execute(self, traced: TracedModel):
         ModelStructureEditor.add_new_seq_layer(traced.gm, self.params[0], self.params[1], self.params[2], self.params[3])
 
-    def can_be_infulenced(self, by_action):
-        return False
-
     @staticmethod
     def generate_all_actions(traced: TracedModel) -> List[Action]:
         gm = traced.gm

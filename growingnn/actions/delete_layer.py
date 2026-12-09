@@ -23,9 +23,6 @@ class DelLayer(Action):
     def _execute(self, traced: TracedModel):
         ModelStructureEditor.delete_layer(traced, self.params[0])
 
-    def can_be_infulenced(self, by_action):
-        return False
-
     @staticmethod
     def generate_all_actions(traced: TracedModel) -> List[Action]:
         output_shapes, input_shapes = traced.shapes()
