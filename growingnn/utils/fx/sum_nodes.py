@@ -33,6 +33,11 @@ def _flatten_terms(node: fx.Node) -> list[fx.Node]:
     return terms
 
 
+def other_terms(sum_node: fx.Node, term: fx.Node) -> list[fx.Node]:
+    """The terms of *sum_node* (nested sums flattened) other than *term*."""
+    return [other for other in _flatten_terms(sum_node) if other is not term]
+
+
 def _find_sum_user(node: fx.Node) -> fx.Node | None:
     return next((user for user in node.users if is_sum_node(user)), None)
 
@@ -100,6 +105,21 @@ def connect_residual_branch(
 def sum_nodes(gm: fx.GraphModule, terms: list[fx.Node]) -> fx.Node:
     """Create one nary_add node for *terms*."""
     return _create_sum(gm, terms, after=_latest_node(gm, terms))
+
+
+def layer_output_tail(node: fx.Node) -> fx.Node | None:
+    """The node that carries the layer's full output: the layer, or the residual sum into it.
+
+    Residual branches are summed into a layer's raw output, so whatever follows the layer's output
+    (a normalization) must come after the sum. Returns None for a layer that only feeds sums as a
+    branch.
+    """
+    trunk_sums = [user for user in node.users if is_sum_node(user) and _flatten_terms(user)[0] is node]
+    if trunk_sums:
+        return trunk_sums[0]
+    if node.users and all(is_sum_node(user) for user in node.users):
+        return None
+    return node
 
 
 def is_merge_branch_layer(node: fx.Node) -> bool:

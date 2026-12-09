@@ -1,4 +1,4 @@
-import { isPlatformBrowser } from '@angular/common';
+import { ViewportScroller, isPlatformBrowser } from '@angular/common';
 import {
   AfterViewChecked,
   Component,
@@ -37,12 +37,11 @@ import { CONTENT_PAGES, ContentPage } from './generated/content';
           <strong>On this page</strong>
           @for (heading of current.headings; track heading.anchor) {
             @if (heading.level === 2 || heading.level === 3) {
-              <a [class]="'level-' + heading.level" [href]="'#' + heading.anchor">{{ heading.title }}</a>
+              <a [class]="'level-' + heading.level" [routerLink]="[]" [fragment]="heading.anchor">{{ heading.title }}</a>
             }
           } @empty {
             <span>No sections</span>
           }
-          <a class="edit-link" [href]="editUrl(current)" target="_blank" rel="noreferrer">Edit this page ↗</a>
         </aside>
       </main>
     }
@@ -60,6 +59,7 @@ export class DocumentPageComponent implements AfterViewChecked {
   protected readonly next = computed(() => this.find(this.page()?.nextSlug));
 
   constructor() {
+    inject(ViewportScroller).setOffset([0, 84]); // jump to a section below the sticky top bar (68 px)
     this.selectPage(this.router.url);
     this.router.events
       .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd), takeUntilDestroyed())
@@ -70,10 +70,16 @@ export class DocumentPageComponent implements AfterViewChecked {
     if (!this.browser) return;
     const blocks = this.host.nativeElement.querySelectorAll('pre:not([data-copy-ready])') as NodeListOf<HTMLPreElement>;
     blocks.forEach((block) => this.initializeCopyButton(block));
+    this.restoreHeadingAnchors();
   }
 
-  protected editUrl(page: ContentPage): string {
-    return `https://github.com/PjuralSzymon/growingNN_pytorch-2/edit/main/${page.sourcePath}`;
+  /** [innerHTML] drops the headings' id attributes; set them again so "On this page" links can scroll to them. */
+  private restoreHeadingAnchors(): void {
+    const headings = this.host.nativeElement.querySelectorAll('.article-content :is(h1, h2, h3, h4, h5, h6)');
+    const anchors = this.page()?.headings ?? [];
+    headings.forEach((heading, index) => {
+      if (!heading.id && anchors[index]) heading.id = anchors[index].anchor;
+    });
   }
 
   private selectPage(url: string): void {

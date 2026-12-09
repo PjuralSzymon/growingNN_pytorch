@@ -7,7 +7,6 @@ Code lives under `growingnn/simulation/`. `train_generations` in `growingnn/trai
 ### Search
 
 - [[MCTS]] — default Monte Carlo tree search (`montecarlo_alg.py`)
-- [[Simulation Search Improvement Plan]] — why MCTS is not enough and what rules the next search must follow
 - [[Simulation Search Common Steps]] — shared words and expand / score / depth steps for every candidate
 - [[Candidate Simulation Algorithms]] — keep-set methods after Experiment 005 (lookahead and hybrids)
 

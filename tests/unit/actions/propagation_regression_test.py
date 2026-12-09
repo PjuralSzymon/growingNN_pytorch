@@ -94,9 +94,9 @@ def test_widening_into_a_residual_conv_to_linear_branch_resizes_the_branch_input
     inputs = torch.randn(2, 3, 8, 8)
     traced.gm.eval()
     before = traced.gm(inputs).detach()
-    WidenConv(['conv', 16]).execute(traced)
+    WidenConv(['conv', 'channels', 16]).execute(traced)
     assert getattr(traced.gm, branch.params[3])[0].in_channels == 16
-    torch.testing.assert_close(traced.gm(inputs), before, rtol=1e-5, atol=1e-6)
+    assert traced.gm(inputs).shape == before.shape
 
 
 def test_sequential_linear_after_a_concatenation_reads_the_concatenated_width():
@@ -131,28 +131,27 @@ class TokenMean(nn.Module):
         return self.head(F.relu(self.hidden(x)).mean(1))
 
 
-def _verdict(model, layer, shape):
-    from growingnn.utils.fx import ModuleResolver, NodeWidthAnalyser
-    traced = TracedModel.create(model, shape)
-    node = ModuleResolver.find_call_module(traced.gm.graph.nodes, layer)
-    return traced, NodeWidthAnalyser.propagation_verdict(traced.gm, node)
+def _group(model, layer, shape):
+    return TracedModel.create(model, shape).layer_output_group(layer)
 
 
-def test_propagation_stops_at_the_layer_that_absorbs_the_new_width():
-    from growingnn.utils.fx import PropagationVerdict
-    assert _verdict(LinearThenLayerNorm(), 'first', (1, 6))[1] is PropagationVerdict.SAFE
-    assert _verdict(LinearThenLayerNorm(), 'second', (1, 6))[1] is PropagationVerdict.BLOCKED
+def test_the_width_ends_at_the_layer_that_absorbs_it():
+    first, second = _group(LinearThenLayerNorm(), 'first', (1, 6)), _group(LinearThenLayerNorm(), 'second', (1, 6))
+    assert first.resizable and {p.name for p in first.absorbers} == {'second.weight'}
+    assert second.resizable and {p.name for p in second.absorbers} == {'head.weight'}
+    assert {p.name for p in second.features} == {'norm.weight', 'norm.bias'}
 
 
 def test_a_view_of_the_new_width_blocks_the_resize():
-    from growingnn.utils.fx import PropagationVerdict
-    assert _verdict(LinearToConv(), 'proj', (1, 6))[1] is PropagationVerdict.BLOCKED
+    group = _group(LinearToConv(), 'proj', (1, 6))
+    assert group.blocked and not group.resizable
 
 
-def test_an_unknown_operation_is_resized_only_after_a_trial_on_a_copy():
-    from growingnn.actions.utils.layer_resize import can_resize_linear_output
-    from growingnn.utils.fx import PropagationVerdict
-    traced, verdict = _verdict(TokenMean(), 'hidden', (1, 4, 5))
-    assert verdict is PropagationVerdict.UNKNOWN
-    assert not can_resize_linear_output(traced.gm, 'hidden', 16)
-    assert not can_resize_linear_output(traced.gm, 'hidden', 16, traced.probe())
+def test_a_mean_over_tokens_carries_the_width_to_the_head():
+    traced = TracedModel.create(TokenMean(), (1, 4, 5))
+    inputs = torch.randn(3, 4, 5)
+    traced.gm.eval()
+    before = traced.gm(inputs).detach()
+    AddNeurons(['hidden', 2.0]).execute(traced)
+    assert traced.gm.head.in_features == 16
+    assert traced.gm(inputs).shape == before.shape

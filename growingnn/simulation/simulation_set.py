@@ -13,9 +13,12 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader
 
+from torch import nn
+
 from growingnn.simulation.simulation_sets import SIMULATION_SET_ALGORITHMS, SimulationSetAlgorithm
 from growingnn.simulation.simulation_sets.base import dataset_labels
 from growingnn.simulation.simulation_sets.stratified_random import StratifiedRandomSimulationSet
+from growingnn.training.task import Task
 
 DEFAULT_SIMULATION_SET = "moderate"
 SIMULATION_SETS: dict[str, type[SimulationSetAlgorithm]] = {
@@ -66,9 +69,14 @@ def sample_loaders(
     size: int,
     seed: int = 0,
     method: str = DEFAULT_SIMULATION_SET,
+    task: Task | None = None,
+    model: nn.Module | None = None,
 ) -> tuple[DataLoader, DataLoader]:
-    """Build simulation loaders with the given method (Moderate by default)."""
-    return simulation_set_algorithm(method).sample_loaders(train_loader, val_loader, size, seed)
+    """Build simulation loaders with the given method (Moderate by default) for *task*
+    (classification when omitted). *model* is needed by tasks whose examples are scored by the
+    network."""
+    return simulation_set_algorithm(method).sample_loaders(
+        train_loader, val_loader, size, seed, task=task, model=model)
 
 
 __all__ = [

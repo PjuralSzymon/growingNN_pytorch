@@ -3,13 +3,11 @@
 from __future__ import annotations
 
 import torch
+import torch.nn as nn
 from torch.utils.data import Dataset
 
-from growingnn.simulation.simulation_sets.base import (
-    SimulationSetAlgorithm,
-    class_center_distance,
-    dataset_matrix,
-)
+from growingnn.simulation.simulation_sets.base import SimulationSetAlgorithm, class_center_distance
+from growingnn.training.task import ClassificationTask, Task
 
 
 class ModerateSimulationSet(SimulationSetAlgorithm):
@@ -21,8 +19,10 @@ class ModerateSimulationSet(SimulationSetAlgorithm):
         self,
         dataset: Dataset,
         seed: int,
+        task: Task | None = None,
+        model: nn.Module | None = None,
     ) -> tuple[torch.Tensor | None, torch.Tensor | None]:
-        return dataset_matrix(dataset), None
+        return (task or ClassificationTask()).features(dataset), None
 
     def _select_class(
         self,

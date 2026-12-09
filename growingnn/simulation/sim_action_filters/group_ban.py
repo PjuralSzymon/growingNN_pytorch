@@ -9,45 +9,38 @@ from typing import Any
 
 from growingnn.simulation.sim_action_filters.base import SimActionFilter, action_group, action_type
 
-_AGGREGATES: dict[str, Callable[[list[float]], float]] = {
-    "mean": statistics.fmean,
-    "max": max,
-}
-
 
 class GroupBanFilter(SimActionFilter):
     """Bans the worst-scoring action groups of a search from the next searches.
 
     After a search, the root actions are grouped (by default by type and place, see `action_group`)
-    and each group gets one score: the mean, or the max, of its actions' search values. The groups
-    are ranked inside their family (`rank_within`, by default the action type), and the rule below
-    is applied to each family on its own: the worst floor(ban_fraction * n) of its n scored groups
-    are banned for the next `ban_searches` searches, but only as many as keep at most
-    `max_banned_fraction` of the family's current groups banned at once.
+    and each group gets one score: the mean of its actions' search values. The groups are ranked
+    inside their family (`rank_within`, by default the action type), and the rule below is applied
+    to each family on its own: the worst floor(ban_fraction * n) of its n scored groups are banned
+    for the next `ban_searches` searches, but only as many as keep at most `max_banned_fraction` of
+    the family's current groups banned at once.
 
     So the filter bans the worst places of an action type, never the type as a whole: every search
-    can try every type of action. A type with one place is never cut (of two places, one can be), and
-    the cut grows as the network, and with it the list of places, grows. `rank_within=None` ranks all groups together.
+    can try every type of action. A type with one place is never cut (of two places, one can be),
+    and the cut grows as the network, and with it the list of places, grows. `rank_within=None`
+    ranks all groups together.
 
     Groups without a score in the last search (banned then, or new) are never banned by it. So a
     banned group always returns after `ban_searches` searches, a new group is always searched, and
     nothing here is random.
     """
 
-    def __init__(self, ban_fraction: float = 0.5, aggregate: str = "mean", ban_searches: int = 3,
+    def __init__(self, ban_fraction: float = 0.5, ban_searches: int = 3,
                  max_banned_fraction: float | None = 0.6,
                  group_by: Callable[[object], str] = action_group,
                  rank_within: Callable[[object], str] | None = action_type) -> None:
         if not 0.0 <= ban_fraction < 1.0:
             raise ValueError("ban_fraction must be in [0, 1)")
-        if aggregate not in _AGGREGATES:
-            raise ValueError(f"aggregate must be one of {sorted(_AGGREGATES)}")
         if ban_searches < 1:
             raise ValueError("ban_searches must be at least 1")
         if max_banned_fraction is not None and not 0.0 < max_banned_fraction <= 1.0:
             raise ValueError("max_banned_fraction must be in (0, 1] or None")
         self.ban_fraction = ban_fraction
-        self.aggregate = aggregate
         self.ban_searches = ban_searches
         self.max_banned_fraction = max_banned_fraction
         self.group_by = group_by
@@ -82,8 +75,7 @@ class GroupBanFilter(SimActionFilter):
                 group = self.group_by(action)
                 values.setdefault(group, []).append(float(score))
                 self.groups.setdefault(group, self._family(action))
-        aggregate = _AGGREGATES[self.aggregate]
-        self.group_scores = {group: aggregate(scores) for group, scores in values.items()}
+        self.group_scores = {group: statistics.fmean(scores) for group, scores in values.items()}
         worst_first = sorted(self.group_scores, key=self.group_scores.get)
         # The bans this search applied are one search older now; the ones that ran out return.
         self.banned = {group: left - 1 for group, left in self.banned.items() if left > 1}
@@ -101,7 +93,6 @@ class GroupBanFilter(SimActionFilter):
         return {
             **super().describe(),
             "banFraction": self.ban_fraction,
-            "aggregate": self.aggregate,
             "banSearches": self.ban_searches,
             "maxBannedFraction": self.max_banned_fraction,
             "rankWithin": getattr(self.rank_within, "__name__", None),

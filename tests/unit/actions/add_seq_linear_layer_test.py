@@ -11,7 +11,6 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from growingnn.actions.action import Layer_Type
 from tests.model_factory import ModelFactory
 from growingnn.actions.add_seq_linear_layer import AddSeqLinearLayer
 from growingnn.core.traced_model import TracedModel
@@ -24,8 +23,8 @@ def test_add_seq_linear_layer_generate_all_actions_linear_chain():
 
     actions = AddSeqLinearLayer.generate_all_actions(TracedModel.create(gm, (1, 4)))
 
-    # For l1->l2->l3, module_dependency_pairs yields 3 pairs; we create one action per Layer_Type.
-    assert len(actions) == len(list(Layer_Type)) - 1
+    # One identity layer per sequential pair: l1 -> l2 and l2 -> l3.
+    assert len(actions) == 2
 
 def test_add_seq_linear_layer_execute():
     #Arrange

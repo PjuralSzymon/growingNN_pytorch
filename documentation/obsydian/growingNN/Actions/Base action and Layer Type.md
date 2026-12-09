@@ -4,11 +4,11 @@ This page covers `growingnn/actions/action.py` and the enum `Layer_Type` defined
 
 Fields. `__init__` stores `self.params = _params` at line 8 in `action.py`.
 
-Methods. `execute(self, model)` is a stub at lines 11 to 12. Subclasses override it. `can_be_infulenced(self, by_action)` is a stub at lines 14 to 15. `generate_all_actions(model)` at lines 17 to 20 returns an empty list on the base class; real actions override with `@staticmethod` patterns that take `nn.Module` or `fx.GraphModule`.
+Methods. `execute(self, model)` is a stub at lines 11 to 12. Subclasses override it. `generate_all_actions(model)` at lines 17 to 20 returns an empty list on the base class; real actions override with `@staticmethod` patterns that take `nn.Module` or `fx.GraphModule`.
 
 ### Enum `Layer_Type`
 
-Values. `ZERO = 1`, `RANDOM = 2`, `EYE = 3` in `layer_Factory.py`.
+Values. `ZERO = 1`, `EYE = 3` in `layer_Factory.py`.
 
 Use. [[Residual Linear Actions]] passes `layer_types=[Layer_Type.EYE]` in regression. [[Layer Factory]] maps each value to a different init for new `nn.Linear` rows.
 

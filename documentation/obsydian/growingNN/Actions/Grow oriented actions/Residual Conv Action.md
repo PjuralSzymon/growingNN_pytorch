@@ -2,7 +2,7 @@
 
 This page is about `growingnn/actions/add_res_conv_layer.py` and the class `AddResConvLayer`. It adds a residual branch with a convolutional projection between two FX `call_module` targets, then recompiles the graph.
 
-It depends on [[Torch.fx]]: `GraphStructureQuery.module_dependency_pairs`, `ModuleResolver.get_layer_module`, `LayerShapeAnalyser.get_layer_output_shapes`, `LayerBridgeFinder`, `ModelStructureEditor.add_new_residual_layer`, `ModuleResolver.unique_call_module_name`. Factories in [[Layer Factory]] (`ConvFactory.create_zero_conv`, `ConvFactory.create_zero_conv_before_linear`). Width divisibility uses [[Conv to linear adapter]].
+It depends on [[Torch.fx]]: `GraphStructureQuery.module_dependency_pairs`, `ModuleResolver.get_layer_module`, `traced.shapes()`, `LayerBridgeFinder` ([[Layer bridges]]), `ModelStructureEditor.add_new_residual_layer`, `ModuleResolver.unique_call_module_name`. Factories in [[Layer Factory]] (`ConvFactory.create_zero_conv`, `ConvFactory.create_zero_conv_before_linear`). Width divisibility uses [[Conv to linear adapter]].
 
 ---
 
@@ -10,9 +10,9 @@ It depends on [[Torch.fx]]: `GraphStructureQuery.module_dependency_pairs`, `Modu
 
 For each dependency pair from `module_dependency_pairs(gm)`:
 
-1. if `find_equal_conv_output_shapes` is false and `find_conv_before_linear_sizes(..., for_residual=True)` returns `None` then skip (neither identical 4-D conv outputs for a zero conv skip, nor a conv→linear bridge where `linear_in % conv_channels == 0` and linear output width is known)
+1. if `find_equal_conv_output_shapes` is false and `find_res_conv_before_linear_sizes` returns `None` then skip (neither identical 4-D conv outputs for a zero conv skip, nor a conv→linear bridge where `linear_in % conv_channels == 0` and linear output width is known)
 2. for the conv→conv path only: `find_equal_conv_output_shapes` is false when probed 4-D shapes differ or are missing (residual add would not broadcast)
-3. for the conv→linear path only: `find_conv_before_linear_sizes` returns `None` when conv channels or linear dims are missing, or `linear_in % channels != 0` (flattened conv features cannot align to linear input)
+3. for the conv→linear path only: `find_res_conv_before_linear_sizes` returns `None` when conv channels or linear dims are missing, or `linear_in % channels != 0` (flattened conv features cannot align to linear input)
 
 ---
 
@@ -20,7 +20,7 @@ For each dependency pair from `module_dependency_pairs(gm)`:
 
 `generate_all_actions` probes output and input shapes once, then walks dependency pairs.
 
-Equal-shape conv→conv pairs get `ConvFactory.create_zero_conv`. Other conv→linear pairs get `ConvFactory.create_zero_conv_before_linear` when `find_conv_before_linear_sizes` returns sizes.
+Equal-shape conv→conv pairs get `ConvFactory.create_zero_conv`. Other conv→linear pairs get `ConvFactory.create_zero_conv_before_linear` when `find_res_conv_before_linear_sizes` returns sizes.
 
 ---
 

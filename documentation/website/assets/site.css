@@ -189,7 +189,6 @@ pre code { background: none; color: inherit; padding: 0; }
 .toc a, .toc > span { color: var(--muted); font-size: 10px; line-height: 1.4; }
 .toc a:hover { color: var(--accent); }
 .toc .level-3 { padding-left: 10px; }
-.toc .edit-link { border-top: 1px solid var(--border); margin-top: 11px; padding-top: 12px; }
 
 .directory-page, .graph-page { margin-left: 260px; padding: 65px max(5vw, 60px) 100px; }
 .directory-hero { align-items: end; border-bottom: 1px solid var(--border); display: grid; gap: 70px; grid-template-columns: 1fr 330px; padding-bottom: 55px; }

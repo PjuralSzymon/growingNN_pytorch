@@ -1,4 +1,4 @@
-"""Unit tests for ``growingnn.actions.add_neurons`` neuron-grow propagation."""
+"""Unit tests for ``growingnn.actions.add_neurons``: grow the width a layer produces."""
 
 import sys
 from pathlib import Path
@@ -12,190 +12,216 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from growingnn.actions.add_neurons import AddNeurons, expand_layer_output
+from growingnn.actions.add_neurons import AddNeurons
 from growingnn.core import config
-from tests.model_factory import ModelFactory
 from growingnn.core.traced_model import TracedModel
+from growingnn.utils.quaziIdentity import get_reshsper
+from tests.model_factory import ModelFactory
 
 
-def _traced(gm):
-    """TracedModel with the input shape the network's first layer reads."""
-    first = next(node for node in gm.graph.nodes if node.op == "call_module"
-                 and any(arg.op == "placeholder" for arg in node.all_input_nodes))
-    layer = gm.get_submodule(first.target)
-    shape = (1, layer.in_features) if isinstance(layer, nn.Linear) else (1, layer.in_channels, 32, 32)
-    return TracedModel.create(gm, shape)
+class LinearConvAdd(nn.Module):
+    """A convolution and a linear layer whose outputs meet in a sum."""
+
+    def __init__(self):
+        super().__init__()
+        self.conv = nn.Conv2d(3, 10, 3, padding=1)
+        self.pool = nn.AdaptiveAvgPool2d(1)
+        self.linear_hidden = nn.Linear(10, 10)
+        self.fc = nn.Linear(10, 5)
+
+    def forward(self, x):
+        conv_out = self.pool(self.conv(x)).flatten(1)
+        lin_out = self.linear_hidden(conv_out)
+        return self.fc(lin_out + conv_out)
 
 
+class HomeMadeDense(nn.Module):
+    """A dense layer written with a matrix product instead of nn.Linear."""
 
-def test_expand_linear_chain_updates_downstream_input():
-    """
-    Growing a hidden linear output should update the next linear in_features.
-    """
-    # Arrange
+    def __init__(self, n_in, n_out):
+        super().__init__()
+        self.w = nn.Parameter(torch.randn(n_out, n_in) * 0.3)
+        self.b = nn.Parameter(torch.zeros(n_out))
+
+    def forward(self, x):
+        return x @ self.w.T + self.b
+
+
+class HomeMadeMlp(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.first = HomeMadeDense(8, 16)
+        self.second = HomeMadeDense(16, 3)
+
+    def forward(self, x):
+        return self.second(torch.tanh(self.first(x)))
+
+
+class TimeSeriesConv(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.c1 = nn.Conv1d(4, 16, 3, padding=1)
+        self.c2 = nn.Conv1d(16, 16, 3, padding=1)
+        self.head = nn.Linear(16, 3)
+
+    def forward(self, x):
+        x = torch.relu(self.c2(torch.relu(self.c1(x))))
+        return self.head(x.mean(dim=-1))
+
+
+class SequenceMlp(nn.Module):
+    """Linear layers on (batch, length, features), as in a transformer block."""
+
+    def __init__(self):
+        super().__init__()
+        self.up = nn.Linear(8, 32)
+        self.down = nn.Linear(32, 8)
+        self.norm = nn.LayerNorm(8)
+
+    def forward(self, x):
+        return self.norm(x + self.down(torch.relu(self.up(x))))
+
+
+def _grow_and_check_the_network_still_runs(model, input_shape, layer_id):
+    """Grow *layer_id* by 1.5: the network still gives finite outputs of the same shape and has
+    more parameters. The quasi-identity rescaling changes the outputs a little, so values are not
+    compared."""
+    torch.manual_seed(0)
+    traced = TracedModel.create(model, input_shape)
+    traced.gm.eval()
+    x = torch.randn(4, *input_shape[1:])
+    with torch.no_grad():
+        before = traced.gm(x)
+    parameters = traced.param_count()
+    AddNeurons([layer_id, 1.5]).execute(traced)
+    with torch.no_grad():
+        after = traced.gm(x)
+    assert after.shape == before.shape
+    assert torch.isfinite(after).all()
+    assert traced.param_count() > parameters
+    return traced
+
+
+def test_add_neurons_execute_grows_hidden_layer_and_its_reader():
     gm = fx.symbolic_trace(ModelFactory.simple_chain_3(neurons=10))
-    x = torch.randn(2, 4)
 
-    # Act
-    expand_layer_output(gm, "l2", 2.0)
-    y = gm(x)
+    AddNeurons(["l2", 1.5]).execute(TracedModel.create(gm, (1, 4)))
 
-    # Assert
-    assert gm.l2.out_features == 20
-    assert gm.l3.in_features == 20
-    assert y.shape == (2, 10)
+    assert gm.l2.out_features == 15
+    assert gm.l3.in_features == 15
+    assert gm(torch.randn(2, 4)).shape == (2, 10)
 
 
-def test_expand_layer_output_noop_when_ratio_does_not_increase_width():
-    """
-    expand_layer_output should leave the graph unchanged when ratio does not increase width.
-    """
-    # Arrange
-    gm = fx.symbolic_trace(ModelFactory.simple_chain_3(neurons=10))
-    before = gm.l2.out_features
+def test_ratio_that_keeps_the_width_offers_nothing():
+    traced = TracedModel.create(ModelFactory.simple_chain_3(neurons=10), (1, 4))
 
-    # Act
-    expand_layer_output(gm, "l2", 1.0)
-
-    # Assert
-    assert gm.l2.out_features == before
-
-
-def test_expand_layer_output_noop_when_matrix_limit_exceeded(monkeypatch):
-    """
-    expand_layer_output should noop when grow would exceed MAX_ADD_SEQ_LAYER_WEIGHT_MATRIX_SIZE.
-    """
-    # Arrange
-    monkeypatch.setattr(config, "MAX_ADD_SEQ_LAYER_WEIGHT_MATRIX_SIZE", 1_000_000)
-    gm = fx.symbolic_trace(ModelFactory.simple_chain_3(neurons=1000))
-    before = gm.l2.out_features
-
-    # Act
-    expand_layer_output(gm, "l2", 1.5)
-
-    # Assert
-    assert gm.l2.out_features == before
+    assert AddNeurons.generate_all_actions(traced, ratio=1.0) == []
 
 
 def test_generate_actions_skips_layer_when_matrix_limit_exceeded(monkeypatch):
-    """
-    AddNeurons.generate_all_actions should omit layers whose grow exceeds the matrix size cap.
-    """
-    # Arrange
     monkeypatch.setattr(config, "MAX_ADD_SEQ_LAYER_WEIGHT_MATRIX_SIZE", 1_000_000)
-    gm = fx.symbolic_trace(ModelFactory.simple_chain_3(neurons=1000))
+    traced = TracedModel.create(ModelFactory.simple_chain_3(neurons=1000), (1, 4))
 
-    # Act
-    actions = AddNeurons.generate_all_actions(_traced(gm))
+    actions = AddNeurons.generate_all_actions(traced)
 
-    # Assert
     assert all(action.params[0] != "l2" for action in actions)
 
 
-def test_generate_actions_allows_linear_with_conv_sibling_at_add():
-    """
-    AddNeurons.generate_all_actions should include linears on conv/add residual paths.
-    """
-    # Arrange
-    class LinearConvAdd(nn.Module):
-        def __init__(self):
-            super().__init__()
-            self.conv = nn.Conv2d(3, 10, 3, padding=1)
-            self.pool = nn.AdaptiveAvgPool2d(1)
-            self.linear_hidden = nn.Linear(10, 10)
-            self.fc = nn.Linear(10, 5)
+def test_only_linear_layers_are_offered_even_when_a_convolution_shares_the_width():
+    """Convolutions grow through WidenConv; AddNeurons is offered on layers whose weight is a matrix."""
+    traced = TracedModel.create(LinearConvAdd(), (1, 3, 8, 8))
 
-        def forward(self, x):
-            conv_out = self.pool(self.conv(x)).flatten(1)
-            lin_out = self.linear_hidden(conv_out)
-            return self.fc(lin_out + conv_out)
+    layers = [action.params[0] for action in AddNeurons.generate_all_actions(traced)]
 
-    gm = fx.symbolic_trace(LinearConvAdd())
-
-    # Act
-    actions = AddNeurons.generate_all_actions(_traced(gm))
-
-    # Assert
-    layer_ids = [action.params[0] for action in actions]
-    assert "linear_hidden" in layer_ids
+    assert layers == ["linear_hidden"]
 
 
-def test_grow_linear_with_conv_sibling_resizes_conv_output():
-    """
-    Growing linear_hidden should resize the conv sibling output channels at the add.
-    """
-    # Arrange
-    class LinearConvAdd(nn.Module):
-        def __init__(self):
-            super().__init__()
-            self.conv = nn.Conv2d(3, 10, 3, padding=1)
-            self.pool = nn.AdaptiveAvgPool2d(1)
-            self.linear_hidden = nn.Linear(10, 10)
-            self.fc = nn.Linear(10, 5)
+@pytest.mark.parametrize("layer_id", ["conv", "linear_hidden"])
+def test_growing_either_producer_of_a_sum_grows_both(layer_id):
+    traced = _grow_and_check_the_network_still_runs(LinearConvAdd(), (1, 3, 8, 8), layer_id)
 
-        def forward(self, x):
-            conv_out = self.pool(self.conv(x)).flatten(1)
-            lin_out = self.linear_hidden(conv_out)
-            return self.fc(lin_out + conv_out)
-
-    gm = fx.symbolic_trace(LinearConvAdd())
-    x = torch.randn(2, 3, 8, 8)
-
-    # Act
-    AddNeurons(["linear_hidden", 1.5]).execute(_traced(gm))
-    y = gm(x)
-
-    # Assert
-    assert gm.linear_hidden.out_features == 15
-    assert gm.conv.out_channels == 15
-    assert gm.fc.in_features == 15
-    assert y.shape == (2, 5)
-
-
-def test_add_neurons_execute_grows_hidden_layer():
-    """
-    AddNeurons.execute should widen a hidden linear and keep the model runnable.
-    """
-    # Arrange
-    gm = fx.symbolic_trace(ModelFactory.simple_chain_3(neurons=10))
-    x = torch.randn(2, 4)
-
-    # Act
-    AddNeurons(["l2", 1.5]).execute(_traced(gm))
-    y = gm(x)
-
-    # Assert
-    assert gm.l2.out_features == 15
-    assert gm.l3.in_features == 15
-    assert y.shape == (2, 10)
+    assert traced.gm.linear_hidden.out_features == 15
+    assert traced.gm.conv.out_channels == 15
+    assert traced.gm.linear_hidden.in_features == 15
+    assert traced.gm.fc.in_features == 15
 
 
 def test_grow_residual_branch_updates_skip_and_fork_inputs():
+    traced = _grow_and_check_the_network_still_runs(ModelFactory.complex_residual_many_widths(), (1, 4), "r4_b")
+
+    assert traced.gm.r4_b.out_features == 16
+    assert traced.gm.merge.out_features == 16
+    assert traced.gm.r4_a.in_features == 16
+    assert traced.gm.head.in_features == 16
+
+
+def test_new_neurons_are_quasi_identity_rescaled_and_learn():
     """
-    Growing r4_b should align merge skip width and r4_a in_features at the fork.
+    The grown layer's rows and the next layer's columns are the old ones rescaled by get_reshsper,
+    and every new weight gets a gradient.
     """
     # Arrange
-    gm = fx.symbolic_trace(ModelFactory.complex_residual_many_widths())
-    x = torch.randn(2, 4)
+    model = ModelFactory.simple_chain_3(neurons=10)
+    old_rows, old_columns = model.l2.weight.detach().clone(), model.l3.weight.detach().clone()
+    reshaper = get_reshsper(10, 15)
 
     # Act
-    AddNeurons(["r4_b", 1.5]).execute(_traced(gm))
-    y = gm(x)
+    traced = _grow_and_check_the_network_still_runs(model, (1, 4), "l2")
+    traced.gm(torch.randn(4, 4)).square().mean().backward()
 
     # Assert
-    assert gm.r4_b.out_features == 16
-    assert gm.merge.out_features == 16
-    assert gm.r4_a.in_features == gm.merge.out_features
-    assert gm.head.in_features == gm.r4_b.out_features
-    assert y.shape == (2, 4)
+    torch.testing.assert_close(traced.gm.l2.weight.detach(), reshaper.T @ old_rows)
+    torch.testing.assert_close(traced.gm.l3.weight.detach(), old_columns @ reshaper)
+    assert torch.count_nonzero(traced.gm.l2.weight.grad[10:]) > 0
+    assert torch.count_nonzero(traced.gm.l3.weight.grad[:, 10:]) > 0
+
+
+def test_home_made_dense_layer_is_grown_like_a_linear_layer():
+    traced = _grow_and_check_the_network_still_runs(HomeMadeMlp(), (1, 8), "first")
+
+    assert traced.gm.first.w.shape == (24, 8)
+    assert traced.gm.first.b.shape == (24,)
+    assert traced.gm.second.w.shape == (3, 24)
+
+
+def test_conv1d_channels_are_grown():
+    traced = _grow_and_check_the_network_still_runs(TimeSeriesConv(), (1, 4, 32), "c1")
+
+    assert traced.gm.c1.out_channels == 24
+    assert traced.gm.c2.in_channels == 24
+
+
+def test_linear_on_sequences_grows_the_last_axis():
+    traced = _grow_and_check_the_network_still_runs(SequenceMlp(), (1, 6, 8), "up")
+
+    assert traced.gm.up.out_features == 48
+    assert traced.gm.down.in_features == 48
+
+
+def test_batchnorm_after_a_grown_convolution_keeps_its_statistics_in_range():
+    class ConvBn(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.conv = nn.Conv2d(3, 8, 3, padding=1)
+            self.bn = nn.BatchNorm2d(8)
+            self.head = nn.Linear(8, 2)
+
+        def forward(self, x):
+            return self.head(torch.relu(self.bn(self.conv(x))).mean(dim=(2, 3)))
+
+    model = ConvBn()
+    with torch.no_grad():
+        model.bn.running_mean.normal_()
+        model.bn.running_var.uniform_(0.5, 2.0)
+    traced = _grow_and_check_the_network_still_runs(model, (1, 3, 8, 8), "conv")
+
+    # Each new statistic is a weighted average of the old ones, so it stays in their range.
+    assert traced.gm.bn.num_features == 12
+    assert traced.gm.bn.running_var.min() >= 0.5 and traced.gm.bn.running_var.max() <= 2.0
 
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA required")
 def test_grow_hidden_on_cuda_cifar_style_net():
-    """
-    Growing hidden on a CUDA GraphModule must keep all params on GPU and forward must work.
-    """
-
     class TinyCifar(nn.Module):
         def __init__(self):
             super().__init__()
@@ -210,17 +236,12 @@ def test_grow_hidden_on_cuda_cifar_style_net():
             x = self.flatten(self.pool(x))
             return self.output(self.hidden(x))
 
-    # Arrange
-    gm = fx.symbolic_trace(TinyCifar()).cuda()
-    x = torch.randn(2, 3, 32, 32, device="cuda")
+    traced = TracedModel.create(TinyCifar().cuda(), (1, 3, 32, 32))
 
-    # Act
-    AddNeurons(["hidden", 1.5]).execute(_traced(gm))
-    y = gm(x)
+    AddNeurons(["hidden", 1.5]).execute(traced)
 
-    # Assert
-    assert gm.hidden.out_features == 768
-    assert gm.output.in_features == 768
-    assert next(gm.hidden.parameters()).is_cuda
-    assert next(gm.output.parameters()).is_cuda
-    assert y.shape == (2, 10)
+    assert traced.gm.hidden.out_features == 768
+    assert traced.gm.output.in_features == 768
+    assert next(traced.gm.hidden.parameters()).is_cuda
+    assert next(traced.gm.output.parameters()).is_cuda
+    assert traced.gm(torch.randn(2, 3, 32, 32, device="cuda")).shape == (2, 10)

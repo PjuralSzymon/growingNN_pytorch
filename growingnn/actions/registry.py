@@ -13,15 +13,18 @@ from growingnn.actions.delete_layer import DelLayer
 from growingnn.actions.add_neurons import AddNeurons
 from growingnn.actions.delete_neurons import DelNeurons
 from growingnn.actions.residual_block import ResidualBlockAction
-from growingnn.actions.widen_conv import WidenConv
+from growingnn.actions.widen_conv import CHANNELS, GROUPS, KERNEL, WidenConv
 from growingnn.core.config import RunningConfig
 from growingnn.core.traced_model import TracedModel
 
 
 def generate_all_actions(traced: TracedModel, config: RunningConfig) -> list[Action]:
     actions: list[Action] = []
-    if config.ACTIONS_ENABLE_WIDEN_CONV:
-        actions.extend(WidenConv.generate_all_actions(traced))
+    widen_conv_kinds = tuple(kind for kind, enabled in ((CHANNELS, config.ACTIONS_ENABLE_WIDEN_CONV),
+                                                        (GROUPS, config.ACTIONS_ENABLE_WIDEN_CONV_GROUPS),
+                                                        (KERNEL, config.ACTIONS_ENABLE_WIDEN_CONV_KERNEL)) if enabled)
+    if widen_conv_kinds:
+        actions.extend(WidenConv.generate_all_actions(traced, kinds=widen_conv_kinds))
     if config.ACTIONS_ENABLE_ADD_NORMALIZATION:
         actions.extend(AddNormalization.generate_all_actions(traced))
     if config.ACTIONS_ENABLE_ADD_RES_LAYER:

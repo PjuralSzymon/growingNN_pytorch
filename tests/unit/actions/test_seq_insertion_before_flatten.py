@@ -13,7 +13,8 @@ if str(_REPO_ROOT) not in sys.path:
 from growingnn.actions.add_seq_conv_layer import AddSeqConvLayer
 from growingnn.actions.utils.layer_Factory import ConvFactory
 from growingnn.core.traced_model import TracedModel
-from growingnn.utils.fx.graph_analysis import GraphStructureQuery, LayerBridgeFinder
+from growingnn.utils.fx.graph_analysis import GraphConnectivity, GraphStructureQuery
+from growingnn.utils.fx.layer_bridges import LayerBridgeFinder
 
 from growingnn.utils.fx.node_analysis import ModuleResolver, NodeTypeChecker
 from experiments.train_mnist_exp001_slope_model_depth import MediumMnistNet
@@ -97,9 +98,9 @@ def test_get_flatten_feature_count_with_adaptive_pool_after_insert_uses_out_chan
     assert feature_count == 8
 
 
-def test_medium_path_has_pools_and_method_flatten():
+def test_medium_path_has_pools_and_flatten():
     """
-    MediumMnistNet path conv1→linear should expose pools before method flatten.
+    MediumMnistNet path conv1→linear should expose pools before flatten.
     """
     # Arrange
     traced = TracedModel.create(MediumMnistNet(), (1, 1, 28, 28))
@@ -107,7 +108,7 @@ def test_medium_path_has_pools_and_method_flatten():
     gm = traced.gm
     src = ModuleResolver.find_call_module(gm.graph.nodes, "conv1")
     dst = ModuleResolver.find_call_module(gm.graph.nodes, "linear")
-    path = LayerBridgeFinder.path_dst_to_src(dst, src)
+    path = GraphConnectivity.path_dst_to_src(dst, src)
 
     # Act
     flatten_node = GraphStructureQuery.find_flatten_node_on_path_toward_source(path, gm)
@@ -115,12 +116,12 @@ def test_medium_path_has_pools_and_method_flatten():
 
     # Assert
     assert flatten_node is not None
-    assert flatten_node.op == "call_method" and flatten_node.target == "flatten"
+    assert NodeTypeChecker.is_flatten_node(flatten_node, gm)
     assert len(pools) >= 1
     assert any(NodeTypeChecker.two_d_pool_kind(p, gm) == "adaptive_avg" for p in pools)
 
 
-def test_is_before_flatten_insert_accepts_medium_conv_to_linear():
+def test_is_seq_conv_before_flatten_accepts_medium_conv_to_linear():
     """
     Insert check should be True for MediumMnistNet conv1→linear; then get eye-conv shape.
     """
@@ -128,10 +129,8 @@ def test_is_before_flatten_insert_accepts_medium_conv_to_linear():
     traced = TracedModel.create(MediumMnistNet(), (1, 1, 28, 28))
 
     # Act
-    can_insert = AddSeqConvLayer.is_before_flatten_insert(traced, "conv1", "linear")
-    eye_shape = AddSeqConvLayer.get_eye_convolution_shape_for_before_flatten(
-        traced, "conv1", "linear",
-    )
+    can_insert = LayerBridgeFinder.is_seq_conv_before_flatten(traced.gm, "conv1", "linear", traced.shapes()[1].get("linear"))
+    eye_shape = LayerBridgeFinder.find_seq_conv_before_flatten_shape(traced.gm, "conv1", "linear", traced.shapes()[1].get("linear"))
 
     # Assert
     assert can_insert is True
@@ -144,7 +143,7 @@ def test_is_before_flatten_insert_accepts_medium_conv_to_linear():
     assert layer.out_channels == 4
 
 
-def test_get_eye_convolution_shape_uses_one_by_one_fallback_for_unpadded_source():
+def test_find_seq_conv_before_flatten_shape_uses_one_by_one_fallback_for_unpadded_source():
     """
     When source 3x3 has no padding on a 1x1 map, shape should use kernel 1 fallback.
     """
@@ -152,10 +151,8 @@ def test_get_eye_convolution_shape_uses_one_by_one_fallback_for_unpadded_source(
     traced = TracedModel.create(ModelFactory.simple_mnist_cnn(), (1, 1, 28, 28))
 
     # Act
-    assert AddSeqConvLayer.is_before_flatten_insert(traced, "conv1", "linear")
-    eye_shape = AddSeqConvLayer.get_eye_convolution_shape_for_before_flatten(
-        traced, "conv1", "linear",
-    )
+    assert LayerBridgeFinder.is_seq_conv_before_flatten(traced.gm, "conv1", "linear", traced.shapes()[1].get("linear"))
+    eye_shape = LayerBridgeFinder.find_seq_conv_before_flatten_shape(traced.gm, "conv1", "linear", traced.shapes()[1].get("linear"))
 
     # Assert
     assert eye_shape is not None
@@ -164,7 +161,7 @@ def test_get_eye_convolution_shape_uses_one_by_one_fallback_for_unpadded_source(
     assert padding == 0
 
 
-def test_is_before_flatten_insert_rejects_linear_to_linear():
+def test_is_seq_conv_before_flatten_rejects_linear_to_linear():
     """
     Insert check should be False for linear→linear pairs.
     """
@@ -172,13 +169,13 @@ def test_is_before_flatten_insert_rejects_linear_to_linear():
     traced = TracedModel.create(MediumMnistNet(), (1, 1, 28, 28))
 
     # Act
-    can_insert = AddSeqConvLayer.is_before_flatten_insert(traced, "linear", "linear2")
+    can_insert = LayerBridgeFinder.is_seq_conv_before_flatten(traced.gm, "linear", "linear2", traced.shapes()[1].get("linear2"))
 
     # Assert
     assert can_insert is False
 
 
-def test_is_before_flatten_insert_rejects_classifier_past_hidden_linear():
+def test_is_seq_conv_before_flatten_rejects_classifier_past_hidden_linear():
     """
     Big conv2→linear2 should be rejected because hidden linear sits after flatten.
     """
@@ -188,7 +185,7 @@ def test_is_before_flatten_insert_rejects_classifier_past_hidden_linear():
     traced = TracedModel.create(BigAvgPoolMnistNet(), (1, 1, 28, 28))
 
     # Act
-    can_insert = AddSeqConvLayer.is_before_flatten_insert(traced, "conv2", "linear2")
+    can_insert = LayerBridgeFinder.is_seq_conv_before_flatten(traced.gm, "conv2", "linear2", traced.shapes()[1].get("linear2"))
 
     # Assert
     assert can_insert is False

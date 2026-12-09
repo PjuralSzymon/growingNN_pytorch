@@ -15,8 +15,7 @@ File: `growingnn/utils/fx/node_analysis.py`. Per-node and per-name queries.
 ## NodeTypeChecker
 
 - `is_passthrough(gm, n)` — `PASSTHROUGH_MODULES` / `PASSTHROUGH_FUNCTIONS` from `growingnn/core/config.py`
-- `is_fork(n)` — more than one user
-- `is_add(n)` — sum node via `is_sum_node` in `sum_nodes.py` (`nary_add` or `operator.add`)
+- `is_normalization(n, gm)` — a normalization module
 
 Used by `layer_resize.py` when syncing widths across add branches.
 

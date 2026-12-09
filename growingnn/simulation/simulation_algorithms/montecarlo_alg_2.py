@@ -15,7 +15,6 @@ import growingnn.core.config as project_config
 from growingnn.core.config import RunningConfig
 from growingnn.core.traced_model import TracedModel
 from growingnn.core.logger import logger
-from growingnn.simulation.sim_action_filters import SimActionFilter
 from growingnn.utils.quaziIdentity import clear_reshepers_cache
 
 
@@ -87,7 +86,7 @@ class TreeNode:
             with torch.random.fork_rng(devices=range(torch.cuda.device_count())):
                 torch.manual_seed(self.search_seed + measurement)
                 score, trained = cfg.simulation_score.score_and_train(traced.gm, cfg)
-        return score, TracedModel(trained, traced.input_shape)
+        return score, TracedModel(trained, traced.input_shape, traced.input_dtype, traced.network_output_shapes)
 
     def needs_measurement(self) -> bool:
         """True until the node's own score has been measured MCTS_MEASUREMENTS_BEFORE_EXPAND times."""
@@ -115,7 +114,7 @@ class TreeNode:
         return self.get_best_child()
 
     def rollout(self) -> float:
-        """Measure this node's model once more, then up to MCTS_ROLLOUT_DEPTH random follow-up actions.
+        """Measure this node's model once more, then up to ``mcts_rollout_depth`` random follow-up actions.
 
         Each follow-up is applied to the model trained in the previous step. Returns the average of
         the scores weighted 1, decay, decay**2, ...
@@ -126,7 +125,7 @@ class TreeNode:
         self._own_scores.append(own_score)
         if self.trained is None:
             self.trained = current
-        depth = project_config.MCTS_ROLLOUT_DEPTH
+        depth = cfg.mcts_rollout_depth
         weight = 1.0
         weighted_score = own_score
         total_weight = weight
@@ -157,8 +156,8 @@ class TreeNode:
             if project_config.MCTS_UCB1_USE_SQRT:
                 n = node.visit_counter
                 explore = math.sqrt(math.log(max(self.visit_counter, 1)) / n)
-                return node.value / n + project_config.MCTS_UCB1_C * explore
-            return node.value / node.visit_counter + project_config.MCTS_UCB1_C * _protected_divide(
+                return node.value / n + self.running_config.mcts_ucb1_c * explore
+            return node.value / node.visit_counter + self.running_config.mcts_ucb1_c * _protected_divide(
                 math.log(max(self.visit_counter, 1)),
                 node.visit_counter,
             )
@@ -226,13 +225,13 @@ def _finalist_scores(root: TreeNode, running_config: RunningConfig) -> dict[Tree
 def get_action(
     traced: TracedModel,
     running_config: RunningConfig,
-    action_filter: SimActionFilter | None = None,
 ) -> tuple[object | None, int, int]:
     """Search from *traced* and return (chosen action, max depth, rollouts).
 
-    With *action_filter*, the search uses only the root actions the filter keeps and then passes
-    each measured root action's mean value to `action_filter.observe` for the next search.
+    With ``running_config.sim_action_filter`` set, the search uses only the root actions the filter
+    keeps and then passes each measured root action's mean value to its ``observe``.
     """
+    action_filter = running_config.sim_action_filter
     actions = generate_all_actions(traced, running_config)
     if action_filter is not None:
         actions = action_filter.filter(actions, running_config)

@@ -43,15 +43,14 @@ def test_traced_model_conv_layer_shapes_match_declared_input(input_shape, expect
 )
 def test_traced_model_rejects_mismatched_probe_shapes(wrong_input_shape):
     """
-    Invalid probe shapes should raise from ShapeProp instead of returning empty layer maps.
+    Invalid probe shapes should raise when the model is captured: create runs the network once.
     """
     # Arrange
     gm = fx.symbolic_trace(ModelFactory.simple_conv_chain_2())
-    traced = TracedModel.create(gm, wrong_input_shape)
 
     # Act / Assert
-    with pytest.raises(RuntimeError, match="ShapeProp error"):
-        traced.shapes()
+    with pytest.raises(RuntimeError):
+        TracedModel.create(gm, wrong_input_shape)
 
 
 def test_traced_model_linear_shapes_use_declared_feature_dim():
@@ -85,17 +84,17 @@ def test_collect_layer_shapes_requires_explicit_probe_source():
 
 def test_add_seq_conv_actions_use_traced_input_shape_not_image_net_default():
     """
-    AddSeqConvLayer should propose actions for dataset-sized probes and raise for 224x224 guesses.
+    AddSeqConvLayer should propose actions for dataset-sized probes; a 224x224 guess already fails
+    when the model is captured.
     """
     # Arrange
     gm = fx.symbolic_trace(ModelFactory.simple_conv_chain_2())
     cifar_traced = TracedModel.create(gm, (1, 4, 32, 32))
-    wrong_traced = TracedModel.create(fx.symbolic_trace(ModelFactory.simple_conv_chain_2()), (1, 3, 224, 224))
 
     # Act
     cifar_actions = AddSeqConvLayer.generate_all_actions(cifar_traced)
 
     # Assert
     assert len(cifar_actions) >= 1
-    with pytest.raises(RuntimeError, match="ShapeProp error"):
-        AddSeqConvLayer.generate_all_actions(wrong_traced)
+    with pytest.raises(RuntimeError):
+        TracedModel.create(fx.symbolic_trace(ModelFactory.simple_conv_chain_2()), (1, 3, 224, 224))

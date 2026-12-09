@@ -23,8 +23,11 @@ from growingnn.training.gradient_descent import gradient_descent
 from growingnn.training.lr_scheduler_action import ActionLearningRateScheduler, LearningRateScheduler, ScheduleMode
 from growingnn.training.stoppers import StopperMode, TrainingStopper
 from growingnn.utils.fx import GraphStructureQuery
-from tests.regression.regression_utils import FOLDER_NAME
 from growingnn.core.traced_model import TracedModel
+
+OUTPUT_FOLDER = "testResults/integration/train_mutate_train"
+
+
 def _loaders(seed: int = 0, n: int = 64, batch_size: int = 8, num_classes: int = 2):
     torch.manual_seed(seed)
     x = torch.randn(n, 3, 32, 32)
@@ -100,13 +103,13 @@ def test_train_shrink_train_resnet18_still_learns():
     params_before = GraphStructureQuery.get_amount_of_parameters(gm)
 
     # Act
-    draw_filtered_fx_graph(gm, FOLDER_NAME + "/" + "fx_graph_simplified_init", fmt="pdf")
+    draw_filtered_fx_graph(gm, OUTPUT_FOLDER + "/fx_graph_simplified_init", fmt="pdf")
     history_before = _train(gm, train_loader, val_loader, epochs=2)
     shrink_actions = DelLayer.generate_all_actions(TracedModel.create(gm, (1, 3, 32, 32)))
     assert shrink_actions, "expected at least one shrink action on ResNet-18"
     shrink_actions[0].execute(TracedModel.create(gm, (1, 3, 32, 32)))
     print(f"shrink action executed: {shrink_actions[0]}")
-    draw_filtered_fx_graph(gm, FOLDER_NAME + "/" + "fx_graph_simplified_shrink", fmt="pdf")
+    draw_filtered_fx_graph(gm, OUTPUT_FOLDER + "/fx_graph_simplified_shrink", fmt="pdf")
     params_after_shrink = GraphStructureQuery.get_amount_of_parameters(gm)
     history_after = _train(gm, train_loader, val_loader, epochs=2)
 

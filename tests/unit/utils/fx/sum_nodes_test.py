@@ -11,6 +11,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[4]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from growingnn.core.traced_model import TracedModel
 from growingnn.utils.fx.sum_nodes import connect_residual_branch, is_sum_node, nary_add
 from growingnn.utils.fx import ModelStructureEditor
 
@@ -120,7 +121,7 @@ def test_remove_layer_from_sums_keeps_graph_topologically_ordered():
     ModelStructureEditor.add_new_residual_layer(gm, "l1", "l2", nn.Linear(4, 4), name="res")
 
     # Act
-    ModelStructureEditor.delete_layer(gm, "res", input_shape=(1, 4))
+    ModelStructureEditor.delete_layer(TracedModel.create(gm, (1, 4)), "res")
 
     # Assert
     assert not hasattr(gm, "res")

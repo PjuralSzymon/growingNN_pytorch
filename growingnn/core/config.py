@@ -5,7 +5,6 @@ from typing import Any
 
 import numpy as np
 import torch
-import torch.nn.functional as F
 from torch import nn
 from torch.utils.data import DataLoader
 
@@ -21,36 +20,18 @@ from growingnn.training.lr_scheduler_action import (
 )
 from growingnn.simulation.sim_action_filters import SimActionFilter
 from growingnn.training.stoppers import StopperMode, TrainingStopper
+from growingnn.training.task import Task
 
 RESHEPERS_CACHE_MAX_SIZE = 10
 RESHEPERS_CACHE_MAX_MEMORY_MB = 100
 RESHEPERS_CACHE_ENABLE_MONITORING = True
 
-ADDING_RES_LAYERS_WEIGHT_INITIALIZATION_RANGE = (0.0, 0.01)
 RES_CONV_TO_LINEAR_GLOBAL_POOL_TYPE = "max"  # "avg" | "max"
 
-# Properties for neuron deletion action
-EDITABLE_MODULES = [nn.Linear, nn.Conv2d, nn.Conv1d, nn.Conv3d]
-DROPOUT_TYPES = (nn.Dropout, nn.Dropout2d)
-PASSTHROUGH_MODULES = (nn.Dropout, nn.Dropout2d, nn.Identity, nn.ReLU, nn.LeakyReLU,
-                       nn.GELU, nn.SiLU, nn.Tanh, nn.ELU, nn.Sigmoid,
-                       nn.Flatten,
-                       nn.MaxPool2d, nn.AvgPool2d,
-                       nn.AdaptiveAvgPool2d, nn.AdaptiveMaxPool2d,
-                       nn.MaxPool1d, nn.AvgPool1d,
-                       nn.AdaptiveAvgPool1d, nn.AdaptiveMaxPool1d)
-PASSTHROUGH_MODULES_TO_UPDATE = (nn.BatchNorm1d, nn.BatchNorm2d, nn.BatchNorm3d)
-PASSTHROUGH_FUNCTIONS = frozenset({
-    F.relu, F.gelu, F.silu, F.tanh, F.elu, F.sigmoid,
-    torch.relu, torch.sigmoid, torch.tanh,
-    torch.squeeze, torch.unsqueeze, torch.flatten,
-    "squeeze", "unsqueeze", "flatten",
-})
-# Modules neuron add/delete may resize during width propagation (not direct action targets).
-PROPAGATION_RESIZABLE_MODULES = (nn.Linear, nn.Conv2d)
 
 MINIMUM_MATRIX_SIZE_FOR_NEURONS_REMOVAL = 5
 MAX_ADD_SEQ_LAYER_WEIGHT_MATRIX_SIZE = 1_000_000
+WIDEN_CONV_MAX_KERNEL_SIZE = 7  # the largest kernel side WidenConv grows a kernel to
 DEFAULT_NEURONS_SHRINK_RATIO = 0.5
 DEFAULT_NEURONS_GROW_RATIO = 1.5
 DEFAULT_DROPOUT_RATE = 0.2
@@ -78,6 +59,9 @@ MCTS_PROPAGATE_ROLLOUT_VALUE = False  # montecarlo_alg only (False: return node.
 # Minimum sequential simulation algorithm iteration runs after the first pass.
 # Complete these even if simulation_time is already gone.
 SIMULATION_MIN_ALGORITHM_ITERATION_RUNS = 3
+
+# Training examples in the simulation set when no size is given.
+SIMULATION_SET_SIZE = 32
 
 # LOGGING
 ENABLE_LOGGING = True
@@ -108,7 +92,7 @@ class RunningConfig:
         simulation_alg: Any | None = None,
         simulation_scheduler: SimulationScheduler = NeverSimulationScheduler(),
         simulation_score: Any | None = None,
-        simulation_set_size: int = 32,
+        simulation_set_size: int = SIMULATION_SET_SIZE,
         simulation_set: str = "moderate",
         criterion: nn.Module | None = None,
         quiet: bool = False,
@@ -120,6 +104,9 @@ class RunningConfig:
         weight_decay: float = 0.0,
         max_grad_norm: float | None = None,
         seq_conv_insert_before_global_pool: bool = True,
+        task: Task | None = None,
+        mcts_ucb1_c: float | None = None,
+        mcts_rollout_depth: int | None = None,
         sim_action_filter: SimActionFilter | None = None,
     ):
         self.generations = generations
@@ -140,9 +127,13 @@ class RunningConfig:
         self.momentum = float(momentum)
         self.weight_decay = float(weight_decay)
         self.max_grad_norm = None if max_grad_norm is None else float(max_grad_norm)
+        self.task = task  # None: classification (see growingnn.training.task)
+        # Monte Carlo search tree settings; None reads the module value (MCTS_UCB1_C, ...) when used.
+        self._mcts_ucb1_c = None if mcts_ucb1_c is None else float(mcts_ucb1_c)
+        self._mcts_rollout_depth = None if mcts_rollout_depth is None else int(mcts_rollout_depth)
         self.seq_conv_insert_before_global_pool = bool(seq_conv_insert_before_global_pool)
         # None searches every root action. One filter object serves the whole run, so it can
-        # carry state from one simulation to the next; the trainer passes it to simulation_alg.
+        # carry state from one simulation to the next; Monte Carlo 2 reads it before each search.
         self.sim_action_filter = sim_action_filter
         self.ACTIONS_ENABLE_ADD_SEQ_LAYER = True
         self.ACTIONS_ENABLE_ADD_RES_LAYER = True
@@ -161,6 +152,8 @@ class RunningConfig:
         self.ACTIONS_ENABLE_ADD_SEQ_DROPOUT_02 = True
         self.ACTIONS_ENABLE_ADD_SEQ_DROPOUT_05 = True
         self.ACTIONS_ENABLE_WIDEN_CONV = True
+        self.ACTIONS_ENABLE_WIDEN_CONV_GROUPS = True  # fewer groups: depthwise -> grouped -> full
+        self.ACTIONS_ENABLE_WIDEN_CONV_KERNEL = True  # a larger kernel
         self.ACTIONS_ENABLE_ADD_NORMALIZATION = True
 
         self.finalist_val_loader: DataLoader | None = None  # None: finalists use the simulation validation set
@@ -182,7 +175,19 @@ class RunningConfig:
         self.ACTIONS_ENABLE_ADD_SEQ_DROPOUT_02 = is_enabled
         self.ACTIONS_ENABLE_ADD_SEQ_DROPOUT_05 = is_enabled
         self.ACTIONS_ENABLE_WIDEN_CONV = is_enabled
+        self.ACTIONS_ENABLE_WIDEN_CONV_GROUPS = is_enabled
+        self.ACTIONS_ENABLE_WIDEN_CONV_KERNEL = is_enabled
         self.ACTIONS_ENABLE_ADD_NORMALIZATION = is_enabled
+
+    @property
+    def mcts_ucb1_c(self) -> float:
+        """Exploration weight of the Monte Carlo search's UCB1."""
+        return MCTS_UCB1_C if self._mcts_ucb1_c is None else self._mcts_ucb1_c
+
+    @property
+    def mcts_rollout_depth(self) -> int:
+        """Random follow-up actions after a Monte Carlo candidate is scored (0: score it alone)."""
+        return MCTS_ROLLOUT_DEPTH if self._mcts_rollout_depth is None else self._mcts_rollout_depth
 
     def update_shrink_actions(self, is_enabled: bool):
         self.ACTIONS_ENABLE_DEL_LAYER = is_enabled

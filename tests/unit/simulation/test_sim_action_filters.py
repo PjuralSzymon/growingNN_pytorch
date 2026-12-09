@@ -5,7 +5,6 @@ import pytest
 
 from growingnn.simulation.sim_action_filters import (
     GroupBanFilter,
-    NoActionFilter,
     SimActionFilter,
     action_group,
     action_type,
@@ -46,11 +45,9 @@ class Other(Action):
     pass
 
 
-def test_base_class_is_abstract_and_no_filter_keeps_everything():
+def test_base_class_is_abstract():
     with pytest.raises(TypeError):
         SimActionFilter()
-    actions = [Conv('c'), Widen('w')]
-    assert NoActionFilter().filter(actions, None) == actions
     assert action_group(Conv('c')) == 'Conv'
 
 
@@ -62,15 +59,17 @@ def test_action_group_is_the_type_and_the_place_it_acts_on():
     from growingnn.actions.widen_conv import WidenConv
 
     # Variants of one change at one place share a group: widths, seeds, new-layer names, flags.
-    assert action_group(WidenConv(['conv1', 32, 7])) == action_group(WidenConv(['conv1', 64, 9])) == 'WidenConv conv1'
+    assert (action_group(WidenConv(['conv1', 'channels', 32])) == action_group(WidenConv(['conv1', 'channels', 64]))
+            == 'WidenConv conv1 channels')
+    assert action_group(WidenConv(['conv1', 'kernel', (5, 5)])) == 'WidenConv conv1 kernel'
     conv = nn.Conv2d(8, 8, 3)
     assert (action_group(AddSeqConvLayer(['conv1', 'block_conv', conv, 'seq_conv_0', False, True, True]))
             == action_group(AddSeqConvLayer(['conv1', 'block_conv', conv, 'seq_conv_1', False]))
             == 'AddSeqConvLayer conv1 block_conv')
     assert action_group(AddNormalization(['conv1', 'batch', 8, 'norm_0'])) == 'AddNormalization conv1 batch'
     assert action_group(ResidualBlockAction(['duplicate', 'relu', 'add'])) == 'ResidualBlockAction duplicate relu add'
-    assert action_group(WidenConv(['conv2', 32, 7])) != action_group(WidenConv(['conv1', 32, 7]))
-    assert action_type(WidenConv(['conv1', 32, 7])) == 'WidenConv'
+    assert action_group(WidenConv(['conv2', 'channels', 32])) != action_group(WidenConv(['conv1', 'channels', 32]))
+    assert action_type(WidenConv(['conv1', 'channels', 32])) == 'WidenConv'
 
 
 def test_generated_actions_of_the_mnist_starter_group_by_type_and_place():
@@ -86,7 +85,8 @@ def test_generated_actions_of_the_mnist_starter_group_by_type_and_place():
     for action in actions:
         groups.setdefault(action_group(action), []).append(action)
     assert {group: len(members) for group, members in groups.items()} == {
-        'WidenConv conv1': 2,
+        'WidenConv conv1 channels': 2,  # two widths
+        'WidenConv conv1 kernel': 1,
         'AddNormalization conv1 BatchNorm2d': 1,
         'AddNormalization linear BatchNorm1d': 1,
         'AddResConvLayer conv1 linear': 1,
@@ -144,7 +144,7 @@ def test_cap_counts_the_banned_places_of_each_type_on_its_own():
 
 
 def test_bans_worst_half_of_scored_groups_by_mean():
-    f = GroupBanFilter(ban_fraction=0.5, aggregate='mean', rank_within=None)
+    f = GroupBanFilter(ban_fraction=0.5, rank_within=None)
     f.observe([(Conv('c0'), 0.9), (Conv('c1'), 0.1),   # mean 0.5
                (Widen('w0'), 0.6),                      # mean 0.6
                (Dropout('d0'), 0.2),                    # mean 0.2
@@ -152,16 +152,6 @@ def test_bans_worst_half_of_scored_groups_by_mean():
     assert f.banned == {'Dropout': 3, 'Linear': 3}  # each for the next 3 searches
     kept = f.filter([Conv('c2'), Widen('w1'), Dropout('d1'), Linear('l1')], None)
     assert [a.name for a in kept] == ['c2', 'w1']
-
-
-def test_max_aggregate_keeps_a_group_with_one_strong_action():
-    scores = [(Conv('c0'), 0.9), (Conv('c1'), 0.1), (Widen('w0'), 0.6)]
-    by_mean = GroupBanFilter(0.5, aggregate='mean', rank_within=None)
-    by_max = GroupBanFilter(0.5, aggregate='max', rank_within=None)
-    by_mean.observe(scores, None)
-    by_max.observe(scores, None)
-    assert set(by_mean.banned) == {'Conv'}  # mean 0.5 < 0.6
-    assert set(by_max.banned) == {'Widen'}  # max 0.9 > 0.6
 
 
 def test_banned_group_stays_out_for_ban_searches_and_then_returns():
@@ -219,8 +209,6 @@ def test_invalid_settings_are_rejected():
     with pytest.raises(ValueError):
         GroupBanFilter(ban_fraction=1.0)
     with pytest.raises(ValueError):
-        GroupBanFilter(aggregate='median')
-    with pytest.raises(ValueError):
         GroupBanFilter(ban_searches=0)
     with pytest.raises(ValueError):
         GroupBanFilter(max_banned_fraction=0.0)
@@ -238,6 +226,8 @@ class Model:
     def __init__(self):
         self.gm = []
         self.input_shape = (1,)
+        self.input_dtype = None
+        self.network_output_shapes = None
 
     def param_count(self):
         return 1
@@ -258,6 +248,7 @@ def _config(monkeypatch, scores, board=None):
     monkeypatch.setattr(search.project_config, 'MCTS_ROLLOUT_DEPTH', 0)
     monkeypatch.setattr(search.project_config, 'MCTS_MEASUREMENTS_BEFORE_EXPAND', 1)
     monkeypatch.setattr(search.project_config, 'SIMULATION_MIN_ALGORITHM_ITERATION_RUNS', 1)
+    monkeypatch.setattr(search.project_config, 'MCTS_FINALISTS', 0)  # no re-measured finalists: count search scores only
     return config, scored
 
 
@@ -265,13 +256,14 @@ def test_montecarlo2_searches_only_kept_groups_and_updates_the_filter(monkeypatc
     scores = {'c': 0.9, 'w': 0.7, 'd': 0.2, 'l': 0.1}
     f = GroupBanFilter(ban_fraction=0.5, rank_within=None)
     config, scored = _config(monkeypatch, scores)
+    config.sim_action_filter = f
 
-    first, _, _ = search.get_action(Model(), config, action_filter=f)
+    first, _, _ = search.get_action(Model(), config)
     assert sorted(scored) == [['c'], ['d'], ['l'], ['w']]  # first search sees everything
     assert first.name == 'c' and set(f.banned) == {'Dropout', 'Linear'}
 
     scored.clear()
-    search.get_action(Model(), config, action_filter=f)
+    search.get_action(Model(), config)
     assert sorted(scored) == [['c'], ['w']]  # banned groups are never built or scored
     assert f.banned == {'Dropout': 2, 'Linear': 2}  # half of all groups are still out: no new ban
 
@@ -284,7 +276,7 @@ def test_montecarlo2_without_filter_is_unchanged(monkeypatch):
 
 
 def test_board_records_the_filter_state(monkeypatch):
-    from experiments.train_cifar10_exp014_action_replay import Phase3Board
+    from experiments.train_cifar10_exp013_action_replay import Phase3Board
 
     seen = []
 
@@ -295,33 +287,10 @@ def test_board_records_the_filter_state(monkeypatch):
 
     f = GroupBanFilter(ban_fraction=0.5, rank_within=None)
     config, _ = _config(monkeypatch, {'c': 0.9, 'w': 0.7, 'd': 0.2, 'l': 0.1}, board=RecordingBoard())
-    search.get_action(Model(), config, action_filter=f)
-    search.get_action(Model(), config, action_filter=f)
+    config.sim_action_filter = f
+    search.get_action(Model(), config)
+    search.get_action(Model(), config)
 
     assert seen[0]['actionsBefore'] == 4 and seen[0]['actionsAfter'] == 4
     assert seen[0]['bannedThisSearch'] == [] and seen[0]['bannedForNextSearch'] == ['Dropout', 'Linear']
     assert seen[1]['actionsAfter'] == 2 and seen[1]['bannedThisSearch'] == ['Dropout', 'Linear']
-
-
-def test_trainer_passes_the_run_filter_to_every_simulation():
-    import torch
-    from torch import nn
-    from torch.utils.data import DataLoader, TensorDataset
-    from growingnn.core.config import RunningConfig
-    from growingnn.simulation.simulation_schedulers import AlwaysSimulationScheduler
-    from growingnn.training.trainer import train_generations
-
-    seen = []
-    alg = SimpleNamespace(get_action=lambda traced, cfg, **kwargs: seen.append(kwargs) or (None, 0, 0))
-    data = DataLoader(TensorDataset(torch.randn(8, 4), torch.randint(0, 2, (8,))), batch_size=4)
-    f = GroupBanFilter()
-    config = RunningConfig(generations=3, epochs=1, simulation_alg=alg, sim_action_filter=f,
-                           simulation_scheduler=AlwaysSimulationScheduler(),
-                           criterion=nn.CrossEntropyLoss(), quiet=True, device='cpu')
-    train_generations(nn.Sequential(nn.Linear(4, 2)), data, data, config)
-    assert seen == [{'action_filter': f}, {'action_filter': f}]  # last generation never simulates
-
-    seen.clear()
-    config.sim_action_filter = None
-    train_generations(nn.Sequential(nn.Linear(4, 2)), data, data, config)
-    assert seen == [{}, {}]  # algorithms without filter support get the old call
