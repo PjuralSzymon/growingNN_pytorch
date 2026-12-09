@@ -21,7 +21,6 @@ if str(_REPO_ROOT) not in sys.path:
 from growingnn.actions.delete_neurons import DelNeurons
 from growingnn.utils.fx import ModuleResolver
 from growingnn.utils.fx_graph_drawer import draw_filtered_fx_graph, draw_torch_fx_graph
-from tests.regression.regression_utils import FOLDER_NAME, clear_regression_folder, parse_regression_cli
 from growingnn.core.traced_model import TracedModel
 BATCH_SIZE = 2
 INPUT_FEATURES = 4
@@ -145,7 +144,4 @@ def test_del_neurons_generate_then_execute_aligns_widths_on_residual_model(save_
         i = i + 1
 
 if __name__ == "__main__":
-    args = parse_regression_cli()
-    test_del_neurons_generate_then_execute_aligns_widths_on_residual_model(save_output=args.save_output)
-    if not args.save_output:
-        clear_regression_folder()
+    test_del_neurons_generate_then_execute_aligns_widths_on_residual_model(save_output=True)

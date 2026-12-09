@@ -1,24 +1,17 @@
-"""Experiment 016 writes partial results after every model, and its report shows them as partial."""
+"""Experiment 016 writes partial results after every model, and its steps work on a small language model."""
 
-import importlib.util
 import json
 import sys
 import time
 from pathlib import Path
+
+import torch
 
 ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT / "experiments") not in sys.path:
     sys.path.insert(0, str(ROOT / "experiments"))
 
 import llm_exp016_action_census as experiment  # noqa: E402
-
-
-def _generator():
-    path = ROOT / "documentation/website/scripts/generate_experiment_016_report.py"
-    spec = importlib.util.spec_from_file_location("generate_experiment_016_report", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def _finished_model(model_id: str) -> dict:
@@ -51,19 +44,18 @@ def test_summary_and_progress_hold_finished_models_while_running(tmp_path):
     assert [m["model"] for m in summary["models"]] == [models[0]]
 
 
-def test_report_of_a_partial_run_says_so_and_shows_the_finished_model(tmp_path, monkeypatch):
-    models = ["org/first", "org/second"]
-    experiment.write_json(tmp_path / "run" / experiment.slug(models[0]) / "result.json", _finished_model(models[0]))
-    experiment.summarize(tmp_path / "run", models, "running", models[1], "2026-11-23T00:00:00+00:00", time.perf_counter())
-    generator = _generator()
-    for name, value in (("RUN", tmp_path / "run"), ("ASSETS", tmp_path / "assets"),
-                        ("SNAPSHOT", tmp_path / "snapshot.json"), ("REPORT", tmp_path / "report.md"),
-                        ("ROOT", tmp_path)):
-        monkeypatch.setattr(generator, name, value)
 
-    generator.main()
+def test_a_small_gpt2_is_captured_counted_and_changed_through_the_public_api():
+    from transformers import GPT2Config, GPT2LMHeadModel
 
-    report = (tmp_path / "report.md").read_text(encoding="utf-8")
-    assert "Partial: 1 of 2 models" in report
-    assert "| first | `FakeForCausalLM`" in report
-    assert "| second |" not in report
+    torch.manual_seed(0)
+    model = GPT2LMHeadModel(GPT2Config(n_layer=2, n_embd=32, n_head=2, vocab_size=100, n_positions=32,
+                                       bos_token_id=0, eos_token_id=0)).eval()
+    captured = experiment.gnn.capture_model(experiment.TokensToLogits(model), (1, 8), torch.long)
+
+    counts, samples, _ = experiment.candidates_per_type(captured)
+    executed = experiment.execute_sample(captured, samples, torch.randint(0, 100, (1, 8)))
+
+    assert counts["AddSeqLinearLayer"]["count"] > 0 and counts["AddResLinearLayer"]["count"] > 0
+    assert all(len(sample) <= experiment.SAMPLES_PER_TYPE for sample in samples.values())
+    assert executed and all(entry["ok"] for entry in executed)

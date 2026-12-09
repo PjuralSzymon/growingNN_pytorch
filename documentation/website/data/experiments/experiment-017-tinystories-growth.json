@@ -1,0 +1,65 @@
+{
+ "tiny_lfm": {
+  "v1": {
+   "description": "width 64",
+   "generations": 10,
+   "status": "complete",
+   "result": {
+    "seed": 1,
+    "final_validation_loss": 2.5150969954674114,
+    "final_validation_perplexity": 12.36780834228617,
+    "final_validation_token_accuracy": 0.421682234402966,
+    "final_test_loss": 2.512288370209787,
+    "final_test_perplexity": 12.333120538717719,
+    "final_test_token_accuracy": 0.4197997285363381,
+    "parameters": 388152,
+    "actions": [
+     "AddResLinearLayer mixer.out_proj -> mlp.out_proj",
+     "AddNeurons mlp.gate_proj -> 1.1",
+     "AddResLinearLayer mixer.out_proj -> mlp.up_proj",
+     "AddNeurons mlp.gate_proj -> 2.0",
+     "AddResLinearLayer mixer.out_proj -> mlp.gate_proj",
+     "AddNeurons mlp.gate_proj -> 2.0",
+     "AddNeurons res_linear_ZERO_1 -> 1.5",
+     "AddNeurons res_linear_EYE_0 -> 1.1",
+     "AddResLinearLayer mixer.out_proj -> mlp.out_proj"
+    ]
+   }
+  },
+  "v3_width8": {
+   "description": "width 8, every width can grow",
+   "generations": 20,
+   "status": "running",
+   "result": null
+  }
+ },
+ "cifar10": {
+  "old": {
+   "finished": true,
+   "validation": 0.8086,
+   "params": 485504
+  },
+  "new": {
+   "1": {
+    "finished": true,
+    "validation": 0.7072,
+    "params": 123960
+   },
+   "2": {
+    "finished": true,
+    "validation": 0.6228,
+    "params": 12904
+   },
+   "3": {
+    "finished": true,
+    "validation": 0.816,
+    "params": 447168
+   }
+  },
+  "test": {
+   "2": 0.6243,
+   "3": 0.8255,
+   "1": 0.7118
+  }
+ }
+}

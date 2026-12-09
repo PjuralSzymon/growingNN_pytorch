@@ -21,7 +21,7 @@
 5. [ ] Text generation from a grown model needs a KV cache; decide how grown models are exported for generation.
 6. [ ] Task: let a user pass their own loss or metric (or a whole task) next to `ClassificationTask` and `NextTokenTask`.
 7. [ ] Check every action's initialization with a before/after test in evaluation and training mode.
-8. [ ] Convolutions: LFM-style short convolutions (weight reshaped before the call, causal) cannot grow groups or kernel; conv inserts still build `Conv2d` on 4-D activations only; widening before a depthwise convolution leaves its `in_channels`/`out_channels` stale.
+8. [ ] Convolutions: LFM-style short convolutions (weight reshaped before the call, causal) cannot grow groups or kernel. Confirmed on LFM3-1.7B (census v3, 9 December): 13 depthwise `aten.conv1d` calls (groups 2048, padding 6, output sliced to stay causal) are recognized as convolutions, but each weight is `squeeze` then `unsqueeze` of the parameter, so `convolution_nodes` skips them and `WidenConv` offers 0 candidates. Fix: follow the weight through shape-only ops back to its parameter (then fewer groups and more channels can work; no kernel growth on causal convs), rerun `experiments/llm_exp016_action_census.py` and regenerate report 016; conv inserts still build `Conv2d` on 4-D activations only; widening before a depthwise convolution leaves its `in_channels`/`out_channels` stale.
 9. [ ] `TracedModel.param_count` misses weights used through function calls, so the parameter score is too low for such models.
 10. [ ] Hand-kept lists left: `_SUM_TARGETS`, the norm choice per class, the activation/norm lists in `node_analysis.py`, `_TORCH_FUNCTIONS`.
 11. [ ] Growing a width that a norm averages over (LayerNorm, RMSNorm) changes the output; the residual block duplicate is not offered on RMSNorm blocks.
@@ -30,12 +30,13 @@
 14. [ ] A gated MLP's width is listed once per producing layer (two identical candidates).
 15. [ ] Scale: candidates grow with the square of depth; every candidate deep-copies the model; repeated blocks should give one action; size limits are absolute (`MAX_ADD_SEQ_LAYER_WEIGHT_MATRIX_SIZE` blocks every LLM-sized layer); role analysis could run on `meta` tensors.
 16. [ ] DelLayer on the last module of a residual branch removes the whole branch, but is named after the module.
+17. [ ] Rerun the census on the current code (`pipenv run python -u experiments/llm_exp016_action_census.py`, about 15 minutes on the CPU, with no GPU training running) and regenerate report 016; then write its Part 2 conclusions from the data.
 
 # Documentation website cleanup
 1. [ ] The docs (vault `documentation/obsydian/growingNN/`, every page is published) are getting messy: go over every page and keep only user documentation; move plans and notes to `documentation/notes/`.
 2. [ ] Pages out of date with the code: `Layer resize.md` (describes the removed `layer_resize.py`), `Node analysis.md`, and every page that still describes `fx.symbolic_trace`.
 3. [ ] Decide if `Candidate Simulation Algorithms.md` and `Simulation Search Common Steps.md` are docs or notes (written from an experiment's point of view).
-4. [ ] Decide if the `tests/regression/` pages belong on the website.
+4. [x] Decide if the `tests/regression/` pages belong on the website: removed with the old regression scripts.
 5. [ ] One clear structure and entry page (`General.md`): how to install, train with `import growingnn as gnn`, what the actions do.
 
 # Nice to haves/Ideas

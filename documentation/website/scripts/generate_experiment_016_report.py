@@ -1,7 +1,8 @@
-"""Build the Experiment 016 report (language-model action census) from the run's summary.json.
+"""Build the Experiment 016 report: can growingnn read and change real language models?
 
-Reads only the run files, so it can be rerun while the experiment is still going: a partial run
-gets a "Partial" line and the finished models only.
+The action census of four pretrained Hugging Face models (script ``experiments/llm_exp016_action_census.py``),
+run on 7 December and again on the current code, and the first attempts to train pretrained language
+models with growingnn. It reads only run files, so a census that is still running shows as partial.
 
     pipenv run python documentation/website/scripts/generate_experiment_016_report.py
 """
@@ -9,7 +10,6 @@ gets a "Partial" line and the finished models only.
 from __future__ import annotations
 
 import json
-import statistics
 from pathlib import Path
 
 import matplotlib
@@ -18,212 +18,320 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 ROOT = Path(__file__).resolve().parents[3]
-RUN = ROOT / "experiments/output/llm/runs/exp016_action_census/v2_restored_rules"
-FIRST_RUN = "experiments/output/llm/runs/exp016_action_census/v1"
 ASSETS = ROOT / "documentation/website/app/public/assets/experiments"
-SNAPSHOT = ROOT / "documentation/website/data/experiments/experiment-016-llm-action-census.json"
 REPORT = ROOT / "documentation/website/content/experiments/experiment-016-llm-action-census.md"
-CHART = "016-actions-per-model.png"
-SCRIPT = "experiments/llm_exp016_action_census.py"
+SNAPSHOT = ROOT / "documentation/website/data/experiments/experiment-016-llm-action-census.json"
+LLM_RUNS = ROOT / "experiments/output/llm/runs"
 
-MODEL_COLORS = ("#2a78d6", "#eb6834", "#1baf7a", "#eda100")  # the palette of the earlier reports
+# Candidates and a few executed actions per type, no training: the run of 7 December and the rerun
+# on the current code.
+CENSUS_BEFORE = LLM_RUNS / "exp016_action_census/v2_restored_rules"
+CENSUS_NOW = LLM_RUNS / "exp016_action_census/v3"
+# First training attempts on pretrained language models.
+TINYSTORIES_GPT2 = LLM_RUNS / "exp017_tinystories_actions/v1"
+SMOLLM2 = LLM_RUNS / "exp018_smollm2_growth/v1"
+
+# Action types in the order the charts and tables list them. The run of 7 December named one variant
+# per type ("AddNeurons x1.5"); the rerun counts every variant the search uses under the class name.
+ACTION_TYPES = ("AddNeurons", "DelNeurons", "WidenConv", "AddSeqLinearLayer", "AddResLinearLayer",
+                "AddSeqConvLayer", "AddResConvLayer", "AddSeqDropoutLayer", "AddNormalization", "DelLayer",
+                "ResidualBlockAction")
+UNCHANGED_LOSS = 1e-3  # an action that moves the next-token loss less than this keeps the model
+
+# One fixed palette for every chart; checked with the dataviz validator (all checks pass, two colors
+# below 3:1 contrast, so every chart has a legend and the numbers are also in a table).
+SERIES = ("#2a78d6", "#eb6834", "#1baf7a", "#eda100")
 INK, MUTED, GRID = "#0b0b0b", "#6b6a66", "#e4e3df"
 plt.rcParams.update({
     "axes.spines.top": False, "axes.spines.right": False, "axes.edgecolor": MUTED,
     "axes.labelcolor": INK, "xtick.color": MUTED, "ytick.color": MUTED, "grid.color": GRID,
-    "font.size": 9.5, "legend.frameon": False,
+    "font.size": 9, "legend.frameon": False,
 })
 
 
-def load() -> dict:
-    return json.loads((RUN / "summary.json").read_text(encoding="utf-8"))
+# ---------------------------------------------------------------- reading run files
+
+def read_json(path: Path):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
 
 
 def short(model_id: str) -> str:
     return model_id.split("/")[-1]
 
 
-def number(value) -> str:
-    if value is None:
-        return "—"
-    if isinstance(value, float):
-        return f"{value:,.2f}"
-    return f"{value:,}"
+def action_type(name: str) -> str:
+    return name.split(" x")[0]
 
 
-def stage_cell(model: dict, name: str) -> str:
-    stage = model["stages"].get(name)
-    if stage is None:
-        return "not reached"
-    if stage["ok"]:
-        return f"yes ({stage.get('seconds', '—')} s)"
-    return f"**no**: {stage['error']}"
+def candidate_counts(model: dict) -> dict[str, int]:
+    counts = dict.fromkeys(ACTION_TYPES, 0)
+    for name, found in model.get("actions_default_limit", {}).items():
+        counts[action_type(name)] = counts.get(action_type(name), 0) + (found["count"] or 0)
+    return counts
 
 
-def action_types(models: list[dict]) -> list[str]:
-    names: list[str] = []
-    for model in models:
-        for name in model.get("actions_default_limit", {}):
-            if name not in names:
-                names.append(name)
-    return names
+def loss_changes(model: dict) -> dict[str, list[float]]:
+    changes: dict[str, list[float]] = {}
+    for entry in model.get("executed", []):
+        if entry["ok"]:
+            changes.setdefault(action_type(entry["type"]), []).append(entry["loss_after"] - entry["loss_before"])
+    return changes
 
 
-def chart(models: list[dict], names: list[str]) -> None:
-    measured = [m for m in models if "actions_default_limit" in m]
-    if not measured:
-        return
-    fig, ax = plt.subplots(figsize=(8.5, 0.42 * len(names) + 1.4))
-    height = 0.8 / len(measured)
-    for index, model in enumerate(measured):
-        counts = [model["actions_default_limit"].get(name, {}).get("count") or 0 for name in names]
-        positions = [row + index * height for row in range(len(names))]
-        ax.barh(positions, [max(count, 0.8) if count else 0 for count in counts], height=height * 0.92,
-                color=MODEL_COLORS[index % len(MODEL_COLORS)], label=short(model["model"]))
-    ax.set_yticks([row + height * (len(measured) - 1) / 2 for row in range(len(names))], names)
-    ax.invert_yaxis()
-    ax.set_xscale("log")
-    ax.set_xlabel("Candidate actions with the default size limit (log scale; zero shows no bar)")
-    ax.grid(axis="x")
-    ax.legend(loc="lower right")
+# ---------------------------------------------------------------- charts
+
+def save(fig, name: str) -> None:
     ASSETS.mkdir(parents=True, exist_ok=True)
-    fig.savefig(ASSETS / CHART, dpi=170, bbox_inches="tight", facecolor="white")
+    fig.savefig(ASSETS / name, dpi=170, bbox_inches="tight", facecolor="white")
     plt.close(fig)
 
 
-def tables(data: dict) -> str:
-    models = data["models"]
-    names = action_types(models)
-    lines: list[str] = []
-    add = lines.append
+def chart_candidates(models: list[dict], name: str) -> None:
+    fig, ax = plt.subplots(figsize=(8.5, 0.42 * len(ACTION_TYPES) + 1.4))
+    height = 0.8 / len(models)
+    for index, model in enumerate(models):
+        counts = candidate_counts(model)
+        rows = [row + index * height for row in range(len(ACTION_TYPES))]
+        ax.barh(rows, [counts[t] for t in ACTION_TYPES], height=height * 0.9, color=SERIES[index],
+                label=short(model["model"]))
+        for row, type_name in zip(rows, ACTION_TYPES):
+            if not counts[type_name]:
+                ax.text(1.05, row, "0", va="center", fontsize=6.5, color=MUTED)
+    ax.set_yticks([row + height * (len(models) - 1) / 2 for row in range(len(ACTION_TYPES))], ACTION_TYPES)
+    ax.invert_yaxis()
+    ax.set_xscale("log")
+    ax.set_xlim(left=1)
+    ax.set_xlabel("Candidate actions (log scale)")
+    ax.grid(axis="x")
+    ax.legend(loc="lower right")
+    save(fig, name)
 
-    add("## Loading and capture\n")
-    add("| Model | Class | Parameters | Loaded | Captured by torch.export | Roles analysed |")
-    add("| --- | --- | ---: | --- | --- | --- |")
+
+def chart_loss_after_action(models: list[dict], name: str) -> None:
+    per_model = [loss_changes(model) for model in models]
+    names = [t for t in ACTION_TYPES if any(t in changes for changes in per_model)]
+    fig, ax = plt.subplots(figsize=(8.5, 0.5 * len(names) + 1.4))
+    for index, (model, changes) in enumerate(zip(models, per_model)):
+        for row, type_name in enumerate(names):
+            values = changes.get(type_name, [])
+            ax.scatter(values, [row + (index - 1.5) * 0.16] * len(values), s=30, color=SERIES[index],
+                       edgecolor="white", lw=1, zorder=3, label=short(model["model"]) if row == 0 else None)
+    ax.axvline(0, color=INK, lw=.8)
+    ax.set_yticks(range(len(names)), names)
+    ax.invert_yaxis()
+    ax.set_xlabel("Change in next-token loss right after one action (0 = the model is unchanged)")
+    ax.grid(axis="x")
+    ax.legend(loc="lower center", bbox_to_anchor=(.5, 1.0), ncol=len(models))
+    save(fig, name)
+
+
+# ---------------------------------------------------------------- text helpers
+
+def pct(value, digits: int = 1) -> str:
+    return "—" if value is None else f"{100 * value:.{digits}f}%"
+
+
+def thousands(value) -> str:
+    return "—" if value is None else f"{value / 1000:,.0f}k" if value < 1e6 else f"{value / 1e6:,.0f}M"
+
+
+def actions_without_error(model: dict) -> str:
+    executed = model.get("executed", [])
+    return f"{sum(e['ok'] for e in executed)} of {len(executed)}"
+
+
+def table_models(models: list[dict]) -> str:
+    rows = ["| Model | Parameters | Read by growingnn | Candidate actions | Actions run without an error |",
+            "| --- | ---: | --- | ---: | ---: |"]
     for m in models:
-        params = m.get("structure", {}).get("parameters")
-        add(f"| {short(m['model'])} | `{m.get('model_class', '—')}` | {number(params)} | {stage_cell(m, 'load')} "
-            f"| {stage_cell(m, 'capture')} | {stage_cell(m, 'roles')} |")
-    add("")
+        total = sum(candidate_counts(m).values())
+        seconds = m["stages"]["load"]["seconds"] + m["stages"]["capture"]["seconds"] + m["stages"]["roles"]["seconds"]
+        rows.append(f"| {short(m['model'])} | {thousands(m['structure']['parameters'])} | yes, in {seconds:.0f} s "
+                    f"| {total:,} | {actions_without_error(m)} |")
+    return "\n".join(rows)
 
-    structured = [m for m in models if "structure" in m]
-    if structured:
-        add("## Structure seen by the analysis\n")
-        add("Layers are modules whose parameters create a width. A width group is the set of axes that "
-            "must keep one size; it is pinned when it reaches the model input or output, blocked when an "
-            "operation does not accept another size (a reshape into attention heads), and resizable when a "
-            "parameter creates it and nothing pins or blocks it.\n")
-        add("| Model | Graph nodes | Module calls | Layers | Width groups | Resizable | Pinned | Blocked | Other |")
-        add("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
-        for m in structured:
-            s, g = m["structure"], m["structure"]["width_groups"]
-            add(f"| {short(m['model'])} | {number(s['graph_nodes'])} | {number(s['node_kinds'].get('call_module', 0))} "
-                f"| {number(s['layers'])} | {number(g['total'])} | {number(g['resizable'])} | {number(g['pinned'])} "
-                f"| {number(g['blocked'])} | {number(g['other'])} |")
-        add("")
-        add("Layer classes found by their behaviour (no class list is used):\n")
-        for m in structured:
-            classes = ", ".join(f"`{name}` × {count}" for name, count in m["structure"]["layer_classes"].items())
-            add(f"- **{short(m['model'])}**: {classes or 'none'}")
-        add("")
-        add("Resizable widths (first producing layer, width, number of producing layers, number of reading "
-            "parameters, per-feature parameters such as norm weights):\n")
-        for m in structured:
-            groups = m["structure"]["resizable_groups"]
-            sizes = sorted({g["size"] for g in groups})
-            add(f"- **{short(m['model'])}**: {len(groups)} widths, sizes {sizes or '—'}"
-                + (f"; for example `{groups[0]['layer']}` ({groups[0]['size']}, {groups[0]['producers']} producers, "
-                   f"{groups[0]['readers']} readers, {groups[0]['per_feature']} per-feature)" if groups else ""))
-        add("")
 
-    counted = [m for m in models if "actions_default_limit" in m]
-    if counted:
-        add("## Candidate actions\n")
-        add(f"Default limit: a new layer may have at most {number(data['settings']['default_limit'])} weights "
-            "(`MAX_ADD_SEQ_LAYER_WEIGHT_MATRIX_SIZE`). Without the limit the new layers are not built, only "
-            "counted (see Method). Each cell: candidates with the limit / without it.\n")
-        add("| Action type | " + " | ".join(short(m["model"]) for m in counted) + " |")
-        add("| --- | " + " | ".join("---:" for _ in counted) + " |")
-        for name in names:
-            cells = []
-            for m in counted:
-                with_limit = m["actions_default_limit"].get(name, {})
-                without = m.get("actions_no_limit", {}).get(name, {})
-                if "error" in with_limit:
-                    cells.append(f"error: {with_limit['error'][:60]}")
-                else:
-                    cells.append(f"{number(with_limit.get('count'))} / {number(without.get('count'))}")
-            add(f"| {name} | " + " | ".join(cells) + " |")
-        totals = []
-        for m in counted:
-            limited = sum(v.get("count") or 0 for v in m["actions_default_limit"].values())
-            unlimited = sum(v.get("count") or 0 for v in m.get("actions_no_limit", {}).values())
-            totals.append(f"**{number(limited)} / {number(unlimited)}**")
-        add("| **Total** | " + " | ".join(totals) + " |")
-        add("")
-        add(f"![Candidate actions per type and model]( /assets/experiments/{CHART})".replace("( ", "("))
-        add("")
-        add("*Figure 1. Candidate actions per action type for each model, with the default size limit on new "
-            "layers. Log scale; an action type with zero candidates has no bar.*\n")
-        seconds = []
-        for m in counted:
-            total = sum(v.get("seconds") or 0 for v in m["actions_default_limit"].values())
-            seconds.append(f"{short(m['model'])} {total:.0f} s")
-        add("Time to generate all candidates with the limit: " + ", ".join(seconds) + ".\n")
+def table_before_and_now(before: list[dict], now: list[dict]) -> str:
+    now_by_model = {m["model"]: m for m in now}
+    columns = [m["model"] for m in before]
+    rows = ["| Action type | " + " | ".join(short(c) for c in columns) + " |",
+            "| --- |" + " ---: |" * len(columns)]
+    before_counts = {m["model"]: candidate_counts(m) for m in before}
+    now_counts = {model: candidate_counts(m) for model, m in now_by_model.items()}
+    for type_name in ACTION_TYPES:
+        cells = []
+        for model in columns:
+            after = f"{now_counts[model][type_name]:,}" if model in now_counts else "—"
+            cells.append(f"{before_counts[model][type_name]:,} → {after}")
+        rows.append(f"| {type_name} | " + " | ".join(cells) + " |")
+    cells = [f"{actions_without_error(m)} → {actions_without_error(now_by_model[m['model']]) if m['model'] in now_by_model else '—'}"
+             for m in before]
+    rows.append("| **Actions run without an error** | " + " | ".join(cells) + " |")
+    return "\n".join(rows)
 
-    executed = [m for m in models if m.get("executed")]
-    if executed:
-        add("## Executed actions\n")
-        add(f"Up to {data['settings']['samples_per_type']} candidates per action type (seed "
-            f"{data['settings']['seed']}, from the default-limit candidates), each executed on a copy of the "
-            "captured model. *Logit change* is the largest absolute change of any output logit on the fixed "
-            "text, in evaluation mode; *loss* is the next-token cross-entropy on that text (training "
-            "measurement on a single sentence, not a validation score).\n")
-        add("| Model | Action | Runs after | Largest logit change | Loss before → after | Parameter change |")
-        add("| --- | --- | --- | ---: | --- | ---: |")
-        for m in executed:
-            for e in m["executed"]:
-                if e.get("error"):
-                    add(f"| {short(m['model'])} | `{e['action']}` | **no**: {e['error'][:80]} | — | — | — |")
-                    continue
-                add(f"| {short(m['model'])} | `{e['action']}` | {'yes' if e['ok'] else '**no**'} "
-                    f"| {e['max_logit_change']:.4g} | {e['loss_before']:.3f} → {e['loss_after']:.3f} "
-                    f"| {e['parameter_change']:+,} |")
-        add("")
-        add("| Model | Executed | Ran afterwards | Output unchanged (logit change < 1e-4) | Median logit change |")
-        add("| --- | ---: | ---: | ---: | ---: |")
-        for m in executed:
-            runs = m["executed"]
-            ok = [e for e in runs if e.get("ok")]
-            unchanged = [e for e in ok if e["max_logit_change"] < 1e-4]
-            median = statistics.median(e["max_logit_change"] for e in ok) if ok else None
-            add(f"| {short(m['model'])} | {len(runs)} | {len(ok)} | {len(unchanged)} | {number(median)} |")
-        add("")
-    return "\n".join(lines)
+
+def joined(names: list[str]) -> str:
+    return ", ".join(names[:-1]) + " and " + names[-1] if len(names) > 1 else (names[0] if names else "none")
+
+
+def count_findings(before: list[dict], now: list[dict]) -> str:
+    """What the candidate counts say: types that did not change, convolution widening, deleting layers."""
+    now_by_model = {m["model"]: candidate_counts(m) for m in now}
+    pairs = [(candidate_counts(m), now_by_model[m["model"]]) for m in before if m["model"] in now_by_model]
+    same = [t for t in ACTION_TYPES if t not in ("DelNeurons", "AddSeqDropoutLayer", "AddNeurons")
+            and any(b[t] for b, _ in pairs) and all(b[t] == a[t] for b, a in pairs)]
+    widen = [short(m["model"]) for m in now if candidate_counts(m)["WidenConv"]]
+    deletes = [f"{short(m['model'])} {candidate_counts(m)['DelLayer']} → {now_by_model[m['model']]['DelLayer']}"
+               for m in before if m["model"] in now_by_model
+               and candidate_counts(m)["DelLayer"] != now_by_model[m["model"]]["DelLayer"]]
+    text = (f"The growth candidates did not change: {joined(same)} offer exactly as many actions as on 7 December. "
+            + (f"Widening convolutions now has candidates on {joined(widen)}. " if widen else
+               "Widening convolutions still has no candidates on any of the four models. "))
+    if "LFM3-1.7B" not in widen:
+        text += ("LFM3 has 13 short convolutions (depthwise, 2,048 channels), and growingnn recognizes each call as a "
+                 "convolution. But each weight is reshaped (`squeeze`, then `unsqueeze`) before the call instead of "
+                 "being read straight from its parameter, so the action cannot tell which parameter to change. The "
+                 "convolutions are also causal: they pad both sides and cut the output, so a larger kernel would let "
+                 "them see the next tokens. ")
+    if deletes:
+        text += (f"Deleting layers offers fewer candidates ({', '.join(deletes)}): it now offers only layers that "
+                 "create a width (linear and convolution layers), while on 7 December it also offered dropout and "
+                 "norm modules; the three it deleted on GPT-2 then were dropout modules. ")
+    failed = sum(not e["ok"] for m in now for e in m.get("executed", []))
+    return text + ("Every sampled action ran without an error." if not failed else f"{failed} sampled actions failed.")
+
+
+def loss_findings(models: list[dict]) -> str:
+    """Which action types keep every model's loss, and which change it by more than 1."""
+    changes = [loss_changes(model) for model in models]
+    offered = [t for t in ACTION_TYPES if any(t in c for c in changes)]
+    keeps = [t for t in offered if all(abs(v) < UNCHANGED_LOSS for c in changes for v in c.get(t, []))]
+    breaks = [t for t in offered if any(abs(v) > 1 for c in changes for v in c.get(t, []))]
+    return (f"On the current code, {joined(keeps)} kept every model's loss (within {UNCHANGED_LOSS}). "
+            f"{'Changing the loss by more than 1 on some model: ' + joined(breaks) + '.' if breaks else 'No action changed the loss by more than 1.'}")
+
+
+# ---------------------------------------------------------------- report
+
+def part_now(before: list[dict], now_summary: dict | None) -> str:
+    changes = """Since that run, the actions changed:
+
+- Widening convolutions grows any convolution, called as a module or as a function, with one, two or three spatial axes: more channels, fewer groups, or a larger kernel. Fewer groups and a larger kernel keep the output exactly.
+- New neurons are added with the quasi-identity, as the original growingnn did, and duplicating a residual block builds on the same quasi-identity.
+- The census reads the models and lists the candidates through the public API (`gnn.capture_model`, `gnn.list_candidate_actions`), so it counts exactly what the search would choose from: every neuron ratio and dropout rate the search uses (three each), where the run of 7 December counted one.
+"""
+    now = (now_summary or {}).get("models", [])
+    if not now:
+        return f"## Part 2: the same census on the current code\n\n{changes}\nNot run yet.\n"
+    status = "" if now_summary["status"] == "complete" else (
+        f"Partial: {now_summary['done']} of {now_summary['total']} models, updated {now_summary['updated_at'][:16].replace('T', ' ')}.\n\n")
+    return f"""## Part 2: the same census on the current code
+
+{status}{changes}
+{table_before_and_now(before, now)}
+
+> [!CAPTION] Table 3. Candidate actions per type on 7 December → on the current code, and the sampled actions that ran without an error. Neuron growth, neuron deletion and dropout rows count three variants now and one on 7 December.
+
+{count_findings(before, now)}
+
+![Candidate actions per model on the current code](/assets/experiments/016-language-model-candidates-now.png)
+
+> [!CAPTION] Figure 3. Candidate actions per action type for each model on the current code (log scale; "0": none).
+
+![Loss change right after one action on the current code](/assets/experiments/016-language-model-loss-after-action-now.png)
+
+> [!CAPTION] Figure 4. Change in next-token loss right after one action on the current code, three actions per type and model, on the same fixed sentence as Figure 2.
+
+{loss_findings(now)} The three actions sampled per type are drawn again from the new candidate lists, so single values differ from Figure 2 even where the action did not change.
+"""
+
+
+def report(before: list[dict], now_summary: dict | None, gpt2: dict, smollm2: dict) -> str:
+    smollm2_history = smollm2["history"]
+    now = (now_summary or {}).get("models", [])
+    training_table = 4 if now else 3
+    lfm3_now = next((m for m in now if short(m["model"]) == "LFM3-1.7B"), None)
+    convolution_conclusion = ("\n- The general convolution action does not reach LFM3's short convolutions yet: their weights are "
+                              "reshaped before the call. Following a weight through such reshapes is the next step."
+                              if lfm3_now and not candidate_counts(lfm3_now)["WidenConv"] else "")
+    return f"""# Experiment 016: can growingnn read and change real language models?
+
+## Introduction
+
+Until Experiment 015, growingnn grew small image classifiers built from layer types it knew by name. It now reads, changes and trains any PyTorch network on any kind of data. This experiment checks that on four pretrained language models from Hugging Face: can growingnn read them, which actions does it offer, and does each action keep what the model has learned? Nothing is trained in that check. It ran on 7 December and again on the current code, after the actions changed. Two first attempts to train pretrained models with growingnn follow it.
+
+## What changed in growingnn
+
+| | Before | Now |
+| --- | --- | --- |
+| Reading a model | `torch.fx` tracing, which fails on most language models | `torch.export`, which reads Hugging Face models |
+| Finding layers | a list of known layer classes (`Linear`, `Conv2d`) | any module whose parameters create a width, found from what it does |
+| Data | image classification only | a task class that can describe any kind of data; now classification and next-token prediction for text |
+
+> [!CAPTION] Table 1. The main changes. Actions, the search and the training loop are the same algorithm as before.
+
+## Part 1: reading and changing four language models (7 December)
+
+Four pretrained models, from 124 million to 1.7 billion parameters. For each one growingnn lists every action it could apply, then applies three of each type on a copy and measures the next-token loss on a fixed sentence right after the action.
+
+{table_models(before)}
+
+> [!CAPTION] Table 2. Every model is read and every action that is offered runs. "Read" covers loading, `torch.export` and the analysis of the graph.
+
+![Candidate actions per model](/assets/experiments/016-language-model-candidates.png)
+
+> [!CAPTION] Figure 1. Candidate actions per action type for each model, with growingnn's default size limit for new layers (log scale; "0": none). One variant per type: neurons ×1.5, deleting half the neurons, dropout 0.1.
+
+The search would have to choose among thousands of candidates, almost all of them residual linear layers, because a layer can connect to every later layer of the residual stream. Adding neurons gets no candidates at all: the size limit for a weight matrix (1 million values) is smaller than any layer of these models. Widening convolutions gets none either, although LFM3 uses short convolutions.
+
+![Loss change right after one action](/assets/experiments/016-language-model-loss-after-action.png)
+
+> [!CAPTION] Figure 2. Change in next-token loss right after one action, three actions per type and model. Training measurement on one fixed sentence, before any training.
+
+Adding a sequential linear layer or a dropout layer leaves every model exactly as it was, and adding a residual linear layer usually does. Deleting layers and duplicating a residual block can break a model: on Qwen3.5 the loss jumps from 4.1 to about 13. Duplicating a block is not yet exact on blocks with an RMSNorm, the norm most language models use.
+
+{part_now(before, now_summary)}
+## Part 3: first training attempts on pretrained models
+
+| Attempt | What happened |
+| --- | --- |
+| GPT-2 on TinyStories | Only the starting model was measured (validation loss {gpt2['val_loss']:.2f}, {pct(gpt2['val_token_accuracy'])} of tokens right); the run stopped before the first action. |
+| SmolLM2-360M on FineWeb-Edu | {smollm2['generations_done']} of {smollm2['generations']} generations of one epoch each; training loss fell from {smollm2_history['train_loss'][0]:.3f} to {smollm2_history['train_loss'][-1]:.3f}, validation loss rose from {smollm2_history['val_loss'][0]:.3f} to {smollm2_history['val_loss'][-1]:.3f}. No action was applied: the script called the trainer once per generation, and growingnn does not search after the last generation of a call. |
+
+> [!CAPTION] Table {training_table}. Training growingnn on pretrained language models. With one epoch per generation, the three values per measure are the whole training history of the SmolLM2 run.
+
+Neither run gave a growth result. Every candidate needs its own short training, and Part 1 showed a pretrained model has thousands, so Experiment 017 starts from a model small enough to search and train within a day.
+
+## Conclusions
+
+- growingnn reads and changes networks it has never seen, including Hugging Face language models, without code for any specific model.
+- Adding sequential linear and dropout layers keeps a language model exactly; deleting layers and duplicating blocks with an RMSNorm can break it.
+- On large pretrained models the search is not practical yet: too many candidates, and the size limit blocks adding neurons.{convolution_conclusion}
+"""
 
 
 def main() -> None:
-    data = load()
-    models = data["models"]
-    chart(models, action_types(models))
+    before = (read_json(CENSUS_BEFORE / "summary.json") or {}).get("models", [])
+    now_summary = read_json(CENSUS_NOW / "summary.json")
+    now = (now_summary or {}).get("models", [])
+    gpt2 = read_json(TINYSTORIES_GPT2 / "openai-community__gpt2/baseline.json")
+    smollm2 = read_json(SMOLLM2 / "summary.json")
+    chart_candidates(before, "016-language-model-candidates.png")
+    chart_loss_after_action(before, "016-language-model-loss-after-action.png")
+    if now:
+        chart_candidates(now, "016-language-model-candidates-now.png")
+        chart_loss_after_action(now, "016-language-model-loss-after-action-now.png")
+    REPORT.write_text(report(before, now_summary, gpt2, smollm2), encoding="utf-8")
+    snapshot = {"census_7_december": [{k: v for k, v in m.items() if k != "structure"} for m in before],
+                "census_now": {"status": (now_summary or {}).get("status", "not run"),
+                               "models": [{k: v for k, v in m.items() if k != "structure"} for m in now]},
+                "tinystories_gpt2": gpt2, "smollm2": smollm2}
     SNAPSHOT.parent.mkdir(parents=True, exist_ok=True)
-    SNAPSHOT.write_text(json.dumps(data, indent=1), encoding="utf-8")
-
-    partial = ""
-    if data["status"] != "complete":
-        partial = (f"Partial: {data['done']} of {data['total']} models, status `{data['status']}`, "
-                   f"updated {data['updated_at']}.\n\n")
-    text = (Path(__file__).with_name("experiment_016_text.md").read_text(encoding="utf-8")
-            .replace("{{PARTIAL}}", partial)
-            .replace("{{TABLES}}", tables(data))
-            .replace("{{SCRIPT}}", SCRIPT)
-            .replace("{{FIRST_RUN}}", FIRST_RUN)
-            .replace("{{RUN}}", str(RUN.relative_to(ROOT)).replace("\\", "/"))
-            .replace("{{TEXT}}", data["settings"]["text"])
-            .replace("{{SEQUENCE_LENGTH}}", str(data["settings"]["sequence_length"]))
-            .replace("{{THREADS}}", str(data["settings"]["cpu_threads"])))
-    REPORT.write_text(text, encoding="utf-8")
-    print(f"wrote {REPORT.relative_to(ROOT)} ({data['done']}/{data['total']} models, {data['status']})")
+    SNAPSHOT.write_text(json.dumps(snapshot, indent=1), encoding="utf-8")
+    print(f"wrote {REPORT.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

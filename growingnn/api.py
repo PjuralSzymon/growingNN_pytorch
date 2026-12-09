@@ -14,6 +14,9 @@ Every setting after ``epochs`` is optional. Settings that belong together are on
 - ``Actions``: which kinds of actions the search may use;
 - ``Board``: the live experiment board, written to a folder.
 
+To look at what growingnn can do to a model without training it, ``capture_model`` reads the model
+and ``list_candidate_actions`` lists every action the search could choose for it.
+
 The task (``ClassificationTask``, ``NextTokenTask``) says what the model reads and how loss and
 accuracy are measured; classification is the default.
 """
@@ -24,11 +27,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+import torch
 from torch import nn
 from torch.utils.data import DataLoader
 
+from growingnn.actions.action import Action
+from growingnn.actions.registry import generate_all_actions
 from growingnn.board.experiment_board import ExperimentBoard
 from growingnn.core.config import SIMULATION_SET_SIZE, RunningConfig, default_training_device
+from growingnn.core.traced_model import TracedModel
 from growingnn.simulation.score_functions.simulation_score import SimulationScore
 from growingnn.simulation.simulation_algorithms import montecarlo_alg_2
 from growingnn.simulation.simulation_schedulers import AlwaysSimulationScheduler
@@ -218,6 +225,23 @@ def train_generations(
     sim_train, sim_val = simulation_set.loaders(train, val, task, model)
     return trainer.train_generations(model, train, val, config, sim_train_loader=sim_train,
                                      sim_val_loader=sim_val, test_loader=test)
+
+
+def capture_model(model: nn.Module, input_shape: tuple[int, ...],
+                  input_dtype: torch.dtype = torch.float32) -> TracedModel:
+    """Read *model* with ``torch.export`` as ``train_generations`` does, for inputs of *input_shape*
+    (batch first) and *input_dtype* (``torch.long`` for token ids). Actions change the result in place;
+    ``captured.gm`` is the network it holds."""
+    return TracedModel.create(model, input_shape, input_dtype)
+
+
+def list_candidate_actions(captured: TracedModel, actions: Actions = Actions()) -> list[Action]:
+    """Every action the search could choose for *captured* now, with the same kinds and limits as
+    ``train_generations``. ``action.execute(captured)`` applies one; apply it to a copy to keep the
+    original."""
+    config = RunningConfig(generations=1, epochs=1)  # only its action settings are read
+    actions.apply(config)
+    return generate_all_actions(captured, config)
 
 
 def _learning_rate_scheduler(learning_rate: float | Cosine, run_epochs: int) -> ComposedLearningRateScheduler:

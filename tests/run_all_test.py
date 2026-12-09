@@ -2,9 +2,10 @@
 Run every test category under ``tests/`` and print how many passed vs failed.
 
 - **unit**: ``pytest tests/unit`` (single run; summary line shows pass/fail counts).
-- **regression**: each runnable ``tests/regression/**/*.py`` harness (except helpers) as a subprocess
-  with ``MPLBACKEND=Agg`` and ``--save-output false`` so plots never block and PDFs are not kept.
 - **integration**: ``pytest tests/integration`` if that directory exists; otherwise skipped.
+
+The scripts in ``tests/regression`` are not run here: they are started by hand (the CIFAR-10 growth
+check takes hours; see its docstring).
 
 Usage (from repo root)::
 
@@ -22,11 +23,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TESTS = REPO_ROOT / "tests"
 UNIT_DIR = TESTS / "unit"
-REGRESSION_DIR = TESTS / "regression"
 INTEGRATION_DIR = TESTS / "integration"
-
-# Not standalone harnesses (import-only helpers).
-REGRESSION_SKIP = frozenset({"regression_utils.py"})
 
 
 def _agg_env() -> dict[str, str]:
@@ -88,38 +85,6 @@ def run_pytest(target: Path, label: str) -> tuple[int, str, list[str]]:
     return proc.returncode, tail or f"exit {proc.returncode}", failed_tests
 
 
-def discover_regression_scripts() -> list[Path]:
-    scripts: list[Path] = []
-    if not REGRESSION_DIR.is_dir():
-        return scripts
-    for p in sorted(REGRESSION_DIR.rglob("*.py")):
-        if p.name in REGRESSION_SKIP:
-            continue
-        text = p.read_text(encoding="utf-8", errors="replace")
-        if 'if __name__ == "__main__"' not in text and "if __name__ == '__main__'" not in text:
-            continue
-        scripts.append(p)
-    return scripts
-
-
-def run_regression_script(path: Path) -> tuple[int, str]:
-    cmd = [sys.executable, str(path), "--save-output", "false"]
-    proc = subprocess.run(
-        cmd,
-        cwd=REPO_ROOT,
-        env=_agg_env(),
-        capture_output=True,
-        text=True,
-        timeout=3600,
-    )
-    msg = ""
-    if proc.stdout:
-        msg += proc.stdout[-4000:]
-    if proc.stderr:
-        msg += "\n" + proc.stderr[-2000:]
-    return proc.returncode, msg.strip()
-
-
 def parse_pytest_summary_line(line: str) -> str:
     """Keep pytest's own short summary if it looks like a result line."""
     line = line.strip()
@@ -163,32 +128,9 @@ def main() -> int:
                 for node_id in failed:
                     print(f"    - {node_id}")
 
-    # --- Regression (each script is its own process) ---
-    print("\n=== REGRESSION (subprocess per script, MPLBACKEND=Agg, --save-output false) ===")
-    scripts = discover_regression_scripts()
-    if not scripts:
-        print("  [skip] no runnable regression scripts found")
-    else:
-        passed = failed = 0
-        for script in scripts:
-            rel = script.relative_to(REPO_ROOT)
-            code, blob = run_regression_script(script)
-            ok = code == 0
-            if ok:
-                passed += 1
-                print(f"  PASS  {rel}")
-            else:
-                failed += 1
-                overall_fail += 1
-                print(f"  FAIL  {rel}  (exit {code})")
-                if blob:
-                    for ln in blob.splitlines()[-15:]:
-                        print(f"        {ln}")
-        print(f"\n  Regression summary: {passed} passed, {failed} failed (of {len(scripts)} scripts)")
-
     print("\n=== DONE ===")
     if overall_fail:
-        print(f"Overall: {overall_fail} group(s) / script(s) failed (see above).")
+        print(f"Overall: {overall_fail} group(s) failed (see above).")
         return 1
     print("Overall: all executed groups passed.")
     return 0

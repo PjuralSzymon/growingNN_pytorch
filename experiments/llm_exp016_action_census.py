@@ -1,21 +1,16 @@
-"""Experiment 016: can growingnn capture small Hugging Face language models and what can it do to them?
+"""Experiment 016: can growingnn read Hugging Face language models, and what can it do to them?
 
 For each model, loaded the way a user would (``AutoModelForCausalLM.from_pretrained``, no code
 from the model's repository), the run records:
 
-1. capture: whether ``TracedModel.create`` (torch.export) succeeds on token ids, and how long it takes;
-2. structure: parameters, graph operations, the layers the operation roles find, and the width
-   groups (resizable, pinned, blocked);
-3. actions: how many candidates every action type offers, with the default size limit on new
-   layers and without it. Action generation builds every candidate's new layer at once, which
-   does not fit in memory without the limit, so the count without the limit replaces new layers
-   with an empty placeholder;
-4. execution: a seeded sample of the default-limit candidates per action type, each executed on a
-   copy of the model, with the change in logits and in next-token loss on a fixed text.
+1. capture: whether ``gnn.capture_model`` (torch.export) reads the model on token ids, and how long it takes;
+2. structure: parameters, graph nodes, the layers growingnn finds and how many of them can change width;
+3. candidates: every action the search could choose (``gnn.list_candidate_actions``), counted per action type;
+4. execution: a seeded sample of the candidates of each action type, each executed on a copy of the
+   model, with the change in logits and in next-token loss on a fixed text.
 
-Runs on CPU only, so it can share the machine with a GPU experiment. Results are written after
-every model (``<model>/result.json``, ``progress.json``, ``summary.json``); a rerun skips the
-models that already have a result.
+Nothing is trained. Runs on CPU only. Results are written after every model (``<model>/result.json``,
+``progress.json``, ``summary.json``); a rerun skips the models that already have a result.
 
     pipenv run python -u experiments/llm_exp016_action_census.py
 """
@@ -24,41 +19,24 @@ from __future__ import annotations
 
 import argparse
 import collections
-import contextlib
 import copy
 import json
 import os
 import random
-import sys
 import time
 import traceback
 from datetime import datetime, timezone
 from pathlib import Path
 
+os.environ.setdefault("CUDA_VISIBLE_DEVICES", "-1")  # CPU only; set before torch reads it
+
 import torch
 import torch.nn as nn
 
+import growingnn as gnn
+
 ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
-import growingnn.core.config as growingnn_config
-from growingnn.actions.action import Layer_Type
-from growingnn.actions.add_neurons import AddNeurons
-from growingnn.actions.add_normalization import AddNormalization
-from growingnn.actions.add_res_conv_layer import AddResConvLayer
-from growingnn.actions.add_res_linear_layer import AddResLinearLayer
-from growingnn.actions.add_seq_conv_layer import AddSeqConvLayer
-from growingnn.actions.add_seq_dropout_layer import AddSeqDropoutLayer
-from growingnn.actions.add_seq_linear_layer import AddSeqLinearLayer
-from growingnn.actions.delete_layer import DelLayer
-from growingnn.actions.delete_neurons import DelNeurons
-from growingnn.actions.residual_block import ResidualBlockAction
-from growingnn.actions.utils.layer_Factory import ConvFactory, LinearFactory
-from growingnn.actions.widen_conv import WidenConv
-from growingnn.core.traced_model import TracedModel, layer_name
-
-OUTPUT = ROOT / "experiments/output/llm/runs/exp016_action_census/v1"
+OUTPUT = ROOT / "experiments/output/llm/runs/exp016_action_census/v3"
 MODELS = (
     "openai-community/gpt2",
     "Qwen/Qwen2.5-0.5B",
@@ -71,22 +49,6 @@ SEED = 19
 CPU_THREADS = 8
 TEXT = ("The quick brown fox jumps over the lazy dog. Neural networks can grow while they learn, "
         "adding layers and neurons where the data asks for more capacity.")
-
-# The action types of growingnn.actions.registry, each with its own call so it can be timed.
-ACTION_TYPES = (
-    ("AddNeurons x1.5", lambda t: AddNeurons.generate_all_actions(t, ratio=1.5)),
-    ("DelNeurons x0.5", lambda t: DelNeurons.generate_all_actions(t, ratio=0.5)),
-    ("WidenConv", lambda t: WidenConv.generate_all_actions(t)),
-    ("AddSeqLinearLayer", lambda t: AddSeqLinearLayer.generate_all_actions(t)),
-    ("AddResLinearLayer", lambda t: AddResLinearLayer.generate_all_actions(t, layer_types=(Layer_Type.EYE, Layer_Type.ZERO))),
-    ("AddSeqConvLayer", lambda t: AddSeqConvLayer.generate_all_actions(t, add_batchnorm_and_relu=False)),
-    ("AddResConvLayer", lambda t: AddResConvLayer.generate_all_actions(t)),
-    ("AddSeqDropoutLayer", lambda t: AddSeqDropoutLayer.generate_all_actions(t, p=0.1)),
-    ("AddNormalization", lambda t: AddNormalization.generate_all_actions(t)),
-    ("DelLayer", lambda t: DelLayer.generate_all_actions(t)),
-    ("ResidualBlockAction", lambda t: ResidualBlockAction.generate_all_actions(t, grow=True, shrink=True)),
-)
-NO_LIMIT = 10**15
 
 
 class TokensToLogits(nn.Module):
@@ -123,83 +85,33 @@ def error_text(error: BaseException) -> str:
     return f"{type(error).__name__}: {str(error).splitlines()[0][:300] if str(error) else ''}"
 
 
+def parameter_count(captured) -> int:
+    return sum(p.numel() for p in captured.gm.parameters())
+
+
 # ----- one model ------------------------------------------------------------------------------
 
-def structure(traced: TracedModel) -> dict:
-    gm = traced.gm
-    ops = collections.Counter(node.op for node in gm.graph.nodes)
-    functions = collections.Counter(str(node.target) for node in gm.graph.nodes if node.op == "call_function")
-    modules = collections.Counter(type(gm.get_submodule(str(node.target))).__name__
-                                  for node in gm.graph.nodes if node.op == "call_module")
-    layers = traced.layers()
-    layer_classes = collections.Counter(type(gm.get_submodule(name)).__name__ for name in layers)
-    groups = traced.width_groups().all()
-    width_groups = [g for g in groups if g.producers or g.absorbers]
-    resizable = traced.resizable_layers()
+def structure(captured) -> dict:
     return {
-        "parameters": sum(p.numel() for p in gm.parameters()),
-        "graph_nodes": len(gm.graph.nodes),
-        "node_kinds": dict(ops),
-        "top_functions": functions.most_common(15),
-        "module_calls": dict(modules.most_common()),
-        "layers": len(layers),
-        "layer_classes": dict(layer_classes.most_common()),
-        "width_groups": {
-            "total": len(width_groups),
-            "resizable": sum(g.resizable for g in width_groups),
-            "pinned": sum(g.pinned for g in width_groups),
-            "blocked": sum(g.blocked and not g.pinned for g in width_groups),
-            "other": sum(not (g.resizable or g.pinned or g.blocked) for g in width_groups),
-        },
-        "resizable_groups": [
-            {"layer": name, "size": g.size, "producers": len(g.producer_nodes),
-             "readers": len({p.name for p in g.absorbers}), "per_feature": len(g.features)}
-            for name, g in resizable.items()],
-        "blocked_examples": sorted({layer_name(node) for node in gm.graph.nodes
-                                    for g in [traced.layer_output_group(layer_name(node))]
-                                    if node.op == "call_module" and g is not None and g.blocked})[:12],
+        "parameters": parameter_count(captured),
+        "graph_nodes": len(captured.gm.graph.nodes),
+        "layers": len(captured.layers()),
+        "layers_that_can_change_width": len(captured.resizable_layers()),
     }
 
 
-@contextlib.contextmanager
-def new_layers_not_built():
-    """Replace the layer factories with an empty placeholder, so candidates can be counted
-    without allocating the layer each of them would add."""
-    names = {LinearFactory: ("create_linear",),
-             ConvFactory: ("create_eye_conv", "create_zero_conv", "create_zero_conv_before_linear")}
-    saved = {(cls, name): cls.__dict__[name] for cls, methods in names.items() for name in methods}
-    try:
-        for cls, name in saved:
-            setattr(cls, name, staticmethod(lambda *args, **kwargs: nn.Identity()))
-        yield
-    finally:
-        for (cls, name), method in saved.items():
-            setattr(cls, name, method)
-
-
-def census(traced: TracedModel, limit: int | None, keep: int) -> tuple[dict, dict]:
-    """Candidates per action type, with MAX_ADD_SEQ_LAYER_WEIGHT_MATRIX_SIZE set to *limit*,
-    and a seeded sample of at most *keep* candidates per type."""
-    saved = growingnn_config.MAX_ADD_SEQ_LAYER_WEIGHT_MATRIX_SIZE
-    if limit is not None:
-        growingnn_config.MAX_ADD_SEQ_LAYER_WEIGHT_MATRIX_SIZE = limit
-    counts, samples = {}, {}
+def candidates_per_type(captured) -> tuple[dict, dict, float]:
+    """Candidates the search could choose, counted per action type, and a seeded sample of at most
+    SAMPLES_PER_TYPE of each type."""
+    start = time.perf_counter()
+    by_type: dict[str, list] = collections.defaultdict(list)
+    for action in gnn.list_candidate_actions(captured):
+        by_type[type(action).__name__].append(action)
+    seconds = round(time.perf_counter() - start, 1)
     rng = random.Random(SEED)
-    try:
-        for name, generate in ACTION_TYPES:
-            start = time.perf_counter()
-            try:
-                found = generate(traced)
-                counts[name] = {"count": len(found), "seconds": round(time.perf_counter() - start, 2)}
-                samples[name] = rng.sample(found, min(keep, len(found)))
-                del found
-            except Exception as error:  # noqa: BLE001 - a failing generator is a finding
-                counts[name] = {"count": None, "seconds": round(time.perf_counter() - start, 2),
-                                "error": error_text(error)}
-            log(f"  {name}: {counts[name]}")
-    finally:
-        growingnn_config.MAX_ADD_SEQ_LAYER_WEIGHT_MATRIX_SIZE = saved
-    return counts, samples
+    counts = {name: {"count": len(found)} for name, found in by_type.items()}
+    samples = {name: rng.sample(found, min(SAMPLES_PER_TYPE, len(found))) for name, found in by_type.items()}
+    return counts, samples, seconds
 
 
 def next_token_loss(gm: nn.Module, tokens: torch.Tensor) -> float:
@@ -213,18 +125,18 @@ def describe(action) -> str:
     return f"{type(action).__name__}{params[:3]}"
 
 
-def execute_sample(traced: TracedModel, samples: dict[str, list], tokens: torch.Tensor) -> list[dict]:
-    traced.gm.eval()
+def execute_sample(captured, samples: dict[str, list], tokens: torch.Tensor) -> list[dict]:
+    captured.gm.eval()
     with torch.no_grad():
-        logits_before = traced.gm(tokens)
-    loss_before = next_token_loss(traced.gm, tokens)
-    params_before = sum(p.numel() for p in traced.gm.parameters())
+        logits_before = captured.gm(tokens)
+    loss_before = next_token_loss(captured.gm, tokens)
+    parameters_before = parameter_count(captured)
     results = []
     for name, sample in samples.items():
         for action in sample:
             entry = {"type": name, "action": describe(action)}
             start = time.perf_counter()
-            candidate = copy.deepcopy(traced)
+            candidate = copy.deepcopy(captured)
             try:
                 action.execute(candidate)
                 candidate.gm.eval()
@@ -233,7 +145,7 @@ def execute_sample(traced: TracedModel, samples: dict[str, list], tokens: torch.
                 entry.update(ok=logits.shape == logits_before.shape,
                              max_logit_change=float((logits - logits_before).abs().max()),
                              loss_after=next_token_loss(candidate.gm, tokens),
-                             parameter_change=sum(p.numel() for p in candidate.gm.parameters()) - params_before)
+                             parameter_change=parameter_count(candidate) - parameters_before)
             except Exception as error:  # noqa: BLE001 - a failing action is a finding
                 entry.update(ok=False, error=error_text(error))
             entry["seconds"] = round(time.perf_counter() - start, 2)
@@ -263,9 +175,9 @@ def run_model(model_id: str) -> dict:
 
     start = time.perf_counter()
     try:
-        traced = TracedModel.create(TokensToLogits(model), (1, SEQUENCE_LENGTH), torch.long)
+        captured = gnn.capture_model(TokensToLogits(model), (1, SEQUENCE_LENGTH), torch.long)
         stage["capture"] = {"ok": True, "seconds": round(time.perf_counter() - start, 1)}
-    except Exception as error:  # noqa: BLE001 - a model torch.export cannot capture is a finding
+    except Exception as error:  # noqa: BLE001 - a model torch.export cannot read is a finding
         stage["capture"] = {"ok": False, "seconds": round(time.perf_counter() - start, 1),
                             "error": error_text(error), "trace": traceback.format_exc()[-2000:]}
         return result
@@ -273,21 +185,23 @@ def run_model(model_id: str) -> dict:
 
     start = time.perf_counter()
     try:
-        result["structure"] = structure(traced)
+        result["structure"] = structure(captured)
         stage["roles"] = {"ok": True, "seconds": round(time.perf_counter() - start, 1)}
     except Exception as error:  # noqa: BLE001
         stage["roles"] = {"ok": False, "error": error_text(error), "trace": traceback.format_exc()[-2000:]}
         return result
-    log(f"  roles in {stage['roles']['seconds']} s: {result['structure']['width_groups']}")
+    log(f"  layers found in {stage['roles']['seconds']} s: {result['structure']}")
 
-    log("  candidates with the default limit")
-    result["actions_default_limit"], samples = census(traced, None, SAMPLES_PER_TYPE)
-    log("  candidates without the limit (new layers not built)")
-    with new_layers_not_built():
-        result["actions_no_limit"], _ = census(traced, NO_LIMIT, 0)
+    try:
+        result["actions_default_limit"], samples, result["candidates_seconds"] = candidates_per_type(captured)
+    except Exception as error:  # noqa: BLE001 - a failing generator is a finding
+        result["candidates_error"] = error_text(error)
+        result["candidates_trace"] = traceback.format_exc()[-2000:]
+        return result
+    log(f"  candidates: { {name: c['count'] for name, c in result['actions_default_limit'].items()} }")
 
     tokens = tokenizer(TEXT, return_tensors="pt").input_ids
-    result["executed"] = execute_sample(traced, samples, tokens)
+    result["executed"] = execute_sample(captured, samples, tokens)
     result["finished_at"] = now()
     return result
 
@@ -306,7 +220,6 @@ def summarize(output: Path, models: list[str], status: str, running: str | None,
                                           "settings": {"sequence_length": SEQUENCE_LENGTH,
                                                        "samples_per_type": SAMPLES_PER_TYPE,
                                                        "seed": SEED, "cpu_threads": CPU_THREADS,
-                                                       "default_limit": growingnn_config.MAX_ADD_SEQ_LAYER_WEIGHT_MATRIX_SIZE,
                                                        "text": TEXT}})
 
 
@@ -316,9 +229,8 @@ def main() -> None:
     parser.add_argument("--models", nargs="*", default=list(MODELS))
     args = parser.parse_args()
 
-    os.environ.setdefault("CUDA_VISIBLE_DEVICES", "")  # CPU only; read when CUDA first initializes
     torch.set_num_threads(CPU_THREADS)
-    torch.manual_seed(SEED)
+    gnn.seed_all(SEED)
     started, started_at = time.perf_counter(), now()
     status = "failed"
     try:

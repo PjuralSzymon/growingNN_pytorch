@@ -1,4 +1,7 @@
-"""The user API: each setting of gnn.train_generations reaches the trainer, and a short run grows a model."""
+"""The user API: each setting of gnn.train_generations reaches the trainer, a short run grows a model,
+and a captured model lists the actions the search could choose."""
+
+import copy
 
 import pytest
 import torch
@@ -26,6 +29,19 @@ class _Small(nn.Module):
 
     def forward(self, x):
         return self.out(torch.relu(self.hidden(x)))
+
+
+class _ThreeLayers(nn.Module):
+    """One hidden layer between the first and the last, so neurons can be added and deleted."""
+
+    def __init__(self):
+        super().__init__()
+        self.first = nn.Linear(4, 6)
+        self.hidden = nn.Linear(6, 6)
+        self.out = nn.Linear(6, 2)
+
+    def forward(self, x):
+        return self.out(torch.relu(self.hidden(torch.relu(self.first(x)))))
 
 
 @pytest.fixture
@@ -130,3 +146,27 @@ def test_a_short_run_grows_the_model():
     assert history["param_count"][-1] > before
     assert len(history["test_acc"]) == len(history["val_acc"])
     assert grown(torch.randn(3, 4)).shape == (3, 2)
+
+
+def test_candidate_actions_of_a_captured_model_follow_the_action_settings():
+    captured = gnn.capture_model(_ThreeLayers(), (1, 4))
+
+    every_action = gnn.list_candidate_actions(captured)
+    growth_only = gnn.list_candidate_actions(captured, gnn.Actions(shrink=False, dropout=False))
+
+    kinds = {type(action).__name__ for action in every_action}
+    assert {"AddNeurons", "DelNeurons", "AddSeqDropoutLayer"} <= kinds
+    assert {type(action).__name__ for action in growth_only}.isdisjoint({"DelNeurons", "DelLayer", "AddSeqDropoutLayer"})
+    assert 0 < len(growth_only) < len(every_action)
+
+
+def test_a_candidate_action_changes_a_copy_and_keeps_the_output_shape():
+    captured = gnn.capture_model(_ThreeLayers(), (1, 4))
+    add_neurons = next(a for a in gnn.list_candidate_actions(captured) if type(a).__name__ == "AddNeurons")
+    copy_of_captured = copy.deepcopy(captured)
+
+    add_neurons.execute(copy_of_captured)
+
+    parameters = lambda model: sum(p.numel() for p in model.gm.parameters())  # noqa: E731
+    assert parameters(copy_of_captured) > parameters(captured)
+    assert copy_of_captured.gm(torch.randn(3, 4)).shape == (3, 2)

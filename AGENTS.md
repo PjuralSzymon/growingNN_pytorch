@@ -25,7 +25,7 @@ Algorithm 1 Training algorithm.
 - `growingnn/` — the algorithm: model/configuration, generation training, simulation/MCTS, graph actions, and `torch.fx` graph tools.
 - `experiments/` — experiment definitions and scripts that run configured training studies.
 - `documentation/` — the website: user documentation (the Obsidian vault `obsydian/growingNN/`, every page is published) and experiment reports with their data/charts. Internal plans, to-dos and progress notes go in `documentation/notes/`, which is not published.
-- `tests/` — unit, integration, and regression checks for the implementation.
+- `tests/` — unit, integration, and regression checks for the implementation. When a feature is finished (its experiments and reports are done and the PR comments are answered) and the branch is ready to merge, run `tests/regression/training/cifar10_growth_regression.py` and compare it with its reference results, to make sure the branch does not make growing worse.
 - `growingnn_board/` — experiment board UI and support code for inspecting runs.
 - `scripts/` — helper scripts for repository and experiment workflows.
 - `article/` — article or paper material related to the project.

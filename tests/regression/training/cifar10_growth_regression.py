@@ -1,38 +1,28 @@
-"""Experiment 019: regression check of the LLM-generalization branch on CIFAR-10 (Phase 18 rerun).
+"""Regression: does growingnn still grow a CIFAR-10 network as well as before?
 
-Does the current code (``torch.export`` capture, width groups) grow CIFAR-10 networks as well as the
-code that produced Experiment 013 Phase 18 (Monte Carlo 2)? This script reruns Phase 18's settings and
-is written as a user of growingnn would write it: it imports only ``growingnn``, ``torch`` and
-``torchvision``, nothing from other experiment scripts.
-
-Seed 1 of the rerun was trained earlier by the previous script (``train_cifar10_exp019_phase18_rerun.py``,
-in git history up to 3e3284f), so this script trains seeds 2 and 3 by default.
+Run it when a feature is finished and its branch is ready to merge (experiments and reports done, PR
+comments answered), and compare the result with the reference below. It trains the
+setup that first learned CIFAR-10 well (Experiment 013 Phase 18) and uses growingnn only through its
+public API, as a user would.
 
 * CIFAR-10: 45,000 training images (random crop, flip, cutout), 5,000 validation images, the official
   10,000 test images for reporting only.
 * Start: a small residual network with 904 parameters.
-* 10 generations of 30 epochs. The learning rate falls from 0.1 to 0.001 on a cosine over 450 epochs
-  (Phase 18 had 15 generations; its chart and this run stop after 300 epochs).
+* 10 generations of 30 epochs. The learning rate falls from 0.1 to 0.001 on a cosine over 450 epochs.
 * After every generation a Monte Carlo 2 search picks one growth action. Each candidate is scored by
   10 epochs of training on a CCS simulation set (10% of the training images); each search gets 25
   minutes, and Monte Carlo 2 scores every candidate at least once even when that takes longer.
 
-Two differences from Phase 18:
-
-* Phase 18 gave each search 60 s per candidate, at least 5 and at most 25 minutes. The library has no
-  such setting, so this script gives every search the 25-minute cap. In the Phase 18 rerun (seed 1)
-  only the first two searches had less (14 and 20 candidates: 840 s and 1,200 s); from generation 2 on
-  every search was capped at 1,500 s.
-* Phase 18's data stayed on the GPU and was augmented there, while this script uses ordinary
-  torchvision loaders. The images and augmentations are the same, but epochs are slower, and since the
-  search budget is wall-clock time, each search measures fewer candidates.
+One seed takes about 5 hours on one GPU. The search budget is wall-clock time, so run nothing else on
+the GPU meanwhile, and run it from a git worktree of the branch so edits to the checkout do not change
+a running seed.
 
 Results are written as each seed ends: ``seed_<n>/run.json`` and ``history.pt``, ``progress.json`` and
 ``summary.json``. The experiment board in ``seed_<n>/board`` shows a running seed epoch by epoch.
 
-Run from the repository root (one training at a time on the GPU):
+Run from the repository root:
 
-    python -u -m experiments.exp019_llm_generalization_regression_check --seeds 2 3
+    python -u -m tests.regression.training.cifar10_growth_regression --seeds 1 2 3
 """
 
 from __future__ import annotations
@@ -53,10 +43,15 @@ from torchvision import datasets, transforms
 
 import growingnn as gnn
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 DATA_DIR = ROOT / "experiments/data/cifar10"
-OUTPUT = ROOT / "experiments/output/train_cifar10/runs/exp019_export_regression/phase18_rerun/regression_check"
-SEEDS = [2, 3]
+OUTPUT = ROOT / "testResults/regression/cifar10_growth"
+SEEDS = [1]
+
+# Validation accuracy after 10 generations in Experiment 017 (report: experiment-017-tinystories-growth).
+REFERENCE_VALIDATION_ACCURACY = {"old code (Experiment 013 Phase 18), seed 1": 0.809,
+                                 "Experiment 017, seed 1": 0.707, "Experiment 017, seed 2": 0.623,
+                                 "Experiment 017, seed 3": 0.816}
 
 GENERATIONS = 10
 EPOCHS = 30
@@ -136,8 +131,8 @@ def train_seed(seed: int, folder: Path) -> dict:
         simulation_set=gnn.SimulationSet("ccs", fraction=SIMULATION_SET_FRACTION, source=clean_train, seed=seed),
         actions=gnn.Actions(shrink=False, dropout=False),
         stop=gnn.AccuracyStopper(target_accuracy=0.999),
-        board=gnn.Board(folder / "board", name="Experiment 019 (Phase 18 rerun, regression check)",
-                        dataset="cifar10", experiment_id=f"exp019_regression_check_seed{seed}"),
+        board=gnn.Board(folder / "board", name="CIFAR-10 growth regression", dataset="cifar10",
+                        experiment_id=f"cifar10_growth_regression_seed{seed}"),
     )
     torch.save(history, folder / "history.pt")
     return {
@@ -174,7 +169,7 @@ def write_summary(output: Path, status: str, seeds: list[int], running: int | No
     write_json(output / "progress.json", progress)
     test = [run["final_test_accuracy"] for run in runs]
     write_json(output / "summary.json", {
-        **progress, "runs": runs,
+        **progress, "runs": runs, "reference_validation_accuracy": REFERENCE_VALIDATION_ACCURACY,
         "mean_final_test_accuracy": statistics.mean(test) if test else None,
         "stdev_final_test_accuracy": statistics.stdev(test) if len(test) > 1 else None,
     })
@@ -201,11 +196,14 @@ def main() -> None:
             log(f"START seed {seed}")
             result = train_seed(seed, folder)
             write_json(folder / "run.json", result)
-            log(f"DONE seed {seed}: test {result['final_test_accuracy']:.4f}, "
-                f"{result['parameters']} parameters, {len(result['actions'])} actions")
+            log(f"DONE seed {seed}: validation {result['final_validation_accuracy']:.4f}, "
+                f"test {result['final_test_accuracy']:.4f}, {result['parameters']} parameters, "
+                f"{len(result['actions'])} actions")
         status = "complete"
     finally:
         write_summary(args.output, status, args.seeds, None, started)
+    for name, accuracy in REFERENCE_VALIDATION_ACCURACY.items():
+        log(f"reference, {name}: validation {accuracy:.3f}")
 
 
 if __name__ == "__main__":

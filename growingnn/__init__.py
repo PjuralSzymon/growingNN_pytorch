@@ -15,6 +15,8 @@ from growingnn.api import (
     MonteCarlo,
     Score,
     SimulationSet,
+    capture_model,
+    list_candidate_actions,
     train_generations,
 )
 from growingnn.training.stoppers import AccuracyStopper
@@ -34,6 +36,8 @@ __all__ = [
     "SGD",
     "Score",
     "SimulationSet",
+    "capture_model",
+    "list_candidate_actions",
     "seed_all",
     "train_generations",
 ]
