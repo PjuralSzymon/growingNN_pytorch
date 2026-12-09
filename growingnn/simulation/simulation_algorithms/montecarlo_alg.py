@@ -42,39 +42,37 @@ class TreeNode:
         self.rollout_metrics: dict[str, Any] | None = None
 
     def expand(self) -> None:
-        cfg = self.running_config
-        for action in generate_all_actions(self.traced, cfg):
+        for action in generate_all_actions(self.traced, self.running_config):
             traced_copy = copy.deepcopy(self.traced)
             action.execute(traced_copy)
             try:
                 gradient_descent(
                     traced_copy.gm,
                     project_config.MCTS_ROLLOUT_EPOCHS,
-                    cfg.sim_train_loader,
-                    cfg.sim_val_loader,
-                    cfg.criterion,
+                    self.running_config.sim_train_loader,
+                    self.running_config.sim_val_loader,
+                    self.running_config.criterion,
                     project_config.MCTS_ROLLOUT_LR,
                     quiet=True,
-                    momentum=cfg.momentum,
-                    weight_decay=cfg.weight_decay,
-                    device=cfg.device,
-                    max_grad_norm=cfg.max_grad_norm,
-                    task=getattr(cfg, "task", None),
+                    momentum=self.running_config.momentum,
+                    weight_decay=self.running_config.weight_decay,
+                    device=self.running_config.device,
+                    max_grad_norm=self.running_config.max_grad_norm,
+                    task=self.running_config.task,
                 )
             except Exception as e:
                 logger.error("Error in gradient_descent: %s after executing action %s", e, action)
                 draw_filtered_fx_graph(traced_copy.gm, "fx_graph_error_simulation_simplified", fmt="pdf")
                 raise
             self.child_nodes.append(
-                TreeNode(self, action, traced_copy, cfg)
+                TreeNode(self, action, traced_copy, self.running_config)
             )
 
     def rollout(self) -> float:
-        cfg = self.running_config
         traced_copy = copy.deepcopy(self.traced)
-        depth = cfg.mcts_rollout_depth
+        depth = self.running_config.mcts_rollout_depth
         while depth > 0:
-            actions = generate_all_actions(traced_copy, cfg)
+            actions = generate_all_actions(traced_copy, self.running_config)
             if not actions:
                 break
             chosen = random.choice(actions)
@@ -83,25 +81,25 @@ class TreeNode:
                 gradient_descent(
                     traced_copy.gm,
                     project_config.MCTS_ROLLOUT_EPOCHS,
-                    cfg.sim_train_loader,
-                    cfg.sim_val_loader,
-                    cfg.criterion,
+                    self.running_config.sim_train_loader,
+                    self.running_config.sim_val_loader,
+                    self.running_config.criterion,
                     project_config.MCTS_ROLLOUT_LR,
                     quiet=True,
-                    momentum=cfg.momentum,
-                    weight_decay=cfg.weight_decay,
-                    device=cfg.device,
-                    max_grad_norm=cfg.max_grad_norm,
-                    task=getattr(cfg, "task", None),
+                    momentum=self.running_config.momentum,
+                    weight_decay=self.running_config.weight_decay,
+                    device=self.running_config.device,
+                    max_grad_norm=self.running_config.max_grad_norm,
+                    task=self.running_config.task,
                 )
             except Exception as e:
                 logger.error("Error in gradient_descent: %s after executing action %s", e, chosen)
                 draw_filtered_fx_graph(traced_copy.gm, "fx_graph_error_simulation_simplified", fmt="pdf")
                 raise
             depth -= 1
-        composite = cfg.simulation_score.score(traced_copy.gm, cfg)
-        if cfg.experiment_board is not None:
-            self.rollout_metrics = dict(cfg.experiment_board.simulation_metrics)
+        composite = self.running_config.simulation_score.score(traced_copy.gm, self.running_config)
+        if self.running_config.experiment_board is not None:
+            self.rollout_metrics = dict(self.running_config.experiment_board.simulation_metrics)
         return composite
 
     def get_best_child(self) -> TreeNode | None:
