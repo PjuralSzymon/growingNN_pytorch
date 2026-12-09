@@ -15,7 +15,7 @@ from growingnn.utils.fx.graph_analysis import (
     GraphConnectivity,
 )
 from growingnn.utils.fx.layer_bypass import LayerBypassFinder
-from growingnn.utils.fx.node_analysis import ModuleResolver, convolution_argument_index, convolution_weight_name
+from growingnn.utils.fx.node_analysis import ModuleResolver, convolution_weight_name, function_argument_index
 from growingnn.utils.fx.sum_nodes import connect_residual_branch, is_merge_branch_layer, is_sum_node, remove_layer_from_sums
 
 if TYPE_CHECKING:
@@ -339,7 +339,7 @@ class ModelStructureEditor:
             return
         args = list(node.args)
         for setting, value in settings.items():
-            index = convolution_argument_index(node, setting)
+            index = function_argument_index(node, setting)
             if index < len(args):
                 args[index] = value
             else:

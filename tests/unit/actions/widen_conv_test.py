@@ -182,3 +182,28 @@ def test_widening_before_a_depthwise_convolution_keeps_the_network_finite(ratio)
 
     assert traced.gm.middle.weight.shape[0] == 8 * ratio
     assert torch.isfinite(traced.gm(torch.randn(2, 3, 9, 9))).all()
+
+
+def test_convolutions_are_recognized_by_their_signature_not_their_name():
+    """``torch.convolution`` (aten.convolution, with a ``transposed`` flag) is a convolution;
+    ``conv_transpose1d`` (with ``output_padding``) is not."""
+    from growingnn.utils.fx.node_analysis import convolution_nodes
+
+    class GeneralCalls(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.plain = nn.Conv1d(4, 4, 3, padding=1, groups=4)
+            self.transposed = nn.ConvTranspose1d(4, 4, 3, padding=1)
+
+        def forward(self, x):
+            h = torch.convolution(x, self.plain.weight, self.plain.bias, [1], [1], [1], False, [0], 4)
+            return F.conv_transpose1d(h, self.transposed.weight, self.transposed.bias, padding=1)
+
+    traced = TracedModel.create(GeneralCalls(), (1, 4, 9))
+
+    assert set(convolution_nodes(traced.gm)) == {"plain"}
+    assert _offered(traced, GROUPS) == [["plain", GROUPS, 2]]
+    x = torch.randn(2, 4, 9)
+    before = traced.gm(x)
+    WidenConv(["plain", GROUPS, 2]).execute(traced)
+    torch.testing.assert_close(traced.gm(x), before)

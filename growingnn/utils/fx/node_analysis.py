@@ -171,6 +171,79 @@ def acts_as_convolution(weight: torch.Tensor) -> bool:
     return weight.dim() >= 3
 
 
+CONVOLUTION_SETTINGS = ("stride", "padding", "dilation", "groups")
+
+
+def function_argument_index(node: fx.Node, name: str) -> int | None:
+    """Position of argument *name* in the signature of the operation *node* calls, or None when the
+    operation has no such argument (or no signature)."""
+    schema = getattr(node.target, "_schema", None)
+    names = [argument.name for argument in schema.arguments] if schema is not None else []
+    return names.index(name) if name in names else None
+
+
+def function_argument(node: fx.Node, name: str):
+    """Argument *name* of the operation call *node*, from its arguments or keyword arguments, or the
+    signature's default when the call leaves it out."""
+    index = function_argument_index(node, name)
+    if index is None:
+        raise ValueError(f"{node.target} has no argument {name}")
+    if index < len(node.args):
+        return node.args[index]
+    if name in node.kwargs:
+        return node.kwargs[name]
+    return node.target._schema.arguments[index].default_value
+
+
+def _is_convolution_call(node: fx.Node) -> bool:
+    """An operation call whose signature takes a weight and the convolution settings (any
+    ``aten.conv*`` or ``aten.convolution`` variant), and is not transposed."""
+    if node.op != "call_function" or any(function_argument_index(node, name) is None
+                                         for name in ("weight", *CONVOLUTION_SETTINGS)):
+        return False
+    if function_argument_index(node, "transposed") is not None:
+        return not function_argument(node, "transposed")
+    return function_argument_index(node, "output_padding") is None  # conv_transpose* take output_padding
+
+
+def convolution_nodes(gm: fx.GraphModule) -> dict[str, fx.Node]:
+    """Every convolution of *gm* by name: calls of ``nn.Conv1d/2d/3d`` (named by the module path)
+    and ``F.conv*`` calls that take a parameter as the weight (named by the weight's owner, as
+    ``F.conv1d(x, self.conv.weight)`` is named ``conv``). Transposed convolutions and weights that
+    are reshaped first are left out."""
+    found = {}
+    for node in gm.graph.nodes:
+        if node.op == "call_module":
+            module = gm.get_submodule(str(node.target))
+            if isinstance(module, nn.modules.conv._ConvNd) and not module.transposed:
+                found[str(node.target)] = node
+        elif _is_convolution_call(node):
+            weight = function_argument(node, "weight")
+            if isinstance(weight, fx.Node) and weight.op == "get_attr":
+                found[str(weight.target).rpartition(".")[0]] = node
+    return found
+
+
+def convolution_weight_name(node: fx.Node) -> str:
+    """The parameter name of a convolution node's weight (see :func:`convolution_nodes`)."""
+    return f"{node.target}.weight" if node.op == "call_module" else str(function_argument(node, "weight").target)
+
+
+def convolution_setting(gm: fx.GraphModule, node: fx.Node, setting: str):
+    """A convolution node's stride, padding or dilation (one value per spatial axis, or a padding
+    string such as ``"same"``) or groups (an int), whether the model calls the module or the
+    function."""
+    if node.op == "call_module":
+        value = getattr(gm.get_submodule(str(node.target)), setting)
+    else:
+        value = function_argument(node, setting)
+    if setting == "groups" or isinstance(value, str):
+        return value if isinstance(value, str) else int(value)
+    values = [int(v) for v in value] if isinstance(value, (list, tuple)) else [int(value)]
+    spatial_axes = gm.get_parameter(convolution_weight_name(node)).dim() - 2
+    return tuple(values * spatial_axes if len(values) == 1 else values)
+
+
 def _is_identity_only_in_evaluation(module: nn.Module, shape: tuple[int, ...]) -> bool:
     was_training = module.training
     example = torch.rand(shape) + 0.5
