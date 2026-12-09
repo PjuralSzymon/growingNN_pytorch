@@ -86,18 +86,25 @@ def test_generated_actions_keep_the_network_running():
         assert candidate.gm(_tokens()).shape == (3, 12, 64), str(action)
 
 
-def test_duplicate_is_not_offered_for_blocks_with_norms_it_cannot_initialize():
+def test_blocks_with_an_rmsnorm_are_duplicated_without_changing_the_output():
     """
-    RMSNorm has no quasi-identity initialization, so its blocks may be removed but not duplicated.
+    The quasi-identity does not know RMSNorm, but the copy's last layer starts at zero, so the copy
+    adds nothing whatever its norm holds.
     """
     # Arrange
     traced = _traced()
+    traced.gm.eval()
+    tokens = _tokens()
+    before = traced.gm(tokens)
+    duplicates = [action for action in _actions(traced)
+                  if isinstance(action, ResidualBlockAction) and action.params[0] == "duplicate"]
+    assert len(duplicates) == 4  # one attention and one MLP block per layer
 
-    # Act
-    kinds = {action.params[0] for action in _actions(traced) if isinstance(action, ResidualBlockAction)}
-
-    # Assert
-    assert kinds == {"remove"}
+    # Act / Assert
+    for action in duplicates:
+        candidate = copy.deepcopy(traced)
+        action.execute(candidate)
+        assert torch.equal(candidate.gm(tokens), before), str(action)
 
 
 def test_every_delete_layer_candidate_keeps_the_network_running():
@@ -151,8 +158,8 @@ def test_delete_layer_measures_shapes_with_token_ids():
     traced = _traced()
 
     # Act
-    DelLayer(["layers.0.mlp.down_proj"]).execute(traced)
+    DelLayer(["layers.0.self_attn.o_proj"]).execute(traced)
 
     # Assert
-    assert "layers.0.mlp.down_proj" not in dict(traced.gm.named_modules())
+    assert "layers.0.self_attn.o_proj" not in dict(traced.gm.named_modules())
     assert traced.gm(_tokens()).shape == (3, 12, 64)

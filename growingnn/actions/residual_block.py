@@ -13,9 +13,16 @@ Operations
     Insert a copy of the block right after it. When the block's add is
     followed by an activation (``relu(x + F(x))``), the copy goes after that
     activation and includes its own, so the two blocks are separated by a
-    nonlinearity. Copied modules use quasi-identity weights (identity
-    conv/linear, reset norm). Side inputs are not copied: the copy computes
-    only ``y + F'(y)``.
+    nonlinearity. Side inputs are not copied: the copy computes only
+    ``y + F'(y)``. The copy's tail modules (the last ones on the branch before
+    its sum, such as ``o_proj`` or ``down_proj``) start at zero, so ``F'(y)``
+    is exactly zero and the network computes the same function (when an
+    activation follows the sum, only if applying it twice changes nothing, as
+    for ReLU); training then grows the copy. Its other modules use quasi-identity weights (identity
+    conv/linear, reset norm), or keep their trained values when the
+    quasi-identity does not know them (a Hugging Face RMSNorm). Offered only
+    when every path of the branch ends in a tail module that can start at
+    zero (``ResidualRegionFinder.branch_output_can_start_at_zero``).
 ``remove``
     Bypass the whole block (its exit is replaced by its entry). Side
     branches feeding only the block are deleted with it. Not offered for the
@@ -32,6 +39,7 @@ exits or whose boundary shape cannot be propagated.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from copy import deepcopy
 
 import torch
 import torch.fx as fx
@@ -44,7 +52,7 @@ from growingnn.utils.fx.graph_analysis import GraphConnectivity
 from growingnn.utils.fx.graph_editor import ModelStructureEditor
 from growingnn.utils.fx.node_analysis import NodeTypeChecker
 from growingnn.utils.fx.residual_regions import ResidualRegion, ResidualRegionFinder
-from growingnn.utils.quaziIdentity import quasi_identity_copy, region_supports_quasi_identity
+from growingnn.utils.quaziIdentity import quasi_identity_copy, supports_quasi_identity
 
 
 def discover_residual_regions(traced: TracedModel) -> list[ResidualRegion]:
@@ -69,8 +77,10 @@ class RemoveBlock(ResidualBlockOperation):
 
 class DuplicateBlock(ResidualBlockOperation):
     """Insert a copy of the block right after it (after its trailing activation, which the copy
-    includes). Copied modules come from :func:`quasi_identity_copy`; side inputs are not
-    copied, so the copy computes only ``y + F'(y)``."""
+    includes). The copy's tail modules start at zero, so it adds nothing until training grows it;
+    its other modules come from :func:`quasi_identity_copy`, or keep their trained values when the
+    quasi-identity does not know them. Side inputs are not copied, so the copy computes only
+    ``y + F'(y)``."""
 
     def apply(self, gm, blocks):
         (block,) = blocks
@@ -80,14 +90,28 @@ class DuplicateBlock(ResidualBlockOperation):
             exit_node = activation
             nodes.add(activation)
         side_nodes = ResidualRegionFinder.side_nodes(gm, block)
+        tails = {str(node.target) for node, _ in ResidualRegionFinder.branch_tail_modules(gm, block)}
 
         def copy_module(node: fx.Node):
             if NodeTypeChecker.is_activation(node, gm):
                 return None
-            return quasi_identity_copy(gm.get_submodule(str(node.target)))
+            module = gm.get_submodule(str(node.target))
+            if str(node.target) in tails:
+                return DuplicateBlock._copy_that_outputs_zero(module)
+            return quasi_identity_copy(module) if supports_quasi_identity(module) else deepcopy(module)
 
         ModelStructureEditor.copy_region_after(gm, block.entry, exit_node, nodes - side_nodes, side_nodes,
                                                copy_module, module_name_suffix="_block")
+
+    @staticmethod
+    def _copy_that_outputs_zero(module: nn.Module) -> nn.Module:
+        """A quasi-identity copy of a tail module with every parameter zero: its output is zero, and
+        its weights still get gradients, because its input is not."""
+        copied = quasi_identity_copy(module)
+        with torch.no_grad():
+            for parameter in copied.parameters():
+                parameter.zero_()
+        return copied
 
 
 class MergeBlocks(ResidualBlockOperation):
@@ -162,7 +186,7 @@ class ResidualBlockAction(Action):
                 logger.debug("ResidualBlock skip %s: %s", block.exit_node.name, block.reason)
                 continue
             valid.append(block)
-            if grow and region_supports_quasi_identity(traced.gm, block.members):
+            if grow and ResidualRegionFinder.branch_output_can_start_at_zero(traced.gm, block):
                 actions.append(ResidualBlockAction(["duplicate", block.entry.name, block.exit_node.name]))
         if not shrink:
             return actions

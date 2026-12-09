@@ -1,36 +1,41 @@
+from collections import defaultdict
 from typing import List
 
 from growingnn.core.traced_model import TracedModel
-from growingnn.utils.fx import LayerBypassFinder, ModelStructureEditor, ModuleResolver
-from growingnn.utils.fx.sum_nodes import is_merge_branch_layer
+from growingnn.utils.fx import GraphStructureQuery, LayerBypassFinder, ModelStructureEditor
 from .action import Action
 
 
-def _readers_accept_the_input_width(traced: TracedModel, layer_id: str,
-                                    output_shapes: dict[str, tuple[int, ...]],
-                                    input_shapes: dict[str, tuple[int, ...]]) -> bool:
-    """Deleting a layer feeds its input to everything that read its output. That is fine when the
-    layer keeps the width, when it is a merge branch (it leaves its sum, nothing reads its input
-    instead), or when the graph accepts another size for its output."""
-    if input_shapes.get(layer_id) == output_shapes.get(layer_id):
-        return True
-    if is_merge_branch_layer(ModuleResolver.find_call_module(traced.gm.graph.nodes, layer_id)):
-        return True
-    return traced.layer_output_size_can_change(layer_id)
-
-
 class DelLayer(Action):
+    """params: [module], or [module, call] for a module used in several places. Delete one hidden
+    module: a layer (linear, convolution, ...), or a module that keeps the shape of its input (a
+    norm, a dropout, an activation), whose input then goes straight to its readers;
+    ``LayerBypassFinder.how_to_delete`` decides which and how. A module used
+    in several places (torchvision's ResNet reuses one ReLU) is deleted from one place, the call
+    named by its graph node, and stays for the others. Removing a whole residual branch is
+    ``ResidualBlockAction``'s job."""
+
     def _execute(self, traced: TracedModel):
-        ModelStructureEditor.delete_layer(traced, self.params[0])
+        if len(self.params) > 1:  # one place of a module used in several places; the module stays
+            ModelStructureEditor.delete_one_call(traced, self.params[0], self.params[1])
+        else:
+            ModelStructureEditor.delete_layer(traced, self.params[0])
 
     @staticmethod
     def generate_all_actions(traced: TracedModel) -> List[Action]:
-        output_shapes, input_shapes = traced.shapes()
+        calls = defaultdict(list)  # the places each module is called, read once from the graph
+        for node in traced.gm.graph.nodes:
+            if node.op == "call_module":
+                calls[str(node.target)].append(node)
         actions: List[Action] = []
-        for layer_id in traced.hidden_layers():
-            if (LayerBypassFinder.can_delete_layer_by_connecting_layers_before_to_layers_after(traced, layer_id)
-                    and _readers_accept_the_input_width(traced, layer_id, output_shapes, input_shapes)):
-                actions.append(DelLayer([layer_id]))
+        for module_id in dict.fromkeys(GraphStructureQuery.get_all_hidden_modules(traced.gm)):
+            if len(calls[module_id]) == 1:
+                if LayerBypassFinder.how_to_delete(traced, module_id) is not None:
+                    actions.append(DelLayer([module_id]))
+                continue
+            for call in calls[module_id]:  # each place is its own action, so none repeats another
+                if LayerBypassFinder.call_keeps_the_shape_of_its_one_input(traced, call):
+                    actions.append(DelLayer([module_id, call.name]))
         return actions
 
     def __str__(self):

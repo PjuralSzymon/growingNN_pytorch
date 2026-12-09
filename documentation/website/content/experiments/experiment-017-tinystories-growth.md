@@ -15,11 +15,11 @@ A language model with the parts of a modern one (LFM2: an embedding, one block w
 | Start | Generations | Parameters | Validation loss | Test loss | Test tokens right | Actions |
 | --- | --- | --- | --- | --- | --- | --- |
 | width 64 | 10 of 10 | 107k → 388k | 2.679 → 2.515 | 2.512 | 42.0% | 9 |
-| width 8, every width can grow | 5 of 20 | 17k → 39k | 3.706 → 3.213 | still training | — | — |
+| width 8, every width can grow | 9 of 20 | 17k → 45k | 3.706 → 3.054 | still training | — | — |
 
 > [!CAPTION] Table 1. Each start, one seed: values at the start and now.
 
-The width-64 start grew from 107k to 388k parameters with 9 growth actions (residual linear layers and more neurons in the feed-forward), and its loss fell in every generation, to a test loss of 2.51 (perplexity 12.3). The width-8 start can grow every width and is still training: 5 of 20 generations so far.
+The width-64 start grew from 107k to 388k parameters with 9 growth actions (residual linear layers and more neurons in the feed-forward), and its loss fell in every generation, to a test loss of 2.51 (perplexity 12.3). The width-8 start can grow every width and is still training: 9 of 20 generations so far.
 
 ## Part 2: do image classifiers still grow as well?
 

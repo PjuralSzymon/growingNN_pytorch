@@ -2,46 +2,40 @@
 
 This page is about `growingnn/actions/delete_layer.py` and the class `DelLayer`.
 
-It removes one hidden `call_module` from a traced model. Generation and execution use [[Torch.fx]] (`GraphStructureQuery`, `LayerShapeAnalyser`, `ModelStructureEditor.delete_layer`). Merge-branch deletes use `sum_nodes.py` (`is_merge_branch_layer`, `remove_layer_from_sums`). Eligibility uses `LayerBypassFinder.layer_before_for_each_layer_after` and `LayerBypassFinder.can_feed_layer_input_to_its_readers` in `graph_editor.py`.
+`DelLayer` removes one hidden module from a traced model, and only that module: a layer (linear, convolution, ...) or a module that keeps the shape of its input (a norm, a dropout, an activation). Removing a whole attention or MLP branch is `ResidualBlockAction`'s job.
 
 ---
 
-## Exclusion cases
+## How a module is deleted
 
-Only hidden layers from `traced.hidden_layers()` are candidates (layers by role that pass `ModuleClassifier.is_hidden_module` — input-only and output-only modules are never listed).
+One function decides whether and how: `LayerBypassFinder.how_to_delete(traced, module_id)` in `utils/fx/layer_bypass.py`. `DelLayer` offers what it allows, and `ModelStructureEditor.delete_layer` does what it returns. The way follows from where the module sits in the graph; it is not a setting.
 
-For each hidden `layer_id`, `LayerBypassFinder.can_delete_layer_by_connecting_layers_before_to_layers_after` must return `True`. Otherwise skip:
+| `ModuleDeletion` | For | What happens |
+| --- | --- | --- |
+| `LEAVE_THE_SUMS` | a layer that is a whole branch of a sum (a residual layer that growth added) | `remove_layer_from_sums` drops it from every sum it feeds |
+| `HAND_THE_INPUT_ON` | a module that keeps the shape of its one input (a norm, a dropout, an activation, a layer as wide as its input), or a last layer whose input fits every reader | `_hand_the_one_input_to_the_readers`: its readers read its input |
+| `CONNECT_THE_LAYERS_AROUND_IT` | any other layer | `_rewire_layer_users`: each layer after it reads a layer before it whose output has the shape it reads now (`layer_before_for_each_layer_after`) |
 
-1. if `is_merge_branch_layer` is true and the layer has no FX inputs then skip (residual side branch only feeds sums but has no upstream tensor to keep)
-2. if `GraphStructureQuery.get_input_layers` is empty then skip (no editable predecessor on the trunk to bypass into)
-3. if `get_output_layers` is empty and `LayerBypassFinder.can_feed_layer_input_to_its_readers` is false then skip (dead-end layer: not exactly one FX input, feeds a sum node, feeds a non-module op, or input activation shape ≠ successor input shape)
-4. if `LayerBypassFinder.layer_before_for_each_layer_after` returns `None` then skip (some successor has no predecessor whose probed output shape equals that successor's probed input shape)
+`how_to_delete` gives None, and the module is not offered, for:
+
+- a module that is not a layer and changes the shape;
+- a layer that ends a longer branch (an MLP's `down_proj`): the rest of the branch would go with it;
+- a layer whose readers need the width it gives out (`TracedModel.layer_output_size_can_change`);
+- a layer with no layer before it, or with no layer before it whose output fits a layer after it.
 
 ---
 
-## Generating actions
+## A module used in more than one place
 
-`DelLayer.generate_all_actions(model)` traces the model if needed, calls `LayerShapeAnalyser.collect_layer_shapes(gm)` once, then walks hidden ids (deduped with `dict.fromkeys`). Each id that passes exclusion becomes `DelLayer([layer_id])`.
+torchvision's ResNet calls one ReLU module after several layers. Deleting the module would break its other places, so each place (a call node: `act`, `act_1`) is a candidate of its own, `DelLayer([module_id, call])`, offered when that call keeps the shape of its one input (`call_keeps_the_shape_of_its_one_input`). `ModelStructureEditor.delete_one_call` hands the call's input to its readers and erases the call; the module stays for its other places.
 
 ---
 
-## Executing actions
+## Generating and executing actions
 
-`DelLayer.execute` calls `ModelStructureEditor.delete_layer(model, layer_id)`.
+`DelLayer.generate_all_actions(traced)` walks the hidden modules (`GraphStructureQuery.get_all_hidden_modules`: modules that only read the input or only feed the output are never listed) and gives `DelLayer([module_id])` for each one `how_to_delete` allows, or one `DelLayer([module_id, call])` per place for a module used in more than one place.
 
-`delete_layer` finds the `call_module` node, then picks one rewrite path.
-
-Merge branch. `remove_layer_from_sums(gm, layer_node)` drops the branch tensor from every `nary_add` that consumes it. The sum is rebuilt with `_install_sum` after the latest term in topological order.
-
-Branch-only bypass. `_rewire_branch_only_layer` replaces the layer with its single FX input in every user.
-
-Pairwise bypass. `_rewire_layer_users` uses `LayerBypassFinder.layer_before_for_each_layer_after` and `_producer_before_layer` so each user gets the compatible predecessor branch, not a sum of all inputs.
-
-After rewire, the code erases the `call_module` node and `delattr(gm, layer_id)` when the submodule is a top-level attribute.
-
-Then `prune_unreachable_nodes(gm)` runs (`GraphConnectivity` in `graph_analysis.py`). It walks backward from the `output` node, erases every node not on the live path, and drops orphaned submodules. This removes dangling `act` nodes and dead trunk fragments left after a delete.
-
-Finally `gm.graph.lint()` and `gm.recompile()`.
+`DelLayer.execute` calls `ModelStructureEditor.delete_layer(traced, module_id)`, or `delete_one_call(traced, module_id, call)` when the action names a call. `delete_layer` rewires as the table says, erases the node and its submodule (`gm.delete_submodule`, nested names too), runs `prune_unreachable_nodes(gm)` (it erases every node not on a path to the output, and orphaned submodules), then `lint` and `recompile`.
 
 ---
 
@@ -61,6 +55,6 @@ After delete, R5 enforces one connected path to the graph output via `prune_unre
 
 2. Output drift. Delete is meant to be low shock when bypass shapes match, but logged `||Δout||` can still grow after many random deletes on a complex residual model.
 
-3. Conv and non-linear hidden modules are not layer-deletable today. Generation only considers hidden `call_module` ids; eligibility still depends on linear shape bypass rules.
+3. A layer that ends a longer branch and changes the width (an MLP's `down_proj`) cannot be deleted alone; `ResidualBlockAction` removes the whole branch.
 
 4. A live shortcut residual may remain on the only path to output after trunk deletes and prune. It is not a dangling leaf, but it is still extra structure until a later delete or resize removes it.

@@ -315,3 +315,37 @@ def test_functional_dropout_follows_training_and_evaluation_mode():
         torch.testing.assert_close(gm(x), model(x))
         gm.train()
         assert not torch.equal(gm(x), gm(x))
+
+
+class _ReshapedWeights(nn.Module):
+    """A depthwise convolution called as Hugging Face's LFM and Qwen3.5 call theirs
+    (``w.squeeze(1)``, then ``unsqueeze(1)`` inside the helper), and a linear layer whose weight is
+    read as one long vector."""
+
+    def __init__(self):
+        super().__init__()
+        self.conv = nn.Conv1d(4, 4, 3, padding=1, groups=4)
+        self.scale = nn.Parameter(torch.randn(2, 4))
+
+    def forward(self, x):
+        weight = self.conv.weight.squeeze(1)
+        x = F.conv1d(x, weight.unsqueeze(1), self.conv.bias, padding=1, groups=4)
+        return x.mean(-1) * self.scale.reshape(-1)[:4]
+
+
+def test_a_parameter_reshaped_back_to_its_own_shape_is_read_directly():
+    # Arrange
+    torch.manual_seed(0)
+    model = _ReshapedWeights().eval()
+    example = torch.randn(2, 4, 6)
+
+    # Act
+    gm = export_graph_module(model, example)
+
+    # Assert
+    convolution = next(node for node in gm.graph.nodes if node.target == torch.ops.aten.conv1d.default)
+    targets = [node.target for node in gm.graph.nodes if node.op == "call_function"]
+    assert convolution.args[1].op == "get_attr" and convolution.args[1].target == "conv.weight"
+    assert torch.squeeze not in targets and torch.unsqueeze not in targets
+    assert torch.reshape in targets  # the other parameter is read in another shape: its reshape stays
+    torch.testing.assert_close(gm(example), model(example))

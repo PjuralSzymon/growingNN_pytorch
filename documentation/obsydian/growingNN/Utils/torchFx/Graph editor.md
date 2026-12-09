@@ -24,7 +24,7 @@ Residual wiring uses `connect_residual_branch` from `sum_nodes.py`. Layer delete
 
 - `_path_for_insert(gm, src_name, dst_name)` — `GraphConnectivity.path_between_layers`, ValueError when the layers are equal or not joined
 
-Bypass checks (in `utils/fx/layer_bypass.py`, `LayerBypassFinder`; `can_delete_layer_by_connecting_layers_before_to_layers_after` says whether a layer can be bypassed, and `delete_layer` raises ValueError when it cannot):
+Bypass checks (in `utils/fx/layer_bypass.py`, `LayerBypassFinder`; `how_to_delete(traced, module_id)` gives the `ModuleDeletion` for a module, `LEAVE_THE_SUMS`, `HAND_THE_INPUT_ON` or `CONNECT_THE_LAYERS_AROUND_IT`, or None when it cannot go alone, and `delete_layer` raises ValueError then; the checks below are its steps):
 
 - `LayerBypassFinder.output_can_feed_input_directly(pred_shape, succ_shape)` — equal activation tuples
 
@@ -32,7 +32,13 @@ Bypass checks (in `utils/fx/layer_bypass.py`, `LayerBypassFinder`; `can_delete_l
 
 - `LayerBypassFinder.can_feed_layer_input_to_its_readers(layer_node, input_shapes)` — true when a layer with no sequential successor can be skipped via one FX input
 
-- `_producer_before_layer`, `_rewire_layer_users`, `_rewire_branch_only_layer` — bypass rewire helpers
+- `LayerBypassFinder.is_a_whole_branch_of_a_sum(traced, layer_id)` — a layer that only feeds sums, whose inputs are read elsewhere too and whose sums keep their shape through another term (a residual layer that growth added): leaving the sums removes it and nothing else
+
+- `LayerBypassFinder.keeps_the_shape_of_its_one_input(traced, module_id)` — a module with one tensor input and an output of the same shape (a norm, a dropout, an activation, a square layer): its input can go straight to its readers
+
+- `LayerBypassFinder.call_keeps_the_shape_of_its_one_input(traced, call)` — the same for one call node, for a module called in more than one place
+
+- `_producer_before_layer`, `_rewire_layer_users`, `_hand_the_one_input_to_the_readers` — bypass rewire helpers
 
 - `prune_unreachable_nodes(gm)` — erase nodes not on a path to `output` (see `GraphConnectivity` in [[Graph analysis]])
 
@@ -86,19 +92,23 @@ Used by `DelLayer` in `delete_layer.py`.
 
 
 
-1. Resolve `layer_node`, `input_layers`, `output_layers`, and shape maps from the cached [[TracedModel]] (`shapes()`, `sequential_pairs()`).
+1. Resolve `layer_node` and shape maps from the cached [[TracedModel]] (`shapes()`, `sequential_pairs()`), and the way to delete it from `LayerBypassFinder.how_to_delete`; ValueError when there is none. A layer that ends a longer branch and changes the width (an MLP's last layer) cannot be deleted alone; `ResidualBlockAction` removes whole branches.
 
-2. If `is_merge_branch_layer(layer_node)` (`sum_nodes.py`): `remove_layer_from_sums(gm, layer_node)`.
+2. `LEAVE_THE_SUMS`: `remove_layer_from_sums(gm, layer_node)` (`sum_nodes.py`).
 
-3. Else if no sequential successors: `_rewire_branch_only_layer` when `LayerBypassFinder.can_feed_layer_input_to_its_readers` passes.
+3. `HAND_THE_INPUT_ON`: `_hand_the_one_input_to_the_readers`. This covers a module that keeps the shape of its one input, also at the end of a residual branch (GPT-2's `resid_dropout`, LFM3's `post_ffn_norm`): only that module goes, not the branch; and a layer with no layer after it whose input fits every reader.
 
-4. Else: `_rewire_layer_users` with `LayerBypassFinder.layer_before_for_each_layer_after`.
+4. `CONNECT_THE_LAYERS_AROUND_IT`: `_rewire_layer_users` with `LayerBypassFinder.layer_before_for_each_layer_after`.
 
 5. `graph.erase_node(layer_node)` and drop submodule when top-level.
 
 6. `prune_unreachable_nodes(gm)` — removes dangling `act` nodes and dead branches not reaching the graph output.
 
 7. `lint` and `recompile`.
+
+## `delete_one_call(traced, module_id, call_name)`
+
+Used by `DelLayer` for a module called in more than one place (torchvision's ResNet reuses one ReLU). It removes one place and keeps the module for the others: the call node `call_name` must call `module_id` and keep the shape of its one input (`call_keeps_the_shape_of_its_one_input`); `_hand_the_one_input_to_the_readers` gives that input to its readers, the node is erased, and the graph is linted and recompiled.
 
 
 

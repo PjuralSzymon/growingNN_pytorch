@@ -8,5 +8,5 @@ from growingnn.utils.fx.graph_analysis import (
     LayerShapeAnalyser,
 )
 from growingnn.utils.fx.layer_bridges import LayerBridgeFinder
-from growingnn.utils.fx.layer_bypass import LayerBypassFinder
+from growingnn.utils.fx.layer_bypass import LayerBypassFinder, ModuleDeletion
 from growingnn.utils.fx.graph_editor import ModelStructureEditor

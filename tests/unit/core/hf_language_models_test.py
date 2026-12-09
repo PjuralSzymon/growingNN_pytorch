@@ -14,7 +14,9 @@ import torch
 import torch.nn as nn
 
 from growingnn.actions.add_neurons import AddNeurons
+from growingnn.actions.delete_layer import DelLayer
 from growingnn.actions.registry import generate_all_actions
+from growingnn.actions.widen_conv import WidenConv
 from growingnn.core.config import RunningConfig
 from growingnn.core.traced_model import TracedModel
 
@@ -101,6 +103,68 @@ def test_widths_that_no_norm_reads_grow_without_changing_the_output(kind):
         AddNeurons([layer, 1.5]).execute(candidate)
         with torch.no_grad():
             torch.testing.assert_close(candidate.gm(_tokens()), before, rtol=0, atol=1e-5)
+
+
+@pytest.mark.parametrize("kind", CONFIGS)
+def test_every_deletion_removes_only_the_module_it_names(kind):
+    """Layers, norms, dropouts and activations can each be deleted alone; whole attention or MLP
+    blocks are ResidualBlockAction's to remove."""
+    traced = TracedModel.create(_model(kind), (1, 8), torch.long)
+    modules = {str(node.target) for node in traced.gm.graph.nodes if node.op == "call_module"}
+    with torch.no_grad():
+        shape = traced.gm(_tokens()).shape
+
+    actions = DelLayer.generate_all_actions(traced)
+
+    assert any(action.params[0] not in traced.layers() for action in actions)  # a norm, a dropout, an activation
+    for action in actions:
+        candidate = copy.deepcopy(traced)
+        action.execute(candidate)
+        left = {str(node.target) for node in candidate.gm.graph.nodes if node.op == "call_module"}
+        assert modules - left == {action.params[0]}
+        with torch.no_grad():
+            assert candidate.gm(_tokens()).shape == shape
+
+
+@pytest.mark.parametrize("kind", ["lfm3", "qwen3_5_text"])
+def test_short_convolutions_are_widened_without_changing_the_output(kind):
+    """LFM3's and Qwen3.5's causal short convolutions read their weight through ``squeeze`` and
+    ``unsqueeze``; fewer groups and (Qwen3.5, kernel 4) a larger kernel are offered and keep the output."""
+    traced = TracedModel.create(_model(kind), (1, 8), torch.long)
+    traced.gm.eval()
+    with torch.no_grad():
+        before = traced.gm(_tokens())
+
+    actions = WidenConv.generate_all_actions(traced)
+
+    assert actions
+    for action in actions:
+        candidate = copy.deepcopy(traced)
+        action.execute(candidate)
+        with torch.no_grad():
+            torch.testing.assert_close(candidate.gm(_tokens()), before, rtol=0, atol=1e-5)
+
+
+@pytest.mark.parametrize("kind,duplicates", [("gpt2", 0), ("qwen2", 4), ("lfm3", 0), ("qwen3_5_text", 3)])
+def test_block_duplicates_keep_the_output(kind, duplicates):
+    """The copy's last layer (``o_proj``, ``down_proj``) starts at zero, so the copy adds nothing.
+    Not offered yet where a block ends in a module that cannot start at zero: GPT-2's ``Conv1D``
+    (a Hugging Face class) and LFM3's RMSNorm after the last layer."""
+    from growingnn.actions.residual_block import ResidualBlockAction
+
+    traced = TracedModel.create(_model(kind), (1, 8), torch.long)
+    traced.gm.eval()
+    with torch.no_grad():
+        before = traced.gm(_tokens())
+
+    actions = ResidualBlockAction.generate_all_actions(traced, shrink=False)
+
+    assert len(actions) == duplicates
+    for action in actions:
+        candidate = copy.deepcopy(traced)
+        action.execute(candidate)
+        with torch.no_grad():
+            torch.testing.assert_close(candidate.gm(_tokens()), before, rtol=0, atol=0)
 
 
 @pytest.mark.parametrize("kind,blocks", [("gpt2", 4), ("qwen2", 4), ("lfm3", 4), ("qwen3_5_text", 3)])

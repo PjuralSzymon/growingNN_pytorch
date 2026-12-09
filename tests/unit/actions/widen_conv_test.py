@@ -134,11 +134,47 @@ def test_the_grown_convolution_trains():
     assert new_weights_gradient.abs().sum() > 0  # the zero-initialized kernel positions learn
 
 
-def test_causal_convolutions_do_not_get_a_larger_kernel():
-    """padding == dilation * (kernel - 1), then cut: new positions on the future side would see ahead."""
+class CausalConvolution(nn.Module):
+    """A language model's short convolution: padding kernel - 1 on both sides, then only the first
+    positions kept, so position t sees positions t - 2 .. t. One output per position."""
+
+    def __init__(self, functional=False):
+        super().__init__()
+        self.functional = functional
+        self.stem = nn.Conv1d(3, 8, 1)
+        self.middle = nn.Conv1d(8, 8, 3, padding=2, groups=8)
+        self.head = nn.Linear(8, 4)
+
+    def forward(self, x):
+        h, length = self.stem(x), x.shape[-1]
+        m = self.middle
+        h = F.conv1d(h, m.weight, m.bias, padding=2, groups=8) if self.functional else m(h)
+        return self.head(h[..., :length].transpose(1, 2))
+
+
+def test_a_convolution_padded_on_both_sides_without_a_cut_gets_no_larger_kernel():
+    """padding == dilation * (kernel - 1) and nothing cut: it may be meant as causal, so it is left alone."""
     traced = _traced(1, kernel_size=3, padding=2)
 
     assert ["middle", KERNEL, (5,)] not in _offered(traced, KERNEL)
+
+
+@pytest.mark.parametrize("functional", [False, True])
+def test_a_causal_convolution_grows_its_kernel_on_the_past_side_only(functional):
+    """The output stays exactly the same, and after the new taps are trained no position sees a later one."""
+    torch.manual_seed(0)
+    traced = TracedModel.create(CausalConvolution(functional), (1, 3, 9))
+    assert ["middle", KERNEL, (5,)] in _offered(traced, KERNEL)
+
+    before, after, _, _ = _grow(traced, KERNEL, (5,))
+    with torch.no_grad():
+        traced.gm.get_parameter("middle.weight").normal_()
+    x = torch.randn(1, 3, 9)
+    changed_last_position = x.clone()
+    changed_last_position[..., -1] += 1.0
+
+    torch.testing.assert_close(after, before, rtol=0, atol=1e-6)
+    torch.testing.assert_close(traced.gm(changed_last_position)[:, :-1], traced.gm(x)[:, :-1], rtol=0, atol=0)
 
 
 def test_kernel_growth_stops_at_the_largest_size():
@@ -147,8 +183,8 @@ def test_kernel_growth_stops_at_the_largest_size():
     assert all(params[0] != "middle" for params in _offered(traced, KERNEL))
 
 
-def test_a_reshaped_weight_is_not_offered():
-    """LFM-style ``F.conv1d(x, w.squeeze(1).unsqueeze(1))``: the reshape would not fit a new weight."""
+def test_a_weight_reshaped_back_to_its_own_shape_is_edited_like_any_other():
+    """LFM-style ``F.conv1d(x, w.squeeze(1).unsqueeze(1))``: the capture reads the parameter itself."""
 
     class ReshapedWeight(ConvolutionNet):
         def forward(self, x):
@@ -157,9 +193,13 @@ def test_a_reshaped_weight_is_not_offered():
             h = F.conv1d(h, m.weight.squeeze(1).unsqueeze(1), m.bias, padding=1, groups=m.groups)
             return self.head(h.flatten(2).mean(-1))
 
+    torch.manual_seed(0)
     traced = TracedModel.create(ReshapedWeight(1, groups=8), (1, 3, 9))
+    assert ["middle", GROUPS, 4] in _offered(traced, GROUPS)
 
-    assert all(params[0] != "middle" for params in _offered(traced, GROUPS))
+    before, after, _, _ = _grow(traced, GROUPS, 4)
+
+    torch.testing.assert_close(after, before, rtol=0, atol=1e-6)
 
 
 def test_the_search_offers_every_kind():

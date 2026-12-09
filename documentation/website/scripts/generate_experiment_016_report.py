@@ -26,7 +26,7 @@ LLM_RUNS = ROOT / "experiments/output/llm/runs"
 # Candidates and a few executed actions per type, no training: the run of 7 December and the rerun
 # on the current code.
 CENSUS_BEFORE = LLM_RUNS / "exp016_action_census/v2_restored_rules"
-CENSUS_NOW = LLM_RUNS / "exp016_action_census/v3"
+CENSUS_NOW = LLM_RUNS / "exp016_action_census/v6"
 # First training attempts on pretrained language models.
 TINYSTORIES_GPT2 = LLM_RUNS / "exp017_tinystories_actions/v1"
 SMOLLM2 = LLM_RUNS / "exp018_smollm2_growth/v1"
@@ -188,20 +188,38 @@ def count_findings(before: list[dict], now: list[dict]) -> str:
                for m in before if m["model"] in now_by_model
                and candidate_counts(m)["DelLayer"] != now_by_model[m["model"]]["DelLayer"]]
     text = (f"The growth candidates did not change: {joined(same)} offer exactly as many actions as on 7 December. "
-            + (f"Widening convolutions now has candidates on {joined(widen)}. " if widen else
+            + (f"Widening convolutions now has candidates on {joined(widen)}, whose short convolutions read their "
+               "weight through a reshape. " if widen else
                "Widening convolutions still has no candidates on any of the four models. "))
-    if "LFM3-1.7B" not in widen:
-        text += ("LFM3 has 13 short convolutions (depthwise, 2,048 channels), and growingnn recognizes each call as a "
-                 "convolution. But each weight is reshaped (`squeeze`, then `unsqueeze`) before the call instead of "
-                 "being read straight from its parameter, so the action cannot tell which parameter to change. The "
-                 "convolutions are also causal: they pad both sides and cut the output, so a larger kernel would let "
-                 "them see the next tokens. ")
     if deletes:
-        text += (f"Deleting layers offers fewer candidates ({', '.join(deletes)}): it now offers only layers that "
-                 "create a width (linear and convolution layers), while on 7 December it also offered dropout and "
-                 "norm modules; the three it deleted on GPT-2 then were dropout modules. ")
+        text += (f"Deleting layers offers other candidates ({', '.join(deletes)}): each one now removes exactly the "
+                 "module it names, a layer or a norm, dropout or activation. On 7 December the candidates included "
+                 "the last module of an attention or feed-forward part, and deleting it removed the whole part, as "
+                 "removing a residual block does: the largest sampled deletion then removed "
+                 f"{largest_deletion(before) / 1e6:.1f} million parameters, now {largest_deletion(now) / 1e6:.1f} million. ")
+    blocks = [f"{short(m['model'])} {candidate_counts(m)['ResidualBlockAction']} → {now_by_model[m['model']]['ResidualBlockAction']}"
+              for m in before if m["model"] in now_by_model
+              and candidate_counts(m)["ResidualBlockAction"] != now_by_model[m["model"]]["ResidualBlockAction"]]
+    if blocks:
+        text += (f"Residual block actions changed too ({', '.join(blocks)}): a block is now duplicated only where "
+                 "every path of it ends in a layer that can start at zero (a linear layer such as `o_proj` or "
+                 "`down_proj`), so the copy adds nothing. Blocks that end in another module get no duplicate yet: "
+                 "GPT-2's `Conv1D`, a Hugging Face class, and LFM3's RMSNorm after the last layer. ")
     failed = sum(not e["ok"] for m in now for e in m.get("executed", []))
     return text + ("Every sampled action ran without an error." if not failed else f"{failed} sampled actions failed.")
+
+
+def largest_deletion(models: list[dict]) -> int:
+    """Parameters removed by the largest sampled layer deletion."""
+    return max((-e["parameter_change"] for m in models for e in m.get("executed", [])
+                if action_type(e["type"]) == "DelLayer" and e["ok"]), default=0)
+
+
+def every_sampled_duplicate_keeps_the_loss(models: list[dict]) -> bool:
+    """True when block duplicates were sampled and none changed the loss."""
+    changes = [e["loss_after"] - e["loss_before"] for m in models for e in m.get("executed", [])
+               if e["ok"] and "'duplicate'" in e["action"]]
+    return bool(changes) and all(abs(v) < UNCHANGED_LOSS for v in changes)
 
 
 def loss_findings(models: list[dict]) -> str:
@@ -210,8 +228,11 @@ def loss_findings(models: list[dict]) -> str:
     offered = [t for t in ACTION_TYPES if any(t in c for c in changes)]
     keeps = [t for t in offered if all(abs(v) < UNCHANGED_LOSS for c in changes for v in c.get(t, []))]
     breaks = [t for t in offered if any(abs(v) > 1 for c in changes for v in c.get(t, []))]
+    blocks = (" For ResidualBlockAction these are removed blocks: every sampled duplicate kept the loss."
+              if "ResidualBlockAction" in breaks and every_sampled_duplicate_keeps_the_loss(models) else "")
     return (f"On the current code, {joined(keeps)} kept every model's loss (within {UNCHANGED_LOSS}). "
-            f"{'Changing the loss by more than 1 on some model: ' + joined(breaks) + '.' if breaks else 'No action changed the loss by more than 1.'}")
+            f"{'Changing the loss by more than 1 on some model: ' + joined(breaks) + '.' if breaks else 'No action changed the loss by more than 1.'}"
+            + blocks)
 
 
 # ---------------------------------------------------------------- report
@@ -220,7 +241,9 @@ def part_now(before: list[dict], now_summary: dict | None) -> str:
     changes = """Since that run, the actions changed:
 
 - Widening convolutions grows any convolution, called as a module or as a function, with one, two or three spatial axes: more channels, fewer groups, or a larger kernel. Fewer groups and a larger kernel keep the output exactly.
-- New neurons are added with the quasi-identity, as the original growingnn did, and duplicating a residual block builds on the same quasi-identity.
+- Convolutions that read their weight through a reshape are found too: LFM3 and Qwen3.5 call `F.conv1d(x, w.squeeze(1).unsqueeze(1))`, and growingnn now reads the parameter itself. A causal convolution, which sees only the current and earlier tokens, grows its kernel on the side of the earlier tokens only.
+- Deleting a layer removes only the module it names: a layer, or a norm, dropout or activation. On 7 December, deleting the last module of an attention or feed-forward part removed the whole part.
+- New neurons are added with the quasi-identity, as the original growingnn did, and duplicating a residual block builds on the same quasi-identity, except the copy's last layer before the residual sum, which starts at zero: the copy adds nothing until training grows it, so the model computes the same function. On 7 December the copy changed the output.
 - The census reads the models and lists the candidates through the public API (`gnn.capture_model`, `gnn.list_candidate_actions`), so it counts exactly what the search would choose from: every neuron ratio and dropout rate the search uses (three each), where the run of 7 December counted one.
 """
     now = (now_summary or {}).get("models", [])
@@ -253,10 +276,13 @@ def report(before: list[dict], now_summary: dict | None, gpt2: dict, smollm2: di
     smollm2_history = smollm2["history"]
     now = (now_summary or {}).get("models", [])
     training_table = 4 if now else 3
-    lfm3_now = next((m for m in now if short(m["model"]) == "LFM3-1.7B"), None)
-    convolution_conclusion = ("\n- The general convolution action does not reach LFM3's short convolutions yet: their weights are "
-                              "reshaped before the call. Following a weight through such reshapes is the next step."
-                              if lfm3_now and not candidate_counts(lfm3_now)["WidenConv"] else "")
+    widened = [short(m["model"]) for m in now if candidate_counts(m)["WidenConv"]]
+    widen_keeps_loss = all(abs(v) < UNCHANGED_LOSS for m in now for v in loss_changes(m).get("WidenConv", []))
+    convolution_conclusion = (f"\n- Widening convolutions now reaches the short convolutions inside {joined(widened)} "
+                              "and keeps their loss." if widened and widen_keeps_loss else "")
+    duplicate_conclusion = ("\n- Every sampled block duplicate kept the model's loss: a pretrained language model can now "
+                            "grow deeper by whole blocks without losing what it learned."
+                            if every_sampled_duplicate_keeps_the_loss(now) else "")
     return f"""# Experiment 016: can growingnn read and change real language models?
 
 ## Introduction
@@ -309,7 +335,7 @@ Neither run gave a growth result. Every candidate needs its own short training, 
 
 - growingnn reads and changes networks it has never seen, including Hugging Face language models, without code for any specific model.
 - Adding sequential linear and dropout layers keeps a language model exactly; deleting layers and duplicating blocks with an RMSNorm can break it.
-- On large pretrained models the search is not practical yet: too many candidates, and the size limit blocks adding neurons.{convolution_conclusion}
+- On large pretrained models the search is not practical yet: too many candidates, and the size limit blocks adding neurons.{convolution_conclusion}{duplicate_conclusion}
 """
 
 

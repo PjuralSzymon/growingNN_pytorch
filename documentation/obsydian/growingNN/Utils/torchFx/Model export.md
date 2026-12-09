@@ -18,9 +18,11 @@ Every model enters growingnn through `torch.export`. `TracedModel.create` calls 
 
 1. **Export** in evaluation mode, with every input dimension allowed to change size (`Dim.AUTO`). The example needs a batch of at least two; `TracedModel.create` builds one.
 2. **Restore leaf modules.** The export writes a layer as low-level operations (`aten.linear(x, weight, bias)`). Each call of a leaf module (a module without children: `nn.Linear`, `nn.Conv2d`, norms, dropout, a custom RMSNorm) becomes one `call_module` node again, holding the model's own module. A leaf module with more than one tensor input or output (a rotary embedding, for example) stays as operations.
-3. **Restore torch functions.** `aten.add.Tensor` becomes `operator.add`, `aten.relu.default` becomes `torch.relu`, and so on for the operations listed in `_TORCH_FUNCTIONS`. In-place `add_` and `relu_` (torchvision's ResNet writes `out += identity`) become `operator.add` and `torch.relu` when nothing else reads the tensor they overwrite. Other operations stay as `aten` calls, and the graph analysis treats them as unknown.
-4. **Clean up.** The export's input-size guard, unused parameter reads and symbolic shape metadata are removed; `LayerShapeAnalyser` computes shapes afresh.
-5. **Check.** The graph's output must equal the model's output on the example, otherwise the import fails.
+   Before that, a cast to the dtype a tensor already has (`x.to(torch.float32)` on a float32 tensor) is skipped, because `Tensor.to` returns the tensor itself: Hugging Face's RMSNorm starts with such a cast, the residual sum after the norm reads it, and the norm would otherwise seem to have two outputs and stay as operations.
+3. **Read parameters directly.** A parameter read through reshapes that give back its own shape (`w.squeeze(1).unsqueeze(1)`) is read directly. LFM and Qwen3.5 hand `conv.weight.squeeze(1)` to a helper that calls `F.conv1d(x, weight.unsqueeze(1))`; after this pass the convolution reads its own parameter, so convolution actions can find and change it.
+4. **Restore torch functions.** `aten.add.Tensor` becomes `operator.add`, `aten.relu.default` becomes `torch.relu`, and so on for the operations listed in `_TORCH_FUNCTIONS`. In-place `add_` and `relu_` (torchvision's ResNet writes `out += identity`) become `operator.add` and `torch.relu` when nothing else reads the tensor they overwrite. Other operations stay as `aten` calls, and the graph analysis treats them as unknown.
+5. **Clean up.** The export's input-size guard, unused parameter reads and symbolic shape metadata are removed; `LayerShapeAnalyser` computes shapes afresh.
+6. **Check.** The graph's output must equal the model's output on the example, otherwise the import fails.
 
 Parameters stay shared with the original model, as with `fx.symbolic_trace`.
 

@@ -44,27 +44,29 @@ Adding a sequential linear layer or a dropout layer leaves every model exactly a
 Since that run, the actions changed:
 
 - Widening convolutions grows any convolution, called as a module or as a function, with one, two or three spatial axes: more channels, fewer groups, or a larger kernel. Fewer groups and a larger kernel keep the output exactly.
-- New neurons are added with the quasi-identity, as the original growingnn did, and duplicating a residual block builds on the same quasi-identity.
+- Convolutions that read their weight through a reshape are found too: LFM3 and Qwen3.5 call `F.conv1d(x, w.squeeze(1).unsqueeze(1))`, and growingnn now reads the parameter itself. A causal convolution, which sees only the current and earlier tokens, grows its kernel on the side of the earlier tokens only.
+- Deleting a layer removes only the module it names: a layer, or a norm, dropout or activation. On 7 December, deleting the last module of an attention or feed-forward part removed the whole part.
+- New neurons are added with the quasi-identity, as the original growingnn did, and duplicating a residual block builds on the same quasi-identity, except the copy's last layer before the residual sum, which starts at zero: the copy adds nothing until training grows it, so the model computes the same function. On 7 December the copy changed the output.
 - The census reads the models and lists the candidates through the public API (`gnn.capture_model`, `gnn.list_candidate_actions`), so it counts exactly what the search would choose from: every neuron ratio and dropout rate the search uses (three each), where the run of 7 December counted one.
 
 | Action type | gpt2 | Qwen2.5-0.5B | Qwen3.5-0.8B | LFM3-1.7B |
 | --- | ---: | ---: | ---: | ---: |
 | AddNeurons | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 |
 | DelNeurons | 12 → 36 | 48 → 144 | 48 → 144 | 48 → 144 |
-| WidenConv | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 |
+| WidenConv | 0 → 0 | 0 → 0 | 0 → 36 | 0 → 13 |
 | AddSeqLinearLayer | 337 → 337 | 2,928 → 2,928 | 0 → 0 | 0 → 0 |
 | AddResLinearLayer | 600 → 600 | 18,744 → 18,744 | 13,152 → 13,152 | 3,608 → 3,608 |
 | AddSeqConvLayer | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 |
 | AddResConvLayer | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 |
 | AddSeqDropoutLayer | 12 → 36 | 2,928 → 8,784 | 3,318 → 9,954 | 2,603 → 7,809 |
 | AddNormalization | 0 → 0 | 120 → 120 | 138 → 138 | 153 → 153 |
-| DelLayer | 24 → 0 | 71 → 71 | 48 → 48 | 70 → 22 |
-| ResidualBlockAction | 24 → 24 | 96 → 96 | 54 → 54 | 48 → 48 |
-| **Actions run without an error** | 18 of 18 → 15 of 15 | 21 of 21 → 21 of 21 | 18 of 18 → 18 of 18 | 18 of 18 → 18 of 18 |
+| DelLayer | 24 → 75 | 71 → 121 | 48 → 85 | 70 → 154 |
+| ResidualBlockAction | 24 → 24 | 96 → 96 | 54 → 60 | 48 → 48 |
+| **Actions run without an error** | 18 of 18 → 18 of 18 | 21 of 21 → 21 of 21 | 18 of 18 → 21 of 21 | 18 of 18 → 21 of 21 |
 
 > [!CAPTION] Table 3. Candidate actions per type on 7 December → on the current code, and the sampled actions that ran without an error. Neuron growth, neuron deletion and dropout rows count three variants now and one on 7 December.
 
-The growth candidates did not change: AddSeqLinearLayer, AddResLinearLayer, AddNormalization and ResidualBlockAction offer exactly as many actions as on 7 December. Widening convolutions still has no candidates on any of the four models. LFM3 has 13 short convolutions (depthwise, 2,048 channels), and growingnn recognizes each call as a convolution. But each weight is reshaped (`squeeze`, then `unsqueeze`) before the call instead of being read straight from its parameter, so the action cannot tell which parameter to change. The convolutions are also causal: they pad both sides and cut the output, so a larger kernel would let them see the next tokens. Deleting layers offers fewer candidates (gpt2 24 → 0, LFM3-1.7B 70 → 22): it now offers only layers that create a width (linear and convolution layers), while on 7 December it also offered dropout and norm modules; the three it deleted on GPT-2 then were dropout modules. Every sampled action ran without an error.
+The growth candidates did not change: AddSeqLinearLayer, AddResLinearLayer and AddNormalization offer exactly as many actions as on 7 December. Widening convolutions now has candidates on Qwen3.5-0.8B and LFM3-1.7B, whose short convolutions read their weight through a reshape. Deleting layers offers other candidates (gpt2 24 → 75, Qwen2.5-0.5B 71 → 121, Qwen3.5-0.8B 48 → 85, LFM3-1.7B 70 → 154): each one now removes exactly the module it names, a layer or a norm, dropout or activation. On 7 December the candidates included the last module of an attention or feed-forward part, and deleting it removed the whole part, as removing a residual block does: the largest sampled deletion then removed 47.2 million parameters, now 4.2 million. Residual block actions changed too (Qwen3.5-0.8B 54 → 60): a block is now duplicated only where every path of it ends in a layer that can start at zero (a linear layer such as `o_proj` or `down_proj`), so the copy adds nothing. Blocks that end in another module get no duplicate yet: GPT-2's `Conv1D`, a Hugging Face class, and LFM3's RMSNorm after the last layer. Every sampled action ran without an error.
 
 ![Candidate actions per model on the current code](/assets/experiments/016-language-model-candidates-now.png)
 
@@ -74,7 +76,7 @@ The growth candidates did not change: AddSeqLinearLayer, AddResLinearLayer, AddN
 
 > [!CAPTION] Figure 4. Change in next-token loss right after one action on the current code, three actions per type and model, on the same fixed sentence as Figure 2.
 
-On the current code, AddSeqLinearLayer and AddSeqDropoutLayer kept every model's loss (within 0.001). Changing the loss by more than 1 on some model: AddResLinearLayer, AddNormalization, DelLayer and ResidualBlockAction. The three actions sampled per type are drawn again from the new candidate lists, so single values differ from Figure 2 even where the action did not change.
+On the current code, WidenConv, AddSeqLinearLayer and AddSeqDropoutLayer kept every model's loss (within 0.001). Changing the loss by more than 1 on some model: AddResLinearLayer, DelLayer and ResidualBlockAction. For ResidualBlockAction these are removed blocks: every sampled duplicate kept the loss. The three actions sampled per type are drawn again from the new candidate lists, so single values differ from Figure 2 even where the action did not change.
 
 ## Part 3: first training attempts on pretrained models
 
@@ -92,4 +94,5 @@ Neither run gave a growth result. Every candidate needs its own short training, 
 - growingnn reads and changes networks it has never seen, including Hugging Face language models, without code for any specific model.
 - Adding sequential linear and dropout layers keeps a language model exactly; deleting layers and duplicating blocks with an RMSNorm can break it.
 - On large pretrained models the search is not practical yet: too many candidates, and the size limit blocks adding neurons.
-- The general convolution action does not reach LFM3's short convolutions yet: their weights are reshaped before the call. Following a weight through such reshapes is the next step.
+- Widening convolutions now reaches the short convolutions inside Qwen3.5-0.8B and LFM3-1.7B and keeps their loss.
+- Every sampled block duplicate kept the model's loss: a pretrained language model can now grow deeper by whole blocks without losing what it learned.

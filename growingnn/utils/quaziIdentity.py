@@ -5,7 +5,6 @@ from copy import deepcopy
 import numpy as np
 import cv2 as cv
 import torch
-import torch.fx as fx
 import torch.nn as nn
 
 import growingnn.core.config as config
@@ -107,12 +106,6 @@ def supports_quasi_identity(module: nn.Module) -> bool:
     if children:
         return all(supports_quasi_identity(child) for child in children)
     return not any(True for _ in module.parameters(recurse=True))
-
-
-def region_supports_quasi_identity(gm: fx.GraphModule, nodes) -> bool:
-    """True when every module called by *nodes* supports :func:`quasi_identity_copy`."""
-    return all(supports_quasi_identity(gm.get_submodule(str(node.target)))
-               for node in nodes if node.op == "call_module")
 
 
 def quasi_identity_copy(module: nn.Module) -> nn.Module:

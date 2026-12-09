@@ -90,7 +90,24 @@ class ResidualRegionFinder:
 
         Walks back from the non-skip input of the sum through scale-keeping ops (ReLU, dropout,
         pooling) and sums; any other op ends the walk."""
+        return ResidualRegionFinder._walk_back_to_branch_tails(gm, block)[0]
+
+    @staticmethod
+    def branch_output_can_start_at_zero(gm: fx.GraphModule, block: ResidualRegion) -> bool:
+        """True when every path from the branch back from the block's sum ends in a tail module whose
+        output is zero once its parameters are zero (a linear layer, a convolution, a norm with a
+        scale): a copy of the block with zeroed tails adds exactly zero to its sum."""
+        tails, every_path_ends_in_a_tail = ResidualRegionFinder._walk_back_to_branch_tails(gm, block)
+        return bool(tails) and every_path_ends_in_a_tail and all(
+            isinstance(module, WEIGHTED_LAYER_TYPES) or getattr(module, "weight", None) is not None
+            for _, module in tails)
+
+    @staticmethod
+    def _walk_back_to_branch_tails(gm: fx.GraphModule, block: ResidualRegion
+                                   ) -> tuple[list[tuple[fx.Node, nn.Module]], bool]:
+        """The branch tail modules, and whether every path of the walk ended in one."""
         found: list[tuple[fx.Node, nn.Module]] = []
+        every_path_ends_in_a_tail = True
         seen: set[fx.Node] = set()
         stack = [node for node in block.exit_node.all_input_nodes if node is not block.entry]
         while stack:
@@ -98,6 +115,9 @@ class ResidualRegionFinder:
             if node in seen:
                 continue
             seen.add(node)
+            if node is block.entry or node not in block.members:
+                every_path_ends_in_a_tail = False
+                continue
             if is_sum_node(node):
                 stack.extend(node.all_input_nodes)
                 continue
@@ -113,7 +133,8 @@ class ResidualRegionFinder:
                 stack.extend(node.all_input_nodes[:1])
                 continue
             logger.debug("ResidualBlock branch tail search stops at %s", node.name)
-        return found
+            every_path_ends_in_a_tail = False
+        return found, every_path_ends_in_a_tail
 
     @staticmethod
     def adjacent_identical_pairs(gm: fx.GraphModule, blocks: list[ResidualRegion]

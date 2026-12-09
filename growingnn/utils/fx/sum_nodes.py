@@ -33,6 +33,11 @@ def _flatten_terms(node: fx.Node) -> list[fx.Node]:
     return terms
 
 
+def other_terms(sum_node: fx.Node, term: fx.Node) -> list[fx.Node]:
+    """The terms of *sum_node* (nested sums flattened) other than *term*."""
+    return [other for other in _flatten_terms(sum_node) if other is not term]
+
+
 def _find_sum_user(node: fx.Node) -> fx.Node | None:
     return next((user for user in node.users if is_sum_node(user)), None)
 

@@ -14,9 +14,9 @@ from growingnn.utils.fx.graph_analysis import (
     GraphStructureQuery,
     GraphConnectivity,
 )
-from growingnn.utils.fx.layer_bypass import LayerBypassFinder
+from growingnn.utils.fx.layer_bypass import LayerBypassFinder, ModuleDeletion
 from growingnn.utils.fx.node_analysis import ModuleResolver, convolution_weight_name, function_argument_index
-from growingnn.utils.fx.sum_nodes import connect_residual_branch, is_merge_branch_layer, is_sum_node, remove_layer_from_sums
+from growingnn.utils.fx.sum_nodes import connect_residual_branch, is_sum_node, remove_layer_from_sums
 
 if TYPE_CHECKING:
     from growingnn.core.traced_model import TracedModel
@@ -70,11 +70,11 @@ def _producer_before_layer(
     return path[1] if path is not None and len(path) >= 2 else src
 
 
-def _rewire_branch_only_layer(layer_node: fx.Node) -> None:
-    """Wire the single FX producer of a branch-only layer directly to its users."""
+def _hand_the_one_input_to_the_readers(layer_node: fx.Node) -> None:
+    """Every reader of *layer_node* reads the one tensor *layer_node* reads instead."""
     inputs = list(layer_node.all_input_nodes)
     if len(inputs) != 1:
-        raise ValueError("Branch-only layer delete requires exactly one FX input")
+        raise ValueError(f"{layer_node.name} reads {len(inputs)} tensors; only the one it reads can be handed on")
     replacement = inputs[0]
     for user in layer_node.users.copy():
         user.replace_input_with(layer_node, replacement)
@@ -186,31 +186,52 @@ class ModelStructureEditor:
 
     @staticmethod
     def delete_layer(traced: TracedModel, layer_id: str) -> fx.GraphModule:
-        """Remove *layer_id* and wire shape-compatible predecessor branches to successors only.
+        """Remove the module *layer_id* and nothing else, the way ``LayerBypassFinder.how_to_delete``
+        says: a layer that is a whole branch of a sum leaves the sum, a module whose readers can read
+        its one input gets that input handed on, and any other layer is bypassed through
+        shape-compatible layers before and after.
 
         Layers and shapes come from *traced*'s cached analysis of the graph before the edit.
         """
         gm = traced.gm
         output_shapes, input_shapes = traced.shapes()
         layer_node = ModuleResolver.find_call_module(gm.graph.nodes, layer_id)
-        input_layers = GraphStructureQuery.get_input_layers(layer_id, traced.sequential_pairs())
-        output_layers = GraphStructureQuery.get_output_layers(layer_id, traced.sequential_pairs())
-        if is_merge_branch_layer(layer_node):
+        deletion = LayerBypassFinder.how_to_delete(traced, layer_id)
+        if deletion is None:
+            raise ValueError(f"Cannot delete {layer_id!r} alone")
+        if deletion is ModuleDeletion.LEAVE_THE_SUMS:
             remove_layer_from_sums(gm, layer_node)
+        elif deletion is ModuleDeletion.HAND_THE_INPUT_ON:
+            _hand_the_one_input_to_the_readers(layer_node)
         else:
-            if not LayerBypassFinder.can_delete_layer_by_connecting_layers_before_to_layers_after(traced, layer_id):
-                raise ValueError(f"Cannot delete {layer_id!r}: no shape-compatible bypass")
-            if output_layers:
-                matching = LayerBypassFinder.layer_before_for_each_layer_after(
-                    input_layers, output_layers, output_shapes, input_shapes)
-                _rewire_layer_users(gm, layer_node, matching, output_layers)
-            else:
-                _rewire_branch_only_layer(layer_node)
+            output_layers = GraphStructureQuery.get_output_layers(layer_id, traced.sequential_pairs())
+            matching = LayerBypassFinder.layer_before_for_each_layer_after(
+                GraphStructureQuery.get_input_layers(layer_id, traced.sequential_pairs()),
+                output_layers, output_shapes, input_shapes)
+            _rewire_layer_users(gm, layer_node, matching, output_layers)
 
         gm.graph.erase_node(layer_node)
         gm.delete_submodule(layer_id)  # handles nested names such as "layer1.0.bn2"
 
         prune_unreachable_nodes(gm)
+        gm.graph.lint()
+        gm.recompile()
+        return gm
+
+    @staticmethod
+    def delete_one_call(traced: TracedModel, module_id: str, call_name: str) -> fx.GraphModule:
+        """Remove the call *call_name* of *module_id*, a module used in several places that keeps
+        the shape of its one input there: its readers read that input instead, and the module
+        stays for its other calls."""
+        gm = traced.gm
+        call = next((node for node in gm.graph.nodes if node.name == call_name
+                     and node.op == "call_module" and node.target == module_id), None)
+        if call is None:
+            raise ValueError(f"No call {call_name!r} of {module_id!r}")
+        if not LayerBypassFinder.call_keeps_the_shape_of_its_one_input(traced, call):
+            raise ValueError(f"Cannot delete {call_name!r}: it does not keep the shape of its one input")
+        _hand_the_one_input_to_the_readers(call)
+        gm.graph.erase_node(call)
         gm.graph.lint()
         gm.recompile()
         return gm

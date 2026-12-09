@@ -18,6 +18,7 @@ from growingnn.utils.fx.node_analysis import (
     convolution_nodes,
     convolution_setting,
     convolution_weight_name,
+    function_argument,
 )
 from .action import Action
 
@@ -39,7 +40,10 @@ class WidenConv(Action):
       channel keeps its kernel on its own inputs; the weights for the channels of the merged group
       start at zero, so the output stays exactly the same.
     - ``kernel``: a kernel of *value* (one size per spatial axis), the old kernel in its centre and
-      zeros around it; the padding grows by the dilation, so the output stays exactly the same.
+      zeros around it; the padding grows by the dilation, so the output stays exactly the same. A
+      causal convolution (a language model's short convolution: padding ``kernel - 1`` on both
+      sides, then only the first positions kept) gets the new zeros on its past side instead and
+      its padding grows by the same amount, so it still sees no later position.
     """
 
     def _execute(self, traced: TracedModel):
@@ -62,7 +66,7 @@ class WidenConv(Action):
         max_channels: int = 256,
     ) -> List[Action]:
         """For each convolution: more channels (each ratio, up to *max_channels*), half the groups,
-        and a kernel two larger (up to WIDEN_CONV_MAX_KERNEL_SIZE; not for causal convolutions)."""
+        and a kernel two larger (up to WIDEN_CONV_MAX_KERNEL_SIZE)."""
         actions: List[Action] = []
         if CHANNELS in kinds:
             for layer_id, layer_output, weight in traced.resizable_layer_weights():
@@ -79,7 +83,7 @@ class WidenConv(Action):
                 actions.append(WidenConv([layer_id, GROUPS, groups // 2]))
             new_kernel = tuple(size + 2 for size in gm.get_parameter(convolution_weight_name(node)).shape[2:])
             if (KERNEL in kinds and max(new_kernel) <= config.WIDEN_CONV_MAX_KERNEL_SIZE
-                    and WidenConv._padding_can_grow(gm, node)):
+                    and (WidenConv._padding_can_grow(gm, node) or WidenConv._is_causal(gm, node))):
                 actions.append(WidenConv([layer_id, KERNEL, new_kernel]))
         return actions
 
@@ -114,8 +118,10 @@ class WidenConv(Action):
         growth = [new - old for new, old in zip(new_kernel, weight.shape[2:])]
         if len(growth) != weight.dim() - 2 or any(step <= 0 or step % 2 for step in growth):
             raise ValueError(f"a kernel {tuple(weight.shape[2:])} grows by an even number on every axis")
-        # F.pad takes (before, after) pairs starting from the last axis.
-        pad = [side for step in reversed(growth) for side in (step // 2, step // 2)]
+        causal = WidenConv._is_causal(gm, node)
+        # F.pad takes (before, after) pairs starting from the last axis; a causal kernel grows on
+        # its past side (the start of the kernel) only.
+        pad = [side for step in reversed(growth) for side in ((step, 0) if causal else (step // 2, step // 2))]
         with torch.no_grad():
             grown = F.pad(weight, pad)
         padding = convolution_setting(gm, node, "padding")
@@ -123,7 +129,8 @@ class WidenConv(Action):
             ModelStructureEditor.set_convolution(gm, node, grown)
             return
         dilation = convolution_setting(gm, node, "dilation")
-        new_padding = tuple(size + rate * step // 2 for size, rate, step in zip(padding, dilation, growth))
+        new_padding = tuple(size + rate * (step if causal else step // 2)
+                            for size, rate, step in zip(padding, dilation, growth))
         ModelStructureEditor.set_convolution(gm, node, grown, padding=new_padding)
 
     @staticmethod
@@ -136,6 +143,29 @@ class WidenConv(Action):
         kernel = gm.get_parameter(convolution_weight_name(node)).shape[2:]
         dilation = convolution_setting(gm, node, "dilation")
         return not all(size == rate * (side - 1) and side > 1 for size, rate, side in zip(padding, dilation, kernel))
+
+    @staticmethod
+    def _is_causal(gm: fx.GraphModule, node: fx.Node) -> bool:
+        """True for a causal convolution over one axis: padding ``dilation * (kernel - 1)`` on both
+        sides, and every reader keeps only the first positions of the output (``out[..., :n]``)."""
+        padding = convolution_setting(gm, node, "padding")
+        kernel = gm.get_parameter(convolution_weight_name(node)).shape[2:]
+        if isinstance(padding, str) or len(kernel) != 1:
+            return False
+        if padding[0] != convolution_setting(gm, node, "dilation")[0] * (kernel[0] - 1) or kernel[0] < 2:
+            return False
+        return bool(node.users) and all(WidenConv._keeps_the_first_positions(user) for user in node.users)
+
+    @staticmethod
+    def _keeps_the_first_positions(node: fx.Node) -> bool:
+        """True for ``out[..., :n]``: a reader that keeps the first *n* positions of the last axis.
+        A causal convolution pads ``kernel - 1`` positions on both sides and keeps only the first
+        *n* outputs, so output *t* sees inputs ``t - kernel + 1`` to *t* and never a later one."""
+        if node.op != "call_function" or node.target != torch.ops.aten.slice.Tensor:
+            return False
+        end = function_argument(node, "end")
+        return (function_argument(node, "dim") in (2, -1) and function_argument(node, "start") in (None, 0)
+                and function_argument(node, "step") == 1 and not (isinstance(end, int) and end < 0))
 
     def __str__(self):
         return " ( Widen Conv Action: " + str(self.params) + " ) "

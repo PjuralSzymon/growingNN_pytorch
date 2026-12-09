@@ -3,16 +3,21 @@
 ``torch.export`` records the model by running its Python code, so ``if`` statements on
 configuration values and tensor shapes are handled (``fx.symbolic_trace`` fails on them,
 which rules it out for Hugging Face models such as Qwen or Llama). Its graph is written in
-low-level ``aten`` operations, so three passes bring it back to the form the rest of
+low-level ``aten`` operations, so four passes bring it back to the form the rest of
 growingnn works with:
 
 1. Every call of a leaf module (``nn.Linear``, ``nn.Conv2d``, a norm, a dropout, ...) becomes
    a ``call_module`` node again. Layers stay layers, and ``train()``/``eval()`` keep their
-   meaning for batch norm and dropout.
-2. Common ``aten`` operations get their usual torch functions back (``aten.add.Tensor`` becomes
+   meaning for batch norm and dropout. Casts to the dtype a tensor already has are skipped first:
+   Hugging Face's RMSNorm starts with ``hidden_states.to(torch.float32)``, which returns the input
+   itself, so the residual sum after it reads the cast and the norm would seem to have two outputs.
+2. A parameter read through reshapes that give back its own shape is read directly. Hugging Face
+   hands ``conv.weight.squeeze(1)`` to a helper that calls ``F.conv1d(x, weight.unsqueeze(1))``
+   (LFM, Qwen3.5); without this pass the convolution would not see its own parameter.
+3. Common ``aten`` operations get their usual torch functions back (``aten.add.Tensor`` becomes
    ``operator.add``, ``aten.relu.default`` becomes ``torch.relu``, ...). Operations without a
    torch function stay as they are, and the graph analysis treats them as unknown.
-3. The export's shape metadata is removed; ``LayerShapeAnalyser`` computes shapes afresh.
+4. The export's shape metadata is removed; ``LayerShapeAnalyser`` computes shapes afresh.
 
 What the export cannot do:
 
@@ -73,6 +78,17 @@ _VALUES_ONLY_TORCH_FUNCTIONS = {
     aten.adaptive_max_pool2d.default: F.adaptive_max_pool2d,
 }
 
+# Casts that return the tensor itself when it already has the dtype and device asked for.
+_CASTS = {aten.to.dtype, aten.to.dtype_layout, aten.to.device}
+
+# Reshapes that keep the order of the elements: a chain of them that ends in the shape it started
+# from gives back the same tensor.
+_ORDER_KEEPING_RESHAPES = {
+    aten.squeeze.dim, aten.squeeze.dims, aten.squeeze.default, aten.unsqueeze.default,
+    aten.view.default, aten.reshape.default, aten._unsafe_view.default,
+    aten.flatten.using_ints, aten.unflatten.int,
+}
+
 # Channel dropout (F.dropout1d/2d/3d) by the rank of its input.
 _CHANNEL_DROPOUT_MODULES = {3: nn.Dropout1d, 4: nn.Dropout2d, 5: nn.Dropout3d}
 
@@ -124,8 +140,10 @@ def export_graph_module(model: nn.Module, example: torch.Tensor) -> fx.GraphModu
         ).module()
         graph = exported.graph
         _remove_input_guards(graph)
+        _skip_casts_that_change_nothing(graph)
         _restore_leaf_module_calls(graph, model, exported)
         _restore_functional_dropout(graph, exported)
+        _read_parameters_reshaped_back_directly(graph, exported)
         _restore_torch_functions(graph)
         graph.eliminate_dead_code()  # e.g. a recurrent state the model computes and discards
         _remove_unused_attributes(graph)
@@ -153,6 +171,19 @@ def _remove_input_guards(graph: fx.Graph) -> None:
         assertion = node.op == "call_function" and "val" in node.meta and node.meta["val"] is None
         if not node.users and (guard or assertion):
             graph.erase_node(node)
+
+
+def _skip_casts_that_change_nothing(graph: fx.Graph) -> None:
+    """Readers of a cast to the dtype and device a tensor already has read the tensor itself, as
+    ``Tensor.to`` returns it; the unused casts are removed later with the other dead code."""
+    for node in graph.nodes:
+        if node.op != "call_function" or node.target not in _CASTS or node.kwargs.get("copy"):
+            continue
+        source, cast = node.args[0], node.meta.get("val")
+        before = source.meta.get("val") if isinstance(source, fx.Node) else None
+        if (isinstance(before, torch.Tensor) and isinstance(cast, torch.Tensor)
+                and (before.dtype, before.device) == (cast.dtype, cast.device)):
+            node.replace_all_uses_with(source)
 
 
 def _restore_leaf_module_calls(graph: fx.Graph, model: nn.Module, exported: nn.Module) -> None:
@@ -244,6 +275,21 @@ def _dropout_module(target: object, value: object) -> type[nn.Module] | None:
     if target is aten.feature_dropout.default and isinstance(value, torch.Tensor):
         return _CHANNEL_DROPOUT_MODULES.get(value.dim())
     return None
+
+
+def _read_parameters_reshaped_back_directly(graph: fx.Graph, exported: nn.Module) -> None:
+    """Operations that read a parameter through reshapes ending in the parameter's own shape
+    (``w.squeeze(1).unsqueeze(1)``) read the parameter itself; the unused reshapes are removed
+    later with the other dead code."""
+    for node in graph.nodes:
+        source = node
+        while isinstance(source, fx.Node) and source.op == "call_function" and source.target in _ORDER_KEEPING_RESHAPES:
+            source = source.args[0]
+        if source is node or not isinstance(source, fx.Node) or source.op != "get_attr":
+            continue
+        reshaped = node.meta.get("val")
+        if reshaped is not None and reshaped.shape == operator.attrgetter(source.target)(exported).shape:
+            node.replace_all_uses_with(source)
 
 
 def _restore_torch_functions(graph: fx.Graph) -> None:

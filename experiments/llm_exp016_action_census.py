@@ -36,7 +36,7 @@ import torch.nn as nn
 import growingnn as gnn
 
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT / "experiments/output/llm/runs/exp016_action_census/v3"
+OUTPUT = ROOT / "experiments/output/llm/runs/exp016_action_census/v6"
 MODELS = (
     "openai-community/gpt2",
     "Qwen/Qwen2.5-0.5B",
