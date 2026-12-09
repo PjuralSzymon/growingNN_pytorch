@@ -94,9 +94,15 @@ or calibrated weight and bias without asking.
   For each, confirm the output is preserved and that the new weights get a non-zero gradient (one
   side must be non-zero, or the new part never learns).
 
-`layer_output_resize.resize_layer_output` is the reference implementation. The width groups
-(`utils/fx/width_groups.py`) say which parameter axes create a width, which read it and which hold one
-value per feature, whatever the layers are called, and the resize initializes each by that role. On
-the Experiment 013 (action replay) Phase 12 network, the convolution-only code it replaced, which used the same
-initialization, left the output exactly unchanged in all 20 widenings; the earlier quasi-identity
-rescaling changed it by up to 1.07 (mean output 0.83).
+### Reference: growing a width
+
+`layer_output_resize.resize_layer_output` shows how to grow a width without changing the output.
+The width groups (`utils/fx/width_groups.py`) give each parameter axis a role, whatever the layer is
+called, and the resize fills the new entries by that role:
+
+- **creates the width** (a layer's output): default initialization, so the new features can learn;
+- **reads the width** (the next layer's input): zero, so the new features add nothing yet;
+- **one value per feature** (BatchNorm): its neutral value.
+
+The old weights are kept as they are. The quasi-identity rescaling used before changed the output
+by up to 1.07 (Experiment 013, 20 widenings).
