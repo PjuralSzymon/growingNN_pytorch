@@ -1,39 +1,39 @@
-"""Group ban: drop the action groups that scored worst in the previous simulations."""
+"""Group ban: leave the action groups that scored worst in a search out of the next searches."""
 
 from __future__ import annotations
 
 import math
-import statistics
 from collections.abc import Callable
 from typing import Any
 
-from growingnn.simulation.sim_action_filters.base import SimActionFilter, action_group, action_type
+from .base import SimulationActionFilter, mean_score_of_each_group
 
 
-class GroupBanFilter(SimActionFilter):
+class GroupBanFilter(SimulationActionFilter):
     """Bans the worst-scoring action groups of a search from the next searches.
 
-    After a search, the root actions are grouped (by default by type and place, see `action_group`)
-    and each group gets one score: the mean of its actions' search values. The groups are ranked
-    inside their family (`rank_within`, by default the action type), and the rule below is applied
-    to each family on its own: the worst floor(ban_fraction * n) of its n scored groups are banned
-    for the next `ban_searches` searches, but only as many as keep at most `max_banned_fraction` of
-    the family's current groups banned at once.
+    This is the rule the ban filters of this package share. Each of them says what a group is
+    (`group_by`) and which groups are ranked against each other (`rank_within`); use those classes
+    (`PlaceBanWithinTypeFilter`, `PlaceBanFilter`, `ActionTypeBanFilter`) unless the actions need
+    grouping of their own.
 
-    So the filter bans the worst places of an action type, never the type as a whole: every search
-    can try every type of action. A type with one place is never cut (of two places, one can be),
-    and the cut grows as the network, and with it the list of places, grows. `rank_within=None`
-    ranks all groups together.
+    After a search, the root actions are grouped and each group gets one score: the mean of its
+    actions' search values. The groups are ranked inside their family (the groups for which
+    `rank_within` gives the same text; `rank_within=None` ranks all groups together), and the same
+    rule is applied to each family on its own: the worst floor(ban_fraction * n) of its n scored
+    groups are banned for the next `ban_searches` searches, but only as many as keep at most
+    `max_banned_fraction` of the family's current groups banned at once (None: no such limit).
 
     Groups without a score in the last search (banned then, or new) are never banned by it. So a
-    banned group always returns after `ban_searches` searches, a new group is always searched, and
-    nothing here is random.
+    banned group always returns after `ban_searches` searches, a new group is always searched, and a
+    family with nothing left to try comes back whole. Nothing here is random: groups with the same
+    score are ordered by name.
     """
 
     def __init__(self, ban_fraction: float = 0.5, ban_searches: int = 3,
-                 max_banned_fraction: float | None = 0.6,
-                 group_by: Callable[[object], str] = action_group,
-                 rank_within: Callable[[object], str] | None = action_type) -> None:
+                 max_banned_fraction: float | None = 0.6, *,
+                 group_by: Callable[[object], str],
+                 rank_within: Callable[[object], str] | None) -> None:
         if not 0.0 <= ban_fraction < 1.0:
             raise ValueError("ban_fraction must be in [0, 1)")
         if ban_searches < 1:
@@ -69,14 +69,12 @@ class GroupBanFilter(SimActionFilter):
         return kept
 
     def observe(self, root_scores: list[tuple[object, float]], config: Any) -> None:
-        values: dict[str, list[float]] = {}
-        for action, score in root_scores:
-            if score is not None and math.isfinite(score):
-                group = self.group_by(action)
-                values.setdefault(group, []).append(float(score))
+        self.group_scores = mean_score_of_each_group(root_scores, self.group_by)
+        for action, _ in root_scores:
+            group = self.group_by(action)
+            if group in self.group_scores:
                 self.groups.setdefault(group, self._family(action))
-        self.group_scores = {group: statistics.fmean(scores) for group, scores in values.items()}
-        worst_first = sorted(self.group_scores, key=self.group_scores.get)
+        worst_first = sorted(self.group_scores, key=lambda group: (self.group_scores[group], group))
         # The bans this search applied are one search older now; the ones that ran out return.
         self.banned = {group: left - 1 for group, left in self.banned.items() if left > 1}
         for family in sorted(set(self.groups.values())):  # the same rule inside each family
@@ -95,6 +93,7 @@ class GroupBanFilter(SimActionFilter):
             "banFraction": self.ban_fraction,
             "banSearches": self.ban_searches,
             "maxBannedFraction": self.max_banned_fraction,
+            "groupBy": getattr(self.group_by, "__name__", None),
             "rankWithin": getattr(self.rank_within, "__name__", None),
             "actionsBefore": self.actions_before,
             "actionsAfter": self.actions_after,

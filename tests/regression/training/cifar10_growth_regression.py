@@ -122,7 +122,8 @@ def train_seed(seed: int, folder: Path) -> dict:
         generations=GENERATIONS,
         epochs=EPOCHS,
         criterion=nn.CrossEntropyLoss(label_smoothing=0.1),
-        optimizer=gnn.SGD(momentum=0.9, weight_decay=0.0001, max_grad_norm=1.0),
+        optimizer=torch.optim.SGD(model.parameters(), lr=0.1, momentum=0.9, weight_decay=0.0001),
+        max_grad_norm=1.0,
         learning_rate=gnn.Cosine(start=0.1, end=0.001, epochs=SCHEDULE_EPOCHS),
         search=gnn.MonteCarlo(seconds=SEARCH_SECONDS, scoring_epochs=SCORING_EPOCHS, ucb_c=1.0,
                               rollout_depth=0,  # score each candidate itself, no random follow-up actions

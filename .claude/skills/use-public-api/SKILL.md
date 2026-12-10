@@ -18,7 +18,7 @@ model, history = gnn.train_generations(model, train, val, generations=10, epochs
 ```
 
 Only the names exported from `growingnn/__init__.py` are used (`gnn.train_generations`,
-`gnn.SGD`, `gnn.Cosine`, `gnn.MonteCarlo`, ...). No `import growingnn.core.config`,
+`gnn.Cosine`, `gnn.MonteCarlo`, ...). No `import growingnn.core.config`,
 `RunningConfig`, `growingnn.training.trainer`, no setting module-level values such as
 `gnn.core.config.MCTS_UCB1_C = 1.0`, and no copying of library internals into the script.
 
@@ -53,6 +53,7 @@ it to the user in the conversation:
 3. **Propose the API change.** Show how the user's call would look with it, with a short name and
    a sensible default so simple calls stay simple. Say whether an existing setting object should
    carry it (for example `MonteCarlo` for a search setting) instead of a new top-level argument.
+   Check the call with the `design-api-for-the-user` skill before you propose it.
 4. **Ask before using an internal.** If the user agrees the need is real but should not be in
    the API (a one-off diagnostic, a probe into a running search), use the internal with a comment
    saying why the API does not cover it. Do it only with their agreement.

@@ -2,7 +2,7 @@ import pytest
 import json
 
 from experiments import train_cifar10_exp021_filter_paired as exp021
-from growingnn.simulation.sim_action_filters import GroupBanFilter
+from growingnn.simulation.simulation_action_filters import GroupBanFilter
 
 RECIPE = {"generations": 3, "epochs": 1, "scoring_epochs": 1}
 

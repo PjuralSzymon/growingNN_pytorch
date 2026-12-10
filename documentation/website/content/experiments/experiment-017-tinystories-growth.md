@@ -15,11 +15,11 @@ A language model with the parts of a modern one (LFM2: an embedding, one block w
 | Start | Generations | Parameters | Validation loss | Test loss | Test tokens right | Actions |
 | --- | --- | --- | --- | --- | --- | --- |
 | width 64 | 10 of 10 | 107k → 388k | 2.679 → 2.515 | 2.512 | 42.0% | 9 |
-| width 8, every width can grow | 11 of 20 | 17k → 55k | 3.706 → 2.931 | still training | — | — |
+| width 8, every width can grow | 20 of 20 | 17k → 79k | 3.706 → 2.778 | 2.774 | 38.8% | 19 |
 
 > [!CAPTION] Table 1. Each start, one seed: values at the start and now.
 
-The width-64 start grew from 107k to 388k parameters with 9 growth actions (residual linear layers and more neurons in the feed-forward), and its loss fell in every generation, to a test loss of 2.51 (perplexity 12.3). The width-8 start can grow every width and is still training: 11 of 20 generations so far.
+The width-64 start grew from 107k to 388k parameters with 9 growth actions (residual linear layers and more neurons in the feed-forward), and its loss fell in every generation, to a test loss of 2.51 (perplexity 12.3). The width-8 start grew from 17k to 79k parameters with 19 actions (14 of them more neurons, the rest new linear layers), and its loss also fell in every generation, to a test loss of 2.77 (perplexity 16.0). The gains got small at the end: its last five generations lowered the validation loss by 0.041, the five before by 0.183. With 5 times fewer parameters it stays behind the width-64 start.
 
 ## Part 2: do image classifiers still grow as well?
 
@@ -45,4 +45,5 @@ growingnn changed a lot after these runs (the general convolution action, the pu
 ## Conclusions
 
 - On a small language model, growth works: ten generations of growth lowered the loss steadily while the model grew 3.6 times.
+- The width-8 start grew 4.7 times in 20 generations and kept improving, but slowly at the end, and it did not catch up with the larger start.
 - On CIFAR-10 the new code reaches the old code's best result, with a large variation between seeds.

@@ -79,7 +79,8 @@ from growingnn.core.config import RunningConfig
 from growingnn.core.traced_model import TracedModel
 from growingnn.utils.fx.dry_run import output_shapes
 from growingnn.simulation.score_functions.simulation_score import SimulationScore
-from growingnn.simulation.sim_action_filters import GroupBanFilter, SimActionFilter, action_group, action_type
+from growingnn.simulation.simulation_action_filters import (
+    GroupBanFilter, SimulationActionFilter, action_type, action_type_and_place)
 from growingnn.simulation.simulation_schedulers import AlwaysSimulationScheduler
 from growingnn.simulation.simulation_sets import CcsSimulationSet
 from growingnn.training.gradient_descent import _evaluate, gradient_descent
@@ -112,7 +113,7 @@ class Recorded:
 
 
 def group_of(action: object) -> str:
-    return action.group if isinstance(action, Recorded) else action_group(action)
+    return action.group if isinstance(action, Recorded) else action_type_and_place(action)
 
 
 def type_of(action: object) -> str:
@@ -195,7 +196,7 @@ class FilteredGrowthSearch:
     """Monte Carlo 2 on the growth actions, with an optional filter. The time budget counts only the actions
     the search will measure, so the filter shortens a search."""
 
-    def __init__(self, action_filter: SimActionFilter | None) -> None:
+    def __init__(self, action_filter: SimulationActionFilter | None) -> None:
         self.action_filter = action_filter
 
     def get_action(self, traced, config):
@@ -207,7 +208,7 @@ class FilteredGrowthSearch:
             searched = len(self.action_filter.filter(actions, config))
         config.simulation_scheduler.simulation_time = min(
             MAXIMUM_SECONDS, max(MINIMUM_SECONDS, SECONDS_PER_CANDIDATE * searched))
-        config.sim_action_filter = self.action_filter
+        config.simulation_action_filter = self.action_filter
         return montecarlo_alg_2.get_action(traced, config)
 
 
@@ -236,7 +237,7 @@ def key(action: object) -> str:
     return text(action)
 
 
-class Recorder(SimActionFilter):
+class Recorder(SimulationActionFilter):
     """Keeps every action; remembers the root list and each root action's search value."""
 
     def __init__(self) -> None:
@@ -244,7 +245,7 @@ class Recorder(SimActionFilter):
         self.scores: dict[str, float] = {}
 
     def filter(self, actions: list, config: Any) -> list:
-        self.actions = [[text(a), action_group(a), action_type(a), key(a)] for a in actions]
+        self.actions = [[text(a), action_type_and_place(a), action_type(a), key(a)] for a in actions]
         return list(actions)
 
     def observe(self, root_scores, config: Any) -> None:
@@ -313,7 +314,7 @@ def states_of(output: Path, seed: int) -> list[dict[str, Any]]:
     return sorted((read_json(p) for p in folder.glob("gen_*.json")), key=lambda s: s["generation"])
 
 
-def replay_history(action_filter: SimActionFilter, states: list[dict[str, Any]], generation: int) -> None:
+def replay_history(action_filter: SimulationActionFilter, states: list[dict[str, Any]], generation: int) -> None:
     """Give a fresh filter the reference run's searches before *generation*, seeing only what it kept."""
     for state in states:
         if state["generation"] >= generation:

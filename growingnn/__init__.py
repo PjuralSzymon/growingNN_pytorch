@@ -8,7 +8,6 @@ See ``growingnn.api`` for the settings.
 """
 
 from growingnn.api import (
-    SGD,
     Actions,
     Board,
     Cosine,
@@ -19,7 +18,13 @@ from growingnn.api import (
     list_candidate_actions,
     train_generations,
 )
-from growingnn.simulation.sim_action_filters import GroupBanFilter, SimActionFilter
+from growingnn.simulation.simulation_action_filters import (
+    ActionBudgetFilter,
+    ActionTypeBanFilter,
+    PlaceBanFilter,
+    PlaceBanWithinTypeFilter,
+    SimulationActionFilter,
+)
 from growingnn.training.stoppers import AccuracyStopper
 from growingnn.training.task import ClassificationTask, NextTokenTask
 from growingnn.utils.seed import seed_all
@@ -28,16 +33,18 @@ __version__ = "0.1.0"
 
 __all__ = [
     "AccuracyStopper",
+    "ActionBudgetFilter",
+    "ActionTypeBanFilter",
     "Actions",
     "Board",
     "ClassificationTask",
     "Cosine",
-    "GroupBanFilter",
     "MonteCarlo",
     "NextTokenTask",
-    "SGD",
+    "PlaceBanFilter",
+    "PlaceBanWithinTypeFilter",
     "Score",
-    "SimActionFilter",
+    "SimulationActionFilter",
     "SimulationSet",
     "capture_model",
     "list_candidate_actions",

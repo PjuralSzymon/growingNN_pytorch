@@ -19,7 +19,7 @@ Logging block: `ENABLE_LOGGING` `True` line 18. `LOG_LEVEL` `"DEBUG"` line 19. `
 
 ### Running config
 
-`RunningConfig` in the same file holds per-run training and search wiring. Users do not build it: `gnn.train_generations` in `growingnn/api.py` builds one from its arguments (`SGD`, `Cosine`, `MonteCarlo`, `Score`, `SimulationSet`, `Actions`, `Board`) and passes it to `train_generations` in `growingnn/training/trainer.py`. Older experiment drivers still build it themselves.
+`RunningConfig` in the same file holds per-run training and search wiring. Users do not build it: `gnn.train_generations` in `growingnn/api.py` builds one from its arguments (a torch optimizer, `Cosine`, `MonteCarlo`, `Score`, `SimulationSet`, `Actions`, `Board`) and passes it to `train_generations` in `growingnn/training/trainer.py`. Older experiment drivers still build it themselves.
 
 Training fields: `generations`, `epochs`, `lr_scheduler`, `stopper`, `criterion`, `device`, `simulation_set_size`.
 

@@ -2,10 +2,10 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "docs-site",
-      "runtimeExecutable": "cmd",
-      "runtimeArgs": ["/c", "cd documentation\\website\\app && python ..\\scripts\\generate_content.py && npx ng serve --port 4201"],
-      "port": 4201
+      "name": "docs-website",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "documentation/website/app", "start"],
+      "port": 4200
     }
   ]
 }

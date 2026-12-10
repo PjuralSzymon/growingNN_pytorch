@@ -92,6 +92,7 @@ def train_generations(
             weight_decay=config.weight_decay,
             max_grad_norm=config.max_grad_norm,
             task=task,
+            optimizer=config.optimizer_built_for(traced.gm),
         )
         val_acc = history["val_acc"][-1]
         generation_val_acc.append(val_acc)

@@ -228,10 +228,10 @@ def get_action(
 ) -> tuple[object | None, int, int]:
     """Search from *traced* and return (chosen action, max depth, rollouts).
 
-    With ``running_config.sim_action_filter`` set, the search uses only the root actions the filter
+    With ``running_config.simulation_action_filter`` set, the search uses only the root actions the filter
     keeps and then passes each measured root action's mean value to its ``observe``.
     """
-    action_filter = running_config.sim_action_filter
+    action_filter = running_config.simulation_action_filter
     actions = generate_all_actions(traced, running_config)
     if action_filter is not None:
         actions = action_filter.filter(actions, running_config)

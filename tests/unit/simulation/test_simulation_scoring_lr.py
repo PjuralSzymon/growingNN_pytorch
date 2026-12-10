@@ -29,7 +29,7 @@ def _score(main_scheduler):
     config = SimpleNamespace(
         lr_scheduler=main_scheduler, simulation_scheduler=SimpleNamespace(simulation_epochs=5),
         sim_train_loader=None, sim_val_loader=None, criterion=None, momentum=0.9, weight_decay=0.0,
-        device='cpu', max_grad_norm=None, task=None)
+        device='cpu', max_grad_norm=None, task=None, optimizer_built_for=lambda model: None)
     return simulation_training.run_simulation_scoring_gradient_descent(object(), config)[1]['lr']
 
 

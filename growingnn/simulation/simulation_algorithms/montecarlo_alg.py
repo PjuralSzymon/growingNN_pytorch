@@ -59,6 +59,7 @@ class TreeNode:
                     device=self.running_config.device,
                     max_grad_norm=self.running_config.max_grad_norm,
                     task=self.running_config.task,
+                    optimizer=self.running_config.optimizer_built_for(traced_copy.gm),
                 )
             except Exception as e:
                 logger.error("Error in gradient_descent: %s after executing action %s", e, action)
@@ -91,6 +92,7 @@ class TreeNode:
                     device=self.running_config.device,
                     max_grad_norm=self.running_config.max_grad_norm,
                     task=self.running_config.task,
+                    optimizer=self.running_config.optimizer_built_for(traced_copy.gm),
                 )
             except Exception as e:
                 logger.error("Error in gradient_descent: %s after executing action %s", e, chosen)

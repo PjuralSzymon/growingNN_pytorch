@@ -308,7 +308,8 @@ def train_seed(start: str, seed: int, folder: Path) -> dict:
         epochs=EPOCHS,
         task=gnn.NextTokenTask(VOCABULARY_SIZE),
         criterion=nn.CrossEntropyLoss(),
-        optimizer=gnn.SGD(momentum=0.9, max_grad_norm=1.0),
+        optimizer=torch.optim.SGD(model.parameters(), lr=INITIAL_LEARNING_RATE, momentum=0.9),
+        max_grad_norm=1.0,
         learning_rate=gnn.Cosine(start=INITIAL_LEARNING_RATE, end=FINAL_LEARNING_RATE),
         search=gnn.MonteCarlo(seconds=SEARCH_SECONDS, scoring_epochs=SCORING_EPOCHS, ucb_c=1.0,
                               rollout_depth=0,  # score each candidate itself, no random follow-up actions
