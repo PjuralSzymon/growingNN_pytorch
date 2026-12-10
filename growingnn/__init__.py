@@ -8,7 +8,6 @@ See ``growingnn.api`` for the settings.
 """
 
 from growingnn.api import (
-    SGD,
     Actions,
     Board,
     Cosine,
@@ -33,7 +32,6 @@ __all__ = [
     "Cosine",
     "MonteCarlo",
     "NextTokenTask",
-    "SGD",
     "Score",
     "SimulationSet",
     "capture_model",

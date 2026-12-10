@@ -33,4 +33,5 @@ def run_simulation_scoring_gradient_descent(
         device=running_config.device,
         max_grad_norm=running_config.max_grad_norm,
         task=running_config.task,
+        optimizer=running_config.optimizer_built_for(model),
     )

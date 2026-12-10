@@ -1,6 +1,7 @@
 """Project-wide defaults for growingnn."""
 
 from __future__ import annotations
+import inspect
 from typing import Any
 
 import numpy as np
@@ -106,6 +107,7 @@ class RunningConfig:
         task: Task | None = None,
         mcts_ucb1_c: float | None = None,
         mcts_rollout_depth: int | None = None,
+        optimizer: torch.optim.Optimizer | None = None,
     ):
         self.generations = generations
         self.epochs = epochs
@@ -125,6 +127,12 @@ class RunningConfig:
         self.momentum = float(momentum)
         self.weight_decay = float(weight_decay)
         self.max_grad_norm = None if max_grad_norm is None else float(max_grad_norm)
+        if optimizer is not None and len(optimizer.param_groups) > 1:
+            raise ValueError("The optimizer has several parameter groups. growingnn builds the optimizer again "
+                             "for every grown network, so it can keep only one group of settings.")
+        # The optimizer the user sent (see optimizer_built_for); None: SGD with the momentum and
+        # weight decay above.
+        self.optimizer = optimizer
         self.task = task  # None: classification (see growingnn.training.task)
         # Monte Carlo search tree settings; None reads the module value (MCTS_UCB1_C, ...) when used.
         self._mcts_ucb1_c = None if mcts_ucb1_c is None else float(mcts_ucb1_c)
@@ -152,6 +160,21 @@ class RunningConfig:
         self.ACTIONS_ENABLE_ADD_NORMALIZATION = True
 
         self.finalist_val_loader: DataLoader | None = None  # None: finalists use the simulation validation set
+
+    def optimizer_built_for(self, model: nn.Module) -> torch.optim.Optimizer | None:
+        """The optimizer the user sent, built again for *model*: the same class with the same settings.
+
+        A torch optimizer holds the parameter tensors of one network. Every growth action and every
+        candidate of the search is a network with other tensors, so each training gets its own
+        optimizer, with no state from the one before. None when the user sent no optimizer.
+        """
+        if self.optimizer is None:
+            return None
+        optimizer_class = type(self.optimizer)
+        # AdamW keeps decoupled_weight_decay in its defaults, but sets it itself.
+        constructor_arguments = inspect.signature(optimizer_class).parameters
+        settings = {name: value for name, value in self.optimizer.defaults.items() if name in constructor_arguments}
+        return optimizer_class(model.parameters(), **settings)
 
     def set_simulation_loaders(self, sim_train_loader: DataLoader, sim_val_loader: DataLoader):
         self.sim_train_loader = sim_train_loader

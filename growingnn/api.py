@@ -7,12 +7,14 @@
 
 Every setting after ``epochs`` is optional. Settings that belong together are one small object:
 
-- ``SGD``: momentum, weight decay and gradient clipping of the optimizer;
 - ``Cosine``: a learning rate that falls from ``start`` to ``end`` along a cosine;
 - ``MonteCarlo`` with ``Score``: how the search picks the growth action after each generation;
 - ``SimulationSet``: the small part of the data the search trains candidates on;
 - ``Actions``: which kinds of actions the search may use;
 - ``Board``: the live experiment board, written to a folder.
+
+The optimizer is any torch optimizer made for the model, for example
+``optimizer=torch.optim.AdamW(model.parameters())``; plain SGD when none is sent.
 
 To look at what growingnn can do to a model without training it, ``capture_model`` reads the model
 and ``list_candidate_actions`` lists every action the search could choose for it.
@@ -49,15 +51,6 @@ from growingnn.training.lr_scheduler_global import (
 )
 from growingnn.training.stoppers import BaseStopper
 from growingnn.training.task import ClassificationTask, Task
-
-
-@dataclass(frozen=True)
-class SGD:
-    """Settings of the SGD optimizer the trainer builds. *max_grad_norm* clips gradients when set."""
-
-    momentum: float = 0.0
-    weight_decay: float = 0.0
-    max_grad_norm: float | None = None
 
 
 @dataclass(frozen=True)
@@ -175,7 +168,8 @@ def train_generations(
     test: DataLoader | None = None,
     task: Task | None = None,
     criterion: nn.Module | None = None,
-    optimizer: SGD = SGD(),
+    optimizer: torch.optim.Optimizer | None = None,
+    max_grad_norm: float | None = None,
     learning_rate: float | Cosine | None = None,
     search: MonteCarlo = MonteCarlo(),
     simulation_set: SimulationSet = SimulationSet(),
@@ -189,7 +183,14 @@ def train_generations(
     search picks one action that changes the architecture. Returns the grown model and the
     training history (per epoch: ``train_loss``, ``val_acc``, ``param_count``, the actions, ...).
 
-    *learning_rate* is a constant (a float), a ``Cosine``, or None for the library default.
+    *optimizer* is a torch optimizer made for *model*, for example
+    ``torch.optim.AdamW(model.parameters(), weight_decay=0.01)``; plain SGD when None. Growth gives
+    the network new parameter tensors, so the same optimizer (its class and settings) is built
+    again for every generation and for every candidate the search scores, and its state starts
+    again each time. *max_grad_norm* clips gradients when set.
+
+    *learning_rate* is a constant (a float), a ``Cosine``, or None for the library default. It
+    replaces the optimizer's own learning rate.
     *criterion* is the loss (cross-entropy when None). *stop* ends training early (for example
     ``AccuracyStopper(0.99)``).
     """
@@ -212,9 +213,8 @@ def train_generations(
         enable_experiment_board=board is not None,
         experiment_board=board.create(device) if board is not None else None,
         device=device,
-        momentum=optimizer.momentum,
-        weight_decay=optimizer.weight_decay,
-        max_grad_norm=optimizer.max_grad_norm,
+        optimizer=optimizer,
+        max_grad_norm=max_grad_norm,
         task=task,
         criterion=criterion or nn.CrossEntropyLoss(),
         mcts_ucb1_c=search.ucb_c,

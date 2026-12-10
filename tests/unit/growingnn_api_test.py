@@ -60,11 +60,14 @@ def received(monkeypatch):
 def test_every_setting_reaches_the_trainers_config(received, tmp_path):
     train, val = _loaders()
     stopper = gnn.AccuracyStopper(target_accuracy=0.9)
+    model = _Small()
+    optimizer = torch.optim.SGD(model.parameters(), lr=0.1, momentum=0.9, weight_decay=1e-4)
 
     gnn.train_generations(
-        _Small(), train, val, test=val, generations=3, epochs=4,
+        model, train, val, test=val, generations=3, epochs=4,
         criterion=nn.CrossEntropyLoss(label_smoothing=0.1),
-        optimizer=gnn.SGD(momentum=0.9, weight_decay=1e-4, max_grad_norm=1.0),
+        optimizer=optimizer,
+        max_grad_norm=1.0,
         learning_rate=gnn.Cosine(start=0.1, end=0.001),
         search=gnn.MonteCarlo(seconds=5, scoring_epochs=2, ucb_c=1.0, rollout_depth=0,
                               score=gnn.Score(accuracy=0.0, loss=1.0, parameters=0.0, average_last_epochs=2)),
@@ -78,7 +81,8 @@ def test_every_setting_reaches_the_trainers_config(received, tmp_path):
     config = received["config"]
     assert (config.generations, config.epochs, config.device) == (3, 4, "cpu")
     assert config.criterion.label_smoothing == 0.1
-    assert (config.momentum, config.weight_decay, config.max_grad_norm) == (0.9, 1e-4, 1.0)
+    assert config.optimizer is optimizer
+    assert config.max_grad_norm == 1.0
     assert config.lr_scheduler.alpha_scheduler(0, 4) == pytest.approx(0.1)
     assert config.simulation_alg is montecarlo_alg_2
     assert (config.simulation_scheduler.simulation_time, config.simulation_scheduler.simulation_epochs) == (5, 2)
@@ -92,6 +96,35 @@ def test_every_setting_reaches_the_trainers_config(received, tmp_path):
     assert config.stopper is stopper
     assert config.experiment_board.experiment_name == "API test"
     assert received["test"] is val
+
+
+def test_a_short_run_trains_and_scores_candidates_with_the_sent_optimizer(monkeypatch):
+    stepped = []
+    real_step = torch.optim.AdamW.step
+
+    def recording_step(optimizer, *args, **kwargs):
+        stepped.append(optimizer)
+        return real_step(optimizer, *args, **kwargs)
+
+    monkeypatch.setattr(torch.optim.AdamW, "step", recording_step)
+    monkeypatch.setattr(torch.optim, "SGD", lambda *args, **kwargs: pytest.fail("SGD was built in an AdamW run"))
+    gnn.seed_all(0)
+    train, val = _loaders()
+    model = _Small()
+
+    gnn.train_generations(
+        model, train, val, generations=2, epochs=1, device="cpu", quiet=True, learning_rate=0.002,
+        optimizer=torch.optim.AdamW(model.parameters(), weight_decay=0.05),
+        search=gnn.MonteCarlo(seconds=0.5, scoring_epochs=1, rollout_depth=0,
+                              score=gnn.Score(accuracy=1.0, parameters=0.0)),
+        simulation_set=gnn.SimulationSet("stratified_random", size=16),
+        actions=gnn.Actions(shrink=False, dropout=False),
+    )
+
+    optimizers = {id(optimizer): optimizer for optimizer in stepped}.values()
+    assert len(optimizers) > 2  # one for each generation and one for every scored candidate
+    assert {optimizer.defaults["weight_decay"] for optimizer in optimizers} == {0.05}
+    assert {optimizer.param_groups[0]["lr"] for optimizer in optimizers} == {0.002}
 
 
 def test_defaults_keep_the_librarys_settings(received):
