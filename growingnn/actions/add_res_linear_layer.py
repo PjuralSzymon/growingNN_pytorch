@@ -1,14 +1,12 @@
 from typing import Iterable, List
 
-from torch import fx, nn
+from torch import nn
 
 from growingnn.actions.utils.layer_Factory import LinearFactory
 from growingnn.core import config
 from growingnn.core.traced_model import TracedModel
-from growingnn.utils.fx import (
-    LayerBridgeFinder,
-    ModuleResolver, ModelStructureEditor,
-)
+from growingnn.utils.delayed_build import delay_build
+from growingnn.utils.fx import LayerBridgeFinder, ModuleResolver, ModelStructureEditor
 from growingnn.core.logger import logger
 from .action import Action, Layer_Type
 
@@ -17,9 +15,6 @@ class AddResLinearLayer(Action):
 
     def _execute(self, traced: TracedModel):
         ModelStructureEditor.add_new_residual_layer(traced.gm, self.params[0], self.params[1], self.params[2], self.params[3])
-
-    def can_be_infulenced(self, by_action):
-        return False
 
     @staticmethod
     def generate_all_actions(
@@ -33,6 +28,8 @@ class AddResLinearLayer(Action):
             sizes = LayerBridgeFinder.find_bridge_res_linear_sizes(
                 out_shapes.get(layer_from_id),
                 out_shapes.get(layer_to_id),
+                traced.made_axis(layer_from_id),
+                traced.made_axis(layer_to_id),
             )
             if sizes is None:
                 logger.debug("AddResLinearLayer skip %s -> %s", layer_from_id, layer_to_id)
@@ -41,7 +38,8 @@ class AddResLinearLayer(Action):
                 continue
             for layer_type in layer_types:
                 name = ModuleResolver.unique_call_module_name(f"res_linear_{layer_type.name}", gm)
-                layer = LinearFactory.create_linear(sizes[0], sizes[1], layer_type)
+                layer = delay_build(lambda s=sizes: nn.Linear(s[0], s[1]),
+                                    lambda s=sizes, t=layer_type: LinearFactory.create_linear(s[0], s[1], t))
                 logger.debug("AddResLinearLayer %s -> %s: Linear(%d, %d) %s out=%s/%s", layer_from_id, layer_to_id, sizes[0], sizes[1], layer_type.name, out_shapes.get(layer_from_id), out_shapes.get(layer_to_id))
                 actions.append(AddResLinearLayer([layer_from_id, layer_to_id, layer, name]))
         return actions

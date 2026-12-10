@@ -11,10 +11,9 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from growingnn.actions.delete_neurons import DelNeurons, shrink_layer_output
-from growingnn.actions.utils.layer_resize import can_resize_linear_output, resize_layer_output
+from growingnn.actions.delete_neurons import DelNeurons
 from tests.model_factory import ModelFactory
-from growingnn.core.traced_model import TracedModel
+from growingnn.core.traced_model import TracedModel, layer_name
 
 
 def _traced(gm):
@@ -26,17 +25,24 @@ def _traced(gm):
     return TracedModel.create(gm, shape)
 
 
+def _layers_offered(traced, actions):
+    """Every layer whose output width one of *actions* changes (one action covers a whole group)."""
+    groups = [traced.layer_output_group(action.params[0]) for action in actions]
+    return [layer_name(node) for node in traced.gm.graph.nodes
+            if any(traced.layer_output_group(layer_name(node)) is group for group in groups)]
 
-def test_resize_layer_output_raises_for_non_linear_module():
-    """
-    resize_layer_output should raise TypeError when the target is not nn.Linear.
-    """
-    # Arrange
-    gm = fx.symbolic_trace(ModelFactory.simple_conv_chain_2())
 
-    # Act / Assert
-    with pytest.raises(TypeError, match="not nn.Linear"):
-        resize_layer_output(gm, "c1", 2)
+
+def test_layer_producing_the_output_width_is_not_shrunk():
+    """
+    The classifier's output width is the number of classes: DelNeurons must not offer or apply it.
+    """
+    gm = fx.symbolic_trace(ModelFactory.simple_chain_3(neurons=10))
+    traced = _traced(gm)
+
+    assert all(action.params[0] != "l3" for action in DelNeurons.generate_all_actions(traced))
+    with pytest.raises(ValueError):
+        DelNeurons(["l3", 0.5]).execute(traced)
 
 
 def test_shrink_linear_chain_updates_downstream_input():
@@ -49,7 +55,7 @@ def test_shrink_linear_chain_updates_downstream_input():
     x = torch.randn(2, 4)
 
     # Act
-    shrink_layer_output(gm, "l2", 0.5)
+    DelNeurons(["l2", 0.5]).execute(_traced(gm))
     y = gm(x)
 
     # Assert
@@ -371,7 +377,7 @@ def test_shrink_propagates_through_long_add_chain_to_downstream_linear():
     x = torch.randn(2, 10)
 
     # Act
-    shrink_layer_output(gm, "start", 0.5)
+    DelNeurons(["start", 0.5]).execute(_traced(gm))
     y = gm(x)
 
     # Assert
@@ -412,7 +418,7 @@ def test_shrink_propagates_through_add_chain_with_forked_siblings():
     x = torch.randn(2, 10)
 
     # Act
-    shrink_layer_output(gm, "start", 0.5)
+    DelNeurons(["start", 0.5]).execute(_traced(gm))
     y = gm(x)
 
     # Assert
@@ -448,10 +454,10 @@ def test_generate_actions_allows_linear_with_conv_sibling_at_add():
     gm = fx.symbolic_trace(LinearConvAdd())
 
     # Act
-    actions = DelNeurons.generate_all_actions(_traced(gm))
+    actions = DelNeurons.generate_all_actions(traced := _traced(gm))
 
     # Assert
-    layer_ids = [a.params[0] for a in actions]
+    layer_ids = _layers_offered(traced, actions)
     assert "linear_hidden" in layer_ids
 
 
@@ -509,10 +515,10 @@ def test_generate_actions_keeps_linear_without_conv_sibling():
     gm = fx.symbolic_trace(PureLinearAdd())
 
     # Act
-    actions = DelNeurons.generate_all_actions(_traced(gm))
+    actions = DelNeurons.generate_all_actions(traced := _traced(gm))
 
     # Assert
-    layer_ids = [a.params[0] for a in actions]
+    layer_ids = _layers_offered(traced, actions)
     assert "l1" in layer_ids
     assert "l2" in layer_ids
 
@@ -543,10 +549,10 @@ def test_generate_actions_allows_linear_after_conv_when_add_sibling_is_linear():
     gm = fx.symbolic_trace(ConvThenLinearAdd())
 
     # Act
-    actions = DelNeurons.generate_all_actions(_traced(gm))
+    actions = DelNeurons.generate_all_actions(traced := _traced(gm))
 
     # Assert
-    layer_ids = [a.params[0] for a in actions]
+    layer_ids = _layers_offered(traced, actions)
     assert "linear_a" in layer_ids
     assert "linear_b" in layer_ids
 
@@ -586,15 +592,15 @@ def test_generate_actions_allows_nested_linear_chain_after_conv():
     x = torch.randn(2, 3, 8, 8)
 
     # Act
-    actions = DelNeurons.generate_all_actions(_traced(gm))
-    layer_ids = [a.params[0] for a in actions]
+    actions = DelNeurons.generate_all_actions(traced := _traced(gm))
+    layer_ids = _layers_offered(traced, actions)
 
     # Assert — all hidden linears are safe (conv is upstream, not a sibling)
     for name in ("l1", "l2", "l3", "l4", "l5"):
         assert name in layer_ids, f"{name} should be shrinkable"
 
     # Verify shrinking actually works end-to-end
-    shrink_layer_output(gm, "l1", 0.5)
+    DelNeurons(["l1", 0.5]).execute(_traced(gm))
     y = gm(x)
     assert gm.l1.out_features == 16
     assert gm.l2.out_features == 16
@@ -632,8 +638,8 @@ def test_generate_actions_allows_seq_linear_when_hidden_forks_to_conv_residual()
     gm = fx.symbolic_trace(ModelFactory.cifar_minimal_res_conv_fork_hidden())
 
     # Act
-    actions = DelNeurons.generate_all_actions(_traced(gm), ratio=0.9)
-    layer_ids = [action.params[0] for action in actions]
+    actions = DelNeurons.generate_all_actions(traced := _traced(gm), ratio=0.9)
+    layer_ids = _layers_offered(traced, actions)
 
     # Assert
     assert "seq_linear_0" in layer_ids

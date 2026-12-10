@@ -18,9 +18,6 @@ class Action:
     def _execute(self, traced: TracedModel) -> None:
         pass
 
-    def can_be_infulenced(self, by_action):
-        pass
-
     @staticmethod
     def generate_all_actions(model, grow: bool = True, shrink: bool = True):
         return []

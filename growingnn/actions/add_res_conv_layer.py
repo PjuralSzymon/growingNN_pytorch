@@ -17,9 +17,6 @@ class AddResConvLayer(Action):
     def _execute(self, traced: TracedModel):
         ModelStructureEditor.add_new_residual_layer(traced.gm, self.params[0], self.params[1], self.params[2], self.params[3])
 
-    def can_be_infulenced(self, by_action):
-        return False
-
     @staticmethod
     def generate_all_actions(traced: TracedModel) -> List[Action]:
         gm = traced.gm
@@ -42,12 +39,7 @@ class AddResConvLayer(Action):
                 logger.debug("AddResConvLayer %s -> %s: conv residual %s", layer_from_id, layer_to_id, s_from)
                 actions.append(AddResConvLayer([layer_from_id, layer_to_id, layer, name]))
                 continue
-            sizes = LayerBridgeFinder.find_conv_before_linear_sizes(
-                s_from,
-                in_shapes.get(layer_to_id),
-                s_to,
-                for_residual=True,
-            )
+            sizes = LayerBridgeFinder.find_res_conv_before_linear_sizes(s_from, in_shapes.get(layer_to_id), s_to)
             if sizes is None:
                 continue
             name = ModuleResolver.unique_call_module_name("res_conv_", gm)

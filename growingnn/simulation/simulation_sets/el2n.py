@@ -6,11 +6,8 @@ import torch
 import torch.nn as nn
 from torch.utils.data import Dataset
 
-from growingnn.simulation.simulation_sets.base import (
-    SimulationSetAlgorithm,
-    dataset_labels,
-    dataset_matrix,
-)
+from growingnn.simulation.simulation_sets.base import SimulationSetAlgorithm
+from growingnn.training.task import ClassificationTask, Task
 
 
 class El2nSimulationSet(SimulationSetAlgorithm):
@@ -27,9 +24,16 @@ class El2nSimulationSet(SimulationSetAlgorithm):
         self,
         dataset: Dataset,
         seed: int,
+        task: Task | None = None,
+        model: nn.Module | None = None,
     ) -> tuple[torch.Tensor | None, torch.Tensor | None]:
-        features = dataset_matrix(dataset)
-        labels = dataset_labels(dataset).reshape(-1).cpu()
+        task = task or ClassificationTask()
+        features = task.features(dataset)
+        if task.uses_model_scores:
+            if model is None:
+                raise ValueError(f"EL2N scores {task.name} examples with the network: pass the model")
+            return features, task.example_scores(model, dataset)
+        labels = task.strata(dataset).reshape(-1).cpu()
         self._model, self._class_to_index, scores = _fit_el2n(
             features,
             labels,
@@ -42,11 +46,16 @@ class El2nSimulationSet(SimulationSetAlgorithm):
         self,
         dataset: Dataset,
         seed: int,
+        task: Task | None = None,
+        model: nn.Module | None = None,
     ) -> tuple[torch.Tensor | None, torch.Tensor | None]:
+        task = task or ClassificationTask()
+        if task.uses_model_scores:
+            return self.bind_train(dataset, seed, task, model)
         if self._model is None:
-            return self.bind_train(dataset, seed)
-        features = dataset_matrix(dataset)
-        labels = dataset_labels(dataset).reshape(-1).cpu()
+            return self.bind_train(dataset, seed, task, model)
+        features = task.features(dataset)
+        labels = task.strata(dataset).reshape(-1).cpu()
         return features, _score_el2n(self._model, features, labels, self._class_to_index)
 
     def _select_class(

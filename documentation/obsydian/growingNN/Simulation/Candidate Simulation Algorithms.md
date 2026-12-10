@@ -1,4 +1,3 @@
-[[Simulation Search Improvement Plan]]
 
 Keep-set simulation search methods after Experiment 005. Every method returns one root action under a time budget through the same `get_action` contract as [[MCTS]], `greedy_alg.py`, and `random_alg.py`.
 

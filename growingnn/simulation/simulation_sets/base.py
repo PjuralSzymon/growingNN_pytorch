@@ -5,44 +5,14 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 
 import torch
+import torch.nn as nn
 from torch.utils.data import DataLoader, Dataset, Subset
 
 from growingnn.core.config import DATALOADER_NUM_WORKERS
 from growingnn.core.logger import logger
+from growingnn.training.task import ClassificationTask, Task, dataset_labels, dataset_matrix
 
-
-def dataset_labels(dataset: Dataset) -> torch.Tensor:
-    """Read one label per example from a dataset or subset."""
-    if isinstance(dataset, Subset):
-        base_labels = dataset_labels(dataset.dataset)
-        return base_labels[torch.as_tensor(list(dataset.indices), dtype=torch.long)]
-    if hasattr(dataset, "targets"):
-        return torch.as_tensor(dataset.targets)
-    if hasattr(dataset, "tensors") and len(dataset.tensors) >= 2:
-        return dataset.tensors[1]
-    labels = []
-    for index in range(len(dataset)):
-        item = dataset[index]
-        labels.append(item[1] if isinstance(item, tuple) else item[-1])
-    return torch.as_tensor(labels)
-
-
-def dataset_matrix(dataset: Dataset) -> torch.Tensor:
-    """Flatten each example into one row."""
-    if isinstance(dataset, Subset) and hasattr(dataset.dataset, "tensors"):
-        base = dataset.dataset.tensors[0]
-        rows = base[torch.as_tensor(list(dataset.indices), dtype=torch.long)]
-        return rows.reshape(rows.shape[0], -1).float()
-    if hasattr(dataset, "tensors") and len(dataset.tensors) >= 1:
-        rows = dataset.tensors[0]
-        return rows.reshape(rows.shape[0], -1).float()
-    rows = [
-        torch.as_tensor(dataset[index][0]).reshape(-1).float()
-        for index in range(len(dataset))
-    ]
-    if not rows:
-        return torch.zeros(0, 1)
-    return torch.stack(rows)
+__all__ = ["SimulationSetAlgorithm", "class_center_distance", "dataset_labels", "dataset_matrix"]
 
 
 def class_center_distance(
@@ -63,17 +33,21 @@ class SimulationSetAlgorithm(ABC):
         self,
         dataset: Dataset,
         seed: int,
+        task: Task | None = None,
+        model: nn.Module | None = None,
     ) -> tuple[torch.Tensor | None, torch.Tensor | None]:
-        """Return features and scores for the training split. The default uses labels only."""
+        """Return features and scores for the training split. The default uses strata only."""
         return None, None
 
     def bind_val(
         self,
         dataset: Dataset,
         seed: int,
+        task: Task | None = None,
+        model: nn.Module | None = None,
     ) -> tuple[torch.Tensor | None, torch.Tensor | None]:
         """Return features and scores for the validation split."""
-        return self.bind_train(dataset, seed)
+        return self.bind_train(dataset, seed, task, model)
 
     def select_indices(
         self,
@@ -83,6 +57,7 @@ class SimulationSetAlgorithm(ABC):
         *,
         features: torch.Tensor | None = None,
         scores: torch.Tensor | None = None,
+        subsample_strata: bool = False,
     ) -> list[int]:
         """Pick up to ``size`` indices, split evenly across classes."""
         labels = torch.as_tensor(labels).reshape(-1)
@@ -97,6 +72,11 @@ class SimulationSetAlgorithm(ABC):
         unique_classes = torch.unique(labels)
         if len(unique_classes) == 0 or size <= 0:
             return []
+        if subsample_strata and len(unique_classes) > size:
+            # More strata than requested examples (one per text document): draw the strata.
+            generator = torch.Generator().manual_seed(seed)
+            chosen = torch.randperm(len(unique_classes), generator=generator)[: int(size)]
+            unique_classes = unique_classes[torch.sort(chosen).values]
         per_class = max(1, int(size) // len(unique_classes))
         selected: list[int] = []
         for offset, cls in enumerate(unique_classes.tolist()):
@@ -138,25 +118,30 @@ class SimulationSetAlgorithm(ABC):
         val_loader: DataLoader,
         size: int,
         seed: int = 0,
+        task: Task | None = None,
+        model: nn.Module | None = None,
     ) -> tuple[DataLoader, DataLoader]:
-        """Build the simulation train and validation loaders for this selector."""
-        train_features, train_scores = self.bind_train(train_loader.dataset, seed)
-        val_features, val_scores = self.bind_val(val_loader.dataset, seed + 1)
+        """Build the simulation train and validation loaders for this selector and task."""
+        task = task or ClassificationTask()
+        train_features, train_scores = self.bind_train(train_loader.dataset, seed, task, model)
+        val_features, val_scores = self.bind_val(val_loader.dataset, seed + 1, task, model)
         train_size = min(size, len(train_loader.dataset))
         val_size = min(max(size // 4, 1), len(val_loader.dataset))
         train_idx = self.select_indices(
-            dataset_labels(train_loader.dataset),
+            task.strata(train_loader.dataset),
             train_size,
             seed,
             features=train_features,
             scores=train_scores,
+            subsample_strata=task.subsample_strata,
         )
         val_idx = self.select_indices(
-            dataset_labels(val_loader.dataset),
+            task.strata(val_loader.dataset),
             val_size,
             seed + 1,
             features=val_features,
             scores=val_scores,
+            subsample_strata=task.subsample_strata,
         )
         sim_train = DataLoader(
             Subset(train_loader.dataset, train_idx),

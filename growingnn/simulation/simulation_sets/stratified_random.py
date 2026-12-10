@@ -21,11 +21,16 @@ class StratifiedRandomSimulationSet(SimulationSetAlgorithm):
         *,
         features: torch.Tensor | None = None,
         scores: torch.Tensor | None = None,
+        subsample_strata: bool = False,
     ) -> list[int]:
         """Draw the same stratified subset the training loop has been using."""
         labels = torch.as_tensor(labels).reshape(-1)
         generator = torch.Generator().manual_seed(seed)
         unique_classes = torch.unique(labels, dim=0)
+        if subsample_strata and len(unique_classes) > size:
+            # More strata than requested examples (one per text document): draw the strata.
+            chosen = torch.randperm(len(unique_classes), generator=generator)[: int(size)]
+            unique_classes = unique_classes[torch.sort(chosen).values]
         samples_per_class = max(1, size // len(unique_classes))
         selected: list[int] = []
         for cls in unique_classes.tolist():

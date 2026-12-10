@@ -8,7 +8,7 @@ Called from grow/shrink actions in `growingnn/actions/`. Layer names must be uni
 
 
 
-Residual wiring uses `connect_residual_branch` from `sum_nodes.py`. Layer delete uses `remove_layer_from_sums`, `compute_bypass_matching`, and `prune_unreachable_nodes`.
+Residual wiring uses `connect_residual_branch` from `sum_nodes.py`. Layer delete uses `remove_layer_from_sums`, `LayerBypassFinder.layer_before_for_each_layer_after`, and `prune_unreachable_nodes`.
 
 
 
@@ -20,17 +20,25 @@ Residual wiring uses `connect_residual_branch` from `sum_nodes.py`. Layer delete
 
 
 
-- `_insert_call_module_after(gm, insert_after, module_name, module_input)` — new `call_module` node
+- `_add_module(gm, name, module)`, `_call_module_after(gm, node, name)` — add a submodule and a `call_module` node right after *node*
 
-- `_path_dst_to_src(dst, src)` — backward DFS along `all_input_nodes` for sequential insert
+- `_path_for_insert(gm, src_name, dst_name)` — `GraphConnectivity.path_between_layers`, ValueError when the layers are equal or not joined
 
-- `bypass_shapes_compatible(pred_shape, succ_shape)` — equal activation tuples
+Bypass checks (in `utils/fx/layer_bypass.py`, `LayerBypassFinder`; `how_to_delete(traced, module_id)` gives the `ModuleDeletion` for a module, `LEAVE_THE_SUMS`, `HAND_THE_INPUT_ON` or `CONNECT_THE_LAYERS_AROUND_IT`, or None when it cannot go alone, and `delete_layer` raises ValueError then; the checks below are its steps):
 
-- `compute_bypass_matching(input_layers, output_layers, output_shapes, input_shapes)` — map each successor id to one compatible predecessor id
+- `LayerBypassFinder.output_can_feed_input_directly(pred_shape, succ_shape)` — equal activation tuples
 
-- `branch_only_bypass_compatible(layer_node, input_shapes)` — true when a layer with no sequential successor can be skipped via one FX input
+- `LayerBypassFinder.layer_before_for_each_layer_after(input_layers, output_layers, output_shapes, input_shapes)` — map each successor id to one compatible predecessor id
 
-- `_producer_before_layer`, `_rewire_layer_users`, `_rewire_branch_only_layer` — bypass rewire helpers
+- `LayerBypassFinder.can_feed_layer_input_to_its_readers(layer_node, input_shapes)` — true when a layer with no sequential successor can be skipped via one FX input
+
+- `LayerBypassFinder.is_a_whole_branch_of_a_sum(traced, layer_id)` — a layer that only feeds sums, whose inputs are read elsewhere too and whose sums keep their shape through another term (a residual layer that growth added): leaving the sums removes it and nothing else
+
+- `LayerBypassFinder.keeps_the_shape_of_its_one_input(traced, module_id)` — a module with one tensor input and an output of the same shape (a norm, a dropout, an activation, a square layer): its input can go straight to its readers
+
+- `LayerBypassFinder.call_keeps_the_shape_of_its_one_input(traced, call)` — the same for one call node, for a module called in more than one place
+
+- `_producer_before_layer`, `_rewire_layer_users`, `_hand_the_one_input_to_the_readers` — bypass rewire helpers
 
 - `prune_unreachable_nodes(gm)` — erase nodes not on a path to `output` (see `GraphConnectivity` in [[Graph analysis]])
 
@@ -68,7 +76,7 @@ Forward meaning: output at `dst` becomes `nary_add(dst, new_layer(src))`.
 
 2. Insert new module after `path[1]` (node just before `dst` on that path)
 
-3. `NodeEditor.swap_node_input(dst, src, new_out)` so `dst` reads from the new module
+3. `insert_module_after(gm, path[1], new_layer, name, readers=[dst])` so `dst` reads from the new module
 
 
 
@@ -76,7 +84,7 @@ Forward meaning: output at `dst` becomes `nary_add(dst, new_layer(src))`.
 
 
 
-## `delete_layer(gm, layer_id)`
+## `delete_layer(traced, layer_id)`
 
 
 
@@ -84,19 +92,23 @@ Used by `DelLayer` in `delete_layer.py`.
 
 
 
-1. Resolve `layer_node`, `input_layers`, `output_layers`, and shape maps from [[Graph analysis]].
+1. Resolve `layer_node` and shape maps from the cached [[TracedModel]] (`shapes()`, `sequential_pairs()`), and the way to delete it from `LayerBypassFinder.how_to_delete`; ValueError when there is none. A layer that ends a longer branch and changes the width (an MLP's last layer) cannot be deleted alone; `ResidualBlockAction` removes whole branches.
 
-2. If `is_merge_branch_layer(layer_node)` (`sum_nodes.py`): `remove_layer_from_sums(gm, layer_node)`.
+2. `LEAVE_THE_SUMS`: `remove_layer_from_sums(gm, layer_node)` (`sum_nodes.py`).
 
-3. Else if no sequential successors: `_rewire_branch_only_layer` when `branch_only_bypass_compatible` passes.
+3. `HAND_THE_INPUT_ON`: `_hand_the_one_input_to_the_readers`. This covers a module that keeps the shape of its one input, also at the end of a residual branch (GPT-2's `resid_dropout`, LFM3's `post_ffn_norm`): only that module goes, not the branch; and a layer with no layer after it whose input fits every reader.
 
-4. Else: `_rewire_layer_users` with `compute_bypass_matching`.
+4. `CONNECT_THE_LAYERS_AROUND_IT`: `_rewire_layer_users` with `LayerBypassFinder.layer_before_for_each_layer_after`.
 
 5. `graph.erase_node(layer_node)` and drop submodule when top-level.
 
 6. `prune_unreachable_nodes(gm)` — removes dangling `act` nodes and dead branches not reaching the graph output.
 
 7. `lint` and `recompile`.
+
+## `delete_one_call(traced, module_id, call_name)`
+
+Used by `DelLayer` for a module called in more than one place (torchvision's ResNet reuses one ReLU). It removes one place and keeps the module for the others: the call node `call_name` must call `module_id` and keep the shape of its one input (`call_keeps_the_shape_of_its_one_input`); `_hand_the_one_input_to_the_readers` gives that input to its readers, the node is erased, and the graph is linted and recompiled.
 
 
 
@@ -120,5 +132,5 @@ Old behaviour (sum all inputs into one tensor for every user) is replaced by pai
 
 
 
-3. `branch_only_bypass_compatible` rejects layers whose users include sum nodes; those must use the merge-branch path.
+3. `LayerBypassFinder.can_feed_layer_input_to_its_readers` rejects layers whose users include sum nodes; those must use the merge-branch path.
 

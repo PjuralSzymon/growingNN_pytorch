@@ -19,11 +19,11 @@ When ShapeProp ran on the wrong size, shape maps were empty or wrong. Action gen
 ## What it does
 
 1. holds `gm` — the live `fx.GraphModule` used for SGD and mutations
-2. holds `input_shape` — tuple like `(1, 3, 32, 32)` or `(1, 4)`
+2. holds `input_shape` — tuple like `(1, 3, 32, 32)` or `(1, 4)` — and `input_dtype` (`torch.float32` by default, `torch.long` for token ids)
 3. lazily caches output shapes, input shapes, sequential pairs, dependency pairs, hidden module ids, and parameter count
 4. clears all caches on `invalidate()` after the graph changes
 
-Factory: `TracedModel.create(model, input_shape)` traces `nn.Module` when needed, or reuses an existing `GraphModule`.
+Factory: `TracedModel.create(model, input_shape, input_dtype=torch.float32)` captures an `nn.Module` with `torch.export` (see [[Model export]]), or reuses an existing `GraphModule`. `probe()` returns a random float input, or zeros for an integer dtype.
 
 ---
 
@@ -45,16 +45,16 @@ Experiment drivers still pass a plain `nn.Module` or `fx.GraphModule` into `trai
 | `_out_shapes`, `_in_shapes` | `shapes()` → `LayerShapeAnalyser.collect_layer_shapes` | seq/res insert eligibility, delete bypass checks |
 | `_sequential_pairs` | `sequential_pairs()` → `GraphStructureQuery.module_sequential_pairs` | AddSeqLinear, AddSeqConv, AddSeqDropout |
 | `_dependency_pairs` | `dependency_pairs()` → `GraphStructureQuery.module_dependency_pairs` | AddResLinear, AddResConv |
-| `_hidden_modules` | `hidden_modules()` → `GraphStructureQuery.get_all_hidden_modules` | DelLayer, AddNeurons, DelNeurons |
+| `_hidden_layers` | `hidden_layers()` → `GraphStructureQuery.get_all_hidden_layers` (hidden modules that are also `layers()`) | DelLayer, AddNeurons, DelNeurons |
 | `_param_count` | `param_count()` → `GraphStructureQuery.get_amount_of_parameters` | trainer metrics, simulation scoring |
 
-Public accessors: `shapes()`, `sequential_pairs()`, `dependency_pairs()`, `hidden_modules()`, `param_count()`, `probe()`, `update_shapes()`, `invalidate()`.
+Public accessors: `shapes()`, `sequential_pairs()`, `dependency_pairs()`, `hidden_layers()`, `param_count()`, `probe()`, `update_shapes()`, `invalidate()`.
 
 ---
 
 ## Lifecycle
 
-1. `TracedModel.create(model, input_shape)` — trace if needed, store shape
+1. `TracedModel.create(model, input_shape, input_dtype)` — export if needed, store shape and dtype
 2. first `generate_all_actions(traced, config)` — generators call `traced.shapes()` and topology helpers; caches fill once per stable graph
 3. `action.execute(traced)` — mutates `traced.gm`, then base `Action.execute` calls `traced.invalidate()`
 4. next analysis call recomputes from the new graph

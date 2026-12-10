@@ -1,5 +1,6 @@
 """Unit tests for ``growingnn.utils.fx.graph_editor``."""
 
+import copy
 import sys
 from pathlib import Path
 
@@ -13,6 +14,7 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from growingnn.actions.utils.layer_Factory import Layer_Type, LinearFactory
+from growingnn.core.traced_model import TracedModel
 from growingnn.utils.fx import ModelStructureEditor, ModuleResolver
 from growingnn.utils.fx.sum_nodes import nary_add
 from tests.model_factory import ModelFactory
@@ -159,7 +161,7 @@ def test_delete_layer_removes_middle_layer_from_linear_chain():
     gm = fx.symbolic_trace(ModelFactory.simple_chain_3())
 
     # Act
-    ModelStructureEditor.delete_layer(gm, "l2", input_shape=(1, 4))
+    ModelStructureEditor.delete_layer(TracedModel.create(gm, (1, 4)), "l2")
     module_names = [str(n.target) for n in gm.graph.nodes if n.op == "call_module"]
 
     # Assert
@@ -175,7 +177,7 @@ def test_delete_layer_removes_branch_layer_from_residual_graph():
     gm = fx.symbolic_trace(ModelFactory.residual_skip())
 
     # Act
-    ModelStructureEditor.delete_layer(gm, "l2", input_shape=(1, 4))
+    ModelStructureEditor.delete_layer(TracedModel.create(gm, (1, 4)), "l2")
     module_names = [str(n.target) for n in gm.graph.nodes if n.op == "call_module"]
 
     # Assert
@@ -192,7 +194,7 @@ def test_delete_layer_after_nary_add_residual_passes_lint():
     ModelStructureEditor.add_new_residual_layer(gm, "l1", "l2", nn.Linear(4, 4), name="res1")
 
     # Act
-    ModelStructureEditor.delete_layer(gm, "res1", input_shape=(1, 4))
+    ModelStructureEditor.delete_layer(TracedModel.create(gm, (1, 4)), "res1")
 
     # Assert
     gm.graph.lint()
@@ -226,7 +228,7 @@ def test_delete_merge_branch_residual_eye_preserves_forward():
     y_before = gm(x)
 
     # Act
-    ModelStructureEditor.delete_layer(gm, "res1", input_shape=(1, 4))
+    ModelStructureEditor.delete_layer(TracedModel.create(gm, (1, 4)), "res1")
     y_after = gm(x)
 
     # Assert
@@ -245,12 +247,12 @@ def test_delete_layer_prunes_unreachable_trunk_branches():
     x = torch.randn(2, 4)
 
     # Act
-    ModelStructureEditor.delete_layer(gm, "res1", input_shape=(1, 4))
+    ModelStructureEditor.delete_layer(TracedModel.create(gm, (1, 4)), "res1")
     y = gm(x)
 
     # Assert
     from growingnn.utils.fx import GraphConnectivity
-    assert GraphConnectivity.is_connected_to_output(gm)
+    assert GraphConnectivity.nodes_reachable_from_output(gm) == set(gm.graph.nodes)
     assert y.shape == (2, 4)
     assert not hasattr(gm, "res1")
 
@@ -267,6 +269,54 @@ def test_add_new_seq_layer_raises_when_src_equals_dst():
         ModelStructureEditor.add_new_seq_layer(
             gm, "l1", "l1", nn.Linear(4, 4), name="seq_bad",
         )
+
+
+class _OneResidualBlock(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.pre = nn.Linear(4, 4)
+        self.l1 = nn.Linear(4, 4)
+        self.l2 = nn.Linear(4, 4)
+        self.post = nn.Linear(4, 2)
+
+    def forward(self, x):
+        y = self.pre(x)
+        return self.post(y + self.l2(self.l1(y)))
+
+
+def _block_nodes(gm):
+    by_target = {str(node.target): node for node in gm.graph.nodes if node.op == "call_module"}
+    add = next(node for node in gm.graph.nodes if node.op == "call_function")
+    return by_target["pre"], add, {by_target["l1"], by_target["l2"], add}
+
+
+def test_bypass_region_wires_the_entry_to_the_readers_and_deletes_the_modules():
+    torch.manual_seed(0)
+    model = _OneResidualBlock()
+    gm = fx.symbolic_trace(model)
+    entry, exit_node, members = _block_nodes(gm)
+    x = torch.randn(3, 4)
+
+    ModelStructureEditor.bypass_region(gm, entry, exit_node, members)
+
+    assert torch.allclose(gm(x), model.post(model.pre(x)))
+    assert not hasattr(gm, "l1") and not hasattr(gm, "l2")
+
+
+def test_copy_region_after_runs_the_region_twice_with_copied_modules():
+    torch.manual_seed(0)
+    model = _OneResidualBlock()
+    gm = fx.symbolic_trace(model)
+    entry, exit_node, members = _block_nodes(gm)
+    x = torch.randn(3, 4)
+
+    ModelStructureEditor.copy_region_after(gm, entry, exit_node, members, set(),
+                                           lambda node: copy.deepcopy(gm.get_submodule(str(node.target))))
+
+    def block(y):
+        return y + model.l2(model.l1(y))
+    assert torch.allclose(gm(x), model.post(block(block(model.pre(x)))), atol=1e-6)
+    assert hasattr(gm, "l1_copy_0") and hasattr(gm, "l2_copy_0")
 
 
 if __name__ == "__main__":

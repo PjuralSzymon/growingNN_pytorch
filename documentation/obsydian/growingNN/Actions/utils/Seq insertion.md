@@ -19,7 +19,7 @@ Only pairs where `output_shape(from_id) == input_shape(to_id)` are kept. Width-c
 ## Idea
 
 1. collect sequential adjacency pairs (`module_sequential_pairs`)
-2. run `ShapeProp` once (`get_layer_output_shapes`, `get_layer_input_shapes`)
+2. run `ShapeProp` once (`traced.shapes()`, which caches `collect_layer_shapes`)
 3. for each pair, if shapes match then yield one insert candidate
 
 The FX path between `from_id` and `to_id` may contain activations or other ops; `ModelStructureEditor.add_new_seq_layer` inserts on the discovered path, not only on direct module-to-module edges.

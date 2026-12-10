@@ -1,58 +1,41 @@
 from typing import List
 
-import torch
-from torch import fx, nn
-
-from growingnn.core.traced_model import TracedModel
-from growingnn.utils.fx import ModuleResolver
-from growingnn.actions.utils.dry_run import output_shapes
-from growingnn.actions.utils.layer_resize import can_resize_linear_output, resize_layer_output
+from growingnn.actions.utils.layer_output_resize import (
+    can_resize_layer_output,
+    layer_output_with_its_readers,
+    resize_layer_output,
+    size_scaled_by_ratio,
+)
 from growingnn.core import config
+from growingnn.core.traced_model import TracedModel
+from growingnn.utils.fx.dry_run import raise_if_network_output_shapes_changed
+from growingnn.utils.fx.node_analysis import acts_as_dense_layer
 from .action import Action
 
 
-def shrink_layer_output(gm: nn.Module | fx.GraphModule, layer_id: str, ratio: float,
-                        probe: torch.Tensor | None = None) -> fx.GraphModule:
-    """Shrink a Linear layer's output by ratio and propagate shapes."""
-    gm = gm if isinstance(gm, fx.GraphModule) else fx.symbolic_trace(gm)
-    mod = ModuleResolver.get_layer_module(layer_id, gm)
-    if not isinstance(mod, nn.Linear):
-        raise TypeError(f"{layer_id} is not nn.Linear")
-    new = max(1, int(mod.out_features * ratio))
-    if not can_resize_linear_output(gm, layer_id, new, probe):
-        return gm
-    return resize_layer_output(gm, layer_id, new)
-
-
 class DelNeurons(Action):
+    """params: [layer, ratio]. Shrink a linear layer's output, and every layer that reads it."""
+
     def _execute(self, traced: TracedModel):
         layer_id = self.params[0]
         ratio = self.params[1] if len(self.params) > 1 else config.DEFAULT_NEURONS_SHRINK_RATIO
-        probe = traced.probe()
-        expected = output_shapes(traced.gm, probe)
-        shrink_layer_output(traced.gm, layer_id, ratio, probe)
-        if output_shapes(traced.gm, probe) != expected:
-            raise RuntimeError(f"{self} changed the network's output shape")
-
-    def can_be_infulenced(self, by_action):
-        return False
+        layer_output = layer_output_with_its_readers(traced, layer_id)
+        new_size = size_scaled_by_ratio(layer_output.size, ratio)
+        resize_layer_output(traced.gm, layer_output, new_size)
+        raise_if_network_output_shapes_changed(traced)
 
     @staticmethod
     def generate_all_actions(
         traced: TracedModel,
         ratio: float = config.DEFAULT_NEURONS_SHRINK_RATIO,
     ) -> List[Action]:
-        gm = traced.gm
-        probe = traced.probe()
+        """One action per hidden linear layer (weight is a matrix) whose output can be resized."""
+        hidden = set(traced.hidden_layers())
         actions: List[Action] = []
-        for layer_id in traced.hidden_modules():
-            mod = ModuleResolver.get_layer_module(layer_id, gm)
-            if not isinstance(mod, nn.Linear):
-                continue
-            new_out = max(1, int(mod.out_features * ratio))
-            if not can_resize_linear_output(gm, layer_id, new_out, probe):
-                continue
-            actions.append(DelNeurons([layer_id, ratio]))
+        for layer_id, layer_output, weight in traced.resizable_layer_weights():
+            new_size = size_scaled_by_ratio(layer_output.size, ratio)
+            if layer_id in hidden and acts_as_dense_layer(weight) and can_resize_layer_output(layer_output, new_size):
+                actions.append(DelNeurons([layer_id, ratio]))
         return actions
 
     def __str__(self):

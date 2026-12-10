@@ -8,7 +8,7 @@ It grows the output width of one hidden `nn.Linear` layer by a ratio and propaga
 
 ## Exclusion cases
 
-For each hidden module from `get_all_hidden_modules(gm)`:
+For each hidden layer from `traced.hidden_layers()`:
 
 1. if the module is not `nn.Linear` then skip (only linear output width is implemented)
 2. if `new_out == mod.out_features` after ratio rounding then skip (ratio does not change neuron count)
@@ -28,7 +28,7 @@ Items 2–5 are checked by `can_resize_linear_output(gm, layer_id, new_out)`.
 
 ## Executing actions
 
-`AddNeurons.execute` calls `expand_layer_output(model, layer_id, ratio)` which delegates to `resize_layer_output` after the same guards as shrink.
+`AddNeurons.execute` grows the layer output with `resize_layer_output` (`growingnn/actions/utils/layer_output_resize.py`). Every axis that has the width is rescaled with the quasi-identity (`reproject_axis`, built on `get_reshsper`), the same as when deleting neurons; per-feature values such as BatchNorm statistics are averaged.
 
 ---
 

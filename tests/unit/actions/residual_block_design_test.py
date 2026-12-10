@@ -1,5 +1,7 @@
 """Checks for the residual-block action design: placement, quasi-identity copy, side inputs, shrink rules."""
 
+import copy
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -107,12 +109,13 @@ def test_duplicate_is_inserted_after_the_block_relu_with_its_own_relu():
     nodes = {node.name: node for node in traced.gm.graph.nodes}
     copied_conv = next(node for node in traced.gm.graph.nodes if str(node.target).startswith("block_conv_block"))
     assert copied_conv.args[0] is nodes["relu_1"]
-    assert sum(1 for n in traced.gm.graph.nodes if n.target is F.relu) == 3
+    assert sum(1 for n in traced.gm.graph.nodes if n.target in (F.relu, torch.relu)) == 3
 
 
-def test_duplicate_uses_quasi_identity_weights():
+def test_duplicate_starts_its_last_module_at_zero_and_the_others_at_quasi_identity():
     """
-    The copied conv should be a centred identity kernel and the copied batch norm should be reset.
+    The copied conv should be a centred identity kernel; the copied batch norm, the last module
+    before the sum, should start reset with a zero scale and shift, so the copy adds nothing.
     """
 
     # Arrange
@@ -128,8 +131,30 @@ def test_duplicate_uses_quasi_identity_weights():
     for channel in range(8):
         expected[channel, channel, 1, 1] = 1.0
     assert torch.equal(conv.weight, expected)
-    assert torch.equal(norm.weight, torch.ones(8)) and torch.equal(norm.bias, torch.zeros(8))
+    assert torch.equal(norm.weight, torch.zeros(8)) and torch.equal(norm.bias, torch.zeros(8))
     assert torch.equal(norm.running_mean, torch.zeros(8)) and torch.equal(norm.running_var, torch.ones(8))
+
+
+def test_duplicate_keeps_the_output_in_evaluation_and_training_mode():
+    """
+    The copy adds exactly zero to its sum, so the network computes the same function, also in
+    training mode, where the batch norms use the statistics of the batch.
+    """
+
+    # Arrange
+    traced = _trained_like(_TwoBlocks())
+    original = copy.deepcopy(traced.gm)
+    probe = torch.randn(4, 3, 8, 8)
+
+    # Act
+    _duplicate(traced)
+
+    # Assert
+    for training in (False, True):  # evaluation first: a training-mode call updates running statistics
+        original.train(training)
+        traced.gm.train(training)
+        assert torch.allclose(traced.gm(probe), original(probe), atol=1e-6)
+    assert sum(p.numel() for p in traced.gm.parameters()) > sum(p.numel() for p in original.parameters())
 
 
 def test_block_with_side_input_from_add_res_conv_is_still_discovered():

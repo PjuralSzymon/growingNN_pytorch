@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { GraphComponent } from './graph.component';
+import { GRAPH_STATS } from './generated/content';
 
 describe('GraphComponent', () => {
   it('should display graph page and link counts', () => {
@@ -14,8 +15,8 @@ describe('GraphComponent', () => {
     const stats = (fixture.nativeElement as HTMLElement).querySelector('.graph-stats')?.textContent;
 
     // Assert
-    expect(stats).toContain('45 pages');
-    expect(stats).toContain('57 links');
+    expect(stats).toContain(`${GRAPH_STATS.nodes} pages`);
+    expect(stats).toContain(`${GRAPH_STATS.edges} links`);
   });
 
   it('should display categories in locale-aware alphabetical order', () => {

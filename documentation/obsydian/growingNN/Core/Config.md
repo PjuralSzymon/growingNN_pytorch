@@ -10,7 +10,6 @@ One file keeps numbers for init ranges, cache limits, which module types count a
 
 `RESHEPERS_CACHE_MAX_SIZE` is `10` at line 10. `RESHEPERS_CACHE_MAX_MEMORY_MB` is `100` at line 11. `RESHEPERS_CACHE_ENABLE_MONITORING` is `True` at line 12. These feed `RESHEPERS` in [[Quasi identity]] (`growingnn/utils/quaziIdentity.py` lines 50 to 54).
 
-`ADDING_RES_LAYERS_WEIGHT_INITIALIZATION_RANGE` is `(0.0, 0.01)` at lines 12 and 13. Used in `LinearFactory.create_random_linear` in `growingnn/actions/utils/layer_Factory.py` lines 43 to 46.
 
 `RES_CONV_TO_LINEAR_GLOBAL_POOL_TYPE` is the string `"max"` at line 13. Allowed values in code are `"avg"` or `"max"`. Used in `ConvFactory.create_zero_conv_before_linear` in `layer_Factory.py` lines 103 to 110.
 
@@ -20,7 +19,7 @@ Logging block: `ENABLE_LOGGING` `True` line 18. `LOG_LEVEL` `"DEBUG"` line 19. `
 
 ### Running config
 
-`RunningConfig` in the same file holds per-run training and search wiring. Experiment drivers build one instance and pass it to `train_generations` in `growingnn/training/trainer.py`.
+`RunningConfig` in the same file holds per-run training and search wiring. Users do not build it: `gnn.train_generations` in `growingnn/api.py` builds one from its arguments (a torch optimizer, `Cosine`, `MonteCarlo`, `Score`, `SimulationSet`, `Actions`, `Board`) and passes it to `train_generations` in `growingnn/training/trainer.py`. Older experiment drivers still build it themselves.
 
 Training fields: `generations`, `epochs`, `lr_scheduler`, `stopper`, `criterion`, `device`, `simulation_set_size`.
 
@@ -35,4 +34,4 @@ Action enable flags (default all `True` in `__init__`):
 
 Helpers: `update_grow_actions(bool)` and `update_shrink_actions(bool)` flip whole groups. `registry.py` reads these flags when building the move list.
 
-MCTS constants on the module (not on `RunningConfig`): `MCTS_UCB1_C`, `MCTS_ROLLOUT_DEPTH`, `MCTS_ROLLOUT_EPOCHS`, `MCTS_UCB1_USE_SQRT`, `MCTS_PROPAGATE_ROLLOUT_VALUE`.
+MCTS constants on the module: `MCTS_UCB1_C`, `MCTS_ROLLOUT_DEPTH`, `MCTS_ROLLOUT_EPOCHS`, `MCTS_UCB1_USE_SQRT`, `MCTS_PROPAGATE_ROLLOUT_VALUE`. `RunningConfig(mcts_ucb1_c=..., mcts_rollout_depth=...)` sets the first two for one run (`gnn.MonteCarlo(ucb_c=..., rollout_depth=...)`); left out, the module values are used.

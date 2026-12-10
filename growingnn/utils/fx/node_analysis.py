@@ -1,44 +1,26 @@
-"""Per-node queries: module resolution, type checks, and feature-width analysis."""
+"""Per-node queries: module resolution and type checks."""
 
 from __future__ import annotations
-
-from enum import Enum
 
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 import torch.fx as fx
 
-from growingnn.utils.fx.sum_nodes import is_sum_node
 
-from growingnn.core.config import (
-    PASSTHROUGH_MODULES,
-    PASSTHROUGH_MODULES_TO_UPDATE,
-    PASSTHROUGH_FUNCTIONS,
-    PROPAGATION_RESIZABLE_MODULES,
+NORM_TYPES = (
+    nn.BatchNorm1d, nn.BatchNorm2d, nn.BatchNorm3d,
+    nn.SyncBatchNorm, nn.GroupNorm, nn.LayerNorm,
+    nn.InstanceNorm1d, nn.InstanceNorm2d, nn.InstanceNorm3d,
 )
+WEIGHTED_LAYER_TYPES = (nn.Conv1d, nn.Conv2d, nn.Conv3d, nn.Linear)
 
-
-# Operations that move or merge the feature dimension, so a new width changes what they compute.
-RESHAPING_OPERATIONS = frozenset({torch.cat, torch.concat, torch.reshape, torch.permute, torch.transpose,
-                                  "view", "reshape", "permute", "transpose"})
-
-
-class PropagationVerdict(Enum):
-    """Whether a new layer width can be propagated through the rest of the graph."""
-
-    SAFE = "safe"
-    UNKNOWN = "unknown"  # the width reaches an operation the rules do not know
-    BLOCKED = "blocked"
-
-
-class _WidthStep(Enum):
-    """How an operation treats a new width on its input."""
-
-    ABSORBS = "absorbs"  # reads it with resizable weights; its own output keeps its width
-    CARRIES = "carries"  # passes it on unchanged
-    BLOCKS = "blocks"
-    UNKNOWN = "unknown"
+_ACTIVATION_FUNCTIONS = {F.relu, torch.relu, F.gelu, F.silu, F.leaky_relu, F.elu, torch.tanh, torch.sigmoid}
+_ACTIVATION_METHODS = {"relu", "gelu", "tanh", "sigmoid"}
+_ACTIVATION_MODULES = (nn.ReLU, nn.GELU, nn.SiLU, nn.LeakyReLU, nn.ELU, nn.Tanh, nn.Sigmoid)
+# Parameter-free ops that are positively homogeneous: scaling their input scales their output.
+_SCALE_KEEPING_FUNCTIONS = {F.relu, torch.relu, F.dropout, F.dropout2d, F.max_pool2d, F.avg_pool2d}
+_SCALE_KEEPING_MODULES = (nn.ReLU, nn.Dropout, nn.Dropout2d, nn.Identity, nn.MaxPool2d, nn.AvgPool2d)
 
 
 class ModuleResolver:
@@ -90,21 +72,33 @@ class NodeTypeChecker:
     """Boolean queries about a single FX node's role in the graph."""
 
     @staticmethod
-    def is_passthrough(gm: fx.GraphModule, n: fx.Node) -> bool:
-        """True for nodes that forward tensors without changing their shape."""
-        return (n.op == "call_function" and n.target in PASSTHROUGH_FUNCTIONS) or \
-               (n.op == "call_module" and isinstance(ModuleResolver.get_layer_module(n.target, gm), PASSTHROUGH_MODULES)) or \
-                (n.op == "call_method" and n.target in PASSTHROUGH_FUNCTIONS)
+    def is_activation(node: fx.Node, gm: fx.GraphModule) -> bool:
+        """True for an elementwise activation (ReLU, GELU, tanh, ...) applied to one input."""
+        if len(node.all_input_nodes) != 1:
+            return False
+        if node.op == "call_function":
+            return node.target in _ACTIVATION_FUNCTIONS
+        if node.op == "call_method":
+            return node.target in _ACTIVATION_METHODS
+        if node.op == "call_module":
+            return isinstance(gm.get_submodule(str(node.target)), _ACTIVATION_MODULES)
+        return False
 
     @staticmethod
-    def is_fork(n: fx.Node) -> bool:
-        """True when the node has more than one user."""
-        return len(n.users) > 1
+    def is_normalization(node: fx.Node, gm: fx.GraphModule) -> bool:
+        """True for a call of a normalization module (BatchNorm, LayerNorm, GroupNorm, ...)."""
+        return node.op == "call_module" and isinstance(ModuleResolver.get_layer_module(node, gm), NORM_TYPES)
 
     @staticmethod
-    def is_add(n: fx.Node) -> bool:
-        """True for binary or variadic tensor-sum call_function nodes."""
-        return is_sum_node(n)
+    def is_scale_keeping_function(node: fx.Node) -> bool:
+        """True for a parameter-free function whose output scales with its first input (ReLU,
+        dropout, pooling)."""
+        return node.op == "call_function" and node.target in _SCALE_KEEPING_FUNCTIONS
+
+    @staticmethod
+    def is_scale_keeping_module(module: nn.Module) -> bool:
+        """True for a parameter-free module whose output scales with its input."""
+        return isinstance(module, _SCALE_KEEPING_MODULES)
 
     @staticmethod
     def is_flatten_node(node: fx.Node, gm: fx.GraphModule) -> bool:
@@ -122,17 +116,6 @@ class NodeTypeChecker:
     def is_pool_node(node: fx.Node, gm: fx.GraphModule) -> bool:
         """True when the node is a functional or module 2-D pooling site."""
         return NodeTypeChecker.two_d_pool_kind(node, gm) is not None
-
-    @staticmethod
-    def is_global_pool(node: fx.Node, gm: fx.GraphModule) -> bool:
-        """True for adaptive 2-D pooling to a 1x1 output."""
-        if NodeTypeChecker.two_d_pool_kind(node, gm) not in ("adaptive_max", "adaptive_avg"):
-            return False
-        if node.op == "call_module":
-            size = ModuleResolver.get_layer_module(node, gm).output_size
-        else:
-            size = node.args[1] if len(node.args) > 1 else node.kwargs.get("output_size")
-        return size in (1, (1, 1))
 
     @staticmethod
     def two_d_pool_kind(node: fx.Node, gm: fx.GraphModule) -> str | None:
@@ -161,156 +144,117 @@ class NodeTypeChecker:
         return None
 
 
-class NodeWidthAnalyser:
-    """Feature-width queries and propagation safety checks on FX graph nodes."""
+# Inputs tried when the activation shape a module receives is not known.
+_GENERIC_SHAPES = ((2, 16), (2, 4, 16), (2, 4, 8, 8), (2, 4, 4, 4, 4))
 
-    @staticmethod
-    def node_output_width(gm: fx.GraphModule, n: fx.Node) -> int | None:
-        """Output channel width reading live module attributes, walking through passthroughs and adds."""
-        if n.op == "call_module":
-            m = ModuleResolver.get_layer_module(n.target, gm)
-            if isinstance(m, nn.Linear):
-                return m.out_features
-            if isinstance(m, nn.Conv2d):
-                return m.out_channels
-            if isinstance(m, PASSTHROUGH_MODULES_TO_UPDATE):
-                return m.num_features
-            if isinstance(m, nn.LayerNorm):
-                shape = m.normalized_shape
-                return int(shape[-1]) if isinstance(shape, tuple) and shape else int(shape)
-            if isinstance(m, nn.Sequential):
-                # Residual Sequential (e.g. zero-conv + pool + flatten): use last Conv/Linear width.
-                width = None
-                for child in m.modules():
-                    if isinstance(child, nn.Conv2d):
-                        width = child.out_channels
-                    elif isinstance(child, nn.Linear):
-                        width = child.out_features
-                return width
-        # Flatten keeps the width only when nothing spatial is left: after global pooling, or on
-        # (batch, features) input. After other pooling its width is channels x height x width.
-        if NodeTypeChecker.is_flatten_node(n, gm) and n.all_input_nodes:
-            source = n.all_input_nodes[0]
-            if NodeTypeChecker.is_global_pool(source, gm):
-                return NodeWidthAnalyser.node_output_width(gm, source)
-            if source.op == "call_module" and isinstance(ModuleResolver.get_layer_module(source.target, gm), nn.Linear):
-                return NodeWidthAnalyser.node_output_width(gm, source)
-            return None
-        # 2-D pooling keeps the channel count.
-        if (NodeTypeChecker.is_passthrough(gm, n) or NodeTypeChecker.is_add(n)
-                or NodeTypeChecker.is_pool_node(n, gm)) and n.all_input_nodes:
-            return NodeWidthAnalyser.node_output_width(gm, n.all_input_nodes[0])
-        return None
 
-    @staticmethod
-    def inputs_match_width(gm: fx.GraphModule, n: fx.Node, w: int) -> bool:
-        """True when every input to node n has output width w."""
-        return bool(n.all_input_nodes) and all(
-            NodeWidthAnalyser.node_output_width(gm, i) == w for i in n.all_input_nodes
-        )
-
-    @staticmethod
-    def all_sites_match_width(gm: fx.GraphModule, module_name: str, w: int) -> bool:
-        """True when every call_module site for module_name has all inputs at width w."""
-        return all(NodeWidthAnalyser.inputs_match_width(gm, n, w)
-                   for n in gm.graph.nodes if n.op == "call_module" and n.target == module_name)
-
-    @staticmethod
-    def _sequential_branch_resizable(mod: nn.Module) -> bool:
-        if isinstance(mod, PROPAGATION_RESIZABLE_MODULES) or isinstance(mod, PASSTHROUGH_MODULES_TO_UPDATE):
-            return True
-        if isinstance(mod, PASSTHROUGH_MODULES):
-            return False
-        if isinstance(mod, nn.Sequential):
-            return any(NodeWidthAnalyser._sequential_branch_resizable(c) for c in mod.children())
+def acts_as_dropout(module: nn.Module | None, shape: tuple[int, ...] | None = None) -> bool:
+    """True for a module that passes its input through unchanged in evaluation mode and changes it
+    at random in training mode, whatever its class is called. *shape* is the input it receives;
+    without it a few small inputs of different ranks are tried."""
+    if module is None or any(p.requires_grad for p in module.parameters()):
         return False
+    return any(_is_identity_only_in_evaluation(module, example_shape)
+               for example_shape in ((shape,) if shape else _GENERIC_SHAPES))
 
-    @staticmethod
-    def _width_step(gm: fx.GraphModule, node: fx.Node) -> _WidthStep:
-        """How *node* treats a new width on its input."""
-        if node.op == "output":
-            return _WidthStep.ABSORBS
-        if NodeTypeChecker.is_flatten_node(node, gm):
-            source = node.all_input_nodes[0]
-            keeps_width = NodeTypeChecker.is_global_pool(source, gm) or (
-                source.op == "call_module"
-                and isinstance(ModuleResolver.get_layer_module(source.target, gm), nn.Linear))
-            return _WidthStep.CARRIES if keeps_width else _WidthStep.BLOCKS
+
+def acts_as_dense_layer(weight: torch.Tensor) -> bool:
+    """True for a layer whose output-creating weight is a matrix: every output feature mixes every
+    input feature (``nn.Linear``, GPT-2's ``Conv1D``, a home-made dense layer)."""
+    return weight.dim() == 2
+
+
+def acts_as_convolution(weight: torch.Tensor) -> bool:
+    """True for a layer whose output-creating weight has three or more axes: one kernel per output
+    channel slides over one or more spatial axes (``nn.Conv1d/2d/3d``, whatever the class is
+    called)."""
+    return weight.dim() >= 3
+
+
+CONVOLUTION_SETTINGS = ("stride", "padding", "dilation", "groups")
+
+
+def function_argument_index(node: fx.Node, name: str) -> int | None:
+    """Position of argument *name* in the signature of the operation *node* calls, or None when the
+    operation has no such argument (or no signature)."""
+    schema = getattr(node.target, "_schema", None)
+    names = [argument.name for argument in schema.arguments] if schema is not None else []
+    return names.index(name) if name in names else None
+
+
+def function_argument(node: fx.Node, name: str):
+    """Argument *name* of the operation call *node*, from its arguments or keyword arguments, or the
+    signature's default when the call leaves it out."""
+    index = function_argument_index(node, name)
+    if index is None:
+        raise ValueError(f"{node.target} has no argument {name}")
+    if index < len(node.args):
+        return node.args[index]
+    if name in node.kwargs:
+        return node.kwargs[name]
+    return node.target._schema.arguments[index].default_value
+
+
+def _is_convolution_call(node: fx.Node) -> bool:
+    """An operation call whose signature takes a weight and the convolution settings (any
+    ``aten.conv*`` or ``aten.convolution`` variant), and is not transposed."""
+    if node.op != "call_function" or any(function_argument_index(node, name) is None
+                                         for name in ("weight", *CONVOLUTION_SETTINGS)):
+        return False
+    if function_argument_index(node, "transposed") is not None:
+        return not function_argument(node, "transposed")
+    return function_argument_index(node, "output_padding") is None  # conv_transpose* take output_padding
+
+
+def convolution_nodes(gm: fx.GraphModule) -> dict[str, fx.Node]:
+    """Every convolution of *gm* by name: calls of ``nn.Conv1d/2d/3d`` (named by the module path)
+    and ``F.conv*`` calls that take a parameter as the weight (named by the weight's owner, as
+    ``F.conv1d(x, self.conv.weight)`` is named ``conv``). Transposed convolutions and weights that
+    are reshaped first are left out."""
+    found = {}
+    for node in gm.graph.nodes:
         if node.op == "call_module":
-            mod = ModuleResolver.get_layer_module(node.target, gm)
-            if isinstance(mod, PROPAGATION_RESIZABLE_MODULES):
-                return _WidthStep.ABSORBS
-            if isinstance(mod, nn.Sequential):
-                return _WidthStep.ABSORBS if NodeWidthAnalyser._sequential_branch_resizable(mod) else _WidthStep.BLOCKS
-            if isinstance(mod, (PASSTHROUGH_MODULES, PASSTHROUGH_MODULES_TO_UPDATE)):
-                return _WidthStep.CARRIES
-            return _WidthStep.BLOCKS
-        if (NodeTypeChecker.is_add(node) or NodeTypeChecker.is_pool_node(node, gm)
-                or NodeTypeChecker.is_passthrough(gm, node)):
-            return _WidthStep.CARRIES
-        if node.target in RESHAPING_OPERATIONS:
-            return _WidthStep.BLOCKS
-        return _WidthStep.UNKNOWN
+            module = gm.get_submodule(str(node.target))
+            if isinstance(module, nn.modules.conv._ConvNd) and not module.transposed:
+                found[str(node.target)] = node
+        elif _is_convolution_call(node):
+            weight = function_argument(node, "weight")
+            if isinstance(weight, fx.Node) and weight.op == "get_attr":
+                found[str(weight.target).rpartition(".")[0]] = node
+    return found
 
-    @staticmethod
-    def _queue_resized_partner(gm: fx.GraphModule, partner: fx.Node, pending: list[fx.Node]) -> PropagationVerdict:
-        """Walk up from a sum input to the layers that must be resized to match it, queueing every node
-        whose width changes with them."""
-        stack, seen = [partner], set()
-        while stack:
-            node = stack.pop()
-            if node in seen:
-                continue
-            seen.add(node)
-            if node.op == "placeholder":
-                return PropagationVerdict.BLOCKED
-            step = NodeWidthAnalyser._width_step(gm, node)
-            if step is _WidthStep.BLOCKS:
-                return PropagationVerdict.BLOCKED
-            if step is _WidthStep.UNKNOWN:
-                return PropagationVerdict.UNKNOWN
-            pending.append(node)
-            if step is _WidthStep.CARRIES:
-                stack.extend(node.all_input_nodes)
-        return PropagationVerdict.SAFE
 
-    @staticmethod
-    def propagation_verdict(gm: fx.GraphModule, start_node: fx.Node) -> PropagationVerdict:
-        """Whether a new output width of *start_node* can be propagated through the graph.
+def convolution_weight_name(node: fx.Node) -> str:
+    """The parameter name of a convolution node's weight (see :func:`convolution_nodes`)."""
+    return f"{node.target}.weight" if node.op == "call_module" else str(function_argument(node, "weight").target)
 
-        The width travels through operations that keep it (activations, BatchNorm, pooling, sums) and
-        stops at the convolutions and linear layers that read it. A sum also resizes its other inputs,
-        whose other readers are checked the same way.
-        """
-        verdict = PropagationVerdict.SAFE
-        pending, seen = [start_node], set()
-        while pending:
-            node = pending.pop()
-            if node in seen:
-                continue
-            seen.add(node)
-            for user in node.users:
-                step = NodeWidthAnalyser._width_step(gm, user)
-                if step is _WidthStep.BLOCKS:
-                    return PropagationVerdict.BLOCKED
-                if step is _WidthStep.UNKNOWN:
-                    verdict = PropagationVerdict.UNKNOWN
-                    continue
-                if step is _WidthStep.ABSORBS:
-                    continue
-                if NodeTypeChecker.is_add(user):
-                    for partner in user.all_input_nodes:
-                        if partner is node:
-                            continue
-                        partner_verdict = NodeWidthAnalyser._queue_resized_partner(gm, partner, pending)
-                        if partner_verdict is PropagationVerdict.BLOCKED:
-                            return partner_verdict
-                        if partner_verdict is PropagationVerdict.UNKNOWN:
-                            verdict = partner_verdict
-                pending.append(user)
-        return verdict
 
-    @staticmethod
-    def propagation_hits_unsizable(gm: fx.GraphModule, start_node: fx.Node) -> bool:
-        """True unless the rules show that a new width of *start_node* propagates safely."""
-        return NodeWidthAnalyser.propagation_verdict(gm, start_node) is not PropagationVerdict.SAFE
+def convolution_setting(gm: fx.GraphModule, node: fx.Node, setting: str):
+    """A convolution node's stride, padding or dilation (one value per spatial axis, or a padding
+    string such as ``"same"``) or groups (an int), whether the model calls the module or the
+    function."""
+    if node.op == "call_module":
+        value = getattr(gm.get_submodule(str(node.target)), setting)
+    else:
+        value = function_argument(node, setting)
+    if setting == "groups" or isinstance(value, str):
+        return value if isinstance(value, str) else int(value)
+    values = [int(v) for v in value] if isinstance(value, (list, tuple)) else [int(value)]
+    spatial_axes = gm.get_parameter(convolution_weight_name(node)).dim() - 2
+    return tuple(values * spatial_axes if len(values) == 1 else values)
+
+
+def _is_identity_only_in_evaluation(module: nn.Module, shape: tuple[int, ...]) -> bool:
+    was_training = module.training
+    example = torch.rand(shape) + 0.5
+    try:
+        with torch.no_grad():
+            module.eval()
+            if not torch.equal(module(example), example):
+                return False
+            module.train()
+            return not torch.equal(module(example), example)
+    except Exception:  # noqa: BLE001 - a module that cannot take this input is not a dropout
+        return False
+    finally:
+        module.train(was_training)

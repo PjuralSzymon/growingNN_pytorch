@@ -1,4 +1,3 @@
-[[Simulation Search Improvement Plan]]
 [[Candidate Simulation Algorithms]]
 
 All candidate search methods share the same building blocks. Only the policy that chooses which node to expand next changes. This page defines those shared steps so [[Candidate Simulation Algorithms]] can stay short and precise.

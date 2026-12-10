@@ -2,7 +2,17 @@ import copy
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+import torch
+
 from growingnn.simulation.simulation_algorithms import montecarlo_alg_2 as search
+
+
+class _Config(SimpleNamespace):
+    """Stands in for RunningConfig; the search tree settings come from the module values, which the
+    tests set with monkeypatch."""
+
+    mcts_ucb1_c = property(lambda self: search.project_config.MCTS_UCB1_C)
+    mcts_rollout_depth = property(lambda self: search.project_config.MCTS_ROLLOUT_DEPTH)
 
 
 class FakeScore:
@@ -19,6 +29,8 @@ class Model:
     def __init__(self):
         self.gm = []
         self.input_shape = (1,)
+        self.input_dtype = None
+        self.network_output_shapes = None
 
 
 class Action:
@@ -31,7 +43,7 @@ class Action:
 
 def test_expand_builds_children_only_when_selected(monkeypatch):
     scoring = Mock()
-    config = SimpleNamespace(simulation_score=FakeScore(scoring))
+    config = _Config(simulation_score=FakeScore(scoring))
     actions = [Action('a'), Action('b')]
     monkeypatch.setattr(search, 'generate_all_actions', lambda model, cfg: actions)
     node = search.TreeNode(None, None, Model(), config)
@@ -52,7 +64,7 @@ def test_expand_builds_children_only_when_selected(monkeypatch):
 def test_node_without_actions_is_terminal_after_expansion(monkeypatch):
     monkeypatch.setattr(search, 'generate_all_actions', lambda model, cfg: [])
     monkeypatch.setattr(search.project_config, 'MCTS_MEASUREMENTS_BEFORE_EXPAND', 1)
-    node = search.TreeNode(None, None, Model(), SimpleNamespace())
+    node = search.TreeNode(None, None, Model(), _Config())
     node.value, node.visit_counter, node._own_scores = 0.4, 1, [0.4]
 
     value, _, rollouts = search._simulate(node)
@@ -72,7 +84,7 @@ def test_search_builds_only_the_children_it_visits(monkeypatch):
             super().execute(model)
 
     config = RunningConfig(generations=1, epochs=1)
-    config.simulation_scheduler = SimpleNamespace(simulation_time=0)
+    config.simulation_scheduler = _Config(simulation_time=0)
     config.simulation_score = FakeScore(lambda gm, cfg: 0.5)
     monkeypatch.setattr(search.project_config, 'MCTS_MEASUREMENTS_BEFORE_EXPAND', 1)
     # Three root actions, each with twenty possible follow-ups.
@@ -92,7 +104,7 @@ def test_search_builds_only_the_children_it_visits(monkeypatch):
 
 def test_rollout_scores_each_step_and_weights_nearer_states(monkeypatch):
     scoring = Mock(side_effect=[0.4, 0.8, 0.2])
-    config = SimpleNamespace(experiment_board=None, simulation_score=FakeScore(scoring))
+    config = _Config(experiment_board=None, simulation_score=FakeScore(scoring))
     monkeypatch.setattr(search, 'generate_all_actions', lambda model, cfg: [Action('next')])
     monkeypatch.setattr(search.project_config, 'MCTS_ROLLOUT_DEPTH', 2)
     monkeypatch.setattr(search.project_config, 'MCTS_ROLLOUT_WEIGHT_DECAY', 0.5)
@@ -106,7 +118,7 @@ def test_rollout_scores_each_step_and_weights_nearer_states(monkeypatch):
 
 def test_each_rollout_measures_the_node_again_and_uses_configured_decay(monkeypatch):
     scoring = Mock(side_effect=[0.4, 0.8, 0.5, 0.6])
-    config = SimpleNamespace(experiment_board=None, simulation_score=FakeScore(scoring))
+    config = _Config(experiment_board=None, simulation_score=FakeScore(scoring))
     monkeypatch.setattr(search, 'generate_all_actions', lambda model, cfg: [Action('next')])
     monkeypatch.setattr(search.project_config, 'MCTS_ROLLOUT_DEPTH', 1)
     monkeypatch.setattr(search.project_config, 'MCTS_ROLLOUT_WEIGHT_DECAY', 0.25)
@@ -119,7 +131,7 @@ def test_each_rollout_measures_the_node_again_and_uses_configured_decay(monkeypa
 def test_final_choice_uses_mean_not_exploration_bonus(monkeypatch):
     monkeypatch.setattr(search.project_config, 'MCTS_UCB1_USE_SQRT', True)
     monkeypatch.setattr(search.project_config, 'MCTS_UCB1_C', 1.0)
-    root = search.TreeNode(None, None, Model(), None)
+    root = search.TreeNode(None, None, Model(), _Config())
     strong = search.TreeNode(root, Action('strong'), Model(), None)
     uncertain = search.TreeNode(root, Action('uncertain'), Model(), None)
     unvisited = search.TreeNode(root, Action('unvisited'), Model(), None)
@@ -136,7 +148,7 @@ def test_final_choice_uses_mean_not_exploration_bonus(monkeypatch):
 
 def test_rollout_records_only_the_nodes_own_score(monkeypatch):
     scoring = Mock(side_effect=[0.4, 0.8])
-    config = SimpleNamespace(experiment_board=None, simulation_score=FakeScore(scoring))
+    config = _Config(experiment_board=None, simulation_score=FakeScore(scoring))
     monkeypatch.setattr(search, 'generate_all_actions', lambda model, cfg: [Action('next')])
     monkeypatch.setattr(search.project_config, 'MCTS_ROLLOUT_DEPTH', 1)
     node = search.TreeNode(None, None, Model(), config)
@@ -145,8 +157,8 @@ def test_rollout_records_only_the_nodes_own_score(monkeypatch):
 
 
 def test_rollout_metrics_record_weighted_composite(monkeypatch):
-    board = SimpleNamespace(simulation_metrics={'composite_score': 0.8, 'weight_acc_score': 0.8})
-    config = SimpleNamespace(experiment_board=board,
+    board = _Config(simulation_metrics={'composite_score': 0.8, 'weight_acc_score': 0.8})
+    config = _Config(experiment_board=board,
                              simulation_score=FakeScore(Mock(side_effect=[0.4, 0.8])))
     monkeypatch.setattr(search, 'generate_all_actions', lambda model, cfg: [Action('next')])
     monkeypatch.setattr(search.project_config, 'MCTS_ROLLOUT_DEPTH', 1)
@@ -161,7 +173,7 @@ def test_rollout_metrics_record_weighted_composite(monkeypatch):
 def test_legacy_ucb_exploits_mean_not_sum(monkeypatch):
     monkeypatch.setattr(search.project_config, 'MCTS_UCB1_USE_SQRT', False)
     monkeypatch.setattr(search.project_config, 'MCTS_UCB1_C', 0.0)
-    root = search.TreeNode(None, None, Model(), None)
+    root = search.TreeNode(None, None, Model(), _Config())
     many_weak = search.TreeNode(root, Action('weak'), Model(), None)
     few_strong = search.TreeNode(root, Action('strong'), Model(), None)
     many_weak.visit_counter, many_weak.value = 10, 3.0   # mean 0.3, sum 3.0
@@ -180,7 +192,7 @@ def test_backprop_keeps_true_mean_values(monkeypatch):
         monkeypatch.setattr(search.project_config, 'MCTS_PROPAGATE_ROLLOUT_VALUE', flag)
         monkeypatch.setattr(search.project_config, 'MCTS_ROLLOUT_DEPTH', 0)
         monkeypatch.setattr(search.project_config, 'MCTS_UCB1_USE_SQRT', True)
-        config = SimpleNamespace(experiment_board=None,
+        config = _Config(experiment_board=None,
                                  simulation_score=FakeScore(lambda gm, cfg: scores[tuple(gm)]))
         monkeypatch.setattr(search, 'generate_all_actions',
                             lambda model, cfg: [Action('a'), Action('b')] if len(model.gm) < 2 else [])
@@ -208,7 +220,7 @@ def test_chosen_row_matches_selected_action_when_board_sorts_rows(monkeypatch):
 
     board = SortingBoard()
     config = RunningConfig(generations=1, epochs=1, enable_experiment_board=True, experiment_board=board)
-    config.simulation_scheduler = SimpleNamespace(simulation_time=0)
+    config.simulation_scheduler = _Config(simulation_time=0)
     config.simulation_score = FakeScore(lambda model, cfg: 0.9 if model == ['y'] else 0.1)
     actions = [Named('x'), Named('y')]
     monkeypatch.setattr(search, 'generate_all_actions', lambda model, cfg: actions if model.gm == [] else [])
@@ -233,7 +245,7 @@ def test_search_skips_root_rollout_and_covers_each_root_action_once(monkeypatch)
     scored = []
     board = Phase3Board()
     config = RunningConfig(generations=1, epochs=1, enable_experiment_board=True, experiment_board=board)
-    config.simulation_scheduler = SimpleNamespace(simulation_time=0)
+    config.simulation_scheduler = _Config(simulation_time=0)
     config.simulation_score = FakeScore(lambda gm, cfg: scored.append(list(gm)) or 0.5)
     monkeypatch.setattr(search, 'generate_all_actions', lambda model, cfg: [Action(x) for x in 'abc'])
     monkeypatch.setattr(search, 'clear_reshepers_cache', lambda: None)
@@ -287,7 +299,7 @@ def test_every_scoring_run_in_a_search_uses_the_same_training_seed(monkeypatch):
         return 0.5
 
     config = RunningConfig(generations=1, epochs=1)
-    config.simulation_scheduler = SimpleNamespace(simulation_time=0)
+    config.simulation_scheduler = _Config(simulation_time=0)
     config.simulation_score = FakeScore(score)
     monkeypatch.setattr(search, 'generate_all_actions',
                         lambda model, cfg: [Action('a'), Action('b'), Action('c')] if model.gm == [] else [])
@@ -318,7 +330,7 @@ class MarkingScore:
 
 def test_children_continue_from_the_parents_trained_model(monkeypatch):
     scorer = MarkingScore()
-    config = SimpleNamespace(experiment_board=None, simulation_score=scorer)
+    config = _Config(experiment_board=None, simulation_score=scorer)
     monkeypatch.setattr(search, 'generate_all_actions',
                         lambda model, cfg: [Action('x')] if model.gm == [] else [Action('y')])
     monkeypatch.setattr(search.project_config, 'MCTS_ROLLOUT_DEPTH', 0)
@@ -335,7 +347,7 @@ def test_children_continue_from_the_parents_trained_model(monkeypatch):
 
 def test_rollout_follow_ups_continue_from_the_trained_model(monkeypatch):
     scorer = MarkingScore()
-    config = SimpleNamespace(experiment_board=None, simulation_score=scorer)
+    config = _Config(experiment_board=None, simulation_score=scorer)
     monkeypatch.setattr(search, 'generate_all_actions', lambda model, cfg: [Action('next')])
     monkeypatch.setattr(search.project_config, 'MCTS_ROLLOUT_DEPTH', 2)
     node = search.TreeNode(None, None, Model(), config)
@@ -360,7 +372,7 @@ def _search_with_recorded_draws(monkeypatch, measurements, calls):
                         lambda model, cfg: [Action('a'), Action('b')] if model.gm == [] else [Action('z')])
     monkeypatch.setattr(search.project_config, 'MCTS_ROLLOUT_DEPTH', 0)
     monkeypatch.setattr(search.project_config, 'MCTS_MEASUREMENTS_BEFORE_EXPAND', measurements)
-    root = search.TreeNode(None, None, Model(), SimpleNamespace(experiment_board=None,
+    root = search.TreeNode(None, None, Model(), _Config(experiment_board=None,
                                                                  simulation_score=FakeScore(score)))
     root.search_seed = 123
     root.expand()
@@ -399,6 +411,21 @@ def test_measuring_again_uses_the_same_number_of_scoring_runs(monkeypatch):
     assert len(once) == len(twice) == 6
 
 
+def test_trained_model_keeps_the_input_dtype(monkeypatch):
+    model = Model()
+    model.input_dtype = torch.long
+    config = _Config(experiment_board=None, simulation_score=MarkingScore())
+    monkeypatch.setattr(search, 'generate_all_actions', lambda model, cfg: [Action('x')])
+    monkeypatch.setattr(search.project_config, 'MCTS_ROLLOUT_DEPTH', 0)
+    monkeypatch.setattr(search.project_config, 'MCTS_MEASUREMENTS_BEFORE_EXPAND', 1)
+    root = search.TreeNode(None, None, model, config)
+    root.expand()
+
+    search._simulate(root)
+
+    assert root.child_nodes[0].trained.input_dtype is torch.long
+
+
 def test_finalists_are_measured_again_on_the_whole_validation_set(monkeypatch):
     used = []
 
@@ -406,7 +433,7 @@ def test_finalists_are_measured_again_on_the_whole_validation_set(monkeypatch):
         used.append((gm[0], cfg.sim_val_loader))
         return {'a': 0.1, 'b': 0.9}[gm[0]]
 
-    config = SimpleNamespace(simulation_score=FakeScore(score), sim_val_loader='small',
+    config = _Config(simulation_score=FakeScore(score), sim_val_loader='small',
                              finalist_val_loader='whole')
     monkeypatch.setattr(search.project_config, 'MCTS_FINALISTS', 2)
     monkeypatch.setattr(search.project_config, 'MCTS_FINALIST_MEASUREMENTS', 2)
@@ -429,9 +456,9 @@ def test_finalists_are_measured_again_on_the_whole_validation_set(monkeypatch):
 def test_finalist_measurements_decide_the_chosen_action(monkeypatch):
     actions = [Action('a'), Action('b')]
     by_loader = {'small': {'a': 0.6, 'b': 0.5}, 'whole': {'a': 0.1, 'b': 0.9}}
-    config = SimpleNamespace(simulation_score=FakeScore(lambda gm, cfg: by_loader[cfg.sim_val_loader][gm[0]]),
+    config = _Config(simulation_score=FakeScore(lambda gm, cfg: by_loader[cfg.sim_val_loader][gm[0]]),
                              sim_val_loader='small', finalist_val_loader='whole', experiment_board=None,
-                             simulation_scheduler=SimpleNamespace(simulation_time=0.0))
+                             simulation_scheduler=_Config(simulation_time=0.0))
     monkeypatch.setattr(search, 'generate_all_actions', lambda model, cfg: [] if model.gm else actions)
     monkeypatch.setattr(search.project_config, 'MCTS_ROLLOUT_DEPTH', 0)
 

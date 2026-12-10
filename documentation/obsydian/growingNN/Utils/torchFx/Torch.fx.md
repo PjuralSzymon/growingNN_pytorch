@@ -2,14 +2,14 @@ Package `growingnn.utils.fx` holds all torch.fx helpers for architecture mutatio
 
 ```python
 from growingnn.utils.fx import (
-    ModuleClassifier, GraphStructureQuery, LayerShapeAnalyser, LayerBridgeFinder,
+    ModuleClassifier, GraphStructureQuery, GraphConnectivity, LayerShapeAnalyser,
+    LayerBridgeFinder, LayerBypassFinder,
     ModelStructureEditor,
-    ModuleResolver, NodeTypeChecker, NodeWidthAnalyser,
-    NodeEditor,
+    ModuleResolver, NodeTypeChecker,
 )
 ```
 
-Use this page as the only vault link when an action or core doc needs graph analysis or graph editing. Deeper notes live in child pages under `Utils/torchFx/` (linked below for readers already here).
+Use this page as the only vault link when an action or core doc needs graph analysis or graph editing. Deeper notes live in child pages under `Utils/torchFx/` (linked below for readers already here). Most actions reach these through the cached [[TracedModel]] (`layers()`, `shapes()`, `sequential_pairs()`, `dependency_pairs()`, `hidden_layers()`).
 
 ---
 
@@ -17,20 +17,22 @@ Use this page as the only vault link when an action or core doc needs graph anal
 
 | Module | File | Role |
 |--------|------|------|
-| [[Graph analysis]] | `growingnn/utils/fx/graph_analysis.py` | Classify modules, list pairs and hidden layers, run `ShapeProp`, pick bridge sizes |
-| [[Node analysis]] | `growingnn/utils/fx/node_analysis.py` | Resolve dotted submodule names, passthrough/fork/add checks, feature-width on nodes |
+| [[Graph analysis]] | `growingnn/utils/fx/graph_analysis.py` | Classify modules, list layer pairs and hidden layers, reachability and paths, run `ShapeProp` |
+| [[Layer bridges]] | `growingnn/utils/fx/layer_bridges.py` | Pick sizes for a new layer between two layers |
+| [[Node analysis]] | `growingnn/utils/fx/node_analysis.py` | Resolve dotted submodule names, node kinds (activation, normalization, flatten, pool) |
 | [[Sum nodes]] | `growingnn/utils/fx/sum_nodes.py` | `nary_add`, residual branch connect, merge-branch delete helpers |
+| `layer_bypass.py` | `growingnn/utils/fx/layer_bypass.py` | `LayerBypassFinder`: whether and how a layer can be bypassed |
+| `dry_run.py` | `growingnn/utils/fx/dry_run.py` | `evaluation_mode(module)` and output shapes from one probe run |
 
 Main entry points actions call:
 
-- `GraphStructureQuery.module_dependency_pairs` — residual add candidates (transitive over hidden modules)
-- `GraphStructureQuery.module_sequential_pairs` — sequential add candidates (next editable module forward)
-- `GraphStructureQuery.get_all_hidden_modules`, `get_input_layers`, `get_output_layers` — delete-layer enumeration
-- `LayerShapeAnalyser.get_layer_output_shapes` / `get_layer_input_shapes` — activation shapes after `ShapeProp`
-- `LayerBridgeFinder.find_*` — map probed shapes to new layer widths (linear, conv, conv-before-linear)
-- `ModuleResolver.get_layer_module` — `fx.Node` or string target → live `nn.Module` via `get_submodule`
-- `ModuleResolver.unique_call_module_name` — collision-free name for `gm.add_module`
-- `NodeWidthAnalyser` — width checks for neuron actions and `layer_resize.py`
+- `GraphStructureQuery.module_dependency_pairs` / `module_sequential_pairs` — residual and sequential add candidates
+- `GraphStructureQuery.get_all_hidden_layers`, `get_input_layers`, `get_output_layers` — delete-layer and neuron candidates
+- `LayerShapeAnalyser.collect_layer_shapes` — activation shapes after `ShapeProp`
+- `GraphConnectivity.path_between_layers` — the FX path between two layers
+- `LayerBridgeFinder.find_*` — map probed shapes to new layer widths
+- `ModuleResolver.get_layer_module` — `fx.Node` or string target → live `nn.Module`
+- `ModuleResolver.unique_call_module_name` — collision-free name for a new module
 
 ---
 
@@ -38,17 +40,14 @@ Main entry points actions call:
 
 | Module | File | Role |
 |--------|------|------|
-| [[Graph editor]] | `growingnn/utils/fx/graph_editor.py` | Insert residual or sequential layers; delete a `call_module` |
-| [[Node editor]] | `growingnn/utils/fx/node_editor.py` | Replace one submodule; swap one node's input edge |
+| [[Graph editor]] | `growingnn/utils/fx/graph_editor.py` | Insert residual or sequential layers; insert a module after a node; delete a layer |
 
 Main entry points:
 
 - `ModelStructureEditor.add_new_residual_layer` — `dst + new_layer(src)` rewrite
-- `ModelStructureEditor.add_new_seq_layer` — insert on path from `src` to `dst`
-- `ModelStructureEditor.delete_layer` — bypass one hidden module
-- `NodeEditor.replace_submodule`, `NodeEditor.swap_node_input` — used by graph editor and neuron resize
-
-Neuron shrink also walks the graph in `growingnn/actions/utils/layer_resize.py` using [[Node analysis]] and [[Node editor]]; that file is not part of the `utils.fx` package but uses the same API.
+- `ModelStructureEditor.add_new_seq_layer` / `add_new_seq_layer_before_flatten` — insert on the path from `src` to `dst`
+- `ModelStructureEditor.insert_module_after` — add a module, call it on a node's output and rewire the readers
+- `ModelStructureEditor.delete_layer(traced, layer_id)` — bypass one hidden layer
 
 ---
 
