@@ -76,15 +76,17 @@ import time
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import torch
 import torch.nn.functional as F
-from datasets import load_dataset
-from tokenizers import Tokenizer, decoders, models, pre_tokenizers, trainers
 from torch import nn
 from torch.utils.data import DataLoader, Dataset, Sampler
 
 import growingnn as gnn
+
+if TYPE_CHECKING:
+    from tokenizers import Tokenizer
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "experiments/data/tinystories"
@@ -138,6 +140,9 @@ STAGES = {
 
 def train_tokenizer(stories: list[str]) -> Tokenizer:
     """Byte-level BPE with VOCABULARY_SIZE tokens, END_OF_TEXT included."""
+    # Imported here, like load_dataset below, so the script (and its tests) loads without the data packages.
+    from tokenizers import Tokenizer, decoders, models, pre_tokenizers, trainers
+
     path = DATA_DIR / "tokenizer.json"
     if path.is_file():
         return Tokenizer.from_file(str(path))
@@ -224,6 +229,8 @@ class TokenWindows(Dataset):
 def tinystories_windows() -> tuple[TokenWindows, TokenWindows, TokenWindows]:
     """Training windows (the whole train split), validation and test windows (each half of the
     validation split's stories). Read once for all runs."""
+    from datasets import load_dataset
+
     splits = load_dataset("roneneldan/TinyStories")
     train_stories = splits["train"]["text"]
     validation_stories = splits["validation"]["text"]

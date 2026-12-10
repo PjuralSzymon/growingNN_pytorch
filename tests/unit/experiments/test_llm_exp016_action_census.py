@@ -5,6 +5,7 @@ import sys
 import time
 from pathlib import Path
 
+import pytest
 import torch
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -46,11 +47,11 @@ def test_summary_and_progress_hold_finished_models_while_running(tmp_path):
 
 
 def test_a_small_gpt2_is_captured_counted_and_changed_through_the_public_api():
-    from transformers import GPT2Config, GPT2LMHeadModel
+    transformers = pytest.importorskip("transformers")
 
     torch.manual_seed(0)
-    model = GPT2LMHeadModel(GPT2Config(n_layer=2, n_embd=32, n_head=2, vocab_size=100, n_positions=32,
-                                       bos_token_id=0, eos_token_id=0)).eval()
+    model = transformers.GPT2LMHeadModel(transformers.GPT2Config(
+        n_layer=2, n_embd=32, n_head=2, vocab_size=100, n_positions=32, bos_token_id=0, eos_token_id=0)).eval()
     captured = experiment.gnn.capture_model(experiment.TokensToLogits(model), (1, 8), torch.long)
 
     counts, samples, _ = experiment.candidates_per_type(captured)
