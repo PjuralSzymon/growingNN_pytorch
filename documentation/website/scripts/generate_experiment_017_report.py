@@ -216,6 +216,26 @@ def report(tiny: dict, phase18: dict) -> str:
     v1, v3 = tiny["v1"], tiny["v3_width8"]
     v1_epochs = v1["epochs"]
     v3_done = len(v3["epochs"]) // EPOCHS_PER_GENERATION
+    if v3["status"] == "complete":
+        v3_epochs, v3_result = v3["epochs"], v3["result"]
+        v3_generation_ends = [e["valLoss"] for e in v3_epochs if e["epochInGeneration"] == EPOCHS_PER_GENERATION - 1]
+        v3_added_neurons = sum(action.startswith("AddNeurons") for action in v3_result["actions"])
+        v3_text = (f"The width-8 start grew from {thousands(v3_epochs[0]['paramCount'])} to "
+                   f"{thousands(v3_epochs[-1]['paramCount'])} parameters with {len(v3_result['actions'])} actions "
+                   f"({v3_added_neurons} of them more neurons, the rest new linear layers), and its loss also fell in "
+                   f"every generation, to a test loss of {v3_result['final_test_loss']:.2f} (perplexity "
+                   f"{v3_result['final_test_perplexity']:.1f}). The gains got small at the end: its last five generations "
+                   f"lowered the validation loss by {v3_generation_ends[-6] - v3_generation_ends[-1]:.3f}, the five before "
+                   f"by {v3_generation_ends[-11] - v3_generation_ends[-6]:.3f}. With "
+                   f"{v1_epochs[-1]['paramCount'] / v3_epochs[-1]['paramCount']:.0f} times fewer parameters it stays "
+                   f"behind the width-64 start.")
+        v3_conclusion = (f"\n- The width-8 start grew {v3_epochs[-1]['paramCount'] / v3_epochs[0]['paramCount']:.1f} "
+                         f"times in {v3['generations']} generations and kept improving, but slowly at the end, and it "
+                         f"did not catch up with the larger start.")
+    else:
+        v3_text = (f"The width-8 start can grow every width and is still training: {v3_done} of {v3['generations']} "
+                   f"generations so far.")
+        v3_conclusion = ""
     old = phase18["old"]
     new = phase18["new"].values()
     best_new = max(new, key=lambda r: r["validation"])
@@ -238,7 +258,7 @@ A language model with the parts of a modern one (LFM2: an embedding, one block w
 
 > [!CAPTION] Table 1. Each start, one seed: values at the start and now.
 
-The width-64 start grew from {thousands(v1_epochs[0]['paramCount'])} to {thousands(v1_epochs[-1]['paramCount'])} parameters with {len(v1['result']['actions'])} growth actions (residual linear layers and more neurons in the feed-forward), and its loss fell in every generation, to a test loss of {v1['result']['final_test_loss']:.2f} (perplexity {v1['result']['final_test_perplexity']:.1f}). The width-8 start can grow every width and is still training: {v3_done} of {v3['generations']} generations so far.
+The width-64 start grew from {thousands(v1_epochs[0]['paramCount'])} to {thousands(v1_epochs[-1]['paramCount'])} parameters with {len(v1['result']['actions'])} growth actions (residual linear layers and more neurons in the feed-forward), and its loss fell in every generation, to a test loss of {v1['result']['final_test_loss']:.2f} (perplexity {v1['result']['final_test_perplexity']:.1f}). {v3_text}
 
 ## Part 2: do image classifiers still grow as well?
 
@@ -258,7 +278,7 @@ growingnn changed a lot after these runs (the general convolution action, the pu
 
 ## Conclusions
 
-- On a small language model, growth works: ten generations of growth lowered the loss steadily while the model grew {v1_epochs[-1]['paramCount'] / v1_epochs[0]['paramCount']:.1f} times.
+- On a small language model, growth works: ten generations of growth lowered the loss steadily while the model grew {v1_epochs[-1]['paramCount'] / v1_epochs[0]['paramCount']:.1f} times.{v3_conclusion}
 - On CIFAR-10 the new code reaches the old code's best result, with a large variation between seeds.
 """
 
