@@ -199,5 +199,39 @@ def test_linear_to_linear_pair_never_yields_seq_conv():
         assert not (isinstance(from_mod, nn.Linear) and isinstance(to_mod, nn.Linear))
 
 
+def test_new_conv_does_not_take_the_batchnorm_name_of_a_deleted_conv():
+    """
+    Deleting a conv leaves its BatchNorm in the network and frees the conv's name. A later conv that
+    gets the same name must not replace that BatchNorm with its own.
+    """
+    from experiments.train_mnist_exp002_initial_architectures import Medium1Conv2LinearMnistNet
+    from growingnn.actions.delete_layer import DelLayer
+
+    def conv_between_convs():
+        return next(a for a in AddSeqConvLayer.generate_all_actions(traced, add_batchnorm_and_relu=True)
+                    if a.params[4] is False)
+
+    # Arrange: a conv with BatchNorm between two convs, then the conv is deleted and its BatchNorm stays.
+    traced = TracedModel.create(Medium1Conv2LinearMnistNet(channels=4, hidden_linear_size=16), (1, 1, 28, 28))
+    AddSeqConvLayer.generate_all_actions(traced)[0].execute(traced)
+    first = conv_between_convs()
+    first.execute(traced)
+    DelLayer([first.params[3]]).execute(traced)
+    kept = traced.gm.get_submodule(f"{first.params[3]}_bn")
+
+    # Act
+    second = conv_between_convs()
+    second.execute(traced)
+
+    # Assert: the old BatchNorm is still the old module, and each BatchNorm call has its own module.
+    assert second.params[3] == first.params[3]
+    assert traced.gm.get_submodule(f"{first.params[3]}_bn") is kept
+    norm_calls = [n.target for n in traced.gm.graph.nodes if n.op == "call_module"
+                  and isinstance(traced.gm.get_submodule(n.target), nn.BatchNorm2d)]
+    assert len(norm_calls) == 2 and len(set(norm_calls)) == 2
+    traced.gm.train()
+    assert traced.gm(torch.randn(2, 1, 28, 28)).shape == (2, 10)
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v", "-s"])

@@ -60,6 +60,7 @@ def received(monkeypatch):
 def test_every_setting_reaches_the_trainers_config(received, tmp_path):
     train, val = _loaders()
     stopper = gnn.AccuracyStopper(target_accuracy=0.9)
+    action_filter = gnn.PlaceBanWithinTypeFilter(ban_fraction=0.4)
     model = _Small()
     optimizer = torch.optim.SGD(model.parameters(), lr=0.1, momentum=0.9, weight_decay=1e-4)
 
@@ -70,7 +71,8 @@ def test_every_setting_reaches_the_trainers_config(received, tmp_path):
         max_grad_norm=1.0,
         learning_rate=gnn.Cosine(start=0.1, end=0.001),
         search=gnn.MonteCarlo(seconds=5, scoring_epochs=2, ucb_c=1.0, rollout_depth=0,
-                              score=gnn.Score(accuracy=0.0, loss=1.0, parameters=0.0, average_last_epochs=2)),
+                              score=gnn.Score(accuracy=0.0, loss=1.0, parameters=0.0, average_last_epochs=2),
+                              action_filter=action_filter),
         simulation_set=gnn.SimulationSet("stratified_random", size=8),
         actions=gnn.Actions(shrink=False, dropout=False),
         stop=stopper,
@@ -89,6 +91,10 @@ def test_every_setting_reaches_the_trainers_config(received, tmp_path):
     assert config.simulation_score.weights["weight_loss"] == 1.0
     assert config.simulation_score.weights["weight_countW"] == 0.0
     assert (config.mcts_ucb1_c, config.mcts_rollout_depth) == (1.0, 0)
+    # each run gets a fresh copy of the filter, so a reused MonteCarlo setting starts with no bans
+    assert isinstance(config.simulation_action_filter, gnn.PlaceBanWithinTypeFilter)
+    assert config.simulation_action_filter is not action_filter
+    assert config.simulation_action_filter.ban_fraction == 0.4
     assert (config.simulation_set, config.simulation_set_size) == ("stratified_random", 8)
     assert len(received["sim_train"].dataset) == 8
     assert not config.ACTIONS_ENABLE_DEL_LAYER and not config.ACTIONS_ENABLE_ADD_SEQ_DROPOUT_05
@@ -137,6 +143,7 @@ def test_defaults_keep_the_librarys_settings(received):
                                                                project_config.MCTS_ROLLOUT_DEPTH)
     assert config.simulation_set_size == project_config.SIMULATION_SET_SIZE
     assert config.experiment_board is None
+    assert config.simulation_action_filter is None  # every search sees every action
     assert isinstance(config.criterion, nn.CrossEntropyLoss)
     assert config.ACTIONS_ENABLE_DEL_LAYER and config.ACTIONS_ENABLE_ADD_SEQ_DROPOUT_01
 

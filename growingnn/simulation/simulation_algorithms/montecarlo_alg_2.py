@@ -96,10 +96,11 @@ class TreeNode:
         """The trained model when this node has been scored; the root uses the main run's model."""
         return self.trained if self.trained is not None else self.traced
 
-    def expand(self) -> None:
-        """List this node's possible actions; their child models are built only when first visited."""
-        self._unbuilt_actions = _type_interleaved(
-            generate_all_actions(self._model_for_next_actions(), self.running_config))
+    def expand(self, actions: list | None = None) -> None:
+        """List this node's possible actions (or *actions*); children are built when first visited."""
+        if actions is None:
+            actions = generate_all_actions(self._model_for_next_actions(), self.running_config)
+        self._unbuilt_actions = _type_interleaved(actions)
 
     def select_child(self) -> TreeNode | None:
         """Build and return the next unvisited child; once every child is built, choose by UCB."""
@@ -225,7 +226,15 @@ def get_action(
     traced: TracedModel,
     running_config: RunningConfig,
 ) -> tuple[object | None, int, int]:
+    """Search from *traced* and return (chosen action, max depth, rollouts).
+
+    With ``running_config.simulation_action_filter`` set, the search uses only the root actions the filter
+    keeps and then passes each measured root action's mean value to its ``observe``.
+    """
+    action_filter = running_config.simulation_action_filter
     actions = generate_all_actions(traced, running_config)
+    if action_filter is not None:
+        actions = action_filter.filter(actions, running_config)
     if not actions:
         logger.warning("No actions generated for model")
         return None, 0, 0
@@ -241,7 +250,7 @@ def get_action(
     max_depth = 0
     rollouts = 0
     simulate_calls = 0
-    root.expand()
+    root.expand(actions)
     while (
         time.time() < deadline
         or rollouts < len(actions)
@@ -261,6 +270,12 @@ def get_action(
     if finalist_scores:
         best_child = max(finalist_scores, key=lambda child: sum(finalist_scores[child]))
     best_action = best_child.action if best_child is not None else None
+    if action_filter is not None:
+        action_filter.observe(
+            [(child.action, child.value / child.visit_counter)
+             for child in root.child_nodes if child.visit_counter > 0],
+            running_config,
+        )
     if best_action is None:
         logger.warning("No best action found for MCTS simulation")
     candidates = None
@@ -290,6 +305,7 @@ def get_action(
             param_count_before=params_before,
             candidates=candidates,
             search_tree=search_tree,
+            action_filter=action_filter.describe() if action_filter is not None else None,
         )
 
     return best_action, max_depth, rollouts

@@ -10,6 +10,7 @@ from torch import nn
 from torch.utils.data import DataLoader
 
 FLOAT_TYPE = np.float32
+from growingnn.simulation.simulation_action_filters import SimulationActionFilter
 from growingnn.simulation.simulation_schedulers import (
     NeverSimulationScheduler,
     SimulationScheduler,
@@ -108,6 +109,7 @@ class RunningConfig:
         mcts_ucb1_c: float | None = None,
         mcts_rollout_depth: int | None = None,
         optimizer: torch.optim.Optimizer | None = None,
+        simulation_action_filter: SimulationActionFilter | None = None,
     ):
         self.generations = generations
         self.epochs = epochs
@@ -138,6 +140,9 @@ class RunningConfig:
         self._mcts_ucb1_c = None if mcts_ucb1_c is None else float(mcts_ucb1_c)
         self._mcts_rollout_depth = None if mcts_rollout_depth is None else int(mcts_rollout_depth)
         self.seq_conv_insert_before_global_pool = bool(seq_conv_insert_before_global_pool)
+        # None searches every root action. One filter object serves the whole run, so it can
+        # carry state from one simulation to the next; Monte Carlo 2 reads it before each search.
+        self.simulation_action_filter = simulation_action_filter
         self.ACTIONS_ENABLE_ADD_SEQ_LAYER = True
         self.ACTIONS_ENABLE_ADD_RES_LAYER = True
         self.ACTIONS_ENABLE_ADD_SEQ_CONV_LAYER = True
