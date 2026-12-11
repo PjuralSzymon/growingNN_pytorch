@@ -92,6 +92,78 @@
    "2": 0.6243,
    "3": 0.8255,
    "1": 0.7118
+  },
+  "after_review": {
+   "1": {
+    "finished": true,
+    "validation": 0.6408,
+    "params": 6224,
+    "test": 0.64,
+    "actions": [
+     "AddSeqConvLayer block_conv -> linear2",
+     "AddSeqConvLayer conv1 -> seq_conv_0",
+     "AddResConvLayer conv1 -> seq_conv_0",
+     "AddSeqConvLayer res_conv__0 -> linear2",
+     "AddResConvLayer seq_conv_1 -> seq_conv_2",
+     "AddResConvLayer conv1 -> seq_conv_0",
+     "AddResConvLayer conv1 -> res_conv__0",
+     "AddResConvLayer res_conv__0 -> seq_conv_2",
+     "AddSeqConvLayer conv1 -> res_conv__3"
+    ]
+   },
+   "2": {
+    "finished": true,
+    "validation": 0.5962,
+    "params": 6248,
+    "test": 0.601,
+    "actions": [
+     "AddSeqConvLayer block_conv -> linear2",
+     "AddSeqConvLayer seq_conv_0 -> linear2",
+     "AddResConvLayer conv1 -> seq_conv_1",
+     "AddSeqConvLayer seq_conv_1 -> linear2",
+     "AddSeqConvLayer conv1 -> seq_conv_0",
+     "AddResConvLayer res_conv__0 -> seq_conv_2",
+     "AddResConvLayer res_conv__0 -> seq_conv_2",
+     "AddSeqConvLayer res_conv__0 -> res_conv__2",
+     "ResidualBlockAction duplicate -> relu"
+    ]
+   }
+  },
+  "after_fix": {
+   "1": {
+    "finished": true,
+    "validation": 0.8116,
+    "params": 307928,
+    "test": 0.8194,
+    "actions": [
+     "AddSeqConvLayer conv1 -> linear2",
+     "WidenConv conv1 -> channels",
+     "AddSeqConvLayer conv1 -> seq_conv_0",
+     "WidenConv conv1 -> channels",
+     "WidenConv seq_conv_1 -> kernel",
+     "AddSeqConvLayer conv1 -> block_conv",
+     "ResidualBlockAction duplicate -> relu",
+     "WidenConv block_conv_block_0 -> kernel",
+     "WidenConv seq_conv_2_block_0 -> kernel"
+    ]
+   },
+   "2": {
+    "finished": true,
+    "validation": 0.8152,
+    "params": 271792,
+    "test": 0.8214,
+    "actions": [
+     "WidenConv block_conv -> channels",
+     "AddSeqConvLayer conv1 -> block_conv",
+     "WidenConv conv1 -> channels",
+     "AddSeqConvLayer conv1 -> seq_conv_0",
+     "AddSeqConvLayer seq_conv_1 -> seq_conv_0",
+     "AddSeqConvLayer seq_conv_1 -> seq_conv_2",
+     "WidenConv seq_conv_2 -> kernel",
+     "AddSeqConvLayer block_conv -> linear2",
+     "AddResConvLayer conv1 -> seq_conv_4"
+    ]
+   }
   }
  }
 }

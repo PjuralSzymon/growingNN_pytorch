@@ -215,13 +215,20 @@ def test_the_search_offers_every_kind():
 
 
 @pytest.mark.parametrize("ratio", [2, 4])
-def test_widening_before_a_depthwise_convolution_keeps_the_network_finite(ratio):
+def test_widening_before_a_depthwise_convolution_keeps_the_output_and_lets_new_channels_learn(ratio):
     traced = _traced(2, groups=8)  # middle is depthwise and reads stem's output
+    x = torch.randn(2, 3, 9, 9)
+    before = traced.gm(x).detach()
 
     WidenConv(["stem", CHANNELS, 8 * ratio]).execute(traced)
 
+    after = traced.gm(x)
     assert traced.gm.middle.weight.shape[0] == 8 * ratio
-    assert torch.isfinite(traced.gm(torch.randn(2, 3, 9, 9))).all()
+    torch.testing.assert_close(after, before, rtol=0, atol=1e-6)
+    # The depthwise kernels of the new channels are not zero, so the head's weights for them get a gradient.
+    after.square().mean().backward()
+    assert torch.count_nonzero(traced.gm.middle.weight[8:]) > 0
+    assert torch.count_nonzero(traced.gm.head.weight.grad[:, 8:]) > 0
 
 
 def test_convolutions_are_recognized_by_their_signature_not_their_name():

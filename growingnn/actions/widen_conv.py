@@ -1,3 +1,4 @@
+import random
 from typing import List
 
 import torch
@@ -5,9 +6,9 @@ import torch.fx as fx
 import torch.nn.functional as F
 
 from growingnn.actions.utils.layer_output_resize import (
+    add_features_to_layer_output,
     can_resize_layer_output,
     layer_output_with_its_readers,
-    resize_layer_output,
 )
 from growingnn.core import config
 from growingnn.core.traced_model import TracedModel
@@ -28,14 +29,17 @@ KERNEL = "kernel"
 
 
 class WidenConv(Action):
-    """params: [layer, kind, value]. Give a convolution more parameters, on any number of spatial
-    axes (``Conv1d/2d/3d``, or ``F.conv*`` called with a parameter as the weight).
+    """params: [layer, kind, value], and for ``channels`` a seed for the new channels' random
+    weights. Give a convolution more parameters, on any number of spatial axes (``Conv1d/2d/3d``,
+    or ``F.conv*`` called with a parameter as the weight).
 
     A convolution's weight is ``(out channels, in channels / groups, *kernel)``, so there are three
     kinds of widening:
 
-    - ``channels``: *value* output channels. Every layer that reads the output grows with it; the
-      weights are rescaled with the quasi-identity (see ``layer_output_resize.reproject_axis``).
+    - ``channels``: *value* output channels. Every layer that reads the output grows with it. The
+      old weights stay as they are; the new channels get the convolution's default initialization
+      and are read with zero weights, so the output stays exactly the same (see
+      ``layer_output_resize.LayerOutputResizer.add_features``).
     - ``groups``: *value* groups, fewer than before (depthwise -> grouped -> full). Each output
       channel keeps its kernel on its own inputs; the weights for the channels of the merged group
       start at zero, so the output stays exactly the same.
@@ -47,9 +51,9 @@ class WidenConv(Action):
     """
 
     def _execute(self, traced: TracedModel):
-        layer_id, kind, value = self.params
+        layer_id, kind, value = self.params[:3]
         if kind == CHANNELS:
-            self._widen_channels(traced, layer_id, value)
+            self._widen_channels(traced, layer_id, value, seed=self.params[3] if len(self.params) > 3 else None)
         elif kind == GROUPS:
             self._merge_groups(traced.gm, convolution_nodes(traced.gm)[layer_id], value)
         elif kind == KERNEL:
@@ -75,7 +79,7 @@ class WidenConv(Action):
                 for ratio in ratios:
                     new_size = layer_output.size * ratio
                     if new_size <= max_channels and can_resize_layer_output(layer_output, new_size):
-                        actions.append(WidenConv([layer_id, CHANNELS, new_size]))
+                        actions.append(WidenConv([layer_id, CHANNELS, new_size, random.randrange(2**32)]))
         gm = traced.gm
         for layer_id, node in convolution_nodes(gm).items():
             groups = convolution_setting(gm, node, "groups")
@@ -88,11 +92,17 @@ class WidenConv(Action):
         return actions
 
     @staticmethod
-    def _widen_channels(traced: TracedModel, layer_id: str, new_size: int) -> None:
+    def _widen_channels(traced: TracedModel, layer_id: str, new_size: int, seed: int | None = None) -> None:
         layer_output = layer_output_with_its_readers(traced, layer_id)
         if new_size <= layer_output.size:
             raise ValueError("widening must increase the number of channels")
-        resize_layer_output(traced.gm, layer_output, new_size)
+        if seed is None:
+            add_features_to_layer_output(traced.gm, layer_output, new_size)
+            return
+        # A fixed seed makes replaying the same action reproduce the same weights.
+        with torch.random.fork_rng(devices=range(torch.cuda.device_count())):
+            torch.manual_seed(seed)
+            add_features_to_layer_output(traced.gm, layer_output, new_size)
 
     @staticmethod
     def _merge_groups(gm: fx.GraphModule, node: fx.Node, new_groups: int) -> None:

@@ -34,6 +34,39 @@
 18. [ ] `residual_block.py` is hard to follow: `ResidualBlockOperation` with `DuplicateBlock`, `RemoveBlock` and `MergeBlocks`, the `_OPERATIONS` table and `ResidualBlockAction` in one file (user review, 9 December). Simplify when the residual block action is next changed.
 19. [ ] With shrinking on, DelLayer now also offers norms, activations and dropouts (ResNet-18: 10 -> 51 candidates), so a search budget is split among more candidates. Check in the next run with shrinking whether these deletions are ever chosen.
 
+# Quasi-identity: experiments and a possible switch (future task, added 11 December)
+Background: conv channel widening used the quasi-identity from `06af924` and the CIFAR-10 regression fell from about 81% to 64%. `WidenConv` now grows the way `main` did (old weights kept, new channels with the default initialization, read with zero weights, output exactly the same) and the regression is back at 81.2% and 81.5% (seeds 1 and 2). Measurements and the bug story: `documentation/notes/Reports/cifar10-regression-action-analysis.md`.
+
+1. [ ] Experiment: for everything that still uses the quasi-identity, compare it with the `WidenConv` way (`add_features_to_layer_output`), right after the action and after training, over several seeds, on a dense network, a conv network and the TinyStories language model. Places that use it today:
+    - `AddNeurons` and `DelNeurons` (`resize_layer_output` -> `reproject_axis` -> `get_reshsper`);
+    - new layers from `layer_Factory.py` (`fill_with_eye_stretch`), used by the add-layer actions;
+    - the residual block duplicate (`quasi_identity_copy` in `residual_block.py`).
+2. [ ] Decide per place, from the numbers, whether to switch. First measurements (10 December, small networks, 2-3 data orders): on a width that a norm averages over (the language model's residual stream through RMSNorm) the quasi-identity is better (loss 3.60 against 3.80); on other widths both end the same at ratio 1.5; growing by a whole factor (2.0) with the quasi-identity leaves exact copies that never separate. So a switch may need to depend on what reads the width, not be the same everywhere.
+3. [ ] `DelNeurons` cannot use "zero readers" (it removes features): look at what it should do instead (drop the least used neurons, or keep the quasi-identity).
+4. [ ] Four tests in `tests/unit/core/hf_language_models_test.py` (`test_widths_that_no_norm_reads_grow_without_changing_the_output`) expect `AddNeurons` to keep the output exactly; they fail since `06af924` and CI skips them (no `transformers`). Settle them with the decision in point 2.
+5. [ ] If nothing uses the quasi-identity afterwards, remove `growingnn/utils/quaziIdentity.py` and the `clear_reshepers_cache` calls in the trainer and the search algorithms.
+
+# Action that adds attention (future task, added 11 December)
+
+Why: the search can widen a convolution's kernel, but no action adds attention, so a grown language model has attention only when its starting network has it. In Experiment 018 stage 2 (fixed networks of about 380,000 parameters) attention in the last two blocks lowered the validation loss from 2.048 (best convolution-only network) to 1.998, and to 1.921 with learned positions.
+
+Short design:
+
+- **What it does.** Adds one causal self-attention step as a new residual branch on the token stream: `x + out_proj(attention(q_proj(n), k_proj(n), v_proj(n)))` with `n = norm(x)`. One head, the stream's width, no bias, as `CausalAttention` in `experiments/exp021_tinystories_growth_settings.py`.
+- **Where.** One candidate for each place on the residual stream where the data is (batch, sequence, width): after the embedding and after each residual sum. Only in networks that read a sequence.
+- **Initialization (keeps the output).** The new part enters through an addition, so `out_proj` starts at zero and the network computes exactly the same function in training and evaluation mode. `q_proj`, `k_proj` and `v_proj` get the default initialization, so `out_proj` gets a gradient from the first step. The new norm is a copy of the kind the neighbouring steps use, with weight ones.
+- **Causal.** When the network is causal (the library already knows this from its convolutions), the attention is causal too. It must never read a later token.
+- **Cost.** 4 × width² parameters plus the norm (width 64: about 16,400).
+- **Learned positions.** A second, separate small action: add a position embedding to the token embedding, starting at zero (output unchanged). Without it the attention cannot tell how far back a token is.
+- **API.** One switch in `gnn.Actions` (for example `attention=True`), off by default until the experiment below is done.
+
+To do:
+
+- [ ] Write the action in `growingnn/actions/`, following the shape of the layer-adding actions there.
+- [ ] Check that the existing actions handle the new nodes: `AddNeurons` on the stream width (it must also resize `q_proj`, `k_proj`, `v_proj`, `out_proj`), `DelLayer`, the block duplicate.
+- [ ] Unit tests: the output is unchanged right after the action in both modes; the parameter count grew; `out_proj` gets a non-zero gradient; changing a later token does not change an earlier output.
+- [ ] Experiment: grow from the convolution-only start with the action on, against the attention start of Experiment 018 stage 3. Does the search choose it, when, and does the grown network reach the attention start's loss?
+
 # Documentation website cleanup
 1. [ ] The docs (vault `documentation/obsydian/growingNN/`, every page is published) are getting messy: go over every page and keep only user documentation; move plans and notes to `documentation/notes/`.
 2. [ ] Pages out of date with the code: `Layer resize.md` (describes the removed `layer_resize.py`), `Node analysis.md`, and every page that still describes `fx.symbolic_trace`.

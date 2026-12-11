@@ -156,7 +156,7 @@ def test_normalization_follows_the_residual_sum_into_a_layer():
 def test_starter_reaches_the_residual_starter_stem():
     """Widening the Experiment 010 starter to 16 channels and normalizing it gives conv -> BatchNorm -> ReLU."""
     traced = TracedModel.create(TinyCifar10Starter(), (1, 3, 32, 32))
-    next(a for a in WidenConv.generate_all_actions(traced, kinds=(CHANNELS,)) if a.params == ['conv1', CHANNELS, 16]).execute(traced)
+    next(a for a in WidenConv.generate_all_actions(traced, kinds=(CHANNELS,)) if a.params[:3] == ['conv1', CHANNELS, 16]).execute(traced)
     AddNormalization.generate_all_actions(traced)[0].execute(traced)
     nodes = [node for node in traced.gm.graph.nodes if node.op in ('call_module', 'call_function')]
     conv = next(node for node in nodes if node.target == 'conv1')
@@ -172,7 +172,7 @@ def test_widening_after_normalization_grows_the_batch_norm():
     traced = TracedModel.create(TinyCifar10Starter(), (1, 3, 32, 32))
     action = AddNormalization.generate_all_actions(traced)[0]
     action.execute(traced)
-    widen = next(a for a in WidenConv.generate_all_actions(traced, kinds=(CHANNELS,)) if a.params == ['conv1', CHANNELS, 16])
+    widen = next(a for a in WidenConv.generate_all_actions(traced, kinds=(CHANNELS,)) if a.params[:3] == ['conv1', CHANNELS, 16])
     widen.execute(traced)
     assert getattr(traced.gm, action.params[3]).num_features == 16
     assert traced.gm(torch.randn(2, 3, 32, 32)).shape == (2, 10)
