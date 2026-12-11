@@ -6,10 +6,11 @@ import torch.nn as nn
 
 from growingnn.utils.fx.dry_run import raise_if_network_output_shapes_changed
 from growingnn.actions.utils.layer_output_resize import (
+    add_features_to_layer_output,
     can_resize_layer_output,
     resize_layer_output,
 )
-from growingnn.actions.utils.layer_output_resize import SizeAttributeFinder, reproject_axis
+from growingnn.actions.utils.layer_output_resize import SizeAttributeFinder, new_entries_for_role, reproject_axis
 from growingnn.utils.quaziIdentity import get_reshsper
 from growingnn.core import config
 from growingnn.core.traced_model import TracedModel
@@ -103,6 +104,64 @@ def test_growing_rescales_weights_with_the_quasi_identity():
     assert torch.allclose(traced.gm.get_submodule("2").weight, old_columns @ reshaper)
     assert torch.allclose(traced.gm.get_submodule("1").running_var, torch.ones(9))
     assert traced.gm(torch.randn(2, 4)).shape == (2, 3)
+
+
+def test_new_entries_for_role_follow_the_role():
+    traced = TracedModel.create(nn.Sequential(nn.Linear(4, 6), nn.BatchNorm1d(6), nn.Linear(6, 3)), (2, 4))
+    layer_output = traced.layer_output_group("0")
+    params = {param.name: param for param in layer_output.params()}
+
+    def entries(name):
+        return new_entries_for_role(traced.gm.get_parameter(name) if "running" not in name
+                                    else traced.gm.get_buffer(name), [2, 4], params[name], layer_output)
+
+    assert entries("0.weight").abs().sum() > 0
+    assert torch.all(entries("2.weight") == 0)
+    assert torch.all(entries("1.running_var") == 1)
+
+
+@pytest.mark.parametrize("mode", ["eval", "train"])
+def test_adding_features_keeps_the_old_weights_and_the_output(mode):
+    """
+    Adding features to a layer followed by BatchNorm with trained values leaves the old weights and
+    the network's output as they were, in evaluation and in training mode, and the new features
+    are not copies of old ones.
+    """
+    # Arrange
+    torch.manual_seed(0)
+    traced = TracedModel.create(nn.Sequential(nn.Linear(4, 6), nn.BatchNorm1d(6), nn.ReLU(), nn.Linear(6, 3)), (2, 4))
+    norm = traced.gm.get_submodule("1")
+    with torch.no_grad():
+        norm.running_mean.normal_()
+        norm.running_var.uniform_(0.5, 2.0)
+        norm.weight.normal_(1.0, 0.3)
+        norm.bias.normal_(0.0, 0.3)
+    getattr(traced.gm, mode)()
+    old_rows = traced.gm.get_submodule("0").weight.detach().clone()
+    old_columns = traced.gm.get_submodule("3").weight.detach().clone()
+    inputs = torch.randn(8, 4)
+    with torch.no_grad():
+        before = traced.gm(inputs)
+
+    # Act
+    add_features_to_layer_output(traced.gm, traced.layer_output_group("0"), 12)
+
+    # Assert
+    first, last = traced.gm.get_submodule("0"), traced.gm.get_submodule("3")
+    with torch.no_grad():
+        torch.testing.assert_close(traced.gm(inputs), before, rtol=0, atol=1e-6)
+    assert torch.equal(first.weight[:6], old_rows)
+    assert torch.equal(last.weight[:, :6], old_columns)
+    assert torch.count_nonzero(last.weight[:, 6:]) == 0
+    assert torch.linalg.matrix_rank(first.weight.detach()) == 4  # as many different rows as inputs allow
+    assert not any(torch.equal(new, old) for new in first.weight[6:] for old in old_rows)
+
+
+def test_adding_features_refuses_a_size_that_is_not_larger():
+    traced = TracedModel.create(ModelFactory.simple_chain_3(neurons=10), (1, 4))
+
+    with pytest.raises(ValueError):
+        add_features_to_layer_output(traced.gm, traced.layer_output_group("l2"), 10)
 
 
 def test_reproject_axis_shrinks_and_grows_the_same_way():
