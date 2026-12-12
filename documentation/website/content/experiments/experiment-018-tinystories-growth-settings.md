@@ -1,6 +1,6 @@
 # Experiment 018: training settings for growing a TinyStories language model
 
-Partial: 9 of 17 runs finished, stage 3 of 6 is running (`width4_adamw_lr0.01_300ep_cosine_weight0_seed1`), updated 2026-12-11T12:37:49. 69.38 of the 72 training hours are left.
+Partial: 9 of 17 runs finished, stage 3 of 6 is running (`width4_adamw_lr0.01_300ep_cosine_weight0_seed1`), updated 2026-12-11T16:19:24. 69.38 of the 72 training hours are left.
 
 ## Introduction
 
@@ -126,7 +126,7 @@ Partial: 0 of 1 started runs of this stage have finished; the stage has no decis
 
 | Run | Epochs | Parameters | Actions | Tokens it sees | Validation loss | Test loss | Test loss per paper token | Hours |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| width 4, one convolution block | 110 of 300, still training | 8,328 → 19,309 | — | — | 3.595 so far | — | — | — |
+| width 4, one convolution block | 230 of 300, still training | 8,328 → 20,046 | — | — | 3.534 so far | — | — | — |
 
 > [!CAPTION] Table 3. Stage 3 starting network, seed 1 unless a seed is named. "Per paper token" is the test loss times 1.322, comparable with the TinyStories paper.
 
