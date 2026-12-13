@@ -11,7 +11,9 @@ A group is
 - **pinned** when it reaches the model's input or output (input channels, the number of classes,
   the vocabulary, a sequence or image axis): its size is not ours to change;
 - **blocked** when an operation does not accept a different size (a reshape to a fixed head shape,
-  a flatten of a spatial map), or when its axes disagree on the size;
+  a flatten of a spatial map), when an operation gives one of its axes a size that follows none of
+  its inputs or parameters (the channels of a grouped convolution, which grow only in whole
+  groups), or when its axes disagree on the size;
 - **resizable** when it is neither and some parameter axis produces it.
 """
 
@@ -101,12 +103,15 @@ class WidthGroups:
         features: list[tuple[ParamAxis, float]] = []
         constants: list[ConstantSlot] = []
         productions: list[Production] = []
+        # Output axes whose size follows an input axis (carried) or parameter axes (produced).
+        follows: set[TensorAxis] = set()
         for op in self.roles.ops.values():
             for role in op.axes:
                 self._join(role.input, *role.partners, *role.params, *role.constants)
                 constants.extend(role.constants)
                 if role.effect is AxisEffect.CARRIES:
                     self._join(role.input, role.output, *role.more_outputs)
+                    follows.update((role.output, *role.more_outputs))
                     neutral = dict(role.neutral)
                     features.extend((param, neutral.get(param, 0.0)) for param in role.params)
                 elif role.effect is AxisEffect.ABSORBS:
@@ -117,6 +122,7 @@ class WidthGroups:
                 self._join(production.output, *production.params, *production.constants)
                 constants.extend(production.constants)
                 productions.append(production)
+                follows.add(production.output)
 
         self.groups: dict[Member, WidthGroup] = {}
         for member in list(self._parent):
@@ -140,6 +146,11 @@ class WidthGroups:
             self.group_of(slot).constants.add(slot)
         for member in blocked:
             self.group_of(member).blocked = True
+        for group in self.groups.values():
+            # An operation's output axis that follows nothing keeps its size whatever the rest of
+            # the group does, so the group cannot change size.
+            if any(t.node in self.roles.ops and t not in follows for t in group.tensors):
+                group.blocked = True
         boundary = {axis for axis in self.roles.outputs}
         for root, group in self.groups.items():
             if any(t.node in self.roles.inputs or t in boundary for t in group.tensors):
