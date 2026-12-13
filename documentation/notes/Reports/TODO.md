@@ -67,6 +67,21 @@ To do:
 - [ ] Unit tests: the output is unchanged right after the action in both modes; the parameter count grew; `out_proj` gets a non-zero gradient; changing a later token does not change an earlier output.
 - [ ] Experiment: grow from the convolution-only start with the action on, against the attention start of Experiment 018 stage 3. Does the search choose it, when, and does the grown network reach the attention start's loss?
 
+# Filter that removes small actions when growth has stalled (idea, added 11 December)
+
+Only an idea to check in the future. Not decided, nothing to implement now.
+
+Why: in Experiment 021 (stage 3, the stopped 300-epoch run from 8,328 parameters) the network stayed near 20,000 parameters after generation 2. The candidates' scores were almost tied (best and median about 0.004 apart in loss), about 80% of the candidates were a small extra linear layer of 20 to 90 parameters, and the search chose such a layer in 20 of the next 23 generations. The action that adds real size (widening the main width, about 8,000 parameters) was never chosen again.
+
+The idea: an action filter (as on the filtering branch) that looks at the run's history. When the network has not progressed for some generations, it removes the candidates that add only a small number of parameters, so the search has to choose among the larger ones.
+
+Open questions before any code:
+
+- [ ] What "not progressing" means: the validation loss fell by less than some amount over the last N generations, or the parameter count grew by less than some share.
+- [ ] What "small" means: an absolute number, or a share of the current parameter count (for example under 1%).
+- [ ] Is it a limit that forces a result? It makes the network grow whether or not the scores say so. Compare with fixing the cause instead: scores that can tell the candidates apart (longer scoring, repeated measurements) and fewer near-identical candidates.
+- [ ] Experiment: the same start and seed with and without the filter. Does the grown network end with a lower loss, or only with more parameters?
+
 # Documentation website cleanup
 1. [ ] The docs (vault `documentation/obsydian/growingNN/`, every page is published) are getting messy: go over every page and keep only user documentation; move plans and notes to `documentation/notes/`.
 2. [ ] Pages out of date with the code: `Layer resize.md` (describes the removed `layer_resize.py`), `Node analysis.md`, and every page that still describes `fx.symbolic_trace`.

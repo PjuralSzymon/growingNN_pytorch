@@ -1,0 +1,92 @@
+{
+ "accuracy": {
+  "1": {
+   "finished": true,
+   "validation": 0.8116,
+   "test": 0.8194,
+   "params": 307928,
+   "actions": [
+    "AddSeqConvLayer conv1 -> linear2",
+    "WidenConv conv1 -> channels",
+    "AddSeqConvLayer conv1 -> seq_conv_0",
+    "WidenConv conv1 -> channels",
+    "WidenConv seq_conv_1 -> kernel",
+    "AddSeqConvLayer conv1 -> block_conv",
+    "ResidualBlockAction duplicate -> relu",
+    "WidenConv block_conv_block_0 -> kernel",
+    "WidenConv seq_conv_2_block_0 -> kernel"
+   ]
+  },
+  "2": {
+   "finished": true,
+   "validation": 0.8152,
+   "test": 0.8214,
+   "params": 271792,
+   "actions": [
+    "WidenConv block_conv -> channels",
+    "AddSeqConvLayer conv1 -> block_conv",
+    "WidenConv conv1 -> channels",
+    "AddSeqConvLayer conv1 -> seq_conv_0",
+    "AddSeqConvLayer seq_conv_1 -> seq_conv_0",
+    "AddSeqConvLayer seq_conv_1 -> seq_conv_2",
+    "WidenConv seq_conv_2 -> kernel",
+    "AddSeqConvLayer block_conv -> linear2",
+    "AddResConvLayer conv1 -> seq_conv_4"
+   ]
+  }
+ },
+ "loss_rank": {
+  "1": {
+   "finished": true,
+   "validation": 0.7198,
+   "test": 0.7213,
+   "params": 73280,
+   "actions": [
+    "AddSeqConvLayer block_conv -> linear2",
+    "WidenConv conv1 -> channels",
+    "WidenConv seq_conv_0 -> channels",
+    "AddResConvLayer conv1 -> block_conv",
+    "WidenConv res_conv__0 -> kernel",
+    "WidenConv block_conv -> channels",
+    "AddResConvLayer conv1 -> res_conv__0",
+    "AddResConvLayer conv1 -> seq_conv_0",
+    "AddSeqConvLayer conv1 -> res_conv__1"
+   ]
+  }
+ },
+ "loss_rank_progress": {
+  "status": "complete",
+  "done": 1,
+  "total": 1,
+  "running": null,
+  "started_at": "2026-12-12T15:27:50",
+  "updated_at": "2026-12-12T20:02:11",
+  "elapsed_seconds": 16461
+ },
+ "tinystories": {
+  "convolution start": {
+   "previous score": {
+    "epochs": 100,
+    "validation_loss": 3.366340528107112,
+    "parameters": 28047
+   },
+   "loss rank": {
+    "epochs": 100,
+    "validation_loss": 3.5737598242483752,
+    "parameters": 19388
+   }
+  },
+  "attention start": {
+   "previous score": {
+    "epochs": 100,
+    "validation_loss": 3.563451194970451,
+    "parameters": 22214
+   },
+   "loss rank": {
+    "epochs": 60,
+    "validation_loss": 3.5995979614699984,
+    "parameters": 21483
+   }
+  }
+ }
+}

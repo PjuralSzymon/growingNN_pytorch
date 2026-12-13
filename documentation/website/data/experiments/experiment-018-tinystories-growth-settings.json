@@ -3,9 +3,9 @@
  "done": 9,
  "total": 17,
  "running": "width4_adamw_lr0.01_300ep_cosine_weight0_seed1",
- "started_at": "2026-12-11T10:00:30",
- "updated_at": "2026-12-11T12:37:49",
- "elapsed_seconds": 9439,
+ "started_at": "2026-12-11T16:19:24",
+ "updated_at": "2026-12-11T16:19:24",
+ "elapsed_seconds": 0,
  "budget_hours_left": 69.38,
  "mean_final_test_loss": null,
  "stdev_final_test_loss": null,
@@ -329,7 +329,7 @@
    "runs": [
     {
      "name": "width4_adamw_lr0.01_300ep_cosine_weight0_seed1",
-     "epochs_trained": 110,
+     "epochs_trained": 230,
      "result": null
     }
    ]
