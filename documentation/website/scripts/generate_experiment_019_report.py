@@ -1,7 +1,7 @@
 """Build the Experiment 019 report: scoring the search's candidates by the rank of their loss.
 
 The loss-rank score (commit 3558cfe, branch ``work/adding-score-by-rank``) was tried on the CIFAR-10
-growth regression and on stage 3 of Experiment 021 (TinyStories), next to the previous scores, and
+growth regression and on stage 3 of the TinyStories growth of Experiment 018 (script exp021), next to the previous scores, and
 was dropped. The report reads only run files; a running seed is drawn up to its last epoch.
 
     pipenv run python documentation/website/scripts/generate_experiment_019_report.py
@@ -38,6 +38,7 @@ TINYSTORIES_STARTS = {
 }
 TINYSTORIES_CHART = "019-tinystories-loss-rank.png"
 TINYSTORIES_EPOCHS_PER_GENERATION = 10
+SEARCH_IN_FIGURE = 7  # the search drawn in full: its largest channel widenings ranked at the bottom
 
 EPOCHS_PER_GENERATION = 30
 GENERATIONS = 10
@@ -271,36 +272,6 @@ def status_line(loss_rank: dict) -> str:
             f"(status: {progress['status']}), updated {progress['updated_at']}.\n\n")
 
 
-def results_text(accuracy: dict, loss_rank: dict) -> str:
-    finished = [run for run in loss_rank["runs"].values() if run["finished"]]
-    if not finished:
-        return ("The comparison waits for the first finished seed. A running seed is drawn up to its last epoch; "
-                "its validation accuracy in Table 1 is the one of its last epoch so far.")
-    reference = [run["validation"] for run in accuracy["runs"].values()]
-    new = ", ".join(pct(run["validation"]) for run in finished)
-    return (f"Scored by loss rank, the run reached {new} validation after 10 generations; scored by accuracy the "
-            f"same script reached {' and '.join(pct(v) for v in reference)}. Up to generation 3 both grew alike "
-            "(at epoch 60 loss rank was even ahead). From generation 4 on, loss rank chose only small actions "
-            "and the network stayed four times smaller; the large channel widenings ranked in the middle or at "
-            "the bottom of their searches. The two accuracy seeds differ by 0.3 points, the loss-rank seed is "
-            "9 points below them.")
-
-
-def generation_table(accuracy: dict, loss_rank: dict) -> str:
-    """Validation accuracy and parameters at the end of every generation, for every regression run."""
-    columns = [(f"{scoring}, seed {seed}", run) for scoring, _, runs in scorings(accuracy, loss_rank)
-               for seed, run in runs.items()]
-    rows = ["| Generation | " + " | ".join(name for name, _ in columns) + " |",
-            "| ---: | " + " | ".join("---:" for _ in columns) + " |"]
-    for generation in range(GENERATIONS):
-        cells = []
-        for _, run in columns:
-            end = [e for e in run["epochs"] if e["globalEpoch"] == EPOCHS_PER_GENERATION * (generation + 1) - 1]
-            cells.append(f"{pct(end[0]['valAcc'])}, {thousands(end[0]['paramCount'])}" if end else "—")
-        rows.append(f"| {generation} | " + " | ".join(cells) + " |")
-    return "\n".join(rows)
-
-
 def summary_table(accuracy: dict, loss_rank: dict, tinystories: dict) -> str:
     def spread(values, show) -> str:
         return " and ".join(show(v) for v in values) if values else "—"
@@ -329,64 +300,71 @@ def tinystories_table(runs: dict) -> str:
     return "\n".join(rows)
 
 
-def root_actions_section(searches: list[dict]) -> str:
-    if not searches:
-        return "The searches appear here as each generation ends.\n"
-    parts = []
+def search_table(searches: list[dict]) -> str:
+    """Per search: the action chosen, and where the largest channel widenings ranked."""
+    rows = ["| Generation | Candidates | Measurements | Action chosen (rank) | Largest channel widening: its ranks |",
+            "| ---: | ---: | ---: | --- | --- |"]
     for search in searches:
-        generation = search["generation"]
+        before = search["paramCountBefore"]
         candidates = [c for c in search["candidates"] if c["valLossAfter"] is not None]
-        losses = sorted(c["valLossAfter"] for c in candidates)
-        parts.append(
-            f"#### Generation {generation}\n\n"
-            f"![Root actions of the search after generation {generation}](/assets/experiments/019-root-actions-gen{generation}.png)\n\n"
-            f"> [!CAPTION] Figure {3 + generation}. Search after generation {generation} ({search['paramCountBefore']:,} parameters before it): "
-            f"{len(candidates)} actions from the root, {search['rollouts']} measurements in {search['durationSec'] / 60:.0f} minutes. "
-            f"Each dot is one action at its mean validation loss on the simulation set; the dot area is the number of times it was measured. "
-            f"Next to it: its loss rank among the other actions (1 lowest loss, 0 highest), and for the four finalists their ranks when "
-            f"measured again on the whole validation set, once per seed. In brackets on the left: the parameters the action adds.\n\n"
-            f"Loss from {losses[0]:.3f} to {losses[-1]:.3f}; the best two differ by {losses[1] - losses[0]:.3f}.\n")
-    return "\n".join(parts)
+        chosen = next(c for c in candidates if c["chosen"])
+        widenings = [c for c in candidates if "Widen Conv" in c["action"] and "'channels'" in c["action"]]
+        largest = max((c["paramCount"] - before for c in widenings), default=0)
+        ranks = sorted((c["score"] for c in widenings if c["paramCount"] - before == largest), reverse=True)
+        widening = f"+{thousands(largest)}: {', '.join(f'{r:.2f}' for r in ranks)}" if widenings else "—"
+        rows.append(f"| {search['generation']} | {len(candidates)} | {search['rollouts']} "
+                    f"| {short_action(chosen['action'])} (+{(chosen['paramCount'] - before) / 1000:.1f}k), {chosen['score']:.2f} "
+                    f"| {widening} |")
+    return "\n".join(rows)
 
 
 def report(accuracy: dict, loss_rank: dict, tinystories: dict) -> str:
+    searches = simulations(LOSS_RANK_RUN)
+    shown = next((s for s in searches if s["generation"] == SEARCH_IN_FIGURE), None)
+    search_figure = "" if shown is None else f"""![Every action of the search after generation {SEARCH_IN_FIGURE}](/assets/experiments/019-root-actions-gen{SEARCH_IN_FIGURE}.png)
+
+> [!CAPTION] Figure 3. The search after generation {SEARCH_IN_FIGURE} of the CIFAR-10 run scored by loss rank ({shown['paramCountBefore']:,} parameters before it): {len([c for c in shown['candidates'] if c['valLossAfter'] is not None])} actions from the current network, {shown['rollouts']} measurements in {shown['durationSec'] / 60:.0f} minutes. Each dot is one action at its mean validation loss on the simulation set; the dot area is the number of times it was measured. Next to it: its rank (1 lowest loss, 0 highest) and, for the four finalists, their ranks when measured again on the whole validation set, once per seed. In brackets on the left: the parameters the action adds.
+
+"""
     return f"""# Experiment 019: scoring candidates by the rank of their loss
 
-{status_line(loss_rank)}## Introduction
+{status_line(loss_rank)}## Context
 
-The search used to score a candidate by its validation accuracy (or by 1 / (loss + 1)) after training it on the simulation set. Both have a fixed scale: late in training all good candidates get almost the same number (a loss of 3.551 gives 0.21973, a loss of 3.553 gives 0.21964), while Monte Carlo 2 adds an exploration bonus that is far larger, so the score has almost no say in which candidate is measured again.
+The search scores each candidate after a short training, by its validation accuracy or by 1 / (loss + 1). Late in a run all good candidates get almost the same number: a loss of 3.551 gives 0.21973, a loss of 3.553 gives 0.21964. Monte Carlo 2 adds an exploration bonus that is far larger, so the score has almost no say in which candidate is measured again. The **loss rank** score was the idea to fix that: score a candidate only by the place of its loss among the candidates it is compared with. This experiment checks whether networks grow as well with it.
 
-The **loss rank** score was tried as a fix: a candidate is scored by the place of its validation loss among the candidates the search compares, 1 for the lowest loss, 0 for the highest and the others spread evenly between them. A search compares only candidates grown from the same network, so only their order would matter. It was added as the default score, `gnn.Score(loss_rank=1.0)`, in commit `3558cfe` on branch `work/adding-score-by-rank`. With it, Monte Carlo 2 also scored every candidate again among its siblings after each measurement, and ranked the finalists among each other for each seed.
-
-**Research question:** do networks grow as well with the loss-rank score as with the previous scores?
-
-**Answer: no.** In both tests the loss-rank score grew smaller networks that ended worse, so it was dropped; growingnn keeps the previous scores (branch `work/generalization`). The CIFAR-10 growth regression, the check every branch must pass before it is merged, showed it first:
-
-{summary_table(accuracy, loss_rank, tinystories)}
-
-> [!CAPTION] Table A. The two tests after their last generation; the previous score is validation accuracy for CIFAR-10 and 1 / (loss + 1) for TinyStories. Details below.
+> [!NOTE] The result is negative: with the loss rank both test runs grew smaller networks that ended worse. The loss rank is not in growingnn; its code stays on the branch `work/adding-score-by-rank` (commit `3558cfe`), unmerged, as a reference.
 
 ## Setup
 
-Two tests, each run with the previous score and with loss rank. First, the CIFAR-10 growth regression script, `{REGRESSION_SCRIPT}`, unchanged except for the score:
+The experiment runs two growth tests twice, once with the previous score and once with the loss rank; nothing else changes. The first is the CIFAR-10 growth regression, the check every branch must pass before it is merged. The second is stage 3 of the TinyStories experiment of Experiment 018, a small language model that grows from 8k parameters. The loss rank ran with one seed in each test.
 
-| Setting | Value |
-| --- | --- |
-| Data | CIFAR-10: 45,000 training images (random crop, flip, cutout), 5,000 validation, the 10,000 test images for reporting only |
-| Start | a residual network with 904 parameters |
-| Training | 10 generations of 30 epochs, SGD with momentum 0.9, cosine learning rate from 0.1 to 0.001 over 450 epochs |
-| Search | Monte Carlo 2, 25 minutes per search, each candidate trained 10 epochs on a CCS simulation set (10% of the training images), no rollout |
-| Score (tested) | before: `Score(accuracy=1.0, loss_rank=0.0)`; now: `Score(loss_rank=1.0)`; both average the last 2 scoring epochs |
+How the loss rank scores a search:
 
-> [!CAPTION] Table 0. Settings of both runs; only the score differs.
+```text
+For the candidates grown from the same network:
+  1. sort them by their validation loss on the simulation set
+  2. the lowest loss gets 1, the highest 0, the others are spread evenly between them
+  3. after every new measurement, rank all siblings again
+Finalists: rank the four finalists among each other again for each seed of their final measurement.
+```
 
-Results scored by accuracy: `experiments/output/train_cifar10/runs/exp019_export_regression/regression_after_widening_fix` (the runs after the conv widening fix in Experiment 017). Results scored by loss rank: `experiments/output/train_cifar10/runs/exp022_score_by_loss_rank/regression_loss_rank`, with the code it ran in `code_version.txt`.
+So the score always runs from 0 to 1 within a search, however close the losses are: only their order counts.
 
-## Results
+| Setting | CIFAR-10 growth regression | TinyStories, Experiment 018 stage 3 |
+| --- | --- | --- |
+| Data | CIFAR-10: 45,000 training images (random crop, flip, cutout), 5,000 validation, the 10,000 test images for reporting only | TinyStories |
+| Start | a residual network with 904 parameters | a language model of 8k parameters, width 4 (a convolution start and an attention start) |
+| Training | 10 generations of 30 epochs, SGD with momentum 0.9, cosine learning rate from 0.1 to 0.001 over 450 epochs | 10 generations of 10 epochs, AdamW at learning rate 0.01 |
+| Search | Monte Carlo 2, 25 minutes per search, each candidate trained 10 epochs on a CCS simulation set (10% of the training images), no rollout | Monte Carlo 2, 5 minutes per search |
+| Previous score | `Score(accuracy=1.0)`: validation accuracy | `Score(loss=1.0)`: 1 / (loss + 1) |
+| Tested score | `Score(loss_rank=1.0)` | `Score(loss_rank=1.0)` |
+| Seeds | previous score: 1 and 2; loss rank: 1 | 1 for each score |
 
-### CIFAR-10 growth regression
+> [!CAPTION] Table 1. Settings of the two tests; within a test only the score differs. Scripts: `{REGRESSION_SCRIPT}` and `experiments/exp021_tinystories_growth_settings.py`. Results: `experiments/output/train_cifar10/runs/exp019_export_regression/regression_after_widening_fix` (previous score, the runs after the conv widening fix of Experiment 017), `experiments/output/train_cifar10/runs/exp022_score_by_loss_rank/regression_loss_rank` (loss rank, with the code it ran in `code_version.txt`) and `{EXP021.relative_to(ROOT).as_posix()}` (loss rank in `loss_rank_runs/`, the stopped attention run in `stopped_runs/`).
 
-The regression script was run with loss rank once (seed 1) and compared with its last two runs scored by accuracy, made after the conv widening fix of Experiment 017 on the same code apart from the score.
+## Does CIFAR-10 grow as well with the loss rank?
+
+**What we check: does the regression reach the same validation accuracy and network size with the loss rank as with accuracy?**
 
 ![CIFAR-10 growth scored by accuracy and by loss rank](/assets/experiments/{CHART})
 
@@ -394,45 +372,43 @@ The regression script was run with loss rank once (seed 1) and compared with its
 
 {table(accuracy, loss_rank)}
 
-> [!CAPTION] Table 1. Each run of Figure 1, after its last epoch so far. "Channel widenings chosen" counts the searches that chose more channels for a convolution (known only for finished seeds).
+> [!CAPTION] Table 2. Each run of Figure 1 after its last epoch. "Channel widenings chosen" counts the searches that chose more channels for a convolution.
 
-{results_text(accuracy, loss_rank)}
+**Answer: no.** Up to generation 3 both scores grew alike; at epoch 60 the loss rank was even ahead. From generation 4 on, the runs scored by accuracy grew to 272k and 308k parameters, while the loss-rank run stayed four times smaller and ended at 72.0% validation, 9 points below. The two accuracy seeds differ by only 0.3 points.
 
-{generation_table(accuracy, loss_rank)}
+## Does TinyStories grow as well with the loss rank?
 
-> [!CAPTION] Table 1b. Validation accuracy and parameters at the end of each generation of the regression runs (the network after the action chosen at the end of the generation before).
-
-### TinyStories: Experiment 021 stage 3
-
-Stage 3 of Experiment 021 grows a small language model (8k parameters, width 4) on TinyStories for 10 generations of 10 epochs, with AdamW at learning rate 0.01, and a Monte Carlo search of 5 minutes after each generation. Its runs were done once with the previous score, `Score(loss=1.0)` (1 / (loss + 1)), and once with `Score(loss_rank=1.0)`. Script: `experiments/exp021_tinystories_growth_settings.py`; results: `{EXP021.relative_to(ROOT).as_posix()}` (loss rank in `loss_rank_runs/`, the stopped attention run in `stopped_runs/`).
+**What we check: does the small language model reach the same validation loss with the loss rank?**
 
 ![TinyStories growth with the previous score and with loss rank](/assets/experiments/{TINYSTORIES_CHART})
 
-> [!CAPTION] Figure 2. Experiment 021 stage 3, previous score (blue) and loss rank (orange), seed 1. Top: training loss (bold) and validation loss (dotted). Bottom: parameters. Gray lines are generation boundaries (10 epochs per generation). Where the runs grew alike the orange line covers the blue one.
+> [!CAPTION] Figure 2. Experiment 018 stage 3, previous score (blue) and loss rank (orange), seed 1. Top: training loss (bold) and validation loss (dotted). Bottom: parameters. Gray lines are generation boundaries (10 epochs per generation). Where the runs grew alike the orange line covers the blue one.
 
 {tinystories_table(tinystories)}
 
-> [!CAPTION] Table 2. Each run of Figure 2 after its last epoch.
+> [!CAPTION] Table 3. Each run of Figure 2 after its last epoch. The attention start with the loss rank was stopped at epoch 60; until then it grew like the run with the previous score.
 
-The loss falls only after a widening (Add Neurons, ×1.5 width). With the previous score the convolution start was widened three times, at generations 1 to 3; with loss rank twice, and from generation 3 on it chose actions of 20 to 165 parameters among 182 to 548 candidates, each measured about once. That one widening is the whole difference: 3.57 against 3.37.
+**Answer: no.** The loss falls only after a widening (Add Neurons, ×1.5 width). With the previous score the convolution start was widened three times, at generations 1 to 3; with the loss rank twice, and from generation 3 on it chose actions of 20 to 165 parameters among 182 to 548 candidates, each measured about once. That one widening is the whole difference: 3.574 against 3.366.
 
-### The searches: every action from the root
+## Why did the loss rank grow smaller networks?
 
-The figures below show, for each generation of the run scored by loss rank (seed 1), every action the search tried from the current network. The rank spreads these actions evenly from 0 to 1 whatever their losses, so its distribution is the same in every search (mean 0.5); what changes is the losses behind it. The board saves only the mean loss of each action, not each measurement, so the spread of one action's measurements is not shown.
+**What we check: where did the large actions rank in the searches of the CIFAR-10 run scored by loss rank?**
 
-{root_actions_section(simulations(LOSS_RANK_RUN))}
-## Limitations
+{search_table(searches)}
 
-- One seed with the loss-rank score in each test; the CIFAR-10 gap (9 points) is much larger than the gap between the two accuracy seeds (0.3 points), the TinyStories gap rests on one seed of each.
-- The attention-start run with loss rank was stopped at epoch 60; until then it grew like the run with the previous score.
-- The search budget is wall-clock time, so a slower or busier GPU measures fewer candidates per search.
-- Why the rank grows smaller networks is not tested. A likely cause: the rank keeps the order of the losses but drops the size of the gaps, so a large action that is clearly better ranks no higher than a small one that is a little better; late in a run, with many candidates measured once each, the noisy order of near-equal small actions decides.
+> [!CAPTION] Table 4. Every search of the CIFAR-10 run scored by loss rank (seed 1). "Largest channel widening": the parameters added by the largest channel widening the search measured, and the ranks of every candidate of that size (several layers can be widened by the same amount).
 
-## Conclusions and next steps
+{search_figure}**Answer:** the rank did what it was made for: in every search the candidates are spread from 0 to 1, even where the best two losses differ by about 0.01. But the largest channel widening of a search never ranked first (at best 0.81), and late in the run it ranked in the lower half (after generation 7 the four widenings of +691k got 0.26 to 0.05), each measured only once or twice. The actions chosen added 0.6k to 31k parameters. A likely cause, not tested here: the rank keeps the order of the losses but drops the size of the gaps, so a large action that is clearly better ranks no higher than a small one that is a little better, and with many candidates measured once each, the noisy order of near-equal small actions decides.
 
-- The loss-rank score is worse than the previous scores: CIFAR-10 ended 9 points lower with a network four times smaller, and the TinyStories convolution start ended at a loss 0.2 higher, one widening fewer.
-- It is dropped. growingnn goes back to the previous scores (accuracy for CIFAR-10, 1 / (loss + 1) for TinyStories), the code of branch `work/generalization`, which reached 81.2% and 81.5% on the regression.
-- The problem it was meant to solve stays: late in a run good candidates get almost the same score, and a search of many candidates measures each about once. A fix should keep the size of the gaps (for example a loss scaled by the spread of the losses in the search) and be checked with this regression before it becomes the default.
+## Summary
+
+{summary_table(accuracy, loss_rank, tinystories)}
+
+> [!CAPTION] Table 5. Both tests after their last generation; the previous score is validation accuracy for CIFAR-10 and 1 / (loss + 1) for TinyStories.
+
+The loss rank solved the problem it was made for, near-equal scores, but the networks grew worse: CIFAR-10 ended 9 points lower with a network four times smaller, and TinyStories at a loss 0.2 higher, one widening fewer. Each test has only one loss-rank seed, but the CIFAR-10 gap is 30 times the gap between the two accuracy seeds. The regression caught the drop before the change was merged, so growingnn keeps the previous scores.
+
+The problem itself stays: late in a run good candidates get almost the same score, and a search of many candidates measures each about once. A fix should keep the size of the gaps between losses, not only their order, and must pass the same regression.
 """
 
 
@@ -443,7 +419,8 @@ def main() -> None:
     chart(accuracy, loss_rank)
     chart_tinystories(tinystories)
     for search in simulations(LOSS_RANK_RUN):
-        chart_root_actions(search, f"019-root-actions-gen{search['generation']}.png")
+        if search["generation"] == SEARCH_IN_FIGURE:
+            chart_root_actions(search, f"019-root-actions-gen{SEARCH_IN_FIGURE}.png")
     REPORT.write_text(report(accuracy, loss_rank, tinystories), encoding="utf-8")
 
     def without_epochs(run: dict) -> dict:
