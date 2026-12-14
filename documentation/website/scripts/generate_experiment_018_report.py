@@ -19,7 +19,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.ticker import MultipleLocator
+from matplotlib.ticker import FuncFormatter, LogLocator, MultipleLocator, NullFormatter
 
 ROOT = Path(__file__).resolve().parents[3]
 ASSETS = ROOT / "documentation/website/app/public/assets/experiments"
@@ -43,7 +43,7 @@ NETWORKS = {
     "width4": "width 4, one convolution block",
     "width4_attention": "width 4, with one attention step",
     "width4_attention_positions": "width 4, with one attention step and learned positions",
-    "width8": "width 8 (start of Experiment 017), first 100 epochs",
+    "width8": "width 8 (start of Experiment 017)",
 }
 SCHEDULES = {"cosine": "one cosine over all epochs",
              "constant_then_cosine": "constant while growing, then a final training on a cosine"}
@@ -176,17 +176,19 @@ def generation_length(run: dict) -> int:
 
 
 def mark_generations(axes, length: int, growth_epochs: int, total: int) -> None:
-    """Gray lines at every generation boundary; the top axis names every fifth generation."""
+    """Gray lines at every generation boundary; ticks and generation numbers at every generation, or
+    at every fifth one when the run has more than 15."""
+    step = 1 if growth_epochs // length <= 15 else 5
     for axis in axes:
         axis.set_xlim(0, total)
-        axis.xaxis.set_major_locator(MultipleLocator(length * 5))
+        axis.xaxis.set_major_locator(MultipleLocator(length * step))
         axis.grid(False, axis="x")
         axis.grid(True, axis="y", alpha=.5)
         for boundary in range(length, growth_epochs + 1, length):
             if boundary < total:
                 axis.axvline(boundary + .5, color=LINE, lw=.6, zorder=0)
     top = axes[0].secondary_xaxis("top")
-    shown = range(0, growth_epochs // length, 5)
+    shown = range(0, growth_epochs // length, step)
     top.set_xticks([length * (g + .5) for g in shown], [str(g) for g in shown])
     top.tick_params(length=0, labelsize=7, colors=MUTED)
     top.set_xlabel("Generation", fontsize=8, color=MUTED)
@@ -212,6 +214,9 @@ def chart_growth(runs: list[tuple[str, dict]], name: str) -> bool:
     top.set_ylabel("Next-token loss")
     top.legend(fontsize=7, loc="upper right", title="bold: training, dotted: validation", title_fontsize=7)
     bottom.set_yscale("log")
+    bottom.yaxis.set_major_locator(LogLocator(base=10, subs=(1, 2, 5)))
+    bottom.yaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:,.0f}"))
+    bottom.yaxis.set_minor_formatter(NullFormatter())
     bottom.set_ylabel("Parameters (log scale)")
     bottom.set_xlabel("Epoch")
     save(fig, name)
@@ -283,6 +288,129 @@ def chosen_actions(runs: list[dict], stage: str) -> str:
     return "Actions the searches chose. " + " ".join(sentences) if sentences else ""
 
 
+# ---------------------------------------------------------------- what the chosen actions added and gained
+
+ACTION_KINDS = {"ResidualBlockAction": "Duplicate a block", "AddResLinearLayer": "Add a residual linear layer",
+                    "AddSeqLinearLayer": "Add a sequential linear layer", "AddNormalization": "Add a normalization"}
+WIDEN_TOKEN_VECTOR = "Widen the token vector"
+TOKEN_VECTOR_WRITERS = ("out_proj", "embed")  # in these networks a layer with such a name writes the token vector
+SCHEDULE_NAMES = {"cosine": "cosine", "constant_then_cosine": "constant, then cosine"}
+
+
+def action_kind(action: str) -> str:
+    """The kind of a chosen action in the report's words. Adding neurons to a layer that writes the
+    token vector widens every layer that reads or writes it, the embedding and the output layer included."""
+    name, target = action.split()[:2]
+    if name == "AddNeurons":
+        return WIDEN_TOKEN_VECTOR if any(part in target for part in TOKEN_VECTOR_WRITERS) else "Widen an inner width"
+    if name == "WidenConv":
+        return f"Widen a convolution's {action.split()[-1]}"
+    return ACTION_KINDS.get(name, name)
+
+
+def applied_actions(result: dict) -> list[dict]:
+    """Each action of a finished growth run with the generation that trained after it: the parameters
+    it added and the change of the validation loss over that generation."""
+    rows = result["generations"]
+    length = rows[0]["epochs"]
+    return [{"kind": action_kind(before["action"]), "generation": index,
+             "added": after["parameters"] - before["parameters"],
+             "loss_change": after["validation_loss"] - before["validation_loss"]}
+            for index, (before, after) in enumerate(zip(rows, rows[1:]))
+            if before["action"] and after["epochs"] - before["epochs"] == length]
+
+
+def finished_growth_runs(stages: dict) -> list[dict]:
+    """Every finished growth run once (stages 4 and 5 list a run of an earlier stage again)."""
+    runs = {run["name"]: run for data in stages.values() for run in data["runs"] if run["grows"] and run["result"]}
+    return list(runs.values())
+
+
+def setting_label(run: dict) -> str:
+    parts = [NETWORKS[run["network"]], SCHEDULE_NAMES[run["schedule"]], f"parameter weight {run['weight']}"]
+    return "; ".join(parts + ([] if run["seed"] == "1" else [f"seed {run['seed']}"]))
+
+
+def span(values: list[float], form: str) -> str:
+    low, high = min(values), max(values)
+    return format(low, form) if low == high else f"{format(low, form)} to {format(high, form)}"
+
+
+def actions_section(stages: dict, first_table: int) -> str:
+    """Two tables over every finished growth run: where each run's parameters came from, and what
+    followed each kind of action."""
+    runs = finished_growth_runs(stages)
+    actions = {run["name"]: applied_actions(run["result"]) for run in runs}
+    everything = [action for run in runs for action in actions[run["name"]]]
+    if not everything:
+        return ""
+    widenings = [action for action in everything if action["kind"] == WIDEN_TOKEN_VECTOR]
+    lines = ["### What the chosen actions added and gained", "",
+             f"Every finished growth run of the stages above, {len(runs)} so far. An action is applied after a "
+             "generation; the 10 epochs that follow show what it added and how the loss moved.", ""]
+    if widenings:
+        added, total = sum(a["added"] for a in widenings), sum(a["added"] for a in everything)
+        lines += [f"Widening the token vector was chosen {len(widenings)} times, always in the first "
+                  f"{1 + max(a['generation'] for a in widenings)} generations of a run. It added {added:,} of the "
+                  f"{total:,} parameters that all actions added ({100 * added / total:.0f}%).", ""]
+    lines += ["| Run | Epochs | Widenings of the token vector | Parameters they added | Parameters the other actions added "
+              "| Parameters at the end | Validation loss |", "| --- | ---: | ---: | ---: | ---: | ---: | ---: |"]
+    for run in sorted(runs, key=lambda run: run["result"]["final_validation_loss"]):
+        wide = [a["added"] for a in actions[run["name"]] if a["kind"] == WIDEN_TOKEN_VECTOR]
+        other = [a["added"] for a in actions[run["name"]] if a["kind"] != WIDEN_TOKEN_VECTOR]
+        lines.append(f"| {setting_label(run)} | {run['planned_epochs']} | {len(wide)} | {sum(wide):,} | {sum(other):,} "
+                     f"| {number(run['result']['parameters'])} | {loss(run['result']['final_validation_loss'])} |")
+    lines += ["", f"> [!CAPTION] Table {first_table}. Where the parameters of each finished growth run came from, "
+                  "lowest validation loss first. \"Widening the token vector\" is adding neurons to a layer that writes "
+                  "the token vector (a step's `out_proj`); it widens every layer on that vector, the embedding and the "
+                  "output layer included.", "",
+              "| Kind of action | Times chosen | Parameters added | Change of the validation loss over the next generation |",
+              "| --- | ---: | ---: | ---: |"]
+    kinds = sorted({a["kind"] for a in everything},
+                   key=lambda kind: min(a["loss_change"] for a in everything if a["kind"] == kind))
+    for kind in kinds:
+        of_kind = [a for a in everything if a["kind"] == kind]
+        lines.append(f"| {kind} | {len(of_kind)} | {span([a['added'] for a in of_kind], ',')} "
+                     f"| {span([a['loss_change'] for a in of_kind], '+.3f')} |")
+    lines += ["", f"> [!CAPTION] Table {first_table + 1}. What followed each kind of action, over the same runs. The change "
+                  "of the validation loss is from the end of the generation before the action to the end of the generation "
+                  "after it, so it includes 10 epochs of training. It is not a clean comparison of the kinds: the "
+                  "actions chosen early in a run train at a higher learning rate and from a higher loss.", ""]
+    start = next((run for run in runs if stages["3 starting network"]["decision"] == f"start from {run['network']}"
+                  and run in stages["3 starting network"]["runs"]), None)
+    reference = next((run for run in stages["3 starting network"]["runs"] if run["network"] == "width8" and run["result"]), None)
+    if start and reference:
+        difference = reference["result"]["final_validation_loss"] - start["result"]["final_validation_loss"]
+        lines += [f"The width-8 start of stage 3 is a reference by the rules fixed before the runs, so the later stages do "
+                  f"not use it. It ended at a validation loss of {loss(reference['result']['final_validation_loss'])}, "
+                  f"{abs(difference):.3f} {'below' if difference < 0 else 'above'} the chosen start "
+                  f"({loss(start['result']['final_validation_loss'])}).", ""]
+    return "\n".join(lines)
+
+
+def findings(stages: dict) -> str:
+    """Conclusions computed from the finished runs, beyond the decisions of the stages."""
+    runs = finished_growth_runs(stages)
+    everything = [action for run in runs for action in applied_actions(run["result"])]
+    widenings = [a["loss_change"] for a in everything if a["kind"] == WIDEN_TOKEN_VECTOR]
+    others = [a["loss_change"] for a in everything if a["kind"] != WIDEN_TOKEN_VECTOR]
+    lines = []
+    if widenings and others:
+        lines.append(f"- In the {len(runs)} finished growth runs, the generation after a widening of the token vector "
+                     f"lowered the validation loss by {-max(widenings):.3f} to {-min(widenings):.3f}. The generation after "
+                     f"any other action lowered it by at most {-min(others):.3f}.")
+    fixed = [run["result"] for run in stages.get("2 context", {"runs": []})["runs"] if run["result"]]
+    if runs and fixed:
+        best = min(runs, key=lambda run: run["result"]["final_validation_loss"])
+        lines.append(f"- The best growth run so far ended at a validation loss of "
+                     f"{loss(best['result']['final_validation_loss'])} with {number(best['result']['parameters'])} "
+                     f"parameters after {best['planned_epochs']} epochs. The fixed networks of stage 2, with about "
+                     f"{round(fixed[0]['parameters'], -4):,} parameters, reached "
+                     f"{span(sorted(r['final_validation_loss'] for r in fixed), '.3f')} in 30 epochs. "
+                     f"The size goal allows 500,000 parameters.")
+    return "\n".join(lines)
+
+
 # ---------------------------------------------------------------- report
 
 STAGE_TEXT = {
@@ -320,10 +448,11 @@ STAGE_TEXT = {
                     for network in ("six_blocks_kernel3", "six_blocks_kernel7", "six_blocks_attention",
                                     "six_blocks_attention_positions")) + ".",
     "3 starting network":
-        "Growth runs of 300 epochs (generations of 10 epochs, a 5-minute search after each): a width-4 start with one "
+        "Growth runs of 100 epochs (generations of 10 epochs, a 5-minute search after each): a width-4 start with one "
         "convolution block (8,328 parameters), the same with one attention step when stage 2 allowed it, and the "
-        "width-8 start of Experiment 017 for its first 100 epochs as a reference. The attention start replaces the "
-        "plain one only when its validation loss is lower by 0.02 or more.",
+        "width-8 start of Experiment 017 as a reference. The attention start replaces the plain one only when its "
+        "validation loss is lower by 0.02 or more. The width-8 start is not a candidate: the later stages start "
+        "from width 4 whatever it reaches.",
     "4 learning rate over the run":
         "The winner of stage 3 again, with a constant learning rate while the network grows and then one final "
         "training on a cosine without growth (the last fifth of the epochs), against the one cosine over all epochs "
@@ -333,7 +462,7 @@ STAGE_TEXT = {
         "the smallest network within 0.02 of the best validation loss, among the runs that end with at most 500,000 "
         "parameters. A run starts only when the time left covers it and both final runs.",
     "6 final":
-        "The chosen setting for 550 epochs on seeds 1 and 2 (300 epochs when the time left does not cover that).",
+        "The chosen setting for 550 epochs on seeds 1 and 2 (100 epochs when the time left does not cover that).",
 }
 
 
@@ -484,7 +613,7 @@ def report(data: dict, charts: dict[str, str | None]) -> str:
                     f"{data['mean_final_test_loss'] * 1.322:.3f} per paper token; the goal of at most 500,000 parameters "
                     f"is {'met' if data.get('final_within_parameter_goal') else 'missed'}. Experiment 017's grown models "
                     f"ended at 2.51 and 2.77.")
-    conclusions = decided or "- No stage has a decision yet."
+    conclusions = "\n".join(part for part in (decided or "- No stage has a decision yet.", findings(stages)) if part)
     if not complete:
         conclusions += "\n- The experiment is still running: these are the decisions so far, not final conclusions."
     return f"""# Experiment 018: training settings for growing a TinyStories language model
@@ -518,6 +647,7 @@ Script: `{SCRIPT}` (it uses only `import growingnn as gnn`). Results: `{RUNS_REL
 ## Results
 
 {sections}
+{actions_section(stages, len(stages) + 1)}
 ## Limitations
 
 - Stages 1 to 5 run one seed, so a difference near the 0.02 that the rules ask for can be seed noise.
@@ -528,6 +658,12 @@ Script: `{SCRIPT}` (it uses only `import growingnn as gnn`). Results: `{RUNS_REL
 ## Conclusions
 
 {conclusions}
+
+## Next experiments
+
+- The growth stages on more seeds: each of stages 3 to 5 ran one seed.
+- The later stages from the width-8 start, which is only a reference here.
+- An experiment on the search itself: what stops it from widening the token vector again after the first generations (its score, its time, the candidates it chooses from).
 """
 
 
