@@ -4,9 +4,11 @@
 
 This experiment checks whether the way the simulation set is built (Moderate, CCS or EL2N) changes how well Monte Carlo 2 grows a network on CIFAR-100, with three seeds per method.
 
-## Part 1: setup
+## Setup
 
-The search scores every candidate action by a short training on a small simulation set. Experiment 011 compared five ways to build that set on CIFAR-10 and MNIST and kept CCS and Moderate. Experiment 014 then used CCS on CIFAR-100. Here the whole growth run is repeated with only the simulation-set method changed.
+This experiment grows a network on CIFAR-100 nine times from the same starter: three ways to build the simulation set (Moderate, CCS and EL2N), three seeds each. Only the simulation-set method changes; everything else is the same in every run.
+
+The search scores every candidate action by a short training on this small simulation set. Experiment 011 compared five ways to build it on CIFAR-10 and MNIST, with two seeds each, and could not choose one: Moderate was best on CIFAR-10, CCS on MNIST. So here the methods are compared on a harder dataset, in whole growth runs and with three seeds.
 
 | Method | How it picks the 4,500 examples |
 | --- | --- |
@@ -24,43 +26,37 @@ The search scores every candidate action by a short training on a small simulati
 | Search | Monte Carlo 2, 8 searches of 75 s per candidate, 10 scoring epochs |
 | Seeds | 1, 2 and 3 for every method |
 
-> [!CAPTION] Table 2. The fixed setup, the same as CIFAR-100 in Experiment 014 version 2. Seed 1 CCS is the Experiment 014 version 2 run; the other eight runs were trained by this experiment.
+> [!CAPTION] Table 2. The fixed setup, the same as CIFAR-100 in Part 2 of Experiment 014, including its finalist step: after each search the 4 best candidates are trained 2 more times and scored on the whole validation set, and the best of them is applied. Seed 1 CCS is the Experiment 014 run; the other eight runs were trained by this experiment.
 
-## Part 2: training per seed
-
-The first figure pools the three seeds of each method; the next three show the methods one seed at a time, so they start from the same weights and the same data order.
+## Training
 
 ![Mean training history over three seeds](/assets/experiments/015-history-all-seeds.png)
 
-> [!CAPTION] Figure 0. Training accuracy (top, solid) and validation accuracy (bottom, dotted) per epoch, the mean of seeds 1–3 for each method. The shaded band spans the lowest to the highest seed. Gray lines are generation boundaries (30 epochs).
+> [!CAPTION] Figure 1. Training accuracy (top, solid) and validation accuracy (bottom, dotted) per epoch, the mean of seeds 1–3 for each method. The shaded band spans the lowest to the highest seed. Gray lines are generation boundaries (30 epochs).
 
 On average Moderate and CCS stay together until generation 5, then Moderate pulls ahead (validation 55.5% against 52.3% at the end). EL2N falls behind already in generation 1 and ends at 49.1%. The bands overlap almost everywhere, because one seed of each method grows much faster than the others.
 
 **What we check: does one method lead in every seed?**
 
-![Seed 1 training history](/assets/experiments/015-history-seed1.png)
+![Training accuracy and parameters of every run](/assets/experiments/015-history-every-run.png)
 
-> [!CAPTION] Figure 1. Seed 1: training (bold solid) and validation (thin dotted) accuracy per epoch (top) and parameters in thousands, log scale (bottom). Gray lines are generation boundaries (30 epochs).
-
-![Seed 2 training history](/assets/experiments/015-history-seed2.png)
-
-> [!CAPTION] Figure 2. Seed 2: the same measures as Figure 1.
-
-![Seed 3 training history](/assets/experiments/015-history-seed3.png)
-
-> [!CAPTION] Figure 3. Seed 3: the same measures as Figure 1.
+> [!CAPTION] Figure 2. All nine runs: training accuracy per epoch (top) and parameters in thousands, log scale (bottom). One color per method; solid seed 1, dashed seed 2, dash-dot seed 3. Gray lines are generation boundaries (30 epochs).
 
 **Answer: no.** Moderate leads on seeds 1 and 2, CCS on seed 3. In every seed the leader pulls away after generation 1 or 2, when it widens, and the gap then stays to the end. EL2N is last on seed 2; it spent its first action on a convolution of 0.6 thousand parameters and was flat at about 14% for the whole of generation 1.
 
 Two runs overfit: seed 1 Moderate (training 80.5%, validation 62.2%) and seed 3 CCS (75.4% and 58.9%), the two largest networks. Seed 1 EL2N has a 10.0 pp gap (61.2% and 51.2%); the other six stay within 4.1 pp.
 
-## Part 3: final results
+### Actions chosen
 
-**What we check: which method has the best mean test accuracy, and is the difference larger than the spread between seeds?**
+**What we check: does the moment of the first widening to 64 channels decide the final result?**
 
-![Final test accuracy and parameters per seed](/assets/experiments/015-results.png)
+![First widening to 64 channels against final test accuracy](/assets/experiments/015-widening.png)
 
-> [!CAPTION] Figure 4. Final test accuracy (left) and final parameters in thousands (right). Lighter to darker bars are seeds 1 to 3 (S1–S3); the hatched bar is the mean over the three seeds with ±1 standard deviation. Test set 10,000 images.
+> [!CAPTION] Figure 3. For every run: the generation after which the search first widened a convolution to 64 or more channels (x) and the final test accuracy (y). The marker size grows with the final number of parameters. "Never" means the network stayed at 32 channels or less.
+
+**Answer: yes. Runs that widened to 64 channels early ended higher than runs that widened late or never.** The three runs that widened right after generation 1 (Moderate seeds 1 and 2, CCS seed 3) are the best run of their seed, at 60.9%, 53.4% and 59.4%. The runs that widened late or never (CCS seeds 1 and 2, EL2N seed 2) are at the bottom, at 47.9%, 50.0% and 42.7%. Widening early was the best action the search could choose, and Moderate's simulation set led the search to it in two of three seeds, CCS in one and EL2N in none. With three seeds per method this is a pattern, not a proof.
+
+## Summary
 
 | Method | Seed 1 | Seed 2 | Seed 3 | Mean ± std | Mean parameters (thousands) | Vs CCS, same seed |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -70,43 +66,32 @@ Two runs overfit: seed 1 Moderate (training 80.5%, validation 62.2%) and seed 3 
 
 > [!CAPTION] Table 3. Final test accuracy after the last generation, not the best one. "Vs CCS" is the mean of the same-seed differences (Moderate: +13.1, +3.4 and −7.9 pp; EL2N: +3.1, −7.4 and −6.5 pp).
 
-**Answer: Moderate has the best mean, 55.3%, but the lead is smaller than the spread.** It is 2.9 pp ahead of CCS and 6.5 pp ahead of EL2N, while each method varies by 5.0–6.1 pp between seeds, and the same-seed differences change sign. Moderate also grew the largest networks on average (486.7 thousand parameters against 265.3 for CCS).
+**Moderate has the best mean test accuracy, 55.3%, but its lead is smaller than the spread between seeds.** It is 2.9 pp ahead of CCS and 6.5 pp ahead of EL2N, while each method varies by 5.0–6.1 pp between seeds, and the same-seed differences change sign. Moderate also grew the largest networks on average (486.7 thousand parameters against 265.3 for CCS).
 
-## Part 4: what decides the result?
+The method seems to matter mainly through the search's first choices: Moderate most often led it to widen early. Moderate is the best default for now, and EL2N is the weakest: last on average and never the best on a seed.
 
-The per-seed charts suggest that the timing of the first large widening matters more than the method. This part checks that directly from the actions the search chose.
+## How Moderate builds the simulation set
 
-**What we check: does widening early to 64 channels go with a higher final accuracy?**
+Moderate keeps, in every class, the images that are neither the closest to the class average nor the farthest from it.
 
-![First widening to 64 channels against final test accuracy](/assets/experiments/015-widening.png)
+It does not train anything. Each image is treated as one long vector of its pixel values (32 × 32 × 3 = 3,072 numbers for CIFAR-100), and only distances between these vectors are used.
 
-> [!CAPTION] Figure 5. For every run: the generation after which the search first widened a convolution to 64 or more channels (x) and the final test accuracy (y). The marker size grows with the final number of parameters. "Never" means the network stayed at 32 channels or less.
+```text
+For each class separately (every class gets the same number of images, its quota: 45 of the 4,500 for CIFAR-100):
+  1. center   = the mean vector of all training images of the class
+  2. distance = for each image, the length of (image - center)
+  3. median   = the median of these distances in the class
+  4. sort the images by |distance - median|, from the smallest
+  5. keep the first `quota` images: those whose distance is closest to the median
+The simulation set is the union of all classes.
+```
 
-**Answer: yes. The best run of every seed is one that widened to 64 channels right after generation 1.** The three runs that did so (seed 1 Moderate, seed 3 CCS, seed 2 Moderate) reached 60.9%, 59.4% and 53.4%. The three runs that widened late or never (seed 1 CCS after generation 7, seed 2 CCS never, seed 2 EL2N after generation 4) ended at 47.9%, 50.0% and 42.7%.
+![How Moderate picks the images of the class apple](/assets/experiments/015-moderate.png)
 
-| Run | Actions chosen after generations 0–7 |
-| --- | --- |
-| Seed 1 Moderate (60.9%) | widen 32, **widen 64**, duplicate block, widen 128, duplicate block, seq. conv, seq. conv, res. conv |
-| Seed 3 CCS (59.4%) | widen 32, **widen 64**, seq. conv, seq. conv, widen 128, seq. conv, duplicate block, seq. conv |
-| Seed 1 CCS (47.9%) | widen 32, seq. conv, seq. conv, seq. linear, res. conv, res. conv, seq. conv, **widen 128** |
-| Seed 2 EL2N (42.7%) | seq. conv, widen 32, BatchNorm, res. conv, **widen 64**, res. conv, seq. conv, seq. conv |
+> [!CAPTION] Figure 4. Moderate on the CIFAR-100 class "apple": its 432 training images, of which it keeps 45. Top left: every image at its true distance from the class center (the radius), placed by the class's two main directions of variation so that similar images sit close together; the dashed ring is the median distance. Top right: how many images lie at each distance. Below: the mean image, the ten images closest to it, ten of the kept images and the ten farthest. Drawn by `documentation/website/scripts/generate_experiment_015_moderate.py` with the experiment's split and normalization.
 
-> [!CAPTION] Table 4. The actions of the two best and two worst runs, in order. Bold marks the first widening to 64 or more channels.
+The picture shows what "distance" means here: it is about pixels, not about the object. The images closest to the center are dull, grayish photos that look like the blurred mean image. The farthest have extreme backgrounds, pure white or black. The kept ones, at the median distance, are ordinary photos of apples with normal colors and backgrounds. So Moderate leaves out both the washed-out and the extreme images, and keeps the middle of the class.
 
-Moderate widened to 64 channels after generation 1 in two of three seeds, CCS in one and EL2N in none. That may be how the method affects the result: through which candidate scores best early on. With three seeds per method this is a pattern, not a proof.
+In numbers: the distances of the apple images run from 25 to 99, with a median of 57, and Moderate keeps the 45 images between 55.8 and 58.8.
 
-## Summary
-
-![Final test accuracy and parameters per seed](/assets/experiments/015-results.png)
-
-> [!CAPTION] Final figure. The same as Figure 4: test accuracy per seed with the mean ± std, and the final network sizes.
-
-**The main result: Moderate has the best mean test accuracy on CIFAR-100, 55.3% against 52.4% for CCS and 48.8% for EL2N, but the gap is within the spread between seeds.**
-
-- **Moderate is the best default for now.** It is first on two of three seeds and first on average, as on CIFAR-10 in Experiment 011, where it also beat CCS and EL2N.
-- **EL2N is the weakest.** It is last on average and was never the best on a seed, which matches its low ranking in Experiment 011.
-- **Early width decides most of the result.** The best run of every seed widened to 64 channels right after generation 1; the method seems to matter mainly through that first choice.
-
-**Room for improvement:** three seeds per method cannot separate a 2.9 pp difference from 5–6 pp seed variation. The search is limited by time, so the same seed and method does not repeat exactly, and the EL2N seeds 2 and 3 ran while other jobs shared the GPU, so they had fewer rollouts per search. Seed 1 CCS comes from an earlier run of the same code. Next: switch the default simulation set to Moderate, run more seeds of Moderate against CCS, and test whether forcing an early widening to 64 channels removes most of the gap between methods.
-
-**Data:** runs in `experiments/output/train_cifar10/runs/exp015_simulation_set_methods` (one folder per method and seed, `summary.json` for all nine runs) and `exp014_bigger_datasets/v2/mc2/cifar100/seed_1` for seed 1 CCS; script `experiments/train_cifar100_exp015_simulation_set_methods.py`; snapshot `documentation/website/data/experiments/experiment-015-simulation-set-methods.json`; charts `documentation/website/scripts/generate_experiment_015_charts.py`.
+The validation part of the simulation set is chosen the same way from the validation images. Moderate uses no randomness, so all three seeds of this experiment scored candidates on the same simulation set; for CCS and EL2N the seed changes the set.
