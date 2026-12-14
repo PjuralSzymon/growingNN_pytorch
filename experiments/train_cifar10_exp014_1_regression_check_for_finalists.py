@@ -28,6 +28,7 @@ Run from the repository root (nothing else on the GPU; the search budget is wall
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import statistics
 import subprocess
 import sys
@@ -38,7 +39,19 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import growingnn.core.config as growingnn_config  # noqa: E402  (exception, see the docstring)
-from tests.regression.training import cifar10_growth_regression as regression  # noqa: E402
+
+
+def load_regression_script():
+    """The regression script loaded from its file: tests/ is no package, and an installed package named
+    ``tests`` (as on Kaggle) would win over it in a plain import."""
+    path = ROOT / 'tests/regression/training/cifar10_growth_regression.py'
+    spec = importlib.util.spec_from_file_location('cifar10_growth_regression', path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+regression = load_regression_script()
 
 OUTPUT = ROOT / 'experiments/output/train_cifar10/runs/exp014_1_regression_check_for_finalists'
 SEEDS = [1, 2]
