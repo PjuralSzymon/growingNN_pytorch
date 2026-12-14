@@ -587,7 +587,7 @@
    "runs": [
     {
      "name": "width4_adamw_lr0.01_550ep_cosine_weight0_seed1",
-     "epochs_trained": 250,
+     "epochs_trained": 310,
      "result": null
     }
    ]

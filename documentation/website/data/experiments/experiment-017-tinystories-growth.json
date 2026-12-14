@@ -67,69 +67,26 @@
  },
  "cifar10": {
   "old": {
-   "finished": true,
-   "validation": 0.8086,
-   "params": 485504
+   "Experiment 013 Phase 18": {
+    "finished": true,
+    "validation": 0.8086,
+    "params": 485504,
+    "test": null
+   },
+   "Experiment 014 Part 1": {
+    "finished": true,
+    "validation": 0.8222,
+    "params": 133664,
+    "test": 0.8265
+   },
+   "Experiment 014 Part 2": {
+    "finished": true,
+    "validation": 0.7956,
+    "params": 121600,
+    "test": 0.7979
+   }
   },
   "new": {
-   "1": {
-    "finished": true,
-    "validation": 0.7072,
-    "params": 123960
-   },
-   "2": {
-    "finished": true,
-    "validation": 0.6228,
-    "params": 12904
-   },
-   "3": {
-    "finished": true,
-    "validation": 0.816,
-    "params": 447168
-   }
-  },
-  "test": {
-   "2": 0.6243,
-   "3": 0.8255,
-   "1": 0.7118
-  },
-  "after_review": {
-   "1": {
-    "finished": true,
-    "validation": 0.6408,
-    "params": 6224,
-    "test": 0.64,
-    "actions": [
-     "AddSeqConvLayer block_conv -> linear2",
-     "AddSeqConvLayer conv1 -> seq_conv_0",
-     "AddResConvLayer conv1 -> seq_conv_0",
-     "AddSeqConvLayer res_conv__0 -> linear2",
-     "AddResConvLayer seq_conv_1 -> seq_conv_2",
-     "AddResConvLayer conv1 -> seq_conv_0",
-     "AddResConvLayer conv1 -> res_conv__0",
-     "AddResConvLayer res_conv__0 -> seq_conv_2",
-     "AddSeqConvLayer conv1 -> res_conv__3"
-    ]
-   },
-   "2": {
-    "finished": true,
-    "validation": 0.5962,
-    "params": 6248,
-    "test": 0.601,
-    "actions": [
-     "AddSeqConvLayer block_conv -> linear2",
-     "AddSeqConvLayer seq_conv_0 -> linear2",
-     "AddResConvLayer conv1 -> seq_conv_1",
-     "AddSeqConvLayer seq_conv_1 -> linear2",
-     "AddSeqConvLayer conv1 -> seq_conv_0",
-     "AddResConvLayer res_conv__0 -> seq_conv_2",
-     "AddResConvLayer res_conv__0 -> seq_conv_2",
-     "AddSeqConvLayer res_conv__0 -> res_conv__2",
-     "ResidualBlockAction duplicate -> relu"
-    ]
-   }
-  },
-  "after_fix": {
    "1": {
     "finished": true,
     "validation": 0.8116,
