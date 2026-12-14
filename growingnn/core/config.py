@@ -63,6 +63,10 @@ SIMULATION_MIN_ALGORITHM_ITERATION_RUNS = 3
 # Training examples in the simulation set when no size is given.
 SIMULATION_SET_SIZE = 32
 
+# Architecture PDFs drawn by the experiment board and experiment scripts. Drawing takes time and needs
+# the Graphviz program `dot`; a run that does not want them sets this to False.
+DRAW_ARCHITECTURE_PDFS = True
+
 # LOGGING
 ENABLE_LOGGING = True
 LOG_LEVEL = "INFO"  # str: NOTSET | DEBUG | INFO | WARNING | WARN | ERROR | CRITICAL; or int

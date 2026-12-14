@@ -40,6 +40,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import growingnn.core.config as growingnn_config  # noqa: E402  (exception, see the docstring)
 
+growingnn_config.DRAW_ARCHITECTURE_PDFS = False  # no architecture PDFs: they take time and need Graphviz's `dot`
+
 
 def load_regression_script():
     """The regression script loaded from its file: tests/ is no package, and an installed package named
