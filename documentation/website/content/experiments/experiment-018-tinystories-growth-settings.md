@@ -140,7 +140,13 @@ All chosen settings together, planned for 550 epochs on two seeds. The run was s
 
 ## Summary
 
-The stages chose AdamW at learning rate 0.01, the width-4 start, one cosine over the run and parameter weight 0. Growing did not give a good language model: the best growth run ended at a validation loss of 3.317 with 27,064 parameters, while a fixed network of 394,816 parameters reached 1.921 in 19 minutes. The searches show why:
+The stages chose AdamW at learning rate 0.01, the width-4 start, one cosine over the run and parameter weight 0. Growing did not give a good language model: the best growth run ended at a validation loss of 3.317 with 27,064 parameters, while a fixed network of 394,816 parameters reached 1.921 in 19 minutes.
+
+**For future experiments: use attention blocks with learned positions.** In stage 2.1 they were the best block: with attention in the last two of its six blocks, the network reached a validation loss of 1.921, against 2.048 for the best network of only convolutions and about the same size.
+
+**Stage 2.2 was a mistake, and its result is misleading.** It should have taken the block that won stage 2.1 and grown it in different configurations. Instead it compared one small attention start with convolution starts and chose a convolution start, so stages 3 to 5 did not use what stage 2.1 had found. The comparison does not show that attention is worse: its run only widened the token vector one time less. Convolution runs that stopped at the same width ended at the same loss (3.563 with attention, 3.566 to 3.579 without).
+
+The searches show why the networks stayed small:
 
 - **The best action was to widen the token vector.** Every widening was followed by a large drop of the loss, and no other action was.
 - **The search stopped choosing it**, because it trains a candidate too briefly to see the gain: about 80 steps, where we estimate that it needs about 780.

@@ -595,13 +595,25 @@ def slow_section(final: dict, figure: int, chart: str) -> str:
 
 
 def summary(stages: dict, runs: list[dict]) -> str:
-    """The short conclusion; the sections after it explain its three points."""
+    """The short conclusion; the sections after it explain its points about the search."""
     searches = final_run(runs)["searches"]
     search, training, drawing = (sum(s[key] for s in searches)
                                  for key in ("search_seconds", "training_seconds", "drawing_seconds"))
     grown = min(runs, key=lambda run: run["epochs_data"][-1]["valLoss"])["epochs_data"][-1]
-    fixed = lowest_validation_loss(stages["2 context"]["runs"])["result"]
-    return f"""The stages chose AdamW at learning rate 0.01, the width-4 start, one cosine over the run and parameter weight 0. Growing did not give a good language model: the best growth run ended at a validation loss of {loss(grown['valLoss'])} with {number(grown['paramCount'])} parameters, while a fixed network of {number(fixed['parameters'])} parameters reached {loss(fixed['final_validation_loss'])} in {fixed['seconds'] / 60:.0f} minutes. The searches show why:
+    blocks = {run["network"]: run["result"] for run in stages["2 context"]["runs"]}
+    fixed = blocks["six_blocks_attention_positions"]
+    convolution = min(blocks[name]["final_validation_loss"] for name in ("six_blocks_kernel3", "six_blocks_kernel7"))
+    # The attention start against the convolution starts whose token vector ended at the same width.
+    attention = next(run for run in runs if run["network"] == "width4_attention_positions")
+    same_width = [run["epochs_data"][COMPARED_EPOCH - 1]["valLoss"] for run in runs if run["network"] == "width4"
+                  and width_at(run, COMPARED_EPOCH) == width_at(attention, COMPARED_EPOCH)]
+    return f"""The stages chose AdamW at learning rate 0.01, the width-4 start, one cosine over the run and parameter weight 0. Growing did not give a good language model: the best growth run ended at a validation loss of {loss(grown['valLoss'])} with {number(grown['paramCount'])} parameters, while a fixed network of {number(fixed['parameters'])} parameters reached {loss(fixed['final_validation_loss'])} in {fixed['seconds'] / 60:.0f} minutes.
+
+**For future experiments: use attention blocks with learned positions.** In stage 2.1 they were the best block: with attention in the last two of its six blocks, the network reached a validation loss of {loss(fixed['final_validation_loss'])}, against {loss(convolution)} for the best network of only convolutions and about the same size.
+
+**Stage 2.2 was a mistake, and its result is misleading.** It should have taken the block that won stage 2.1 and grown it in different configurations. Instead it compared one small attention start with convolution starts and chose a convolution start, so stages 3 to 5 did not use what stage 2.1 had found. The comparison does not show that attention is worse: its run only widened the token vector one time less. Convolution runs that stopped at the same width ended at the same loss ({loss(attention['epochs_data'][COMPARED_EPOCH - 1]['valLoss'])} with attention, {span(same_width, '.3f')} without).
+
+The searches show why the networks stayed small:
 
 - **The best action was to widen the token vector.** Every widening was followed by a large drop of the loss, and no other action was.
 - **The search stopped choosing it**, because it trains a candidate too briefly to see the gain: about {SCORING_STEPS} steps, where we estimate that it needs about {EPOCH_STEPS}.
