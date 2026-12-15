@@ -433,12 +433,9 @@ For the first expeirment about this It should check the foolowing metaparams on 
 
 ## Amount of rollouts: 
 The first expeirments should check what budet would be enought, proposition for now is:
-  - 1 x all root actions but no more than 100  
-  - 1.5 x all root actions but no more than 100 
-  - 2 x all root actions but no more than 100
-  - 1 x all root actions but no more than 50  
-  - 1.5 x all root actions but no more than 50 
-  - 2 x all root actions but no more than 50 
+  - 1 x all root actions but no more than 30  
+  - 1.5 x all root actions but no more than 30 
+  - 2 x all root actions but no more than 30 
 
 ## Prescores 
 - prescore_action_type (values to check: 0.0, 0.1, 0.2)
@@ -447,8 +444,61 @@ The first expeirments should check what budet would be enought, proposition for 
 - prescore_weight_count (values to check: 0.0, 0.1, 0.2)
 
 ## temperature
-- temperature (values to check: ??? 3 or 4 values)
+- temperature (values to check: 0.015, 0.035, 0.08, 0.2)
 
+## child_score_weight
+- child_score_weight (values to check: 0.0, 0.25, 0.5)
+
+## explore_weight
+- explore_weight (values to check: 1, 3, 10)
+
+## level_influence
+- level_influence (values to check: 0, 2)
+
+## The First exp run should be
+The first experiment works as follows. Script: `experiments/exp024_boltzmann_tree_search_settings.py`.
+
+All other params are those of the CIFAR-10 growth regression
+(`tests/regression/training/cifar10_growth_regression.py`), so the results can be compared with its older ones:
+- starting network: the small residual network with 904 parameters
+- main training: 10 generations of 30 epochs (9 searches), batch size 128
+- optimizer: SGD, momentum 0.9, weight decay 0.0001, label smoothing 0.1, gradient norm at most 1.0
+- learning rate: cosine from 0.1 to 0.001 over 450 epochs
+- scoring function: 10 epochs per candidate, accuracy 1.0, loss 0.0, parameters 0.0, mean of the last 2 epochs
+- simulation set: CCS, 10% of the training images
+- actions: no shrinking, no dropout
+
+The metaparams start from these default values:
+- amount of rollouts = 1 x all root actions but no more than 30
+- prescore_action_type = 0.1
+- prescore_layer = 0.1
+- prescore_rand = 0.0
+- prescore_weight_count = 0.0
+- temperature = 0.035
+- child_score_weight = 0.5
+- explore_weight = 3
+- level_influence = 2
+- visit_patience = 3 (not checked)
+- visit_decay = 0.5 (not checked)
+
+Then we go over the metaparams one by one, in this order:
+1. temperature
+2. child_score_weight
+3. explore_weight
+4. level_influence
+5. amount of rollouts
+6. prescore_action_type
+7. prescore_layer
+8. prescore_rand
+
+For each metaparam:
+- run all its values on seed 1 and seed 2, with the other metaparams at their current values
+- calculate the mean validation accuracy of the two seeds (of each run: the mean of its last 3 epochs)
+- keep the value with the highest mean, and continue to the next metaparam with it
+
+The current value of a metaparam was already run in the step before, so it is not run again. This gives 17
+settings on 2 seeds, 34 runs. prescore_weight_count is not checked here: with parameters 0.0 in the score it
+changes nothing.
 
 
 # Experiment
