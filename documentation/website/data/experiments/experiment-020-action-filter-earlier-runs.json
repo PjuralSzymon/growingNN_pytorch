@@ -1,0 +1,1384 @@
+{
+ "sources": {
+  "step1": "experiments/output/train_mnist/runs/exp021_1_group_ban_filter/v1",
+  "step2": "experiments/output/train_cifar10/runs/exp021_2_group_ban_filter/v1",
+  "step3": "experiments/output/train_cifar10/runs/exp021_3_place_ban_filter/v1",
+  "step4": "experiments/output/train_mnist/runs/exp021_4_place_ban_many_seeds/v1",
+  "step5": "experiments/output/train_mnist/runs/exp021_5_within_type_ban/v1",
+  "step6": "experiments/output/train_cifar10/runs/exp021_6_within_type_ban/v2_cpu",
+  "step7": "experiments/output/train_mnist/runs/exp021_7_within_type_more_seeds/v1",
+  "step8": "experiments/output/train_mnist/runs/exp021_8_within_type_third_block/v1"
+ },
+ "step1": {
+  "mc2": {
+   "label": "No filter",
+   "runs": 3,
+   "seeds": [
+    0,
+    1,
+    2
+   ],
+   "test_acc_each": [
+    63.25,
+    83.75,
+    51.72
+   ],
+   "test_acc": 66.24,
+   "under_60": 1,
+   "no_conv_layer_added": 0,
+   "actions_generated": 253,
+   "actions_searched": 253,
+   "cut": 0.0,
+   "search_s": 185.13333333333333,
+   "run_s": 331.06666666666666,
+   "params": 1633.3333333333333,
+   "searched_per_search": [
+    17.0,
+    20.333333333333332,
+    24.0,
+    23.0
+   ]
+  },
+  "mc2_group_ban_50": {
+   "label": "Type ban",
+   "runs": 3,
+   "seeds": [
+    0,
+    1,
+    2
+   ],
+   "test_acc_each": [
+    46.05,
+    87.22,
+    56.87
+   ],
+   "test_acc": 63.379999999999995,
+   "under_60": 2,
+   "no_conv_layer_added": 0,
+   "actions_generated": 227,
+   "actions_searched": 168,
+   "cut": 0.2599118942731278,
+   "search_s": 150.16666666666666,
+   "run_s": 300.56666666666666,
+   "params": 1485.3333333333333,
+   "searched_per_search": [
+    17.0,
+    7.333333333333333,
+    17.0,
+    14.666666666666666
+   ]
+  }
+ },
+ "step2": {
+  "seeds": {
+   "1": {
+    "mc2": {
+     "test_acc": 76.14,
+     "best_val_acc": 76.28,
+     "params": 229104,
+     "generated": 222,
+     "searched": 222,
+     "search_s": 7473.1,
+     "rollouts": 408,
+     "searched_per_search": [
+      14,
+      14,
+      19,
+      26,
+      35,
+      30,
+      28,
+      26,
+      30
+     ],
+     "device": "GPU"
+    },
+    "mc2_group_ban_50": {
+     "test_acc": 82.39999999999999,
+     "best_val_acc": 82.78,
+     "params": 409056,
+     "generated": 195,
+     "searched": 144,
+     "search_s": 4614.5,
+     "rollouts": 291,
+     "searched_per_search": [
+      14,
+      6,
+      13,
+      12,
+      26,
+      9,
+      18,
+      20,
+      26
+     ],
+     "device": "GPU"
+    }
+   },
+   "2": {
+    "mc2": {
+     "test_acc": 75.55,
+     "best_val_acc": 75.16000000000001,
+     "params": 24472,
+     "generated": 235,
+     "searched": 235,
+     "search_s": 7017.7,
+     "rollouts": 643,
+     "searched_per_search": [
+      14,
+      20,
+      18,
+      20,
+      27,
+      24,
+      31,
+      36,
+      45
+     ],
+     "device": "GPU"
+    },
+    "mc2_group_ban_50": {
+     "test_acc": 72.88,
+     "best_val_acc": 73.54,
+     "params": 15240,
+     "generated": 465,
+     "searched": 288,
+     "search_s": 7148.0,
+     "rollouts": 651,
+     "searched_per_search": [
+      14,
+      11,
+      17,
+      9,
+      43,
+      22,
+      64,
+      66,
+      42
+     ],
+     "device": "GPU"
+    }
+   }
+  },
+  "arms": {
+   "mc2": {
+    "label": "No filter",
+    "runs": 2,
+    "seeds": [
+     1,
+     2
+    ],
+    "test_acc_each": [
+     76.14,
+     75.55
+    ],
+    "test_acc": 75.845,
+    "under_60": 0,
+    "no_conv_layer_added": 0,
+    "actions_generated": 457,
+    "actions_searched": 457,
+    "cut": 0.0,
+    "search_s": 7245.4,
+    "run_s": 10492.45,
+    "params": 126788.0
+   },
+   "mc2_group_ban_50": {
+    "label": "Type ban",
+    "runs": 2,
+    "seeds": [
+     1,
+     2
+    ],
+    "test_acc_each": [
+     82.4,
+     72.88
+    ],
+    "test_acc": 77.63999999999999,
+    "under_60": 0,
+    "no_conv_layer_added": 0,
+    "actions_generated": 660,
+    "actions_searched": 432,
+    "cut": 0.34545454545454546,
+    "search_s": 5881.25,
+    "run_s": 9451.95,
+    "params": 212148.0
+   }
+  }
+ },
+ "step3": {
+  "seeds": {
+   "1": {
+    "mc2": {
+     "test_acc": 76.14,
+     "best_val_acc": 76.28,
+     "params": 229104,
+     "generated": 222,
+     "searched": 222,
+     "search_s": 7473.1,
+     "rollouts": 408,
+     "searched_per_search": [
+      14,
+      14,
+      19,
+      26,
+      35,
+      30,
+      28,
+      26,
+      30
+     ],
+     "device": "GPU"
+    },
+    "mc2_group_ban_50": {
+     "test_acc": 82.39999999999999,
+     "best_val_acc": 82.78,
+     "params": 409056,
+     "generated": 195,
+     "searched": 144,
+     "search_s": 4614.5,
+     "rollouts": 291,
+     "searched_per_search": [
+      14,
+      6,
+      13,
+      12,
+      26,
+      9,
+      18,
+      20,
+      26
+     ],
+     "device": "GPU"
+    },
+    "mc2_place_ban": {
+     "test_acc": 79.67999999999999,
+     "best_val_acc": 79.78,
+     "params": 75360,
+     "generated": 317,
+     "searched": 186,
+     "search_s": 5841.0,
+     "rollouts": 595,
+     "searched_per_search": [
+      14,
+      9,
+      6,
+      18,
+      22,
+      25,
+      25,
+      33,
+      34
+     ],
+     "device": "GPU"
+    }
+   },
+   "2": {
+    "mc2": {
+     "test_acc": 75.55,
+     "best_val_acc": 75.16000000000001,
+     "params": 24472,
+     "generated": 235,
+     "searched": 235,
+     "search_s": 7017.7,
+     "rollouts": 643,
+     "searched_per_search": [
+      14,
+      20,
+      18,
+      20,
+      27,
+      24,
+      31,
+      36,
+      45
+     ],
+     "device": "GPU"
+    },
+    "mc2_group_ban_50": {
+     "test_acc": 72.88,
+     "best_val_acc": 73.54,
+     "params": 15240,
+     "generated": 465,
+     "searched": 288,
+     "search_s": 7148.0,
+     "rollouts": 651,
+     "searched_per_search": [
+      14,
+      11,
+      17,
+      9,
+      43,
+      22,
+      64,
+      66,
+      42
+     ],
+     "device": "GPU"
+    }
+   }
+  },
+  "arms": {
+   "mc2": {
+    "label": "No filter",
+    "runs": 2,
+    "seeds": [
+     1,
+     2
+    ],
+    "test_acc_each": [
+     76.14,
+     75.55
+    ],
+    "test_acc": 75.845,
+    "under_60": 0,
+    "no_conv_layer_added": 0,
+    "actions_generated": 457,
+    "actions_searched": 457,
+    "cut": 0.0,
+    "search_s": 7245.4,
+    "run_s": 10492.45,
+    "params": 126788.0
+   },
+   "mc2_group_ban_50": {
+    "label": "Type ban",
+    "runs": 2,
+    "seeds": [
+     1,
+     2
+    ],
+    "test_acc_each": [
+     82.4,
+     72.88
+    ],
+    "test_acc": 77.63999999999999,
+    "under_60": 0,
+    "no_conv_layer_added": 0,
+    "actions_generated": 660,
+    "actions_searched": 432,
+    "cut": 0.34545454545454546,
+    "search_s": 5881.25,
+    "run_s": 9451.95,
+    "params": 212148.0
+   },
+   "mc2_place_ban": {
+    "label": "Place ban, one ranking",
+    "runs": 1,
+    "seeds": [
+     1
+    ],
+    "test_acc_each": [
+     79.68
+    ],
+    "test_acc": 79.67999999999999,
+    "under_60": 0,
+    "no_conv_layer_added": 0,
+    "actions_generated": 317,
+    "actions_searched": 186,
+    "cut": 0.41324921135646686,
+    "search_s": 5841.0,
+    "run_s": 7670.9,
+    "params": 75360.0
+   }
+  }
+ },
+ "step4": {
+  "mc2": {
+   "label": "No filter",
+   "runs": 16,
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "test_acc_each": [
+    82.25,
+    95.37,
+    87.56,
+    43.96,
+    90.53,
+    96.16,
+    90.96,
+    85.63,
+    91.42,
+    93.02,
+    84.37,
+    89.2,
+    91.47,
+    91.48,
+    92.11,
+    91.26
+   ],
+   "test_acc": 87.296875,
+   "under_60": 1,
+   "no_conv_layer_added": 1,
+   "actions_generated": 4438,
+   "actions_searched": 4438,
+   "cut": 0.0,
+   "search_s": 606.4875,
+   "run_s": 860.06875,
+   "params": 3737.625,
+   "searched_per_search": [
+    17.0,
+    20.6875,
+    23.25,
+    24.5,
+    29.75,
+    36.625,
+    40.1875,
+    40.1875,
+    45.1875
+   ]
+  },
+  "mc2_group_ban_50": {
+   "label": "Type ban",
+   "runs": 16,
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "test_acc_each": [
+    36.55,
+    85.84,
+    95.86,
+    49.89,
+    85.0,
+    79.48,
+    86.44,
+    94.8,
+    89.74,
+    88.23,
+    43.07,
+    92.78,
+    86.4,
+    95.42,
+    88.57,
+    90.36
+   ],
+   "test_acc": 80.526875,
+   "under_60": 3,
+   "no_conv_layer_added": 3,
+   "actions_generated": 4654,
+   "actions_searched": 3319,
+   "cut": 0.286850021486893,
+   "search_s": 519.91875,
+   "run_s": 779.2125,
+   "params": 6127.5625,
+   "searched_per_search": [
+    17.0,
+    11.125,
+    19.3125,
+    15.125,
+    20.0625,
+    25.9375,
+    30.6875,
+    34.25,
+    33.9375
+   ]
+  },
+  "mc2_place_ban": {
+   "label": "Place ban, one ranking",
+   "runs": 16,
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "test_acc_each": [
+    88.87,
+    92.96,
+    94.0,
+    54.12,
+    86.04,
+    83.51,
+    56.17,
+    89.17,
+    40.93,
+    74.96,
+    86.9,
+    94.61,
+    89.89,
+    95.92,
+    90.19,
+    88.23
+   ],
+   "test_acc": 81.654375,
+   "under_60": 3,
+   "no_conv_layer_added": 3,
+   "actions_generated": 5265,
+   "actions_searched": 3035,
+   "cut": 0.42355175688509017,
+   "search_s": 441.2,
+   "run_s": 691.79375,
+   "params": 3903.4375,
+   "searched_per_search": [
+    17.0,
+    14.1875,
+    15.875,
+    20.8125,
+    22.375,
+    21.4375,
+    21.6875,
+    26.875,
+    29.4375
+   ]
+  }
+ },
+ "step5": {
+  "mc2": {
+   "label": "No filter",
+   "runs": 16,
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "test_acc_each": [
+    82.25,
+    95.37,
+    87.56,
+    43.96,
+    90.53,
+    96.16,
+    90.96,
+    85.63,
+    91.42,
+    93.02,
+    84.37,
+    89.2,
+    91.47,
+    91.48,
+    92.11,
+    91.26
+   ],
+   "test_acc": 87.296875,
+   "under_60": 1,
+   "no_conv_layer_added": 1,
+   "actions_generated": 4438,
+   "actions_searched": 4438,
+   "cut": 0.0,
+   "search_s": 606.4875,
+   "run_s": 860.06875,
+   "params": 3737.625,
+   "searched_per_search": [
+    17.0,
+    20.6875,
+    23.25,
+    24.5,
+    29.75,
+    36.625,
+    40.1875,
+    40.1875,
+    45.1875
+   ]
+  },
+  "mc2_group_ban_50": {
+   "label": "Type ban",
+   "runs": 16,
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "test_acc_each": [
+    36.55,
+    85.84,
+    95.86,
+    49.89,
+    85.0,
+    79.48,
+    86.44,
+    94.8,
+    89.74,
+    88.23,
+    43.07,
+    92.78,
+    86.4,
+    95.42,
+    88.57,
+    90.36
+   ],
+   "test_acc": 80.526875,
+   "under_60": 3,
+   "no_conv_layer_added": 3,
+   "actions_generated": 4654,
+   "actions_searched": 3319,
+   "cut": 0.286850021486893,
+   "search_s": 519.91875,
+   "run_s": 779.2125,
+   "params": 6127.5625,
+   "searched_per_search": [
+    17.0,
+    11.125,
+    19.3125,
+    15.125,
+    20.0625,
+    25.9375,
+    30.6875,
+    34.25,
+    33.9375
+   ]
+  },
+  "mc2_place_ban": {
+   "label": "Place ban, one ranking",
+   "runs": 16,
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "test_acc_each": [
+    88.87,
+    92.96,
+    94.0,
+    54.12,
+    86.04,
+    83.51,
+    56.17,
+    89.17,
+    40.93,
+    74.96,
+    86.9,
+    94.61,
+    89.89,
+    95.92,
+    90.19,
+    88.23
+   ],
+   "test_acc": 81.654375,
+   "under_60": 3,
+   "no_conv_layer_added": 3,
+   "actions_generated": 5265,
+   "actions_searched": 3035,
+   "cut": 0.42355175688509017,
+   "search_s": 441.2,
+   "run_s": 691.79375,
+   "params": 3903.4375,
+   "searched_per_search": [
+    17.0,
+    14.1875,
+    15.875,
+    20.8125,
+    22.375,
+    21.4375,
+    21.6875,
+    26.875,
+    29.4375
+   ]
+  },
+  "mc2_within_type": {
+   "label": "Place ban, inside each type",
+   "runs": 16,
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "test_acc_each": [
+    78.56,
+    92.63,
+    90.37,
+    59.1,
+    94.24,
+    94.95,
+    58.7,
+    93.14,
+    89.16,
+    86.37,
+    44.27,
+    26.37,
+    51.65,
+    86.37,
+    92.62,
+    85.9
+   ],
+   "test_acc": 76.525,
+   "under_60": 5,
+   "no_conv_layer_added": 5,
+   "actions_generated": 4568,
+   "actions_searched": 3455,
+   "cut": 0.24365148861646235,
+   "search_s": 528.36875,
+   "run_s": 772.15,
+   "params": 4246.3125,
+   "searched_per_search": [
+    17.0,
+    18.6875,
+    18.0625,
+    22.125,
+    22.875,
+    26.75,
+    28.5625,
+    29.1875,
+    32.6875
+   ]
+  }
+ },
+ "step6": {
+  "seeds": {
+   "1": {
+    "mc2": {
+     "test_acc": 76.14,
+     "best_val_acc": 76.28,
+     "params": 229104,
+     "generated": 222,
+     "searched": 222,
+     "search_s": 7473.1,
+     "rollouts": 408,
+     "searched_per_search": [
+      14,
+      14,
+      19,
+      26,
+      35,
+      30,
+      28,
+      26,
+      30
+     ],
+     "device": "GPU"
+    },
+    "mc2_group_ban_50": {
+     "test_acc": 82.39999999999999,
+     "best_val_acc": 82.78,
+     "params": 409056,
+     "generated": 195,
+     "searched": 144,
+     "search_s": 4614.5,
+     "rollouts": 291,
+     "searched_per_search": [
+      14,
+      6,
+      13,
+      12,
+      26,
+      9,
+      18,
+      20,
+      26
+     ],
+     "device": "GPU"
+    },
+    "mc2_within_type": {
+     "test_acc": 81.64,
+     "best_val_acc": 81.84,
+     "params": 302336,
+     "generated": 324,
+     "searched": 206,
+     "search_s": 18773.1,
+     "rollouts": 310,
+     "searched_per_search": [
+      14,
+      17,
+      12,
+      12,
+      27,
+      20,
+      25,
+      33,
+      46
+     ],
+     "device": "CPU"
+    }
+   },
+   "2": {
+    "mc2": {
+     "test_acc": 75.55,
+     "best_val_acc": 75.16000000000001,
+     "params": 24472,
+     "generated": 235,
+     "searched": 235,
+     "search_s": 7017.7,
+     "rollouts": 643,
+     "searched_per_search": [
+      14,
+      20,
+      18,
+      20,
+      27,
+      24,
+      31,
+      36,
+      45
+     ],
+     "device": "GPU"
+    },
+    "mc2_group_ban_50": {
+     "test_acc": 72.88,
+     "best_val_acc": 73.54,
+     "params": 15240,
+     "generated": 465,
+     "searched": 288,
+     "search_s": 7148.0,
+     "rollouts": 651,
+     "searched_per_search": [
+      14,
+      11,
+      17,
+      9,
+      43,
+      22,
+      64,
+      66,
+      42
+     ],
+     "device": "GPU"
+    },
+    "mc2_within_type": {
+     "test_acc": 73.6,
+     "best_val_acc": 73.9,
+     "params": 18480,
+     "generated": 423,
+     "searched": 258,
+     "search_s": 7633.9,
+     "rollouts": 381,
+     "searched_per_search": [
+      14,
+      15,
+      11,
+      17,
+      22,
+      48,
+      40,
+      50,
+      41
+     ],
+     "device": "CPU"
+    }
+   }
+  },
+  "arms": {
+   "mc2": {
+    "label": "No filter",
+    "runs": 2,
+    "seeds": [
+     1,
+     2
+    ],
+    "test_acc_each": [
+     76.14,
+     75.55
+    ],
+    "test_acc": 75.845,
+    "under_60": 0,
+    "no_conv_layer_added": 0,
+    "actions_generated": 457,
+    "actions_searched": 457,
+    "cut": 0.0,
+    "search_s": 7245.4,
+    "run_s": 10492.45,
+    "params": 126788.0
+   },
+   "mc2_group_ban_50": {
+    "label": "Type ban",
+    "runs": 2,
+    "seeds": [
+     1,
+     2
+    ],
+    "test_acc_each": [
+     82.4,
+     72.88
+    ],
+    "test_acc": 77.63999999999999,
+    "under_60": 0,
+    "no_conv_layer_added": 0,
+    "actions_generated": 660,
+    "actions_searched": 432,
+    "cut": 0.34545454545454546,
+    "search_s": 5881.25,
+    "run_s": 9451.95,
+    "params": 212148.0
+   },
+   "mc2_within_type": {
+    "label": "Place ban, inside each type",
+    "runs": 2,
+    "seeds": [
+     1,
+     2
+    ],
+    "test_acc_each": [
+     81.64,
+     73.6
+    ],
+    "test_acc": 77.62,
+    "under_60": 0,
+    "no_conv_layer_added": 0,
+    "actions_generated": 747,
+    "actions_searched": 464,
+    "cut": 0.37884872824631866,
+    "search_s": 13203.5,
+    "run_s": 27093.85,
+    "params": 160408.0
+   }
+  }
+ },
+ "step7": {
+  "mc2": {
+   "label": "No filter",
+   "runs": 16,
+   "seeds": [
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31
+   ],
+   "test_acc_each": [
+    96.41,
+    90.01,
+    87.72,
+    85.94,
+    85.52,
+    87.79,
+    93.5,
+    93.5,
+    82.74,
+    92.62,
+    90.76,
+    90.79,
+    91.41,
+    88.01,
+    32.04,
+    93.78
+   ],
+   "test_acc": 86.40875,
+   "under_60": 1,
+   "no_conv_layer_added": 1,
+   "actions_generated": 5518,
+   "actions_searched": 5518,
+   "cut": 0.0,
+   "search_s": 748.00625,
+   "run_s": 1008.2875,
+   "params": 3956.0625,
+   "searched_per_search": [
+    17.0,
+    21.4375,
+    28.625,
+    34.1875,
+    39.0625,
+    45.5625,
+    50.25,
+    52.9375,
+    55.8125
+   ]
+  },
+  "mc2_within_type": {
+   "label": "Place ban, inside each type",
+   "runs": 16,
+   "seeds": [
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31
+   ],
+   "test_acc_each": [
+    92.33,
+    79.09,
+    87.65,
+    92.68,
+    93.4,
+    88.56,
+    90.88,
+    91.34,
+    60.44,
+    95.49,
+    92.01,
+    88.52,
+    90.11,
+    92.57,
+    92.91,
+    90.54
+   ],
+   "test_acc": 88.6575,
+   "under_60": 0,
+   "no_conv_layer_added": 1,
+   "actions_generated": 4474,
+   "actions_searched": 3385,
+   "cut": 0.24340634778721504,
+   "search_s": 505.975,
+   "run_s": 782.06875,
+   "params": 7237.1875,
+   "searched_per_search": [
+    17.0,
+    19.625,
+    19.5,
+    20.125,
+    24.4375,
+    24.0625,
+    26.6875,
+    28.3125,
+    31.8125
+   ]
+  }
+ },
+ "step8": {
+  "mc2": {
+   "label": "No filter",
+   "runs": 16,
+   "seeds": [
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47
+   ],
+   "test_acc_each": [
+    33.37,
+    93.66,
+    94.32,
+    87.41,
+    94.4,
+    94.77,
+    93.79,
+    94.88,
+    92.66,
+    92.01,
+    44.43,
+    92.25,
+    93.39,
+    91.22,
+    86.71,
+    85.0
+   ],
+   "test_acc": 85.266875,
+   "under_60": 2,
+   "no_conv_layer_added": 2,
+   "actions_generated": 4402,
+   "actions_searched": 4402,
+   "cut": 0.0,
+   "search_s": 682.0625,
+   "run_s": 965.71875,
+   "params": 5597.875,
+   "searched_per_search": [
+    17.0,
+    19.3125,
+    22.0,
+    27.5,
+    32.75,
+    34.0,
+    38.3125,
+    41.5625,
+    42.6875
+   ]
+  },
+  "mc2_within_type": {
+   "label": "Place ban, inside each type",
+   "runs": 16,
+   "seeds": [
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47
+   ],
+   "test_acc_each": [
+    43.74,
+    94.03,
+    90.86,
+    83.71,
+    92.64,
+    93.22,
+    93.99,
+    59.88,
+    89.02,
+    95.54,
+    87.14,
+    84.35,
+    94.36,
+    92.72,
+    18.64,
+    91.35
+   ],
+   "test_acc": 81.574375,
+   "under_60": 3,
+   "no_conv_layer_added": 2,
+   "actions_generated": 4397,
+   "actions_searched": 3370,
+   "cut": 0.23356834205139865,
+   "search_s": 672.475,
+   "run_s": 987.00625,
+   "params": 8094.4375,
+   "searched_per_search": [
+    17.0,
+    17.375,
+    18.75,
+    20.4375,
+    23.0625,
+    25.3125,
+    28.1875,
+    27.625,
+    32.875
+   ]
+  }
+ },
+ "mnist48": {
+  "seeds": 48,
+  "test_acc": {
+   "no_filter": 86.32416666666667,
+   "filter": 82.25229166666666,
+   "median_no_filter": 91.24,
+   "median_filter": 90.45499999999998,
+   "difference": {
+    "mean": -4.0718749999999995,
+    "low": -9.977083333333335,
+    "high": 1.6218749999999982,
+    "p": 0.18285,
+    "n": 48
+   }
+  },
+  "test_acc_both_added_conv": {
+   "seeds": 37,
+   "difference": {
+    "mean": -0.6529729729729729,
+    "low": -2.0135135135135114,
+    "high": 0.6854054054054054,
+    "p": 0.35705,
+    "n": 37
+   }
+  },
+  "under_60": {
+   "no_filter": 4,
+   "filter": 8
+  },
+  "no_conv_layer_added": {
+   "no_filter": 4,
+   "filter": 8
+  },
+  "blocks": {
+   "step5": {
+    "seeds": 16,
+    "no_filter": 87.296875,
+    "filter": 76.525,
+    "difference": -10.771875
+   },
+   "step7": {
+    "seeds": 16,
+    "no_filter": 86.40875,
+    "filter": 88.6575,
+    "difference": 2.2487499999999976
+   },
+   "step8": {
+    "seeds": 16,
+    "no_filter": 85.266875,
+    "filter": 81.574375,
+    "difference": -3.692499999999998
+   }
+  },
+  "actions": {
+   "no_filter": 299.125,
+   "filter": 212.70833333333334,
+   "difference": {
+    "mean": -86.41666666666667,
+    "low": -113.25,
+    "high": -59.6875,
+    "p": 0.0,
+    "n": 48
+   }
+  },
+  "search_s": {
+   "no_filter": 678.8520833333333,
+   "filter": 568.9395833333333,
+   "difference": {
+    "mean": -109.91250000000001,
+    "low": -203.57083333333333,
+    "high": 8.195833333333313,
+    "p": 0.04165,
+    "n": 48
+   }
+  },
+  "run_s": {
+   "no_filter": 944.6916666666666,
+   "filter": 847.0749999999999,
+   "difference": {
+    "mean": -97.61666666666667,
+    "low": -206.06458333333333,
+    "high": 44.28333333333333,
+    "p": 0.13795,
+    "n": 48
+   }
+  },
+  "params": {
+   "no_filter": 4430.520833333333,
+   "filter": 6525.979166666667,
+   "difference": {
+    "mean": 2095.4583333333335,
+    "low": 19.625,
+    "high": 4649.1875,
+    "p": 0.08175,
+    "n": 48
+   }
+  },
+  "per_search": {
+   "no_filter": [
+    17.0,
+    20.479166666666668,
+    24.625,
+    28.729166666666668,
+    33.854166666666664,
+    38.729166666666664,
+    42.916666666666664,
+    44.895833333333336,
+    47.895833333333336
+   ],
+   "filter": [
+    17.0,
+    18.5625,
+    18.770833333333332,
+    20.895833333333332,
+    23.458333333333332,
+    25.375,
+    27.8125,
+    28.375,
+    32.458333333333336
+   ],
+   "filter_generated": [
+    17.0,
+    20.416666666666668,
+    23.041666666666668,
+    26.895833333333332,
+    30.833333333333332,
+    34.354166666666664,
+    38.75,
+    41.520833333333336,
+    47.166666666666664
+   ]
+  }
+ }
+}

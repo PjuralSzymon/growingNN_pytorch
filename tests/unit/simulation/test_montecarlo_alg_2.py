@@ -13,6 +13,7 @@ class _Config(SimpleNamespace):
 
     mcts_ucb1_c = property(lambda self: search.project_config.MCTS_UCB1_C)
     mcts_rollout_depth = property(lambda self: search.project_config.MCTS_ROLLOUT_DEPTH)
+    simulation_action_filter = None
 
 
 class FakeScore:

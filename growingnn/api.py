@@ -25,6 +25,7 @@ accuracy are measured; classification is the default.
 
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -39,6 +40,7 @@ from growingnn.board.experiment_board import ExperimentBoard
 from growingnn.core.config import SIMULATION_SET_SIZE, RunningConfig, default_training_device
 from growingnn.core.traced_model import TracedModel
 from growingnn.simulation.score_functions.simulation_score import SimulationScore
+from growingnn.simulation.simulation_action_filters import SimulationActionFilter
 from growingnn.simulation.simulation_algorithms import montecarlo_alg_2
 from growingnn.simulation.simulation_schedulers import AlwaysSimulationScheduler
 from growingnn.simulation.simulation_set import DEFAULT_SIMULATION_SET, sample_loaders
@@ -92,6 +94,10 @@ class MonteCarlo:
     simulation set. *ucb_c* weighs exploring less-measured candidates, *rollout_depth* is the number
     of random follow-up actions after a candidate (0 scores the candidate alone); None keeps the
     library defaults (``MCTS_UCB1_C``, ``MCTS_ROLLOUT_DEPTH`` in ``growingnn.core.config``).
+    *action_filter* shortens the list of root actions of each search with what the previous searches
+    measured: ``PlaceBanWithinTypeFilter()`` leaves out the places that scored worst,
+    ``ActionBudgetFilter()`` keeps at most a fixed number of actions; None searches every action.
+    Each run starts from a fresh copy of it.
     """
 
     seconds: float = 60.0
@@ -99,6 +105,7 @@ class MonteCarlo:
     ucb_c: float | None = None
     rollout_depth: int | None = None
     score: Score = field(default_factory=Score)
+    action_filter: SimulationActionFilter | None = None
 
 
 @dataclass(frozen=True)
@@ -219,6 +226,7 @@ def train_generations(
         criterion=criterion or nn.CrossEntropyLoss(),
         mcts_ucb1_c=search.ucb_c,
         mcts_rollout_depth=search.rollout_depth,
+        simulation_action_filter=copy.deepcopy(search.action_filter),
         **settings,
     )
     actions.apply(config)

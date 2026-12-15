@@ -37,6 +37,8 @@ def _call_module_after(gm: fx.GraphModule, node: fx.Node, name: str) -> fx.Node:
 def _append_batchnorm_and_relu(gm, conv_node, conv_module: nn.Conv2d, name: str):
     """Place BatchNorm and ReLU after a new conv so stacked inserts stay nonlinear."""
     bn_name = f"{name}_bn"
+    if hasattr(gm, bn_name):  # left by a deleted conv of the same name; it must keep its own BatchNorm
+        bn_name = ModuleResolver.unique_call_module_name(bn_name, gm)
     _add_module(gm, bn_name, nn.BatchNorm2d(conv_module.out_channels))
     bn_node = _call_module_after(gm, conv_node, bn_name)
     with gm.graph.inserting_after(bn_node):
