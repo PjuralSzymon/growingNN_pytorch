@@ -57,6 +57,34 @@ MCTS_ROLLOUT_LR = ActionLearningRateScheduler(ScheduleMode.CONSTANT, alpha=0.000
 MCTS_UCB1_USE_SQRT = False  # False: legacy sum + log(N)/n; True: mean + sqrt(log(N)/n)
 MCTS_PROPAGATE_ROLLOUT_VALUE = False  # montecarlo_alg only (False: return node.value; True: latest rollout); montecarlo_alg_2 always propagates the rollout
 
+# Boltzmann tree search (BTS, growingnn/simulation/simulation_algorithms/boltzmann_tree_search_alg.py).
+# Start values from documentation/notes/Analysis/BTS; no experiment has tuned them yet.
+# One rollout trains and scores one candidate. A search does at most BTS_MAX_ROLLOUTS of them, and for a
+# short list of root actions BTS_ROLLOUTS_PER_ROOT_ACTION times the number of root actions.
+BTS_MAX_ROLLOUTS = 100
+BTS_ROLLOUTS_PER_ROOT_ACTION = 1.0
+# How strongly a better candidate is preferred; it has the size of the score differences of the task.
+BTS_TEMPERATURE = 0.045
+# How much a score below an action changes the action's score (0: not at all, 1: it replaces it).
+BTS_CHILD_SCORE_WEIGHT = 0.5
+# A scored candidate keeps its full chance for BTS_VISIT_PATIENCE visits; every further visit
+# multiplies its chance by BTS_VISIT_DECAY.
+BTS_VISIT_PATIENCE = 3
+BTS_VISIT_DECAY = 0.5
+# All candidates that are not scored count together like this many scored candidates.
+BTS_EXPLORE_WEIGHT = 3.0
+# 0: the score level is ignored; higher: fewer new candidates when the scores are high.
+BTS_LEVEL_INFLUENCE = 2.0
+# Weights of the four parts of a prescore: how the action's type and its layers scored in the previous
+# search, a random number, and the share of parameters the action adds.
+BTS_PRESCORE_ACTION_TYPE = 0.05
+BTS_PRESCORE_LAYER = 0.05
+BTS_PRESCORE_RANDOM = 0.05
+BTS_PRESCORE_PARAMETERS = 0.05
+# The parameter part of the prescore applies every action to a copy of the model; with more actions
+# than this in one list it is left out.
+BTS_PARAMETER_PRESCORE_MAX_CANDIDATES = 500
+
 # Minimum sequential simulation algorithm iteration runs after the first pass.
 # Complete these even if simulation_time is already gone.
 SIMULATION_MIN_ALGORITHM_ITERATION_RUNS = 3
