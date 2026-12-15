@@ -11,6 +11,8 @@ BTS is a new, separate simulation algorithm. It is not a variant of Monte Carlo 
 earlier prescore analysis. It may take what works in Monte Carlo 2, but all of its logic lives in its own
 file and class (see [Memory](#memory)).
 
+How the code is laid out is in [BTS_Detailed_Design.md](BTS_Detailed_Design.md).
+
 Taken from Monte Carlo 2:
 
 - A candidate's model is a copy of the model with the candidate's actions applied.
@@ -270,7 +272,8 @@ names, and its final score `S`. That is at most `rollouts` entries (100 or fewer
 
 So BTS can be a class with the same `get_action`, one object per training run:
 
-- File `growingnn/simulation/simulation_algorithms/boltzmann_tree_search_alg.py`, class `BoltzmannTreeSearch`.
+- File `growingnn/simulation/simulation_algorithms/boltzmann_tree_search_alg.py`, class
+  `BoltzmannTreeSearchAlgorithm`. The name `BoltzmannTreeSearch` is kept for the settings class the user sees.
 - The memory is a field of that object and survives from one generation to the next.
 - The trainer needs no change. All logic stays in this one file.
 - The class carries a comment: if BTS proves itself, the better home for the memory is a run-wide object
@@ -426,7 +429,9 @@ the list size from the choice, and lets the accuracy in only by the chosen `leve
 
 # To be reaserched
 
-Amount of rollouts: 
+For the first expeirment about this It should check the foolowing metaparams on cifar-10
+
+## Amount of rollouts: 
 The first expeirments should check what budet would be enought, proposition for now is:
   - 1 x all root actions but no more than 100  
   - 1.5 x all root actions but no more than 100 
@@ -435,12 +440,15 @@ The first expeirments should check what budet would be enought, proposition for 
   - 1.5 x all root actions but no more than 50 
   - 2 x all root actions but no more than 50 
 
-Note: when the network has more root actions than the cap, all three multiples give the cap, so for big
-networks these are two settings, 50 and 100. For a network with fewer actions than the cap, every option
-trains at least as many candidates as Monte Carlo 2 does now.
+## Prescores 
+- prescore_action_type (values to check: 0.0, 0.1, 0.2)
+- prescore_layer (values to check: 0.0, 0.1, 0.2)
+- prescore_rand(values to check: 0.0, 0.1, 0.2)
+- prescore_weight_count (values to check: 0.0, 0.1, 0.2)
 
-Also to be researched: the temperature and the prescore weights per task, and the start values of
-`visit_patience`, `visit_decay`, `explore_weight` and `level_influence`.
+## temperature
+- temperature (values to check: ??? 3 or 4 values)
+
 
 
 # Experiment
