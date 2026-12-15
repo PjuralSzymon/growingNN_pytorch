@@ -254,6 +254,8 @@ class ExperimentBoard:
         generation: int,
         tag: str | None = None,
     ) -> None:
+        if not project_config.DRAW_ARCHITECTURE_PDFS:
+            return
         gm = model if isinstance(model, fx.GraphModule) else fx.symbolic_trace(model)
         suffix = f"gen_{generation}" if tag is None else tag
         full = self.root / "graphs" / f"{suffix}_full.pdf"
@@ -268,9 +270,12 @@ class ExperimentBoard:
         generation: int,
         index: int,
         model: nn.Module | fx.GraphModule,
-    ) -> str:
+    ) -> str | None:
+        """Relative path of the candidate's PDF; None when ``DRAW_ARCHITECTURE_PDFS`` is off."""
+        if not project_config.DRAW_ARCHITECTURE_PDFS:
+            return None
         gm = model if isinstance(model, fx.GraphModule) else fx.symbolic_trace(model)
-        rel = f"graphs/candidates/gen_{generation}_cand_{index}_simplified.pdf"
+        rel =f"graphs/candidates/gen_{generation}_cand_{index}_simplified.pdf"
         out = self.root / rel
         out.parent.mkdir(parents=True, exist_ok=True)
         draw_filtered_fx_graph(gm, str(out.with_suffix("")), fmt="pdf")

@@ -79,5 +79,24 @@ def test_draw_torch_fx_graph_raises_on_unsupported_format():
         fx_graph_drawer.draw_torch_fx_graph(gm, fmt="not_a_real_format")
 
 
+def test_draw_functions_draw_nothing_when_architecture_pdfs_are_off(monkeypatch):
+    """
+    With DRAW_ARCHITECTURE_PDFS off, neither draw function builds a graph or calls Graphviz.
+    """
+    # Arrange
+    gm = fx.symbolic_trace(nn.Linear(2, 2))
+    monkeypatch.setattr(fx_graph_drawer.project_config, "DRAW_ARCHITECTURE_PDFS", False)
+
+    def fail(*args, **kwargs):
+        raise AssertionError("graph drawing was called")
+
+    monkeypatch.setattr(fx_graph_drawer, "Digraph", fail)
+    monkeypatch.setattr(fx_graph_drawer, "FxGraphDrawer", fail)
+
+    # Act / Assert
+    assert fx_graph_drawer.draw_filtered_fx_graph(gm, output_file="tmp_filtered", fmt="pdf") is None
+    assert fx_graph_drawer.draw_torch_fx_graph(gm, output_file="tmp_full", fmt="pdf") is None
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

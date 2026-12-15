@@ -1850,7 +1850,7 @@ def full_growth_score_fix_section():
     return lines + ['', 'Run with `--phase full-score-fix`, then regenerate this report.', '']
 
 
-def _caption_details(lines, first_figure=11):
+def _caption_details(lines, first_figure=10):
     """Give every figure and table in the phase details a numbered caption, so each can be referenced.
 
     Figures continue the overview's numbering (from first_figure); a table caption names its phase and
