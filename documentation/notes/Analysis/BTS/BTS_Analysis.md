@@ -39,7 +39,7 @@ function ScoreCandidate(c):
          +      measured_score_weight  * sf(c)
 
 Main:
-1:  repeat
+1:  repeat for rollouts
 2:      a_i <- SelectCandidate(root)
 3:      if a_i was not scored yet then
 4:          S(a_i) <- ScoreCandidate(a_i)
@@ -65,6 +65,7 @@ and it can be set to the sum of:
 
 # To be reaserched
 
+Amount of rollouts: 
 The first expeirments should check what budet would be enought, proposition for now is:
   - 1 x all root actions but no more than 100  
   - 1.5 x all root actions but no more than 100 
