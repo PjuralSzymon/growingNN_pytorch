@@ -103,3 +103,45 @@ def test_greedy_alg_returns_action_after_scoring_remaining_roots():
     # Assert
     assert action is not None
     assert rollouts >= 1
+
+
+def test_boltzmann_tree_search_grows_a_network_through_the_public_api(tmp_path, monkeypatch):
+    """
+    A short run with gnn.BoltzmannTreeSearch should train, pick an action in every search and grow
+    the network; the second search uses what the first one remembered.
+    """
+    import json
+
+    import growingnn as gnn
+
+    # Arrange
+    monkeypatch.setattr(growingnn.core.config, "DRAW_ARCHITECTURE_PDFS", False)  # the test needs no Graphviz
+    gnn.seed_all(0)
+    x = torch.randn(48, 3, 8, 8)
+    y = torch.randint(0, 2, (48,))
+    train = DataLoader(TensorDataset(x[:32], y[:32]), batch_size=8, shuffle=True)
+    val = DataLoader(TensorDataset(x[32:], y[32:]), batch_size=8)
+    model = _TinyNet()
+    parameters_before = sum(parameter.numel() for parameter in model.parameters())
+
+    # Act
+    grown, history = gnn.train_generations(
+        model, train, val, generations=3, epochs=1, device="cpu", quiet=True, learning_rate=0.01,
+        search=gnn.BoltzmannTreeSearch(max_rollouts=6, rollouts_per_action=2.0, scoring_epochs=1,
+                                       temperature=0.05, score=gnn.Score(accuracy=1.0, parameters=0.0)),
+        simulation_set=gnn.SimulationSet("stratified_random", size=16),
+        actions=gnn.Actions(shrink=False, dropout=False),
+        board=gnn.Board(tmp_path / "board", name="BTS integration"),
+    )
+
+    # Assert
+    assert len(history["action_name"]) >= 2
+    assert history["param_count"][-1] > parameters_before
+    assert grown(torch.randn(3, 3, 8, 8)).shape == (3, 2)
+    first_search = json.loads((tmp_path / "board" / "simulations" / "simulation_gen_0.json").read_text())
+    # The network allows 5 growth actions, so 6 rollouts score at least one candidate below a root action.
+    assert first_search["rollouts"] == 6
+    assert first_search["maxDepth"] >= 2
+    assert 1 <= len(first_search["candidates"]) <= 5
+    assert sum(1 for row in first_search["candidates"] if row["chosen"]) == 1
+    assert {"prescore", "ownScore", "closed"} <= set(first_search["candidates"][0])

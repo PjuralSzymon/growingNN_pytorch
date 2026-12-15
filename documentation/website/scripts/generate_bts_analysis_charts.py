@@ -1,4 +1,4 @@
-"""Charts for the BTS analysis note (documentation/notes/Analysis/BTS/BTS_Analysis.md).
+"""Charts for the BTS analysis note (documentation/notes/Designs/BTS/BTS_Analysis.md).
 
 They show how the choice rule discussed in the note spreads the next rollout over the candidates of
 one node. The weight of a candidate, with its value counted in temperatures above a typical candidate:
@@ -25,7 +25,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 ROOT = Path(__file__).resolve().parents[3]
-OUTPUT = ROOT / "documentation/notes/Analysis/BTS/charts"
+OUTPUT = ROOT / "documentation/notes/Designs/BTS/charts"
 
 ROOT_ACTIONS = 1000
 ROLLOUTS = 100

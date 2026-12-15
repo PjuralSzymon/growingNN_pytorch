@@ -9,6 +9,7 @@ Every setting after ``epochs`` is optional. Settings that belong together are on
 
 - ``Cosine``: a learning rate that falls from ``start`` to ``end`` along a cosine;
 - ``MonteCarlo`` with ``Score``: how the search picks the growth action after each generation;
+- ``BoltzmannTreeSearch`` with ``Prescore``: another search, which scores only a part of the actions;
 - ``SimulationSet``: the small part of the data the search trains candidates on;
 - ``Actions``: which kinds of actions the search may use;
 - ``Board``: the live experiment board, written to a folder.
@@ -41,7 +42,7 @@ from growingnn.core.config import SIMULATION_SET_SIZE, RunningConfig, default_tr
 from growingnn.core.traced_model import TracedModel
 from growingnn.simulation.score_functions.simulation_score import SimulationScore
 from growingnn.simulation.simulation_action_filters import SimulationActionFilter
-from growingnn.simulation.simulation_algorithms import montecarlo_alg_2
+from growingnn.simulation.simulation_algorithms import boltzmann_tree_search_alg, montecarlo_alg_2
 from growingnn.simulation.simulation_schedulers import AlwaysSimulationScheduler
 from growingnn.simulation.simulation_set import DEFAULT_SIMULATION_SET, sample_loaders
 from growingnn.training import trainer
@@ -106,6 +107,98 @@ class MonteCarlo:
     rollout_depth: int | None = None
     score: Score = field(default_factory=Score)
     action_filter: SimulationActionFilter | None = None
+
+    def running_config_settings(self) -> dict[str, Any]:
+        """What this search sets in the run's configuration; a fresh copy of the filter for every run."""
+        return {
+            "simulation_alg": montecarlo_alg_2,
+            "simulation_scheduler": AlwaysSimulationScheduler(self.seconds, self.scoring_epochs),
+            "simulation_score": self.score.simulation_score(),
+            "mcts_ucb1_c": self.ucb_c,
+            "mcts_rollout_depth": self.rollout_depth,
+            "simulation_action_filter": copy.deepcopy(self.action_filter),
+        }
+
+
+@dataclass(frozen=True)
+class Prescore:
+    """How strongly the previous search steers which new candidates ``BoltzmannTreeSearch`` tries.
+
+    A candidate that is not scored yet gets a prescore, a weighted sum of four numbers between 0 and
+    1; candidates with a higher prescore are tried first. *action_type* weighs how well the action's
+    type scored in the previous search, *layer* how well actions on the same layers scored, *random*
+    a random number (so the choice does not repeat itself), and *parameters* how many parameters the
+    action adds (it lowers the prescore, and only when ``Score.parameters`` is above 0). None keeps
+    the library default (``BTS_PRESCORE_*`` in ``growingnn.core.config``); 0 switches a part off.
+    The weights should sum to a few times the search's *temperature*.
+    """
+
+    action_type: float | None = None
+    layer: float | None = None
+    random: float | None = None
+    parameters: float | None = None
+
+
+@dataclass(frozen=True)
+class BoltzmannTreeSearch:
+    """A search that scores only a part of the possible actions and picks the best one it scored.
+
+    ``MonteCarlo`` trains every action the network allows at least once, so its searches get longer
+    as the network grows. This search does a fixed number of rollouts. Each rollout trains one
+    candidate for *scoring_epochs* on the simulation set and scores it with *score*. A search does
+    at most *max_rollouts* of them, and for a short list of actions *rollouts_per_action* times the
+    number of actions.
+
+    Which candidates it trains: it remembers how action types and layers scored in the previous
+    search and tries those first (*prescore*). It also returns to candidates it has scored and
+    tries a further action after them; *child_score_weight* says how much that score changes the
+    score of the action before it (0: not at all, 1: it replaces it).
+
+    *temperature* says how strongly a better candidate is preferred. Set it to the size of the
+    score differences between the candidates of your task; a start value is the best score of a
+    search minus a typical one. *explore_weight* says how often a new candidate is tried instead of
+    a scored one (higher: more different actions, each visited less). A scored candidate keeps its
+    full chance for *visit_patience* visits, and every further visit multiplies it by *visit_decay*.
+    *level_influence* makes the search try fewer new candidates when the scores are high; it reads
+    the score as an accuracy, so use 0 when the score is not the accuracy alone.
+
+    None keeps the library default (``BTS_*`` in ``growingnn.core.config``). Each run starts with an
+    empty memory. No experiment has compared this search with ``MonteCarlo`` yet.
+    """
+
+    max_rollouts: int | None = None
+    rollouts_per_action: float | None = None
+    scoring_epochs: int = 20
+    score: Score = field(default_factory=Score)
+    temperature: float | None = None
+    prescore: Prescore = field(default_factory=Prescore)
+    explore_weight: float | None = None
+    visit_patience: int | None = None
+    visit_decay: float | None = None
+    level_influence: float | None = None
+    child_score_weight: float | None = None
+
+    def running_config_settings(self) -> dict[str, Any]:
+        """What this search sets in the run's configuration; a new search object for every run."""
+        return {
+            "simulation_alg": boltzmann_tree_search_alg.BoltzmannTreeSearchAlgorithm(
+                max_rollouts=self.max_rollouts,
+                rollouts_per_root_action=self.rollouts_per_action,
+                temperature=self.temperature,
+                child_score_weight=self.child_score_weight,
+                visit_patience=self.visit_patience,
+                visit_decay=self.visit_decay,
+                explore_weight=self.explore_weight,
+                level_influence=self.level_influence,
+                prescore_action_type=self.prescore.action_type,
+                prescore_layer=self.prescore.layer,
+                prescore_random=self.prescore.random,
+                prescore_parameters=self.prescore.parameters,
+            ),
+            # The search counts rollouts and does not read the time.
+            "simulation_scheduler": AlwaysSimulationScheduler(0.0, self.scoring_epochs),
+            "simulation_score": self.score.simulation_score(),
+        }
 
 
 @dataclass(frozen=True)
@@ -178,7 +271,7 @@ def train_generations(
     optimizer: torch.optim.Optimizer | None = None,
     max_grad_norm: float | None = None,
     learning_rate: float | Cosine | None = None,
-    search: MonteCarlo = MonteCarlo(),
+    search: MonteCarlo | BoltzmannTreeSearch = MonteCarlo(),
     simulation_set: SimulationSet = SimulationSet(),
     actions: Actions = Actions(),
     stop: BaseStopper | None = None,
@@ -200,6 +293,8 @@ def train_generations(
     replaces the optimizer's own learning rate.
     *criterion* is the loss (cross-entropy when None). *stop* ends training early (for example
     ``AccuracyStopper(0.99)``).
+    *search* is ``MonteCarlo`` (the default), which scores every action the network allows, or
+    ``BoltzmannTreeSearch``, which scores only a part of them.
     """
     task = task or ClassificationTask()
     device = device or default_training_device()
@@ -211,9 +306,6 @@ def train_generations(
     config = RunningConfig(
         generations=generations,
         epochs=epochs,
-        simulation_alg=montecarlo_alg_2,
-        simulation_scheduler=AlwaysSimulationScheduler(search.seconds, search.scoring_epochs),
-        simulation_score=search.score.simulation_score(),
         simulation_set_size=simulation_set.examples(train),
         simulation_set=simulation_set.method,
         quiet=quiet,
@@ -224,9 +316,7 @@ def train_generations(
         max_grad_norm=max_grad_norm,
         task=task,
         criterion=criterion or nn.CrossEntropyLoss(),
-        mcts_ucb1_c=search.ucb_c,
-        mcts_rollout_depth=search.rollout_depth,
-        simulation_action_filter=copy.deepcopy(search.action_filter),
+        **search.running_config_settings(),
         **settings,
     )
     actions.apply(config)

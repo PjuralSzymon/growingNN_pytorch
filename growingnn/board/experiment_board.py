@@ -81,7 +81,8 @@ class ExperimentBoard:
     def bind_config(self, config: RunningConfig) -> None:
         sched = config.simulation_scheduler
         sim_alg = config.simulation_alg
-        sim_alg_name = getattr(sim_alg, "__name__", "none") if sim_alg is not None else "none"
+        # A search is a module (its __name__) or an object that keeps state for the run (its class name).
+        sim_alg_name = getattr(sim_alg, "__name__", type(sim_alg).__name__) if sim_alg is not None else "none"
         learning_rate_mode, learning_rate_alpha = (
             config.lr_scheduler.learning_rate_config_board_labels()
         )
@@ -661,6 +662,91 @@ class ExperimentBoard:
                 "children": child_rows,
             }
             return row
+
+        tree = walk(root, "0", 0)
+        tree["simMaxDepth"] = max_depth
+        return tree
+
+    @staticmethod
+    def _boltzmann_candidate_fields(candidate: Any) -> dict[str, Any]:
+        """What only the Boltzmann tree search knows about a candidate (see boltzmann_tree_search_alg)."""
+        return {
+            "prescore": candidate.prescore,  # what the previous search said before the candidate was scored
+            "ownScore": candidate.own_score,  # the measured score, before the scores below it changed it
+            "closed": candidate.is_closed,
+        }
+
+    def boltzmann_candidates_from_root(
+        self,
+        root: Any,
+        config: RunningConfig,
+        *,
+        chosen: Any | None = None,
+    ) -> list[dict[str, Any]]:
+        """Candidate list of a Boltzmann tree search: one row for every scored root action, best first.
+
+        The search keeps no model of a candidate, so a row has no structure summary and no graph.
+        """
+        generation = self._current_generation
+        rows: list[dict[str, Any]] = []
+        for index, candidate in enumerate(root.scored_candidates):
+            row = self.format_candidate_row(
+                {
+                    "action": str(candidate.action),
+                    "score": candidate.score,
+                    "visits": candidate.visits,
+                    # This search has no UCB; the board orders its table by this field, so it holds the score.
+                    "ucbScore": candidate.score,
+                    "simulationMetrics": dict(candidate.metrics_for_board or {}),
+                    "paramCount": candidate.parameter_count,
+                },
+                config,
+                generation=generation,
+                index=index,
+                chosen=chosen is not None and candidate is chosen,
+            )
+            row.update(self._boltzmann_candidate_fields(candidate))
+            rows.append(row)
+        rows.sort(key=lambda row: row.get("score") or 0.0, reverse=True)
+        return rows
+
+    def boltzmann_search_tree_from_root(
+        self,
+        root: Any,
+        *,
+        chosen: Any | None = None,
+        max_depth: int | None = None,
+    ) -> dict[str, Any]:
+        """Serialize every scored candidate of a Boltzmann tree search, with the keys of the MCTS tree."""
+
+        def walk(candidate: Any, node_id: str, depth: int) -> dict[str, Any]:
+            child_rows = [
+                walk(child, f"{node_id}-{index}", depth + 1)
+                for index, child in enumerate(candidate.scored_candidates)
+            ]
+            max_depth_below = depth
+            for child_row in child_rows:
+                max_depth_below = max(max_depth_below, child_row["maxDepthBelow"])
+            action_str = str(candidate.action) if candidate.action is not None else None
+            sim_metrics = candidate.metrics_for_board or {}
+            score = round(float(candidate.score), 6) if candidate.score is not None else None
+            return {
+                "id": node_id,
+                "action": action_str,
+                "name": self.action_short_label(action_str) if action_str else "root",
+                "depth": depth,
+                "visits": int(candidate.visits),
+                "totalValue": score,
+                "meanScore": score,
+                "ucbScore": None,
+                "compositeScore": sim_metrics.get("composite_score"),
+                "finalScore": score,
+                "maxDepthBelow": max_depth_below,
+                "accuracyAfter": sim_metrics.get("weight_acc_score"),
+                "chosen": chosen is not None and candidate is chosen,
+                "children": child_rows,
+                **self._boltzmann_candidate_fields(candidate),
+            }
 
         tree = walk(root, "0", 0)
         tree["simMaxDepth"] = max_depth

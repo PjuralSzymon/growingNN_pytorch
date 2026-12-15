@@ -195,7 +195,7 @@ The numbers of the choice are plain functions of the module, so they can be test
 
 | Function | Returns |
 | --- | --- |
-| `visit_penalty(visits, visit_patience, visit_decay)` | `penalty(c)` |
+| `log_strength_of_scored_candidate(score, mean_score, visits, ...)` | the logarithm of what a scored candidate counts: its score above the mean, lowered by `penalty(c)` |
 | `weight_of_new_candidates(mean_score, explore_weight, level_influence)` | `explore_now` |
 | `probability_of_a_new_candidate(...)` | the chance that the rollout tries a candidate that is not scored |
 | `index_drawn_by_softmax(values, temperature)` | the position of one drawn value |
@@ -263,11 +263,17 @@ with torch.random.fork_rng(devices=range(torch.cuda.device_count())):
     torch.manual_seed(search_seed)
     model = copy.deepcopy(root_model)
     for action in candidate.actions_from_root():
-        action.execute(model)
+        copy.deepcopy(action).execute(model)
 with torch.random.fork_rng(devices=range(torch.cuda.device_count())):
     torch.manual_seed(search_seed)
     score = running_config.simulation_score.score(model.gm, running_config)
 ```
+
+- **A copy of each action is applied** (found during the implementation). An action holds the new
+  layer object itself and puts that very object into the model. Applying the same action to several
+  copies of the model made them share that layer, and a later action that resized it broke the others
+  and the action. With a copy, models never share a layer, and the action the search returns is
+  untouched when the trainer applies it to the real network.
 
 - **A child is scored exactly like a root action** (decision 15): its actions on a copy of the root model,
   then one scoring training. `SimulationScore.score` trains its own copy and returns only the score, so
@@ -377,7 +383,8 @@ replaced with `monkeypatch`.
 The choice:
 
 1. Nothing scored: the probabilities are the softmax of the prescores.
-2. `visit_penalty` is 1 up to `visit_patience` and falls by `visit_decay` per visit after it.
+2. A scored candidate counts fully up to `visit_patience` visits and falls by `visit_decay` per visit
+   after it; very many visits do not break the number.
 3. `weight_of_new_candidates` is `explore_weight` at a mean score of 0.5, larger below and smaller above;
    with `level_influence` 0 it is always `explore_weight`.
 4. `P_new` equals `explore_now / (explore_now + strength)` for a hand-computed case.
@@ -444,13 +451,32 @@ Each step ends with its tests passing.
 - **User documentation.** A page in the Obsidian vault only after the experiment shows BTS is worth using.
 
 
-# 9. Assumptions and open points
+# 9. Implementation status
+
+Implemented on 2026-12-15, steps 1 to 6. What differs from the sections above:
+
+- **A copy of each action is applied** when a model is built (section 3.5). This was not in the design.
+- **Names.** `_prescores_of_actions` gives the prescores of a whole list at once, in place of `_prescore`
+  for one action. `log_strength_of_scored_candidate` replaces `visit_penalty`: the penalty is applied as
+  a logarithm, so many visits cannot round it to zero, and a separate `visit_penalty` function was not
+  used by anything. `index_drawn_by_log_weights` is one more plain function, and a new candidate is
+  drawn in `_new_candidate_drawn_by_prescore`.
+- **Prescores without a memory.** When the previous search has no ranks, the list of actions is not
+  walked for them; every rank is 0.5.
+- **Tests.** 28 unit tests of the search (two of them with the real actions, two with the board), 3 tests
+  of the public API and 1 run through the public API on a tiny network.
+
+Not done: the experiment, the regression run, the chart script and the user documentation (section 8).
+
+
+# 10. Assumptions and open points
 
 - **Decision 15** (a child is scored like a root action) is still marked "to be confirmed" in the
   analysis. Section 3.5 depends on it.
-- **Applying the same actions again gives the same model.** No action uses a random name, and `WidenConv`
-  stores its own seed, so this should hold; test 10 checks it. If an action type fails the test, the
-  fallback is to keep the untrained model of every opened candidate.
+- **Applying the same actions again gives the same model.** Checked by two tests with the real actions
+  on a small network: the same layers and weights every time, and no layer shared between two models.
+  It holds only because a copy of each action is applied (section 3.5). The tests cover the action types
+  that small network allows, not every action on every architecture.
 - **`level_influence` when the score is not an accuracy alone.** No rule in the code; the user sets it to
   0 (proposed in the analysis, not yet confirmed).
 - **Start values.** The temperature, the prescore weights and the four choice parameters are start values

@@ -10,7 +10,7 @@ from torch.utils.data import DataLoader, TensorDataset
 
 import growingnn as gnn
 import growingnn.core.config as project_config
-from growingnn.simulation.simulation_algorithms import montecarlo_alg_2
+from growingnn.simulation.simulation_algorithms import boltzmann_tree_search_alg, montecarlo_alg_2
 
 
 def _loaders(examples=32):
@@ -146,6 +146,56 @@ def test_defaults_keep_the_librarys_settings(received):
     assert config.simulation_action_filter is None  # every search sees every action
     assert isinstance(config.criterion, nn.CrossEntropyLoss)
     assert config.ACTIONS_ENABLE_DEL_LAYER and config.ACTIONS_ENABLE_ADD_SEQ_DROPOUT_01
+
+
+def test_boltzmann_tree_search_settings_reach_the_trainers_config(received):
+    train, val = _loaders()
+
+    gnn.train_generations(
+        _Small(), train, val, generations=1, epochs=1, device="cpu",
+        search=gnn.BoltzmannTreeSearch(
+            max_rollouts=40, rollouts_per_action=1.5, scoring_epochs=3, temperature=0.034,
+            score=gnn.Score(accuracy=1.0, parameters=0.0),
+            prescore=gnn.Prescore(action_type=0.02, layer=0.03, random=0.0, parameters=0.04),
+            explore_weight=2.0, visit_patience=4, visit_decay=0.25, level_influence=0.0, child_score_weight=0.3),
+    )
+
+    config = received["config"]
+    search = config.simulation_alg
+    assert isinstance(search, boltzmann_tree_search_alg.BoltzmannTreeSearchAlgorithm)
+    assert (search.max_rollouts, search.rollouts_per_root_action, search.temperature) == (40, 1.5, 0.034)
+    assert (search.explore_weight, search.visit_patience, search.visit_decay) == (2.0, 4, 0.25)
+    assert (search.level_influence, search.child_score_weight) == (0.0, 0.3)
+    assert (search.prescore_action_type, search.prescore_layer, search.prescore_random,
+            search.prescore_parameters) == (0.02, 0.03, 0.0, 0.04)
+    assert config.simulation_scheduler.simulation_epochs == 3
+    assert config.simulation_score.weights["weight_countW"] == 0.0
+    assert config.simulation_action_filter is None  # this search chooses itself which actions it scores
+
+
+def test_boltzmann_tree_search_defaults_come_from_the_library_and_every_run_gets_its_own_search(received):
+    train, val = _loaders()
+    setting = gnn.BoltzmannTreeSearch()
+
+    gnn.train_generations(_Small(), train, val, generations=1, epochs=1, device="cpu", search=setting)
+    first = received["config"].simulation_alg
+    gnn.train_generations(_Small(), train, val, generations=1, epochs=1, device="cpu", search=setting)
+    second = received["config"].simulation_alg
+
+    assert (first.max_rollouts, first.temperature, first.visit_patience) == (
+        project_config.BTS_MAX_ROLLOUTS, project_config.BTS_TEMPERATURE, project_config.BTS_VISIT_PATIENCE)
+    assert first.prescore_layer == project_config.BTS_PRESCORE_LAYER
+    # a reused setting starts every run with an empty memory of the previous search
+    assert first is not second
+    assert first.previous_search_scores is not second.previous_search_scores
+
+
+def test_a_setting_of_the_boltzmann_tree_search_that_is_not_allowed_is_refused_with_a_reason():
+    train, val = _loaders()
+
+    with pytest.raises(ValueError, match="temperature"):
+        gnn.train_generations(_Small(), train, val, generations=1, epochs=1, device="cpu",
+                              search=gnn.BoltzmannTreeSearch(temperature=0.0))
 
 
 def test_simulation_set_fraction_counts_the_source_examples(received):

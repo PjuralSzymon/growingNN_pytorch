@@ -58,7 +58,7 @@ MCTS_UCB1_USE_SQRT = False  # False: legacy sum + log(N)/n; True: mean + sqrt(lo
 MCTS_PROPAGATE_ROLLOUT_VALUE = False  # montecarlo_alg only (False: return node.value; True: latest rollout); montecarlo_alg_2 always propagates the rollout
 
 # Boltzmann tree search (BTS, growingnn/simulation/simulation_algorithms/boltzmann_tree_search_alg.py).
-# Start values from documentation/notes/Analysis/BTS; no experiment has tuned them yet.
+# Start values from documentation/notes/Designs/BTS; no experiment has tuned them yet.
 # One rollout trains and scores one candidate. A search does at most BTS_MAX_ROLLOUTS of them, and for a
 # short list of root actions BTS_ROLLOUTS_PER_ROOT_ACTION times the number of root actions.
 BTS_MAX_ROLLOUTS = 100
