@@ -1,9 +1,5 @@
 {
  "script": "experiments/exp024_tinystories_fixed_action_lists.py",
- "check_scripts": [
-  "experiments/exp024_widening_check.py",
-  "experiments/exp024_copied_step_check.py"
- ],
  "results": "experiments/output/llm/runs/exp024_tinystories_fixed_action_lists",
  "status": "complete",
  "done": 24,

@@ -140,6 +140,6 @@ The networks from scratch also show which structure is worth building. With the 
 ## Summary
 
 - **Best action: widening the token vector by half.** It helped 12 times out of 12 and took the validation loss from 4.21 to 2.96 (means of two seeds). The search of Experiment 018 used it only two or three times and stopped; going on was worth it.
-- **Doubling the token vector is broken.** It adds parameters but no new values, and the network stops learning. It is the doubling action as it is in growingnn now, and the search can choose it.
+- **Doubling the token vector was broken.** It adds parameters but no new values, and the network stops learning. These runs used the action as it was then; growingnn now makes the two copies differ, which only short runs have checked so far.
 - **For copying a step and for a wider attention step, growing gave no clear answer.** The lists used them only on a stuck network. Trained from scratch, the network with the wide attention step was the best of all (2.60).
 - **Growing lost to training from scratch on every list**, by 0.10 even where it worked. With these actions, growing is not a better way to train a network we already know.

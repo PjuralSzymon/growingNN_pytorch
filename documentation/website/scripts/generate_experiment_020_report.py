@@ -1,8 +1,9 @@
 """Build the Experiment 020 report: growing a small language model along fixed lists of actions.
 
 Script exp024 grew the network along seven hand-made lists of actions (no search) and trained the
-end network of five of them from scratch; two short checks (exp024_widening_check and
-exp024_copied_step_check) look at why some lists do not learn. The report reads only their files.
+end network of five of them from scratch; two short checks looked at why some lists do not learn.
+Their scripts are gone, because they tested AddNeurons as it was before its ratio 2.0 was fixed; the
+report reads their recorded results (widening_check.json and copied_step_check.json).
 
     pipenv run python documentation/website/scripts/generate_experiment_020_report.py
 """
@@ -479,7 +480,7 @@ The networks from scratch also show which structure is worth building. With the 
 ## Summary
 
 - **Best action: widening the token vector by half.** It helped {len(by_half)} times out of {len(by_half)} and took the validation loss from {start_loss:.2f} to {loss(GRADUAL)} (means of two seeds). The search of Experiment 018 used it only two or three times and stopped; going on was worth it.
-- **Doubling the token vector is broken.** It adds parameters but no new values, and the network stops learning. It is the doubling action as it is in growingnn now, and the search can choose it.
+- **Doubling the token vector was broken.** It adds parameters but no new values, and the network stops learning. These runs used the action as it was then; growingnn now makes the two copies differ, which only short runs have checked so far.
 - **For copying a step and for a wider attention step, growing gave no clear answer.** The lists used them only on a stuck network. Trained from scratch, the network with the wide attention step was the best of all ({loss('then_wider_attention', True)}).
 - **Growing lost to training from scratch on every list**, by {float(loss(GRADUAL)) - float(loss(GRADUAL, True)):.2f} even where it worked. With these actions, growing is not a better way to train a network we already know.
 """
@@ -501,7 +502,6 @@ def main() -> None:
     SNAPSHOT.parent.mkdir(parents=True, exist_ok=True)
     runs = {name: {key: value for key, value in run.items() if key != "gpu"} for name, run in summary["runs"].items()}
     SNAPSHOT.write_text(json.dumps({"script": "experiments/exp024_tinystories_fixed_action_lists.py",
-                                    "check_scripts": ["experiments/exp024_widening_check.py", "experiments/exp024_copied_step_check.py"],
                                     "results": RUNS.relative_to(ROOT).as_posix(),
                                     "status": summary.get("status"), "done": summary.get("done"), "total": summary.get("total"),
                                     "code_version": read_json(RUNS / "code_version.json")["commit"],
