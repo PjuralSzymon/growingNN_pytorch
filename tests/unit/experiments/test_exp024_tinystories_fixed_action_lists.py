@@ -79,6 +79,12 @@ def test_the_first_seed_runs_first_and_only_the_five_lists_are_trained_from_scra
     assert all(name.endswith("seed2") for name in names[12:])
 
 
+def test_grown_only_plans_every_list_and_no_network_from_scratch():
+    runs = experiment.planned_runs(list(experiment.ACTION_LISTS), [1, 2], grown_only=True)
+
+    assert [run.name for run in runs] == [f"{name}_seed{seed}" for seed in (1, 2) for name in experiment.ACTION_LISTS]
+
+
 def test_the_learning_rate_falls_from_generation_to_generation():
     rates = [experiment.generation_learning_rate(generation) for generation in range(experiment.GENERATIONS)]
 

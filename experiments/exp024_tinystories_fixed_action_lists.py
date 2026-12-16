@@ -432,12 +432,13 @@ class Run:
         return model
 
 
-def planned_runs(lists: list[str], seeds: list[int]) -> list[Run]:
-    """Seed by seed: every list grown, then the end networks from scratch."""
+def planned_runs(lists: list[str], seeds: list[int], grown_only: bool = False) -> list[Run]:
+    """Seed by seed: every list grown, then, unless *grown_only*, the end networks from scratch."""
     runs = []
     for seed in seeds:
         runs += [Run(name, seed) for name in lists]
-        runs += [Run(name, seed, from_scratch=True) for name in lists if ACTION_LISTS[name].from_scratch]
+        if not grown_only:
+            runs += [Run(name, seed, from_scratch=True) for name in lists if ACTION_LISTS[name].from_scratch]
     return runs
 
 
@@ -597,6 +598,8 @@ def main() -> None:
     parser.add_argument("--seeds", nargs="+", type=int, default=list(SEEDS))
     parser.add_argument("--generation-epochs", type=int, default=GENERATION_EPOCHS)
     parser.add_argument("--output", type=Path, default=OUTPUT)
+    parser.add_argument("--grown-only", action="store_true",
+                        help="train only the grown networks, not the end networks from scratch")
     parser.add_argument("--build-only", action="store_true",
                         help="print each list's size after every action, train nothing")
     args = parser.parse_args()
@@ -604,7 +607,7 @@ def main() -> None:
         for name in args.lists:
             log(f"{name}: {' -> '.join(f'{size:,}' for size in sizes_along(ACTION_LISTS[name]))} parameters")
         return
-    experiment = Experiment(args.output, planned_runs(args.lists, args.seeds), args.generation_epochs)
+    experiment = Experiment(args.output, planned_runs(args.lists, args.seeds, args.grown_only), args.generation_epochs)
     status = "failed"
     try:
         experiment.run()
