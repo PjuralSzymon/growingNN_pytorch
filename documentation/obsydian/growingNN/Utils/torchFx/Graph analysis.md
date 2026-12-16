@@ -26,6 +26,8 @@ Labels `call_module` nodes.
 | `get_amount_of_parameters(model)` | `sum(p.numel() for p in gm.parameters())` |
 | `find_flatten_node_on_path_toward_source`, `find_pool_nodes_between_flatten_and_source`, `conv_insert_after_node_before_flatten` | Conv insert before a flatten |
 | `path_has_dropout(gm, from_id, to_id)` | Dropout already on the path between two layers |
+| `readers_past_linear_operations(gm, node)` | What reads *node*, looking past operations that keep a linear path linear; used by [[Add Seq Activation Action]] |
+| `main_path_points(gm, layers)` | The first layer's output and the sums that every path to the output goes through; used by [[Add Res Position Average Action]] |
 
 Example chain `l1 -> l2 -> l3`: dependency pairs include `(l1,l2)`, `(l1,l3)`, `(l2,l3)`; sequential pairs only `(l1,l2)` and `(l2,l3)`.
 
@@ -40,6 +42,7 @@ Reachability over FX graphs. One walk (`_walk`) serves all of them.
 | `ancestors(node)` / `descendants(node)` | Every node read by / reading *node*, directly or not |
 | `in_graph_order(gm, nodes)` | *nodes* in graph order |
 | `nodes_reachable_from_output(gm)` | All nodes on a path to `output`; used by `prune_unreachable_nodes` in [[Graph editor]] |
+| `every_path_to_the_output_passes(gm, node)` | The output reads the input only through *node* |
 | `path_dst_to_src(dst, src)` | One FX path `[dst, ..., src]`, linear in graph size, or None |
 | `path_between_layers(gm, from_id, to_id)` | `path_dst_to_src` between two layers by name; ValueError for unknown layers |
 
@@ -54,6 +57,7 @@ Runs `torch.fx.passes.shape_prop.ShapeProp` in evaluation mode (`dry_run.evaluat
 - `collect_layer_shapes(gm, example)` → `(output_shapes, input_shapes)` keyed by `call_module` target; [[TracedModel]] `shapes()` caches it
 - `make_probe(gm, input_shape)` — random tensor at the real batch-1 size; used by [[TracedModel]] `probe()`
 - `node_shape(node)` — reads `meta["val"]` or `tensor_meta`
+- `is_size(node)` — the node gives a size (`x.size(1)`) and not a tensor
 - `input_shape_for_layer(node)` — shape of the layer's first input
 
 ---

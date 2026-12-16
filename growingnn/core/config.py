@@ -32,6 +32,9 @@ RES_CONV_TO_LINEAR_GLOBAL_POOL_TYPE = "max"  # "avg" | "max"
 MINIMUM_MATRIX_SIZE_FOR_NEURONS_REMOVAL = 5
 MAX_ADD_SEQ_LAYER_WEIGHT_MATRIX_SIZE = 1_000_000
 WIDEN_CONV_MAX_KERNEL_SIZE = 7  # the largest kernel side WidenConv grows a kernel to
+MAX_POSITIONS_FOR_ATTENTION = 1024  # attention holds positions x positions weights for every example
+ATTENTION_WIDTH_RATIO = 0.25  # width of a new query and key, as a part of the features they read
+MIN_ATTENTION_WIDTH = 2  # the width analysis never enlarges an axis of size one
 DEFAULT_NEURONS_SHRINK_RATIO = 0.5
 DEFAULT_NEURONS_GROW_RATIO = 1.5
 DOUBLED_NEURONS_DIFFERENCE = 0.1  # how much of the next neuron the two copies of a doubled neuron differ by
@@ -163,6 +166,9 @@ class RunningConfig:
         self.ACTIONS_ENABLE_WIDEN_CONV_GROUPS = True  # fewer groups: depthwise -> grouped -> full
         self.ACTIONS_ENABLE_WIDEN_CONV_KERNEL = True  # a larger kernel
         self.ACTIONS_ENABLE_ADD_NORMALIZATION = True
+        self.ACTIONS_ENABLE_ADD_SEQ_ACTIVATION = True
+        self.ACTIONS_ENABLE_ADD_RES_POSITION_AVERAGE = True
+        self.ACTIONS_ENABLE_ADD_ATTENTION_WEIGHTS = True
 
         self.finalist_val_loader: DataLoader | None = None  # None: finalists use the simulation validation set
 
@@ -201,6 +207,9 @@ class RunningConfig:
         self.ACTIONS_ENABLE_WIDEN_CONV_GROUPS = is_enabled
         self.ACTIONS_ENABLE_WIDEN_CONV_KERNEL = is_enabled
         self.ACTIONS_ENABLE_ADD_NORMALIZATION = is_enabled
+        self.ACTIONS_ENABLE_ADD_SEQ_ACTIVATION = is_enabled
+        self.ACTIONS_ENABLE_ADD_RES_POSITION_AVERAGE = is_enabled
+        self.ACTIONS_ENABLE_ADD_ATTENTION_WEIGHTS = is_enabled
 
     @property
     def mcts_ucb1_c(self) -> float:

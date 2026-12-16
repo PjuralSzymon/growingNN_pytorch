@@ -35,6 +35,14 @@ def output_shapes(gm: fx.GraphModule, probe: torch.Tensor):
     return tuple(out.shape)
 
 
+def network_output_has_an_axis_of_size(traced: TracedModel, size: int) -> bool:
+    """True when an output of the network has an axis of *size* besides the batch axis."""
+    shapes = traced.network_output_shapes
+    if shapes and not isinstance(shapes[0], tuple):
+        shapes = (shapes,)
+    return any(size in shape[1:] for shape in shapes)
+
+
 def raise_if_network_output_shapes_changed(traced: TracedModel) -> None:
     """Run the probe through the whole network after an edit. A layer that no longer fits raises
     in the forward pass; output shapes that differ from the ones measured when *traced* was

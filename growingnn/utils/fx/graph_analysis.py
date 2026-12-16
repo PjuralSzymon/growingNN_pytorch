@@ -12,6 +12,7 @@ from collections.abc import Collection
 from growingnn.core.logger import logger
 from growingnn.utils.fx.dry_run import evaluation_mode
 from growingnn.utils.fx.node_analysis import ModuleResolver, NodeTypeChecker, acts_as_dropout
+from growingnn.utils.fx.sum_nodes import is_sum_node
 
 
 class ModuleClassifier:
@@ -100,6 +101,42 @@ class GraphStructureQuery:
                 continue
             stack.extend(node.users)
         return list(dict.fromkeys(found))
+
+    @staticmethod
+    def readers_past_linear_operations(gm: fx.GraphModule, node: fx.Node) -> list[fx.Node]:
+        """The nodes that read *node*, looking past operations that keep a linear path linear
+        (``NodeTypeChecker.keeps_a_linear_path_linear``)."""
+        found: list[fx.Node] = []
+        stack, seen = list(node.users), set()
+        while stack:
+            reader = stack.pop()
+            if reader in seen:
+                continue
+            seen.add(reader)
+            if NodeTypeChecker.keeps_a_linear_path_linear(reader, gm):
+                stack.extend(reader.users)
+            else:
+                found.append(reader)
+        return found
+
+    @staticmethod
+    def main_path_points(gm: fx.GraphModule, layers: Collection[str]) -> list[fx.Node]:
+        """The points where a new step can start and end: the output of the first layer and of every
+        sum, when every path to the network's output goes through it (so never inside a branch).
+        Needs the shape metadata of a recent :meth:`LayerShapeAnalyser.collect_layer_shapes`."""
+        points: list[fx.Node] = []
+        for node in gm.graph.nodes:
+            is_first_layer = (ModuleClassifier.is_layer(node, layers)
+                              and any(source.op == "placeholder" for source in node.all_input_nodes))
+            if not is_first_layer and not is_sum_node(node):
+                continue
+            readers = list(node.users)
+            only_feeds_one_sum = len(readers) == 1 and is_sum_node(readers[0])
+            feeds_the_output = any(reader.op == "output" for reader in readers)
+            if (not only_feeds_one_sum and not feeds_the_output
+                    and GraphConnectivity.every_path_to_the_output_passes(gm, node)):
+                points.append(node)
+        return points
 
     @staticmethod
     def _sum_graph_module_parameters(gm: fx.GraphModule) -> int:
@@ -249,6 +286,23 @@ class GraphConnectivity:
         return GraphConnectivity._walk(output_nodes, lambda current: current.all_input_nodes)
 
     @staticmethod
+    def every_path_to_the_output_passes(gm: fx.GraphModule, node: fx.Node) -> bool:
+        """True when the network's output reads its input only through *node*. Sizes read from the
+        input (``x.size(1)``) do not count: they carry no values. They are known after a recent
+        :meth:`LayerShapeAnalyser.collect_layer_shapes`; before it they count as a path."""
+        stack, seen = [other for other in gm.graph.nodes if other.op == "output"], {node}
+        while stack:
+            current = stack.pop()
+            if current in seen:
+                continue
+            seen.add(current)
+            if current.op == "placeholder":
+                return False
+            if not LayerShapeAnalyser.is_size(current):
+                stack.extend(current.all_input_nodes)
+        return True
+
+    @staticmethod
     def path_dst_to_src(dst: fx.Node, src: fx.Node) -> list[fx.Node] | None:
         """Return FX path from *dst* back to *src* as [dst, ..., src], or None if unreachable.
 
@@ -283,6 +337,11 @@ class GraphConnectivity:
 
 class LayerShapeAnalyser:
     """Run ShapeProp and read per-layer input/output activation shapes."""
+
+    @staticmethod
+    def is_size(node: fx.Node) -> bool:
+        """True for a node that gives a size (``x.size(1)``, ``x.shape``) and not a tensor, by its metadata."""
+        return node.meta.get("type") in (int, torch.Size)
 
     @staticmethod
     def node_shape(node: fx.Node) -> tuple[int, ...] | None:

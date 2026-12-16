@@ -21,8 +21,9 @@ Use this page as the only vault link when an action or core doc needs graph anal
 | [[Layer bridges]] | `growingnn/utils/fx/layer_bridges.py` | Pick sizes for a new layer between two layers |
 | [[Node analysis]] | `growingnn/utils/fx/node_analysis.py` | Resolve dotted submodule names, node kinds (activation, normalization, flatten, pool) |
 | [[Sum nodes]] | `growingnn/utils/fx/sum_nodes.py` | `nary_add`, residual branch connect, merge-branch delete helpers |
+| [[Position average]] | `growingnn/utils/fx/position_average.py` | `average_over_positions`, with or without attention weights |
 | `layer_bypass.py` | `growingnn/utils/fx/layer_bypass.py` | `LayerBypassFinder`: whether and how a layer can be bypassed |
-| `dry_run.py` | `growingnn/utils/fx/dry_run.py` | `evaluation_mode(module)` and output shapes from one probe run |
+| `dry_run.py` | `growingnn/utils/fx/dry_run.py` | `evaluation_mode(module)`, output shapes from one probe run, `network_output_has_an_axis_of_size` |
 
 Main entry points actions call:
 
@@ -47,6 +48,7 @@ Main entry points:
 - `ModelStructureEditor.add_new_residual_layer` — `dst + new_layer(src)` rewrite
 - `ModelStructureEditor.add_new_seq_layer` / `add_new_seq_layer_before_flatten` — insert on the path from `src` to `dst`
 - `ModelStructureEditor.insert_module_after` — add a module, call it on a node's output and rewire the readers
+- `ModelStructureEditor.add_new_position_average_branch` / `add_query_and_key_to_position_average` — let positions read each other
 - `ModelStructureEditor.delete_layer(traced, layer_id)` — bypass one hidden layer
 
 ---

@@ -47,6 +47,9 @@ Grow flags (`update_grow_actions` toggles all grow flags together):
 | `ACTIONS_ENABLE_ADD_SEQ_CONV_LAYER` | `AddSeqConvLayer` | sequential conv insert |
 | `ACTIONS_ENABLE_ADD_SEQ_DROPOUT_01/02/05` | `AddSeqDropoutLayer` | p = 0.1 / 0.2 / 0.5 |
 | `ACTIONS_ENABLE_ADD_NEURONS_11/15/20` | `AddNeurons` | ratio 1.1 / 1.5 / 2.0 |
+| `ACTIONS_ENABLE_ADD_SEQ_ACTIVATION` | `AddSeqActivationLayer` | activation between two layers |
+| `ACTIONS_ENABLE_ADD_RES_POSITION_AVERAGE` | `AddResPositionAverageLayer` | residual layer over the average of positions |
+| `ACTIONS_ENABLE_ADD_ATTENTION_WEIGHTS` | `AddAttentionWeights` | query and key for such an average |
 
 Shrink flags (`update_shrink_actions` toggles all shrink flags together):
 

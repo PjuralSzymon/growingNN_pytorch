@@ -9,6 +9,7 @@ import torch.fx as fx
 
 from growingnn.utils.fx.graph_analysis import GraphStructureQuery, LayerShapeAnalyser
 from growingnn.utils.fx.node_analysis import ModuleResolver
+from growingnn.utils.fx.position_average import is_position_average
 from growingnn.utils.fx.sum_nodes import is_merge_branch_layer, is_sum_node, other_terms
 
 if TYPE_CHECKING:
@@ -48,6 +49,8 @@ class LayerBypassFinder:
             return ModuleDeletion.HAND_THE_INPUT_ON
         if module_id not in traced.layers() or is_merge_branch_layer(node):
             return None
+        if any(is_position_average(reader) for reader in node.users):
+            return None  # a query or a key: the other one has the same width
         if (input_shapes.get(module_id) != output_shapes.get(module_id)
                 and not traced.layer_output_size_can_change(module_id)):
             return None

@@ -82,3 +82,21 @@ class ConvFactory:
             nn.Flatten(start_dim=1),
         )
         return layer
+
+
+class FeatureLayerFactory:
+
+    @staticmethod
+    def create_layer_over_features(
+        shape: tuple[int, ...], feature_axis: int, out_features: int, type: Layer_Type,
+    ) -> nn.Module | None:
+        """A layer that mixes the features of each position of a tensor of *shape* and reads no other
+        position: a linear layer when the features are on the last axis, a 1x1 convolution for an
+        image (batch, channels, height, width). None for other layouts."""
+        in_features = shape[feature_axis]
+        if feature_axis == len(shape) - 1:
+            return LinearFactory.create_linear(in_features, out_features, type)
+        if feature_axis == 1 and len(shape) == 4:
+            create = ConvFactory.create_zero_conv if type == Layer_Type.ZERO else ConvFactory.create_eye_conv
+            return create(in_features, out_features, kernel_size=1, stride=1, padding=0)
+        return None

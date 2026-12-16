@@ -8,6 +8,7 @@ File: `growingnn/utils/fx/node_analysis.py`. Per-node and per-name queries.
 
 - `get_layer_module(target, gm)` — Use this for dotted paths like `layer1.0.conv1` (`getattr(gm, "layer1.0.conv1")` is wrong).
 - `find_call_module(nodes, target_name)` — first matching `call_module` node; raises with available targets if missing
+- `find_node(gm, name)` — the graph node with that name; raises when it is gone
 - `unique_call_module_name(base, model)` — `base_0`, `base_1`, … avoiding `_modules` keys and existing FX targets. Used by all grow actions when naming new layers.
 
 ---
@@ -16,6 +17,8 @@ File: `growingnn/utils/fx/node_analysis.py`. Per-node and per-name queries.
 
 - `is_passthrough(gm, n)` — `PASSTHROUGH_MODULES` / `PASSTHROUGH_FUNCTIONS` from `growingnn/core/config.py`
 - `is_normalization(n, gm)` — a normalization module
+- `is_batch_norm(n, gm)` — a BatchNorm module
+- `keeps_a_linear_path_linear(n, gm)` — a change of shape, an average pooling, a BatchNorm or a dropout: two layers with it between them still compute one linear function in evaluation mode
 
 Used by `layer_resize.py` when syncing widths across add branches.
 

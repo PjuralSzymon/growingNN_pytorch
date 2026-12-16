@@ -21,3 +21,7 @@ Enum: `ZERO`, `EYE`. See [[Base action and Layer Type]].
 `create_eye_conv` puts the quasi-identity between channels on the centre tap of the kernel (`quaziIdentity.fill_with_eye_stretch`), zeros elsewhere. Used by sequential conv grow.
 
 `create_zero_conv_before_linear` wraps a zero conv with `AdaptiveMaxPool2d(1)` or `AdaptiveAvgPool2d(1)` depending on `RES_CONV_TO_LINEAR_GLOBAL_POOL_TYPE` in [[Config]], then `Flatten` (lines 95 to 111). Used for conv-to-linear residual skips.
+
+### `FeatureLayerFactory`
+
+`create_layer_over_features(shape, feature_axis, out_features, type)` builds a layer that mixes the features of each position and reads no other position: a linear layer when the features are on the last axis, a 1x1 convolution for an image, None for other layouts. Used by [[Add Res Position Average Action]] and [[Add Attention Weights Action]].

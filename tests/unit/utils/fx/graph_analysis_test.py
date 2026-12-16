@@ -15,6 +15,7 @@ if str(_REPO_ROOT) not in sys.path:
 from growingnn.utils.fx import LayerBridgeFinder, LayerShapeAnalyser, ModuleClassifier, GraphStructureQuery, GraphConnectivity
 from growingnn.core.traced_model import TracedModel
 from tests.model_factory import ModelFactory
+from tests.qwen_like_model import QwenLikeConfig, QwenLikeForCausalLM
 
 
 def _layers(gm: fx.GraphModule, input_shape: tuple[int, ...]) -> frozenset[str]:
@@ -774,3 +775,126 @@ def test_graph_connectivity_walks_ancestors_and_descendants_in_graph_order():
     assert GraphConnectivity.ancestors(relu) == {x, first}
     assert GraphConnectivity.descendants(relu) == {last, output}
     assert GraphConnectivity.in_graph_order(gm, {last, x, relu}) == [x, relu, last]
+
+
+def _main_path_points(traced: TracedModel) -> list[str]:
+    traced.shapes()
+    return [node.name for node in GraphStructureQuery.main_path_points(traced.gm, traced.layers())]
+
+
+def test_main_path_points_are_the_embedding_and_the_sums_of_a_decoder():
+    """
+    main_path_points should find the token embedding and the sum after every attention and MLP
+    branch except the last one, which the final normalization and the output layer read.
+    """
+    config = QwenLikeConfig(num_layers=2)
+    traced = TracedModel.create(QwenLikeForCausalLM(config), (1, 16), torch.long)
+
+    points = _main_path_points(traced)
+
+    sums = [node.name for node in traced.gm.graph.nodes
+            if node.name in points and node.op == "call_function"]
+    assert points[0] == "embed_tokens"
+    assert len(sums) == len(points) - 1 == 2 * config.num_layers
+
+
+def test_main_path_points_skip_the_network_output_and_a_sum_inside_a_branch():
+    """
+    main_path_points should leave out a sum inside a branch and a sum that is the network's output.
+    """
+    class SumInsideABranch(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.first = nn.Linear(4, 4)
+            self.inner = nn.Linear(4, 4)
+            self.outer = nn.Linear(4, 4)
+
+        def forward(self, x):
+            x = self.first(x)
+            branch = torch.relu(x)
+            return x + self.outer(branch + self.inner(branch))
+
+    traced = TracedModel.create(SumInsideABranch(), (1, 4))
+
+    assert _main_path_points(traced) == ["first"]
+
+
+def test_readers_past_linear_operations_stops_at_the_first_other_operation():
+    """
+    readers_past_linear_operations should look through a dropout and a flatten and stop at a ReLU.
+    """
+    class Model(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.conv = nn.Conv2d(3, 4, 3, padding=1)
+            self.dropout = nn.Dropout(0.1)
+            self.head = nn.Linear(4 * 16, 2)
+            self.other = nn.Linear(4 * 16, 2)
+
+        def forward(self, x):
+            x = self.dropout(self.conv(x))
+            return self.head(x.flatten(1)) + self.other(torch.relu(x).flatten(1))
+
+    gm = TracedModel.create(Model(), (1, 3, 4, 4)).gm
+    conv = next(node for node in gm.graph.nodes if node.target == "conv")
+
+    readers = GraphStructureQuery.readers_past_linear_operations(gm, conv)
+
+    assert {node.name for node in readers} == {"head", "relu"}
+
+
+def _nodes_every_path_passes(gm: fx.GraphModule) -> set[str]:
+    return {node.name for node in gm.graph.nodes if node.op not in ("placeholder", "output")
+            and GraphConnectivity.every_path_to_the_output_passes(gm, node)}
+
+
+def test_every_path_to_the_output_passes_only_points_off_the_branches():
+    """
+    every_path_to_the_output_passes should hold before and after a residual block, not inside it,
+    whether or not the shapes were measured.
+    """
+    traced = TracedModel.create(ModelFactory.residual_skip(), (1, 4))
+
+    before_shapes = _nodes_every_path_passes(traced.gm)
+    traced.shapes()
+
+    assert before_shapes == _nodes_every_path_passes(traced.gm) == {"l1", "add"}
+
+
+def test_every_path_to_the_output_passes_follows_a_path_through_a_chunk():
+    """
+    every_path_to_the_output_passes should see the path of an operation that returns several tensors.
+    """
+    class AroundTheLayer(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.first = nn.Linear(4, 4)
+            self.second = nn.Linear(4, 4)
+
+        def forward(self, x):
+            x = self.first(x)
+            left, right = x.chunk(2, dim=-1)
+            return self.second(x) + torch.cat([right, left], dim=-1)
+
+    traced = TracedModel.create(AroundTheLayer(), (1, 4))
+    traced.shapes()
+
+    assert _nodes_every_path_passes(traced.gm) == {"first", "add"}
+
+
+def test_every_path_to_the_output_passes_ignores_a_size_read_from_the_input():
+    """
+    every_path_to_the_output_passes should not take a size of the input for a path of values.
+    """
+    class ReadsASize(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.first = nn.Linear(4, 4)
+
+        def forward(self, x):
+            return self.first(x).reshape(x.size(0), -1)
+
+    traced = TracedModel.create(fx.symbolic_trace(ReadsASize()), (1, 3, 4))
+    traced.shapes()
+
+    assert "first" in _nodes_every_path_passes(traced.gm)

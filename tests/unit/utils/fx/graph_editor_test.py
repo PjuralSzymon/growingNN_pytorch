@@ -16,6 +16,7 @@ if str(_REPO_ROOT) not in sys.path:
 from growingnn.actions.utils.layer_Factory import Layer_Type, LinearFactory
 from growingnn.core.traced_model import TracedModel
 from growingnn.utils.fx import ModelStructureEditor, ModuleResolver
+from growingnn.utils.fx.position_average import is_plain_position_average
 from growingnn.utils.fx.sum_nodes import nary_add
 from tests.model_factory import ModelFactory
 
@@ -321,3 +322,51 @@ def test_copy_region_after_runs_the_region_twice_with_copied_modules():
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+def test_add_new_position_average_branch_is_read_by_every_former_reader():
+    """
+    add_new_position_average_branch should add layer(average(node)) to what each reader of the node gets.
+    """
+    class TwoReaders(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.first = nn.Linear(4, 4)
+            self.left = nn.Linear(4, 2)
+            self.right = nn.Linear(4, 2)
+
+        def forward(self, x):
+            x = self.first(x)
+            return self.left(x) * self.right(x)
+
+    model = TwoReaders()
+    gm = fx.symbolic_trace(model)
+    layer = nn.Linear(4, 4)
+    x = torch.randn(2, 5, 4)
+
+    new_sum = ModelStructureEditor.add_new_position_average_branch(
+        gm, ModuleResolver.find_node(gm, "first"), layer, "branch", feature_axis=2, only_earlier=False)
+
+    stream = model.first(x)
+    stream = stream + layer(stream.mean(1, keepdim=True))
+    torch.testing.assert_close(gm(x), model.left(stream) * model.right(stream))
+    assert {reader.name for reader in new_sum.users} == {"left", "right"}
+
+
+def test_add_query_and_key_to_position_average_reads_what_is_averaged():
+    """
+    add_query_and_key_to_position_average should weigh the positions by the two new layers' products.
+    """
+    gm = fx.symbolic_trace(nn.Sequential(nn.Linear(4, 4), nn.Linear(4, 2)))
+    ModelStructureEditor.add_new_position_average_branch(
+        gm, ModuleResolver.find_node(gm, "_0"), nn.Identity(), "branch", feature_axis=2, only_earlier=False)
+    average = next(node for node in gm.graph.nodes if is_plain_position_average(node))
+    query, key = nn.Linear(4, 3), nn.Linear(4, 3)
+    x = torch.randn(2, 5, 4)
+
+    ModelStructureEditor.add_query_and_key_to_position_average(gm, average, query, "query", key, "key")
+
+    stream = gm.get_submodule("0")(x)
+    weights = (query(stream) @ key(stream).transpose(1, 2) / 3 ** 0.5).softmax(-1)
+    torch.testing.assert_close(gm(x), gm.get_submodule("1")(stream + weights @ stream))
+    assert not is_plain_position_average(average)
