@@ -17,7 +17,7 @@ Two layers, `query` and `key`, that read what the average reads. The average the
 
 ## Where it is offered
 
-Once for every average that has no query and key yet, when there are at most `MAX_POSITIONS_FOR_ATTENTION` positions. Attention holds positions × positions weights for every example.
+Once for every average that has no query and key yet, when there are at most `MAX_POSITIONS_FOR_ATTENTION` positions. Attention computes positions × positions weights for every example, so its time grows with the square of the number of positions: on a 32×32 image one attention made an epoch of the small CIFAR-10 starting network about 25 times slower.
 
 ---
 

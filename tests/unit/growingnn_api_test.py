@@ -193,6 +193,23 @@ def test_candidate_actions_of_a_captured_model_follow_the_action_settings():
     assert 0 < len(growth_only) < len(every_action)
 
 
+@pytest.mark.parametrize("setting, flag", [
+    ("activation", "ACTIONS_ENABLE_ADD_SEQ_ACTIVATION"),
+    ("position_average", "ACTIONS_ENABLE_ADD_RES_POSITION_AVERAGE"),
+    ("attention", "ACTIONS_ENABLE_ADD_ATTENTION_WEIGHTS"),
+])
+def test_each_new_growth_action_is_on_by_default_and_has_its_own_switch(setting, flag):
+    default, switched_off = (project_config.RunningConfig(generations=1, epochs=1) for _ in range(2))
+
+    gnn.Actions().apply(default)
+    gnn.Actions(**{setting: False}).apply(switched_off)
+
+    assert getattr(default, flag) is True
+    changed = {name for name, value in vars(default).items()
+               if name.startswith("ACTIONS_ENABLE") and value != getattr(switched_off, name)}
+    assert changed == {flag}
+
+
 def test_a_candidate_action_changes_a_copy_and_keeps_the_output_shape():
     captured = gnn.capture_model(_ThreeLayers(), (1, 4))
     add_neurons = next(a for a in gnn.list_candidate_actions(captured) if type(a).__name__ == "AddNeurons")

@@ -46,8 +46,9 @@ def test_an_image_is_averaged_over_height_and_width_for_each_channel():
 
 
 @pytest.mark.parametrize("only_earlier", [False, True])
-def test_query_and_key_give_attention_with_one_head(only_earlier):
-    values, query, key = torch.randn(2, 7, 6), torch.randn(2, 7, 3), torch.randn(2, 7, 3)
+@pytest.mark.parametrize("features, width", [(6, 3), (8, 2), (16, 4), (5, 9)])
+def test_query_and_key_give_attention_with_one_head(features, width, only_earlier):
+    values, query, key = torch.randn(2, 7, features), torch.randn(2, 7, width), torch.randn(2, 7, width)
 
     averaged = average_over_positions(values, 2, only_earlier, query, key)
 
@@ -62,6 +63,20 @@ def test_a_query_of_zeros_gives_the_plain_average(shape, feature_axis, only_earl
     weighted = average_over_positions(values, feature_axis, only_earlier, torch.zeros(shape), torch.randn(shape))
 
     torch.testing.assert_close(weighted, average_over_positions(values, feature_axis, only_earlier))
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="needs a GPU")
+@pytest.mark.parametrize("features, width", [(6, 3), (8, 2), (8, 4)])
+def test_attention_over_an_image_does_not_store_every_weight(features, width):
+    values, query, key = (torch.randn(16, size, 32, 32, device="cuda", requires_grad=True)
+                          for size in (features, width, width))
+    all_weights = 16 * 1024 * 1024 * 4  # bytes
+    before = torch.cuda.memory_allocated()
+    torch.cuda.reset_peak_memory_stats()
+
+    average_over_positions(values, 1, False, query, key).sum().backward()
+
+    assert torch.cuda.max_memory_allocated() - before < all_weights
 
 
 def test_node_checks_tell_a_plain_average_from_a_weighted_one():

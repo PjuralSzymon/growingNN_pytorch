@@ -12,7 +12,7 @@ Every position's vector of features becomes an average of vectors. The shape sta
 
 - `feature_axis` — the axis with the features; all other axes except the batch are positions
 - `only_earlier` — average the position itself and the ones before it, instead of all positions
-- `query`, `key` — when given, the average is weighted (`F.scaled_dot_product_attention` with one head)
+- `query`, `key` — when given, the average is weighted (`F.scaled_dot_product_attention` with one head; the features are filled with zeros up to a multiple of 4, so that PyTorch can use the version that does not store every weight)
 
 It has no weights of its own and works for any number of positions.
 
