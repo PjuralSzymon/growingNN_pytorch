@@ -4,17 +4,21 @@ Doubling a layer turns every neuron into two copies. Equal copies get equal corr
 equal and the network learns nothing new. This experiment makes the copies differ by a chosen amount
 and measures three things, each as a function of that difference:
 
-    thesis 1  learning:   how much lower the loss gets than with equal copies, after some training
+    thesis 1  learning:   how much the loss improves after the doubling: the loss right before it minus the
+              loss after some more training. Equal copies show what the doubling brings when nothing new
+              can be learned
     thesis 2  forgetting: how far the network moves from what it knew right after the doubling, before
               any training: the distance of its answers from the old answers, and the rise of the loss
     thesis 3  relation:   the formula that links the two
 
 The difference d of a neuron with incoming weights w is the size of the change of each copy divided by
 the size of w; the direction v of the change is random and as long as w. The outgoing weights are
-halved, so with d = 0 the network computes exactly what it did. There are two ways to make the change:
+halved, so with d = 0 the network computes exactly what it did. There are three ways to make the change:
 
     opposite    the copies become w + d v and w - d v
     one_sided   the copies become w + 2 d v and w: the same distance apart, but their mean moves
+    outgoing    both copies stay w, and their halved outgoing weights o / 2 become (o + d u) / 2 and
+                (o - d u) / 2, with u random and as long as o. The sum stays o, so nothing is forgotten
 
 What theory says, written down before the run:
 
@@ -30,14 +34,65 @@ The loss rise was the first measure of forgetting. A one-seed pilot showed that 
 small differences (the doubled network can be slightly better at once), so the distance of the answers,
 which cannot, was added before the run and is the one used in the formulas. Both are reported.
 
+Learning was first measured against equal copies, not against the loss before the doubling. It was changed
+after the run, because growingnn also judges an action by how much the loss improves after it. Equal copies
+hardly improve, so the two measures are close.
+
+What the run of 16 December 2026 showed: the waiting law and the relation hold up to about d = 0.3; above
+it the forgetting makes learning slower again. p was 4 for small d with tanh and GELU and 2 when one copy
+changes, as predicted, but 3 and not 4 for opposite changes with ReLU, which the prediction did not cover:
+it assumes a smooth activation, and ReLU has a corner.
+
+What was already known (papers read after that run), and what it changed here:
+
+    equal copies stay equal in any training with SGD: Chen, Kunin, Yamamura, Ganguli 2023, "Stochastic
+        Collapse", proposition 3.2
+    opposite changes are the best small way to split a neuron: Liu, Wu, Wang 2019, "Splitting Steepest
+        Descent", theorem 2.3
+    the waiting law: Biehl, Riegler, Woehler 1996 found that hidden neurons that start almost alike leave
+        that state after  rate^-1 (constant - log(size of the start weights)), as quoted in equation 12 of
+        Worschech and Rosenow 2024 (arXiv 2410.09005)
+    copies can be told apart without forgetting, through unequal outgoing weights: Wang et al. 2023,
+        "LEMON". This is why ``outgoing`` was added as the third way. Expected before its run: the same
+        waiting law, with no forgetting, so the relation holds only when the incoming weights are changed
+
+There are two stages. The first one (``long``) trains for a long time after the doubling, with 20 differences.
+It showed that the difference decides how early the improvement starts, and hardly how large it gets in the
+end, so a relation between the difference and the learning exists only for a fixed amount of training.
+
+The second stage (``fixed``) therefore trains every task for one fixed number of steps (FIXED_STEPS) and
+measures the improvement for 69 differences, most of them close to 0 where it rises. The rule for the steps,
+chosen from the first stage before the second one ran: the moment at which the best difference has brought a
+third of the improvement it brings in the end, rounded to 50. It gives 50, 564, 410 and 741 steps. The small
+networks are new ones, so they did not take part in that choice. There are 20 for each task, and 40 for the
+images, because their networks differed most from each other in the first stage. Questions of this stage:
+
+    learning    which formula describes the rise of the improvement, from d = 0 up to the best difference?
+                The candidates are LEARNING_FORMULAS, compared by how well they predict left-out differences.
+                The first stage, with few points in the rise, suggests an S-curve for the synthetic and the
+                language task, and a much wider rise for the images, where every neuron rises on its own
+    forgetting  the same as above, for the same differences
+    relation    the improvement calculated from the forgetting: forgetting = C d^p gives d, and d is put into
+                the best learning formula, with nothing fitted again
+
+What the fixed stage of 16 December 2026 showed: the improvement rises, is best around d = 0.3 and falls again
+on every task. The rise is an S-curve for the synthetic and the language task (0.3% and 0.6% error on left-out
+differences). The images rise at once and over a wide range; there the S-curve and the logarithm are 1% to 4%
+off. The improvement calculated from the forgetting with the S-curve is 1% to 3% off. Changed outgoing weights
+forget nothing and improve more on the images and the language task, not clearly on the synthetic one.
+
 A small network with one hidden layer (4 neurons) is trained first, then doubled to 8 with every
 difference, and every result is trained on with the same batches. So within one seed the networks
 differ only in d. The four cases differ in data, activation and optimizer (CASES). Everything is
 computed in float64, because in float32 rounding alone makes copies differ by about 1e-7.
 
+The long stage ran on the GPU, the fixed stage on the CPU. The two draw different random numbers from the same
+seed, so a long seed that is run again on the CPU gives another network of the same kind.
+
 This script stands alone: it does not use growingnn. Every finished seed is one JSON file in OUTPUT,
 and ``summary.json``, ``progress.json`` and the charts are rewritten after each one. A seed that is
-already there is not run again.
+already there is not run again, and a seed that lacks one of the ways gets only that way. The fixed stage has
+its own ``summary_fixed_steps.json``.
 
     python experiments/exp024_1_neuron_difference.py
     python experiments/exp024_1_neuron_difference.py --only-analyse
@@ -50,8 +105,9 @@ import json
 import math
 import os
 import time
-from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from collections.abc import Callable, Iterator, Sequence
+from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from pathlib import Path
 
@@ -63,12 +119,17 @@ from scipy.special import expit
 
 DATA = Path(__file__).parent / "data"
 OUTPUT = Path(__file__).parent / "output" / "exp024_1_neuron_difference"
-DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
+DEVICE = "cpu"  # these networks are so small that the CPU is faster, and it trains several seeds at once
+WORKERS, THREADS_OF_A_WORKER = 10, 2  # 20 cores
 
 SMALL_DIFFERENCES = [10.0**power for power in range(-10, -2)]
 LARGE_DIFFERENCES = [10.0 ** (power / 4) for power in range(-8, 3)]  # 0.01 to 3.2, four for each factor of 10
 DIFFERENCES = [0.0, *SMALL_DIFFERENCES, *LARGE_DIFFERENCES]
-WAYS = ("opposite", "one_sided")
+WAYS_THAT_FORGET = ("opposite", "one_sided")
+WAYS = (*WAYS_THAT_FORGET, "outgoing")
+FIXED_STAGE_DIFFERENCES = [
+    0.0, 1e-6, *(float(f"{digit}e{power}") for power in (-5, -4, -3, -2) for digit in range(1, 10)),
+    *(hundredths / 100 for hundredths in range(10, 50, 2)), 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0]
 NEURONS = 4  # before the doubling
 VOCABULARY = 1024
 EVALUATIONS = 120  # of the validation loss, spread evenly over the training after the doubling
@@ -144,6 +205,26 @@ ACTIVATIONS = {"tanh": torch.tanh, "relu": torch.relu, "gelu": F.gelu}
 BATCH = 256
 
 
+@dataclass(frozen=True)
+class Stage:
+    """One set of trainings after the doubling."""
+    folder: str  # of the seed files
+    differences: list[float]
+    steps: dict[str, int]  # after the doubling, for every case
+    seeds: dict[str, range]
+    evaluations: int
+
+
+FIXED_STEPS = {"synthetic": 50, "images": 550, "images_sgd": 400, "language": 750}
+STAGES = {
+    "long": Stage("runs", DIFFERENCES, {name: case.steps for name, case in CASES.items()},
+                  {name: range(case.seeds) for name, case in CASES.items()}, EVALUATIONS),
+    "fixed": Stage("runs_fixed_steps", FIXED_STAGE_DIFFERENCES, FIXED_STEPS,
+                   {"synthetic": range(100, 120), "images": range(100, 140), "images_sgd": range(100, 140),
+                    "language": range(100, 120)}, 10),
+}
+
+
 # ---------------------------------------------------------------- many networks at once
 
 def new_network(case: Case, seed: int) -> Weights:
@@ -183,32 +264,39 @@ def distances_from_old_answers(outputs: torch.Tensor, old_outputs: torch.Tensor,
 @torch.no_grad()
 def validation_losses(weights: Weights, data: Data, activation: str) -> torch.Tensor:
     total = 0.0
-    for inputs, targets in zip(data.validation_inputs.split(1_000), data.validation_targets.split(1_000)):
+    for inputs, targets in zip(data.validation_inputs.split(200), data.validation_targets.split(200)):
         total = total + losses(network_outputs(weights, inputs, activation), targets) * len(inputs)
     return total / len(data.validation_inputs)
 
 
-def random_direction(incoming: torch.Tensor, generator: torch.Generator) -> torch.Tensor:
-    """A random change for every neuron, as long as the neuron's own incoming weights."""
-    direction = torch.randn(incoming.shape, generator=generator, device=incoming.device, dtype=incoming.dtype)
-    return direction / direction.norm(dim=2, keepdim=True) * incoming.norm(dim=2, keepdim=True)
+def random_direction(weight: torch.Tensor, generator: torch.Generator, dimension: int = 2) -> torch.Tensor:
+    """A random change for every neuron, as long as the neuron's own weights, which lie along *dimension*:
+    2 for the incoming and 1 for the outgoing weights."""
+    direction = torch.randn(weight.shape, generator=generator, device=weight.device, dtype=weight.dtype)
+    return direction / direction.norm(dim=dimension, keepdim=True) * weight.norm(dim=dimension, keepdim=True)
 
 
 def doubled(weights: Weights, direction: torch.Tensor, differences: list[float], way: str) -> Weights:
-    """One network with twice the neurons for every difference; neuron i and neuron i + NEURONS are the copies."""
-    incoming, hidden_bias, outgoing, output_bias = weights
+    """One network with twice the neurons for every difference; neuron i and neuron i + NEURONS are the copies.
+    *direction* is a change of the outgoing weights for the way ``outgoing``, otherwise of the incoming ones."""
     networks = len(differences)
+    incoming, hidden_bias, outgoing, output_bias = (weight.expand(networks, -1, -1) for weight in weights)
     change = torch.tensor(differences, device=incoming.device, dtype=incoming.dtype).view(-1, 1, 1) * direction
+    first = second = incoming
+    first_outgoing = second_outgoing = outgoing / 2
     if way == "opposite":
         first, second = incoming + change, incoming - change
+    elif way == "one_sided":
+        first = incoming + 2 * change
     else:
-        first, second = incoming + 2 * change, incoming.expand(networks, -1, -1)
-    return [torch.cat((first, second), 1), hidden_bias.repeat(networks, 2, 1),
-            (outgoing / 2).repeat(networks, 1, 2), output_bias.repeat(networks, 1, 1)]
+        first_outgoing, second_outgoing = (outgoing + change) / 2, (outgoing - change) / 2
+    return [torch.cat((first, second), 1), hidden_bias.repeat(1, 2, 1),
+            torch.cat((first_outgoing, second_outgoing), 2), output_bias.clone()]
 
 
 def distance_between_copies(incoming: torch.Tensor) -> torch.Tensor:
-    """For every network the mean over its pairs of |first - second| / |first + second|: d when just doubled."""
+    """For every network the mean over its pairs of |first - second| / |first + second|: d when just doubled
+    by a change of the incoming weights."""
     first, second = incoming.chunk(2, dim=1)
     return ((first - second).norm(dim=2) / (first + second).norm(dim=2)).mean(1)
 
@@ -243,7 +331,7 @@ def train(weights: Weights, data: Data, case: Case, batch_seed: int, evaluations
 def forgetting(network: Weights, doubled_networks: Weights, data: Data, activation: str) -> dict[str, list[float]]:
     """What every doubled network lost before any training, against the network it was made from."""
     distance = 0.0
-    for inputs, targets in zip(data.validation_inputs.split(1_000), data.validation_targets.split(1_000)):
+    for inputs, targets in zip(data.validation_inputs.split(200), data.validation_targets.split(200)):
         distance = distance + len(inputs) * distances_from_old_answers(
             network_outputs(doubled_networks, inputs, activation), network_outputs(network, inputs, activation), targets)
     loss_rise = validation_losses(doubled_networks, data, activation) - validation_losses(network, data, activation)
@@ -251,18 +339,23 @@ def forgetting(network: Weights, doubled_networks: Weights, data: Data, activati
 
 
 def run_seed(case: Case, seed: int, differences: list[float], direction_count: int = 16,
-             evaluations: int = EVALUATIONS) -> dict:
+             evaluations: int = EVALUATIONS, ways: Sequence[str] = WAYS, steps_after: int | None = None) -> dict:
+    """*steps_after* is the training after the doubling, as long as the one before it when not given."""
     data = case.data(seed)
     network, _ = train(new_network(case, seed), data, case, batch_seed=seed)
     generator = torch.Generator(DEVICE).manual_seed(1_000 + seed)
-    directions = [random_direction(network[0], generator) for _ in range(direction_count)]
+    incoming_directions = [random_direction(network[0], generator) for _ in range(direction_count)]
+    generator = torch.Generator(DEVICE).manual_seed(3_000 + seed)
+    outgoing_directions = [random_direction(network[2], generator, dimension=1) for _ in range(direction_count)]
     result = {"seed": seed, "differences": differences,
               "loss_before": validation_losses(network, data, case.activation).item(), "ways": {}}
-    for way in WAYS:
+    case_after = replace(case, steps=steps_after or case.steps)
+    for way in ways:
+        directions = outgoing_directions if way == "outgoing" else incoming_directions
         measured = [forgetting(network, doubled(network, direction, differences, way), data, case.activation)
                     for direction in directions]
         # the training after the doubling uses the first direction
-        _, history = train(doubled(network, directions[0], differences, way), data, case, 2_000 + seed, evaluations)
+        _, history = train(doubled(network, directions[0], differences, way), data, case_after, 2_000 + seed, evaluations)
         result["ways"][way] = {name: [row[name] for row in measured] for name in measured[0]} | history
     return result
 
@@ -399,16 +492,16 @@ def growth_rate_of_distance(steps: np.ndarray, distance: np.ndarray, differences
     return float(np.median(rates)) if rates else math.nan
 
 
-def errors_of_shifted_learning_curve(steps: np.ndarray, gain: np.ndarray, differences: np.ndarray, slope: float) -> dict:
-    """Is the gain with a smaller difference the same curve over time, only later? Takes the curve of d = 0.01,
+def errors_of_shifted_learning_curve(steps: np.ndarray, improvement: np.ndarray, differences: np.ndarray, slope: float) -> dict:
+    """Is the improvement with a smaller difference the same curve over time, only later? Takes the curve of d = 0.01,
     moves it by the waiting law, and compares it with the measured curves of the smaller differences."""
     reference = int(np.abs(differences - 0.01).argmin())
     smaller = np.flatnonzero((differences > 0) & (differences < 0.009))
     shifted = np.stack([np.interp(steps - slope * np.log(differences[column] / differences[reference]),
-                                  steps, gain[:, reference]) for column in smaller], 1)
-    errors = (shifted - gain[:, smaller]) / gain[-1].max()
+                                  steps, improvement[:, reference]) for column in smaller], 1)
+    errors = (shifted - improvement[:, smaller]) / improvement[-1].max()
     return {"reference_difference": float(differences[reference]),
-            "typical_error_as_share_of_full_gain": float(np.sqrt(np.mean(errors**2)))}
+            "typical_error_as_share_of_full_improvement": float(np.sqrt(np.mean(errors**2)))}
 
 
 def analyse_way(runs: list[dict], way: str) -> dict:
@@ -421,37 +514,40 @@ def analyse_way(runs: list[dict], way: str) -> dict:
     answer_distance = np.array([result["answer_distance"] for result in results])  # seed, direction, difference
     loss_rise = np.array([result["loss_rise"] for result in results])
     equal = int(np.flatnonzero(differences == 0)[0])
-    gain = loss[:, :, [equal]] - loss  # how much lower than with equal copies
+    loss_before = np.array([run["loss_before"] for run in runs])
+    improvement = loss_before[:, None, None] - loss  # since the doubling
 
     forgetting = answer_distance.mean((0, 1))
     summary = {"seeds": len(runs), "differences": differences.tolist(), "steps": steps.tolist(),
+               "loss_before": float(loss_before.mean()),
                "forgetting": forgetting.tolist(),
                "forgetting_per_seed": answer_distance.mean(1).tolist(),
                "loss_rise": loss_rise.mean((0, 1)).tolist(),
                "loss_rise_per_seed": loss_rise.mean(1).tolist(),
-               "gain": gain.mean(0).tolist(),
-               "gain_standard_error": (gain.std(0, ddof=1) / math.sqrt(len(runs))).tolist() if len(runs) > 1 else None,
+               "improvement": improvement.mean(0).tolist(),
+               "improvement_standard_error": (improvement.std(0, ddof=1) / math.sqrt(len(runs))).tolist() if len(runs) > 1 else None,
                "distance_of_equal_copies_at_the_end": float(distance[:, -1, equal].max())}
 
     # thesis 2: up to d = 1, where a copy is changed by as much as the whole neuron
-    measured = (differences >= 0.0009) & (differences <= 1.001)
-    summary["forgetting_formulas"] = compare_formulas(
-        FORGETTING_FORMULAS, differences[measured], forgetting[measured], relative=True)
+    if way in WAYS_THAT_FORGET:
+        measured = (differences >= 0.0009) & (differences <= 1.001)
+        summary["forgetting_formulas"] = compare_formulas(
+            FORGETTING_FORMULAS, differences[measured], forgetting[measured], relative=True)
 
     # thesis 1: the rising part, at several amounts of training
     rising = (differences > 0) & (differences < 0.4)
     summary["learning_formulas"] = {}
     for share in (1 / 8, 1 / 4, 1 / 2, 1):
         evaluation = round(share * (len(steps) - 1))
-        learned = gain.mean(0)[evaluation]
+        learned = improvement.mean(0)[evaluation]
         if learned[rising].max() > 0:
             summary["learning_formulas"][str(int(steps[evaluation]))] = {
                 "best_difference": float(differences[learned.argmax()]),
                 "formulas": compare_formulas(LEARNING_FORMULAS, differences[rising], learned[rising], relative=False)}
 
-    # the waiting time: until half of the largest final gain of the seed is reached
-    full_gain = gain[:, -1].max(1)
-    waiting = np.array([[first_step_above(steps, gain[seed, :, column], full_gain[seed] / 2)
+    # the waiting time: until half of the largest final improvement of the seed is reached
+    largest = improvement[:, -1].max(1)
+    waiting = np.array([[first_step_above(steps, improvement[seed, :, column], largest[seed] / 2)
                          for column in range(len(differences))] for seed in range(len(runs))])
     reached = ~np.isnan(waiting).any(0)
     waiting_mean = np.where(reached, np.nan_to_num(waiting).mean(0), np.nan)
@@ -468,10 +564,10 @@ def analyse_way(runs: list[dict], way: str) -> dict:
             "rate_from_distance_per_seed": [growth_rate_of_distance(steps, distance[seed], differences)
                                             for seed in range(len(runs))]}
         summary["shifted_learning_curve"] = errors_of_shifted_learning_curve(
-            steps, gain.mean(0), differences, line["slope"])
+            steps, improvement.mean(0), differences, line["slope"])
 
     # thesis 3: forgetting = C d^p put into the waiting law, with nothing fitted again
-    if "waiting_law" in summary:
+    if "waiting_law" in summary and way in WAYS_THAT_FORGET:
         line, (scale, power) = summary["waiting_law"], summary["forgetting_formulas"]["power"]["parameters"]
         both = reached & (differences >= 0.0009) & (differences < 0.4)
         predicted = line["intercept"] + line["slope"] / power * np.log(forgetting[both] / scale)
@@ -479,6 +575,53 @@ def analyse_way(runs: list[dict], way: str) -> dict:
             "formula": "waiting = intercept + slope / p * log(forgetting / C)", "C": scale, "p": power,
             "typical_error_in_steps": float(np.sqrt(np.mean((predicted - waiting_mean[both]) ** 2))),
             "points": int(both.sum())}
+    return summary
+
+
+def analyse_way_after_fixed_steps(runs: list[dict], way: str) -> dict:
+    """The improvement and the forgetting for every difference, and the formulas for both; means are over seeds."""
+    differences = np.array(runs[0]["differences"])
+    results = [run["ways"][way] for run in runs]
+    loss = np.array([result["loss"] for result in results])  # seed, evaluation, difference
+    improvement = np.array([run["loss_before"] for run in runs])[:, None, None] - loss
+    equal = int(np.flatnonzero(differences == 0)[0])
+    extra = improvement - improvement[:, :, [equal]]  # thanks to the difference
+    learned, per_seed = extra[:, -1].mean(0), extra[:, -1]
+    best = int(learned.argmax())
+    rising = np.arange(1, best + 1)
+    forgetting_per_seed = np.array([result["answer_distance"] for result in results]).mean(1)
+    forgetting = forgetting_per_seed.mean(0)
+    seeds = math.sqrt(len(runs))
+    summary = {"seeds": len(runs), "differences": differences.tolist(), "steps": results[0]["steps"],
+               "improvement": improvement[:, -1].mean(0).tolist(),
+               "improvement_per_seed": improvement[:, -1].tolist(),
+               "extra_improvement": learned.tolist(),
+               "extra_improvement_standard_error": (per_seed.std(0, ddof=1) / seeds).tolist() if len(runs) > 1 else None,
+               "extra_improvement_during_training": extra.mean(0).tolist(),
+               "forgetting": forgetting.tolist(),
+               "forgetting_per_seed": forgetting_per_seed.tolist(),
+               "best_difference": float(differences[best]),
+               "difference_for_a_share_of_the_best": {
+                   share: first_step_above(differences[:best + 1], learned[:best + 1], float(share) * learned[best])
+                   for share in ("0.1", "0.5", "0.9")},
+               "difference_for_half_per_seed": [
+                   first_step_above(differences, one, one.max() / 2) for one in per_seed]}
+    if learned[best] <= 0 or len(rising) < 4:
+        return summary
+    formulas = compare_formulas(LEARNING_FORMULAS, differences[rising], learned[rising], relative=False)
+    best_formula = min(formulas, key=lambda name: formulas[name]["error_on_left_out_points"])
+    summary |= {"learning_formulas": formulas, "best_learning_formula": best_formula}
+    if way in WAYS_THAT_FORGET:
+        measured = (differences >= 0.001) & (differences <= 1)
+        summary["forgetting_formulas"] = compare_formulas(
+            FORGETTING_FORMULAS, differences[measured], forgetting[measured], relative=True)
+        scale, power = summary["forgetting_formulas"]["power"]["parameters"]
+        both = rising[differences[rising] >= 0.001]
+        calculated = LEARNING_FORMULAS[best_formula].function(
+            (forgetting[both] / scale) ** (1 / power), *formulas[best_formula]["parameters"])
+        summary["relation"] = {
+            "C": scale, "p": power, "differences": differences[both].tolist(), "calculated": calculated.tolist(),
+            "typical_error_as_share_of_the_best": float(np.sqrt(np.mean((calculated - learned[both]) ** 2)) / learned[best])}
     return summary
 
 
@@ -502,8 +645,8 @@ def draw_charts(summary: dict, folder: Path) -> None:
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    colors = {"opposite": "#2a78d6", "one_sided": "#eb6834"}
-    labels = {"opposite": "opposite changes", "one_sided": "only one copy changed"}
+    colors = {"opposite": "#2a78d6", "one_sided": "#eb6834", "outgoing": "#1baf7a"}
+    labels = {"opposite": "opposite changes", "one_sided": "only one copy changed", "outgoing": "outgoing weights changed"}
     names = [name for name in CASES if name in summary["cases"]]
     plt.rcParams.update({"font.size": 9, "axes.spines.top": False, "axes.spines.right": False, "axes.grid": True,
                          "grid.color": "#e6e6e6", "axes.axisbelow": True, "legend.frameon": False})
@@ -511,7 +654,7 @@ def draw_charts(summary: dict, folder: Path) -> None:
     # forgetting: on plain axes as the rise of the loss, on logarithmic axes as the distance of the answers
     figure, axes = panels_for_cases(plt, names, 2, 2.9)
     for column, name in enumerate(names):
-        for way in WAYS:
+        for way in WAYS_THAT_FORGET:
             result = summary["cases"][name][way]
             x = np.array(result["differences"])
             plain, positive = x <= 1.001, x >= 0.0009
@@ -534,34 +677,37 @@ def draw_charts(summary: dict, folder: Path) -> None:
     blues = ["#b7d3f6", "#6da7ec", "#2a78d6", "#0d366b"]
     for column, name in enumerate(names):
         result = summary["cases"][name]["opposite"]
-        x, steps, gain = np.array(result["differences"]), result["steps"], np.array(result["gain"])
+        x, steps, improvement = np.array(result["differences"]), result["steps"], np.array(result["improvement"])
         for color, share in zip(blues, (1 / 8, 1 / 4, 1 / 2, 1)):
             evaluation = round(share * (len(steps) - 1))
-            axes[0, column].semilogx(x[1:], gain[evaluation, 1:], "o-", ms=3, lw=1.5, color=color,
+            axes[0, column].semilogx(x[1:], improvement[evaluation, 1:], "o-", ms=3, lw=1.5, color=color,
                                      label=f"after {int(steps[evaluation]):,} steps")
         axes[0, column].axhline(0, lw=0.8, color="#555555")
-        low = min(0.0, float(gain[-1].min()))
-        axes[0, column].set_ylim(low - 0.15 * gain.max(), 1.1 * gain.max())
+        low = min(0.0, float(improvement[-1].min()))
+        axes[0, column].set_ylim(low - 0.15 * improvement.max(), 1.35 * improvement.max())  # room for the legend above the lines
         axes[0, column].set_xlabel("difference d")
-        axes[0, column].legend(fontsize=7, loc="upper left")
-    axes[0, 0].set_ylabel("learning (loss below equal copies)")
+        axes[0, column].legend(fontsize=7, loc="upper left", ncols=2)
+    axes[0, 0].set_ylabel("learning (improvement of the loss)")
     save_chart(figure, folder / "learning.png")
 
     # the waiting time against the difference, and against the forgetting
     figure, axes = panels_for_cases(plt, names, 2, 2.9)
     for column, name in enumerate(names):
-        for way in WAYS:
+        for way in (way for way in WAYS if way in summary["cases"][name]):
             result = summary["cases"][name][way]
             x, forgetting = np.array(result["differences"]), np.array(result["forgetting"])
             waiting = np.array([math.nan if value is None else value for value in result["waiting"]])
             axes[0, column].semilogx(x[1:], waiting[1:], "o", ms=4, color=colors[way], label=labels[way])
-            paid = x >= 0.0009
-            axes[1, column].semilogx(forgetting[paid], waiting[paid], "o", ms=4, color=colors[way], label=labels[way])
             if "waiting_law" in result:
-                law, relation = result["waiting_law"], result["relation"]
+                law = result["waiting_law"]
                 line = np.geomspace(1e-10, 1, 50)
                 axes[0, column].plot(line, law["intercept"] + law["slope"] * np.log(line), "--", lw=1, color=colors[way],
                                      label="log(D/d) / rate")
+            if way in WAYS_THAT_FORGET:
+                paid = x >= 0.0009
+                axes[1, column].semilogx(forgetting[paid], waiting[paid], "o", ms=4, color=colors[way], label=labels[way])
+            if "relation" in result:
+                relation = result["relation"]
                 line = np.geomspace(1e-3, 1, 50)
                 axes[1, column].plot(relation["C"] * line ** relation["p"], law["intercept"] + law["slope"] * np.log(line),
                                      "--", lw=1, color=colors[way], label="log(F/forgetting) / (p rate)")
@@ -570,10 +716,33 @@ def draw_charts(summary: dict, folder: Path) -> None:
         axes[0, column].set_xlabel("difference d")
         axes[1, column].set_xlabel("forgetting (distance from the old answers)")
     for axis in axes[:, 0]:
-        axis.set_ylabel("waiting (steps to half the gain)")
+        axis.set_ylabel("waiting (steps to half the improvement)")
     for axis in axes[:, -1]:
         axis.legend(fontsize=7)
     save_chart(figure, folder / "relation.png")
+    plt.close("all")
+
+
+def draw_fixed_steps_chart(summary: dict, folder: Path) -> None:
+    """The extra improvement after the fixed steps: for every difference, and only where it rises."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    names = [name for name in CASES if name in summary["cases"]]
+    figure, axes = panels_for_cases(plt, names, 2, 2.9)
+    for column, name in enumerate(names):
+        for way in WAYS:
+            result = summary["cases"][name][way]
+            x, learned = np.array(result["differences"]), np.array(result["extra_improvement"])
+            for axis, shown in zip(axes[:, column], (x <= 3, x <= summary["cases"][name]["opposite"]["best_difference"])):
+                axis.plot(x[shown], learned[shown], "o-", ms=3, lw=1, label=way)
+                axis.set_xlabel("difference d")
+        axes[0, column].set_ylim(bottom=-0.5 * np.max(summary["cases"][name]["opposite"]["extra_improvement"]))
+    axes[0, 0].set_ylabel("extra improvement")
+    axes[1, 0].set_ylabel("extra improvement, rising part")
+    axes[0, 0].legend(fontsize=7)
+    save_chart(figure, folder / "fixed_steps.png")
     plt.close("all")
 
 
@@ -593,51 +762,119 @@ def case_settings(case: Case) -> dict:
     return settings
 
 
+def read_runs(folder: Path, name: str) -> list[dict]:
+    return [json.loads(path.read_text(encoding="utf-8")) for path in sorted(folder.glob(f"{name}-seed*.json"))]
+
+
 def analyse(output: Path, names: list[str], status: str) -> dict:
-    """Summary and charts from every seed file written so far."""
+    """Summary and charts of the long stage from every seed file written so far."""
     summary = {"status": status, "updated_at": datetime.now().isoformat(timespec="seconds"), "cases": {}}
     for name in names:
-        runs = [json.loads(path.read_text(encoding="utf-8")) for path in sorted((output / "runs").glob(f"{name}-seed*.json"))]
+        runs = read_runs(output / STAGES["long"].folder, name)
         if runs:
-            summary["cases"][name] = {"settings": runs[0]["settings"], **{way: analyse_way(runs, way) for way in WAYS}}
+            summary["cases"][name] = {"settings": runs[0]["settings"]}
+            for way in WAYS:
+                finished = [run for run in runs if way in run["ways"]]
+                if finished:
+                    summary["cases"][name][way] = analyse_way(finished, way)
     write_json(output / "summary.json", summary)
     if summary["cases"]:
         draw_charts(summary, output)
     return summary
 
 
+def analyse_fixed_steps(output: Path, names: list[str], status: str) -> dict:
+    """Summary and chart of the fixed stage from every seed file written so far."""
+    summary = {"status": status, "updated_at": datetime.now().isoformat(timespec="seconds"), "cases": {}}
+    for name in names:
+        runs = read_runs(output / STAGES["fixed"].folder, name)
+        if runs:
+            summary["cases"][name] = {"settings": runs[0]["settings"],
+                                      **{way: analyse_way_after_fixed_steps(runs, way) for way in WAYS}}
+    write_json(output / "summary_fixed_steps.json", summary)
+    if summary["cases"]:
+        draw_fixed_steps_chart(summary, output)
+    return summary
+
+
+ANALYSES = {"long": analyse, "fixed": analyse_fixed_steps}
+
+
+def run_unit(output: Path, stage_name: str, name: str, seed: int) -> tuple[str, bool]:
+    """Train one seed and save it. Returns its stage, and False when its file already had everything."""
+    stage = STAGES[stage_name]
+    path = output / stage.folder / f"{name}-seed{seed:02d}.json"
+    settings = case_settings(CASES[name])
+    if stage.steps[name] != CASES[name].steps:
+        settings["steps_after"] = stage.steps[name]
+    earlier = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+    usable = earlier and earlier["settings"] == settings and earlier["differences"] == stage.differences
+    earlier_ways = earlier["ways"] if usable else {}
+    missing = [way for way in WAYS if way not in earlier_ways]
+    if not missing:
+        print(f"SKIP {stage.folder} {name} seed {seed}: already there", flush=True)
+        return stage_name, False
+    started = time.time()
+    result = run_seed(CASES[name], seed, stage.differences, evaluations=stage.evaluations, ways=missing,
+                      steps_after=stage.steps[name])
+    if earlier_ways and not math.isclose(result["loss_before"], earlier["loss_before"], rel_tol=1e-6):
+        raise RuntimeError(f"{name} seed {seed}: the small network is not the one the earlier ways started from")
+    result["ways"] = {**earlier_ways, **result["ways"]}
+    write_json(path, {"settings": settings, "device": DEVICE, **result})
+    final = result["ways"][missing[-1]]["loss"][-1]
+    print(f"DONE {stage.folder} {name} seed {seed} in {time.time() - started:.0f}s: loss before {result['loss_before']:.4f}, "
+          f"at the end {final[0]:.4f} with equal copies, {min(final):.4f} with the best difference ({missing[-1]})", flush=True)
+    return stage_name, True
+
+
+def run_units(output: Path, units: list[tuple[str, str, int]], workers: int) -> Iterator[list[tuple[str, bool]]]:
+    """Run every (stage, case, seed), *workers* of them at once. Yields what run_unit returned for the ones
+    that have just finished."""
+    if workers == 1:
+        for unit in units:
+            yield [run_unit(output, *unit)]
+        return
+    with ProcessPoolExecutor(workers, initializer=torch.set_num_threads, initargs=(THREADS_OF_A_WORKER,)) as pool:
+        running = {pool.submit(run_unit, output, *unit) for unit in units}
+        while running:
+            finished, running = wait(running, return_when=FIRST_COMPLETED)
+            yield [future.result() for future in finished]
+
+
+def write_progress(output: Path, status: str, done: int, total: int, started: float) -> None:
+    write_json(output / "progress.json", {
+        "status": status, "done": done, "total": total,
+        "started_at": datetime.fromtimestamp(started).isoformat(timespec="seconds"),
+        "updated_at": datetime.now().isoformat(timespec="seconds"), "elapsed_seconds": round(time.time() - started)})
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--output", type=Path, default=OUTPUT)
+    parser.add_argument("--stages", nargs="+", choices=STAGES, default=list(STAGES))
     parser.add_argument("--cases", nargs="+", choices=CASES, default=list(CASES))
-    parser.add_argument("--seeds", type=int, help="seeds of every case, instead of the number in CASES")
+    parser.add_argument("--seeds", type=int, help="at most this many seeds of every case")
+    parser.add_argument("--workers", type=int, default=WORKERS, help="seeds trained at the same time")
     parser.add_argument("--only-analyse", action="store_true", help="rebuild summary and charts from the saved seeds")
     arguments = parser.parse_args()
-    started_at, started = datetime.now().isoformat(timespec="seconds"), time.time()
-    units = [(name, seed) for name in arguments.cases for seed in range(arguments.seeds or CASES[name].seeds)]
+    started, done = time.time(), 0
+    # the first seed of every case comes first, so all cases have results early
+    units = [(stage, name, STAGES[stage].seeds[name][index]) for stage in arguments.stages
+             for index in range(max(len(STAGES[stage].seeds[name]) for name in arguments.cases))
+             for name in arguments.cases if index < min(arguments.seeds or math.inf, len(STAGES[stage].seeds[name]))]
     if arguments.only_analyse:
         units = []
-    for done, (name, seed) in enumerate(units):
-        write_json(arguments.output / "progress.json", {
-            "status": "running", "done": done, "total": len(units), "now": f"{name} seed {seed}", "started_at": started_at,
-            "updated_at": datetime.now().isoformat(timespec="seconds"), "elapsed_seconds": round(time.time() - started)})
-        path = arguments.output / "runs" / f"{name}-seed{seed:02d}.json"
-        settings = case_settings(CASES[name])
-        if path.is_file() and json.loads(path.read_text(encoding="utf-8"))["settings"] == settings:
-            print(f"SKIP {name} seed {seed}: already there", flush=True)
-            continue
-        unit_started = time.time()
-        result = run_seed(CASES[name], seed, DIFFERENCES)
-        write_json(path, {"settings": settings, **result})
-        final = result["ways"]["opposite"]["loss"][-1]
-        print(f"DONE {name} seed {seed} in {time.time() - unit_started:.0f}s: loss before {result['loss_before']:.4f}, "
-              f"at the end {final[0]:.4f} with equal copies, {min(final):.4f} with the best difference", flush=True)
-        analyse(arguments.output, arguments.cases, "running")
-    analyse(arguments.output, arguments.cases, "complete")
     if units:
-        write_json(arguments.output / "progress.json", {
-            "status": "complete", "done": len(units), "total": len(units), "started_at": started_at,
-            "updated_at": datetime.now().isoformat(timespec="seconds"), "elapsed_seconds": round(time.time() - started)})
+        write_progress(arguments.output, "running", done, len(units), started)
+    for finished in run_units(arguments.output, units, arguments.workers):
+        done += len(finished)
+        for stage in {stage for stage, trained in finished if trained}:
+            ANALYSES[stage](arguments.output, arguments.cases, "running")
+        write_progress(arguments.output, "running", done, len(units), started)
+    for stage in arguments.stages:
+        ANALYSES[stage](arguments.output, arguments.cases, "complete")
+    if units:
+        write_progress(arguments.output, "complete", done, len(units), started)
 
 
 if __name__ == "__main__":
