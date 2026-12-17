@@ -8,6 +8,8 @@ import numpy as np
 import pytest
 import torch
 
+pytest.importorskip("scipy")  # the experiment fits its formulas with scipy, which only experiments need
+
 import experiments.exp024_1_neuron_difference as experiment
 
 DIFFERENCES = [0.0, 1e-3, 1e-2, 1e-1, 1.0]
