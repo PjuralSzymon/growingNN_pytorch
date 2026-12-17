@@ -42,6 +42,9 @@ from growingnn.utils.quaziIdentity import clear_reshepers_cache
 RANK_WITHOUT_HISTORY = 0.5
 
 
+CHILD_SCORE_RULES = ("newest", "best")
+
+
 def weight_of_new_candidates(mean_score: float, explore_weight: float, level_influence: float) -> float:
     """How much all candidates that are not scored count together, when a scored candidate with the
     mean score counts 1.
@@ -210,6 +213,7 @@ class BoltzmannTreeSearchAlgorithm:
         rollouts_per_root_action: float | None = None,
         temperature: float | None = None,
         child_score_weight: float | None = None,
+        child_score_rule: str | None = None,
         visit_patience: int | None = None,
         visit_decay: float | None = None,
         explore_weight: float | None = None,
@@ -225,6 +229,7 @@ class BoltzmannTreeSearchAlgorithm:
             _setting_or_default(rollouts_per_root_action, defaults.BTS_ROLLOUTS_PER_ROOT_ACTION))
         self.temperature = float(_setting_or_default(temperature, defaults.BTS_TEMPERATURE))
         self.child_score_weight = float(_setting_or_default(child_score_weight, defaults.BTS_CHILD_SCORE_WEIGHT))
+        self.child_score_rule = str(_setting_or_default(child_score_rule, defaults.BTS_CHILD_SCORE_RULE))
         self.visit_patience = int(_setting_or_default(visit_patience, defaults.BTS_VISIT_PATIENCE))
         self.visit_decay = float(_setting_or_default(visit_decay, defaults.BTS_VISIT_DECAY))
         self.explore_weight = float(_setting_or_default(explore_weight, defaults.BTS_EXPLORE_WEIGHT))
@@ -254,6 +259,9 @@ class BoltzmannTreeSearchAlgorithm:
         if not 0 <= self.child_score_weight <= 1:
             raise ValueError("child_score_weight must be between 0 (scores below an action are ignored) "
                              "and 1 (they replace its score).")
+        if self.child_score_rule not in CHILD_SCORE_RULES:
+            raise ValueError(f'child_score_rule must be "newest" (every new score below an action moves it, up or '
+                             f'down) or "best" (only a higher score below raises it), not {self.child_score_rule!r}.')
         if self.visit_patience < 0:
             raise ValueError("visit_patience must be 0 or more: it is a number of visits.")
         if not 0 < self.visit_decay <= 1:
@@ -480,11 +488,21 @@ class BoltzmannTreeSearchAlgorithm:
         candidate.parent.scored_candidates.append(candidate)
 
     def _update_scores_above(self, newly_scored: Candidate, candidates_above: list[Candidate]) -> None:
-        """Blend the new score into every candidate above it: one level above it counts with
-        `child_score_weight`, two levels above with its square, and so on. Each gets one more visit."""
+        """Let the new score change every candidate above it: one level above it counts with
+        `child_score_weight`, two levels above with its square, and so on. Each gets one more visit.
+
+        With the rule "newest" the candidate's score moves towards the new score, up or down, so the
+        newest score below counts most. With "best" the candidate keeps its own score, raised towards
+        the best score measured below it: a lower score below changes nothing, and the order of the
+        scores does not matter.
+        """
         for candidate in candidates_above:
             weight = self.child_score_weight ** (newly_scored.depth - candidate.depth)
-            candidate.score = (1.0 - weight) * candidate.score + weight * newly_scored.score
+            if self.child_score_rule == "best":
+                raised_towards_new = candidate.own_score + weight * (newly_scored.score - candidate.own_score)
+                candidate.score = max(candidate.score, raised_towards_new)
+            else:
+                candidate.score = (1.0 - weight) * candidate.score + weight * newly_scored.score
             candidate.visits += 1
 
     def _close(self, node: Candidate) -> None:

@@ -18,7 +18,8 @@ The optimizer is any torch optimizer made for the model, for example
 ``optimizer=torch.optim.AdamW(model.parameters())``; plain SGD when none is sent.
 
 To look at what growingnn can do to a model without training it, ``capture_model`` reads the model
-and ``list_candidate_actions`` lists every action the search could choose for it.
+and ``list_candidate_actions`` lists every action the search could choose for it. ``choose_action``
+runs one search for a model as it is and returns the action the search picks.
 
 The task (``ClassificationTask``, ``NextTokenTask``) says what the model reads and how loss and
 accuracy are measured; classification is the default.
@@ -152,7 +153,9 @@ class BoltzmannTreeSearch:
     Which candidates it trains: it remembers how action types and layers scored in the previous
     search and tries those first (*prescore*). It also returns to candidates it has scored and
     tries a further action after them; *child_score_weight* says how much that score changes the
-    score of the action before it (0: not at all, 1: it replaces it).
+    score of the action before it (0: not at all, 1: it replaces it). *child_score_rule* says which
+    of those scores count: with ``"newest"`` every new score moves the action towards it, up or down;
+    with ``"best"`` only a score higher than the action's own raises it.
 
     *temperature* says how strongly a better candidate is preferred. Set it to the size of the
     score differences between the candidates of your task; a start value is the best score of a
@@ -177,6 +180,7 @@ class BoltzmannTreeSearch:
     visit_decay: float | None = None
     level_influence: float | None = None
     child_score_weight: float | None = None
+    child_score_rule: str | None = None
 
     def running_config_settings(self) -> dict[str, Any]:
         """What this search sets in the run's configuration; a new search object for every run."""
@@ -186,6 +190,7 @@ class BoltzmannTreeSearch:
                 rollouts_per_root_action=self.rollouts_per_action,
                 temperature=self.temperature,
                 child_score_weight=self.child_score_weight,
+                child_score_rule=self.child_score_rule,
                 visit_patience=self.visit_patience,
                 visit_decay=self.visit_decay,
                 explore_weight=self.explore_weight,
@@ -297,6 +302,73 @@ def train_generations(
     ``BoltzmannTreeSearch``, which scores only a part of them.
     """
     task = task or ClassificationTask()
+    config = _running_config(
+        train, generations=generations, epochs=epochs, task=task, criterion=criterion, optimizer=optimizer,
+        max_grad_norm=max_grad_norm, learning_rate=learning_rate, search=search, simulation_set=simulation_set,
+        actions=actions, stop=stop, board=board, device=device, quiet=quiet)
+    sim_train, sim_val = simulation_set.loaders(train, val, task, model)
+    return trainer.train_generations(model, train, val, config, sim_train_loader=sim_train,
+                                     sim_val_loader=sim_val, test_loader=test)
+
+
+def choose_action(
+    model: nn.Module,
+    train: DataLoader,
+    val: DataLoader,
+    *,
+    task: Task | None = None,
+    criterion: nn.Module | None = None,
+    optimizer: torch.optim.Optimizer | None = None,
+    max_grad_norm: float | None = None,
+    learning_rate: float | Cosine | None = None,
+    search: MonteCarlo | BoltzmannTreeSearch = MonteCarlo(),
+    simulation_set: SimulationSet = SimulationSet(),
+    actions: Actions = Actions(),
+    board: Board | None = None,
+    device: str | None = None,
+) -> Action | None:
+    """Run one search for *model* as it is now, without training it, and return the action the search
+    chooses; None when the model allows no action.
+
+    Every setting means what it means in ``train_generations``. *optimizer*, *criterion*,
+    *max_grad_norm* and *learning_rate* say how the search trains its candidates; each candidate
+    starts the learning rate from its beginning, so a ``Cosine`` needs its *epochs* here. The search
+    has no memory of an earlier search.
+
+    *model* is not changed. To apply the action: ``action.execute(gnn.capture_model(model, input_shape))``.
+    With *board*, what the search scored is written to the board's folder.
+    """
+    if isinstance(learning_rate, Cosine) and learning_rate.epochs is None:
+        raise ValueError("choose_action needs Cosine(..., epochs=...): there is no run whose length the "
+                         "learning rate could take.")
+    task = task or ClassificationTask()
+    config = _running_config(
+        train, generations=1, epochs=1, task=task, criterion=criterion, optimizer=optimizer,
+        max_grad_norm=max_grad_norm, learning_rate=learning_rate, search=search, simulation_set=simulation_set,
+        actions=actions, stop=None, board=board, device=device, quiet=True)
+    sim_train, sim_val = simulation_set.loaders(train, val, task, model)
+    return trainer.choose_action(model, train, val, config, sim_train_loader=sim_train, sim_val_loader=sim_val)
+
+
+def _running_config(
+    train: DataLoader,
+    *,
+    generations: int,
+    epochs: int,
+    task: Task,
+    criterion: nn.Module | None,
+    optimizer: torch.optim.Optimizer | None,
+    max_grad_norm: float | None,
+    learning_rate: float | Cosine | None,
+    search: MonteCarlo | BoltzmannTreeSearch,
+    simulation_set: SimulationSet,
+    actions: Actions,
+    stop: BaseStopper | None,
+    board: Board | None,
+    device: str | None,
+    quiet: bool,
+) -> RunningConfig:
+    """The trainer's configuration for what the user sent to ``train_generations`` or ``choose_action``."""
     device = device or default_training_device()
     settings: dict[str, Any] = {}
     if learning_rate is not None:
@@ -320,9 +392,7 @@ def train_generations(
         **settings,
     )
     actions.apply(config)
-    sim_train, sim_val = simulation_set.loaders(train, val, task, model)
-    return trainer.train_generations(model, train, val, config, sim_train_loader=sim_train,
-                                     sim_val_loader=sim_val, test_loader=test)
+    return config
 
 
 def capture_model(model: nn.Module, input_shape: tuple[int, ...],

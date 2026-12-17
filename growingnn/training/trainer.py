@@ -19,6 +19,38 @@ from growingnn.training.task import ClassificationTask, Task
 from growingnn.utils.quaziIdentity import clear_reshepers_cache
 
 
+def _captured_on_training_device(model: nn.Module | fx.GraphModule, train_loader: DataLoader,
+                                 config: RunningConfig, task: Task) -> TracedModel:
+    """*model* read for the inputs of *train_loader*, on the training device: the export records the
+    device of tensors made in forward."""
+    inputs, _ = next(iter(train_loader))
+    model = model.to(torch.device(config.device))
+    return TracedModel.create(model, tuple(int(x) for x in inputs[0:1].shape), task.input_dtype)
+
+
+def choose_action(
+    model: nn.Module | fx.GraphModule,
+    train_loader: DataLoader,
+    val_loader: DataLoader,
+    config: RunningConfig,
+    *,
+    sim_train_loader: DataLoader,
+    sim_val_loader: DataLoader,
+):
+    """One search for *model* as it is, without training it: the action the search of *config* chooses,
+    or None when the model allows none. The search works on a copy, so *model* keeps its layers and weights."""
+    task = config.task or ClassificationTask()
+    traced = _captured_on_training_device(copy.deepcopy(model), train_loader, config, task)
+    board = config.experiment_board
+    if board is not None:
+        board.on_run_start(traced.gm, config)
+        board.on_generation_start(0, traced.gm)
+    config.set_simulation_loaders(sim_train_loader, sim_val_loader)
+    config.finalist_val_loader = val_loader
+    action, _, _ = config.simulation_alg.get_action(traced, config)
+    return action
+
+
 def train_generations(
     model: nn.Module | fx.GraphModule,
     train_loader: DataLoader,
@@ -32,11 +64,8 @@ def train_generations(
 ) -> tuple[nn.Module | fx.GraphModule, dict[str, list[Any]]]:
     logger.info("Training generations started")
 
-    inputs, _ = next(iter(train_loader))
     task = task or config.task or ClassificationTask()
-    # Capture on the training device: the export records the device of tensors made in forward.
-    model = model.to(torch.device(config.device))
-    traced = TracedModel.create(model, tuple(int(x) for x in inputs[0:1].shape), task.input_dtype)
+    traced = _captured_on_training_device(model, train_loader, config, task)
 
     board = config.experiment_board
     if board is not None:
