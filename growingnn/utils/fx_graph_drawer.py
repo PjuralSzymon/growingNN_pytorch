@@ -2,6 +2,8 @@ import torch.nn as nn
 from torch.fx.passes.graph_drawer import FxGraphDrawer
 from graphviz import Digraph
 
+import growingnn.core.config as project_config
+
 
 def module_weight_shape_suffix(mod: nn.Module) -> str:
     """Extra graphviz label fragment for modules whose `.weight` shape is informative."""
@@ -13,6 +15,9 @@ def module_weight_shape_suffix(mod: nn.Module) -> str:
 
 
 def draw_torch_fx_graph(gm, output_file="fx_graph", fmt="svg"):
+    """Draw every node of *gm*; nothing when ``DRAW_ARCHITECTURE_PDFS`` is off."""
+    if not project_config.DRAW_ARCHITECTURE_PDFS:
+        return
     fmt = fmt.lower().removeprefix(".")
     dot = FxGraphDrawer(gm, "model").get_dot_graph()
     path = f"{output_file}.{fmt}"
@@ -25,7 +30,10 @@ def draw_torch_fx_graph(gm, output_file="fx_graph", fmt="svg"):
     writer(path)
 
 def draw_filtered_fx_graph(gm, output_file="fx_graph", fmt="svg", node_colors=None, rankdir="LR"):
-    """Draw call_module/call_function nodes; node_colors maps node names to a fill colour."""
+    """Draw call_module/call_function nodes; node_colors maps node names to a fill colour.
+    Nothing when ``DRAW_ARCHITECTURE_PDFS`` is off."""
+    if not project_config.DRAW_ARCHITECTURE_PDFS:
+        return None
     node_colors = node_colors or {}
     kept_ops = {"call_module", "call_function"}
     dot = Digraph(name="FXGraph")

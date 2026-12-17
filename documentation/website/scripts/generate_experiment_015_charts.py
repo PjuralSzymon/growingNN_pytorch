@@ -18,7 +18,7 @@ DATA = ROOT / 'documentation/website/data/experiments/experiment-015-simulation-
 METHODS = {'moderate': ('Moderate', '#eb6834'), 'ccs': ('CCS', '#2a78d6'), 'el2n': ('EL2N', '#1baf7a')}
 SEEDS = (1, 2, 3)
 EPOCHS_PER_GENERATION, GENERATIONS = 30, 10
-SEED_ALPHA = {1: .45, 2: .7, 3: 1.0}
+SEED_STYLE = {1: '-', 2: '--', 3: '-.'}
 
 
 def pct(value):
@@ -82,24 +82,23 @@ def save(figure, name):
     plt.close(figure)
 
 
-def history(seed, runs):
-    figure, (top, bottom) = plt.subplots(2, 1, figsize=(10, 7), sharex=True, layout='constrained', height_ratios=(2, 1))
+def history_every_run(runs):
+    """Training accuracy and parameters of all nine runs in one figure: one color per method, one line style per seed."""
+    figure, (top, bottom) = plt.subplots(2, 1, figsize=(10, 7.5), sharex=True, layout='constrained', height_ratios=(2, 1))
     for method, (label, color) in METHODS.items():
-        run = runs[method, seed]
-        top.plot(run['x'], run['train'], color=color, lw=2.2, label=f"{label} training")
-        top.plot(run['x'], run['val'], color=color, lw=1.3, ls=':', zorder=4, label=f"{label} validation")
-        bottom.plot(run['x'], run['params'], color=color, lw=2, label=label)
-        bottom.annotate(f"{run['params'][-1]:,.0f}k", (run['x'][-1], run['params'][-1]), xytext=(-2, -11 if method == 'el2n' else 4),
-                        textcoords='offset points', ha='right', fontsize=8)
+        for seed in SEEDS:
+            run = runs[method, seed]
+            top.plot(run['x'], run['train'], color=color, lw=1.8, ls=SEED_STYLE[seed], label=f'{label}, seed {seed}')
+            bottom.plot(run['x'], run['params'], color=color, lw=1.6, ls=SEED_STYLE[seed])
     mark_generations([top, bottom])
     top.set_ylim(0, 85)
-    top.set_ylabel('Accuracy (%)')
+    top.set_ylabel('Training accuracy (%)')
     top.legend(ncol=3, fontsize=8, frameon=False, loc='upper left')
     bottom.set_yscale('log')
     bottom.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f'{v:g}k'))
     bottom.set_ylabel('Parameters (thousands, log)')
     bottom.set_xlabel('Epoch')
-    save(figure, f'history-seed{seed}')
+    save(figure, 'history-every-run')
 
 
 def history_all_seeds(runs):
@@ -120,36 +119,6 @@ def history_all_seeds(runs):
     mark_generations(list(axes))
     axes[1].set_xlabel('Epoch')
     save(figure, 'history-all-seeds')
-
-
-def results(runs, means):
-    figure, (acc, size) = plt.subplots(1, 2, figsize=(12, 5.2), width_ratios=(1.6, 1), layout='constrained')
-    width = .2
-    for i, (method, (label, color)) in enumerate(METHODS.items()):
-        for j, seed in enumerate(SEEDS):
-            run = runs[method, seed]
-            x = i + (j - 1.5) * (width + .02)
-            acc.bar(x, run['test_pct'], width, color=color, alpha=SEED_ALPHA[seed], edgecolor='white')
-            acc.text(x, run['test_pct'] + .8, f"{run['test_pct']:.1f}", ha='center', fontsize=7.5)
-            acc.text(x, 2, f'S{seed}', ha='center', fontsize=7.5, color='white', fontweight='bold')
-            xs = i + (j - 1) * (width + .02)
-            size.bar(xs, run['parameters'] / 1000, width, color=color, alpha=SEED_ALPHA[seed], edgecolor='white')
-            size.text(xs, run['parameters'] / 1000 + 12, f"{run['parameters'] / 1000:.0f}k", ha='center', fontsize=7)
-        mean = means[method]
-        xm = i + 1.5 * (width + .02)
-        acc.bar(xm, mean['mean_test_pct'], width, color=color, hatch='///', edgecolor='white')
-        acc.errorbar(xm, mean['mean_test_pct'], yerr=mean['std_test_pct'], color='black', capsize=4, lw=1.2)
-        acc.text(xm, mean['mean_test_pct'] + mean['std_test_pct'] + .8,
-                 f"{mean['mean_test_pct']:.1f}\n±{mean['std_test_pct']:.1f}", ha='center', fontsize=7.5, fontweight='bold')
-    for axis in (acc, size):
-        axis.set_xticks(range(3), [label for label, _ in METHODS.values()])
-        axis.grid(True, axis='y', alpha=.25)
-        axis.set_axisbelow(True)
-    acc.set_ylim(0, 70)
-    acc.set_ylabel('Final test accuracy (%)')
-    size.set_ylim(0, 1000)
-    size.set_ylabel('Final parameters (thousands)')
-    save(figure, 'results')
 
 
 def widening(runs):
@@ -174,11 +143,8 @@ def main():
     OUTPUT.mkdir(parents=True, exist_ok=True)
     runs = {(m, s): load(m, s) for m in METHODS for s in SEEDS}
     summary = json.loads((RUNS / 'exp015_simulation_set_methods/summary.json').read_text(encoding='utf-8'))
-    means = {m['method']: m for m in summary['means']}
-    for seed in SEEDS:
-        history(seed, runs)
     history_all_seeds(runs)
-    results(runs, means)
+    history_every_run(runs)
     widening(runs)
     keep = ('method', 'seed', 'folder', 'test_pct', 'train_pct', 'validation_pct', 'parameters', 'actions',
             'widest_channels', 'first_widen_to_64_after_generation')

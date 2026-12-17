@@ -34,6 +34,7 @@ MAX_ADD_SEQ_LAYER_WEIGHT_MATRIX_SIZE = 1_000_000
 WIDEN_CONV_MAX_KERNEL_SIZE = 7  # the largest kernel side WidenConv grows a kernel to
 DEFAULT_NEURONS_SHRINK_RATIO = 0.5
 DEFAULT_NEURONS_GROW_RATIO = 1.5
+DOUBLED_NEURONS_DIFFERENCE = 0.1  # how much of the next neuron the two copies of a doubled neuron differ by
 DEFAULT_DROPOUT_RATE = 0.2
 
 TIME_EFFICIENCY_WEIGHT = 1.0
@@ -62,6 +63,10 @@ SIMULATION_MIN_ALGORITHM_ITERATION_RUNS = 3
 
 # Training examples in the simulation set when no size is given.
 SIMULATION_SET_SIZE = 32
+
+# Architecture PDFs drawn by the experiment board and experiment scripts. Drawing takes time and needs
+# the Graphviz program `dot`; a run that does not want them sets this to False.
+DRAW_ARCHITECTURE_PDFS = True
 
 # LOGGING
 ENABLE_LOGGING = True

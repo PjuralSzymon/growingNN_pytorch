@@ -16,8 +16,9 @@ them at once; ``AddNeurons``, ``DelNeurons`` and ``WidenConv`` use it.
 How it is built:
 
 - ``LayerOutputResizer`` changes every parameter axis of one layer output, in place;
-- ``reproject_axis`` rescales one axis, growing or shrinking, with the quasi-identity reshaper
-  (``get_reshsper``), so the new weights behave as close to the old ones as possible;
+- ``rescale_axis`` rescales one axis, growing or shrinking, with the quasi-identity reshaper
+  (``reproject_axis``), so the new weights behave as close to the old ones as possible, and keeps
+  the two copies that doubling makes of every feature from staying equal (``tell_copies_apart``);
 - ``grow_axis`` adds entries at the end of one axis and leaves the old ones as they are;
   ``new_entries_for_role`` picks what they get by the axis's role (output side, reader,
   per-feature value);
@@ -88,6 +89,15 @@ def fits_linear_matrix_size_limit(size: int, weights: int, new_size: int) -> boo
     return max(size, new_size) ** 2 <= limit and inputs * new_size <= limit
 
 
+def rescale_axis(tensor: torch.Tensor, param: ParamAxis, layer_output: WidthGroup, new_size: int) -> torch.Tensor:
+    """*tensor* with *param*'s axis rescaled to *new_size* (see :func:`reproject_axis`). Doubling makes
+    two copies of every feature, which :func:`tell_copies_apart` keeps from staying equal."""
+    rescaled = reproject_axis(tensor, param.axis, new_size, average=param in layer_output.features)
+    if new_size == 2 * layer_output.size and param in layer_output.producer_params:
+        return tell_copies_apart(rescaled, param.axis)
+    return rescaled
+
+
 def reproject_axis(tensor: torch.Tensor, axis: int, new_size: int, *, average: bool = False) -> torch.Tensor:
     """*tensor* with *axis* rescaled to *new_size* by the quasi-identity reshaper (``get_reshsper``),
     growing or shrinking, so the values stay as close to the old ones as possible. With *average*
@@ -111,6 +121,16 @@ def reproject_axis(tensor: torch.Tensor, axis: int, new_size: int, *, average: b
     return moved.movedim(-1, axis).contiguous()
 
 
+def tell_copies_apart(doubled: torch.Tensor, axis: int) -> torch.Tensor:
+    """*doubled*, whose *axis* holds every old feature as two equal copies side by side, with a small part
+    of the next feature added to the first copy and taken from the second. Equal copies would get equal
+    gradients and stay equal, so the wider layer could learn nothing new. The two parts cancel out where
+    the copies are read together, so the network still computes almost what it did before."""
+    first, second = doubled.unflatten(axis, (-1, 2)).unbind(axis + 1)
+    part_of_next_feature = config.DOUBLED_NEURONS_DIFFERENCE * first.roll(-1, axis)
+    return torch.stack((first + part_of_next_feature, second - part_of_next_feature), axis + 1).flatten(axis, axis + 1)
+
+
 def _nearest_old_feature_for_empty_columns(matrix: torch.Tensor, old_size: int, new_size: int) -> torch.Tensor:
     """*matrix* with each all-zero column (a new feature no old feature maps to) replaced by a one
     at the old feature nearest to it in relative position."""
@@ -124,11 +144,11 @@ def _nearest_old_feature_for_empty_columns(matrix: torch.Tensor, old_size: int, 
     return matrix
 
 
-def grow_axis(tensor: torch.Tensor, param: ParamAxis, layer_output: WidthGroup, extra: int) -> torch.Tensor:
-    """*tensor* with *extra* entries added at the end of *param*'s axis, chosen by its role in
+def grow_axis(tensor: torch.Tensor, param: ParamAxis, layer_output: WidthGroup, new_size: int) -> torch.Tensor:
+    """*tensor* with entries added at the end of *param*'s axis up to *new_size*, chosen by its role in
     *layer_output* (see :func:`new_entries_for_role`). The old entries stay as they are."""
     shape = list(tensor.shape)
-    shape[param.axis] = extra
+    shape[param.axis] = new_size - layer_output.size
     return torch.cat([tensor, new_entries_for_role(tensor, shape, param, layer_output)], dim=param.axis).contiguous()
 
 
@@ -162,10 +182,9 @@ class LayerOutputResizer:
 
     def resize(self, layer_output: WidthGroup, new_size: int) -> None:
         """Resize every parameter axis of *layer_output* to *new_size*. Raises ValueError when it is
-        not resizable. Every axis is rescaled with the quasi-identity (see :func:`reproject_axis`);
+        not resizable. Every axis is rescaled with the quasi-identity (see :func:`rescale_axis`);
         size attributes such as ``out_features`` are kept in step with the parameters."""
-        self._replace_every_axis(layer_output, new_size, lambda param: reproject_axis(
-            self._tensor(param.name), param.axis, new_size, average=param in layer_output.features))
+        self._replace_every_axis(layer_output, new_size, rescale_axis)
 
     def add_features(self, layer_output: WidthGroup, new_size: int) -> None:
         """Grow *layer_output* to *new_size* without changing what the network computes. Raises
@@ -180,16 +199,16 @@ class LayerOutputResizer:
         old_size = layer_output.size
         if new_size <= old_size:
             raise ValueError("adding features must make the layer output larger")
-        self._replace_every_axis(layer_output, new_size, lambda param: grow_axis(
-            self._tensor(param.name), param, layer_output, new_size - old_size))
+        self._replace_every_axis(layer_output, new_size, grow_axis)
         with torch.no_grad():
             self._initialize_new_features(layer_output.producer_params | set(layer_output.features),
                                           layer_output.absorbers, old_size)
 
     def _replace_every_axis(self, layer_output: WidthGroup, new_size: int,
-                            resized: Callable[[ParamAxis], torch.Tensor]) -> None:
-        """Replace the tensor of every parameter axis of *layer_output* with *resized* of that axis
-        and keep size attributes such as ``out_features`` in step with the parameters."""
+                            change_axis: Callable[[torch.Tensor, ParamAxis, WidthGroup, int], torch.Tensor]) -> None:
+        """Change every parameter axis of *layer_output* to *new_size* with *change_axis*
+        (:func:`rescale_axis` or :func:`grow_axis`) and keep size attributes such as
+        ``out_features`` in step with the parameters."""
         if not layer_output.resizable:
             raise ValueError("the layer output is pinned, blocked or has no producing layer")
         if new_size < 1:
@@ -199,7 +218,8 @@ class LayerOutputResizer:
             return
         with torch.no_grad():
             for param in sorted(layer_output.params(), key=lambda p: (p.name, p.axis)):
-                self._replace_tensor(param.name, resized(param))
+                resized = change_axis(self._tensor(param.name), param, layer_output, new_size)
+                self._replace_tensor(param.name, resized)
             for slot in layer_output.constants:
                 self._set_constant(slot, old_size, new_size)
             self._refresh_size_attributes(layer_output.params(), old_size, new_size)
