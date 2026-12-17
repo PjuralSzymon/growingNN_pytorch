@@ -1,10 +1,11 @@
 {
- "script": "experiments/exp024_tinystories_fixed_action_lists.py",
- "results": "experiments/output/llm/runs/exp024_tinystories_fixed_action_lists",
+ "script": "experiments/exp024_tinystories_fixed_action_lists.py --grown-only",
+ "results": "experiments/output/tinystories_2065876/exp024_tinystories_fixed_action_lists_after_fix",
+ "before_the_fix_and_from_scratch": "documentation/website/data/experiments/experiment-020-before-doubling-fix.json",
  "status": "complete",
- "done": 24,
- "total": 24,
- "code_version": "3e52cb5ac4b1a5623c39f2db194b8ea8fcd8a17d",
+ "done": 14,
+ "total": 14,
+ "code_version": "dd6213e9275ef7c7e51af107d33f700ab03aebaf",
  "list_names": {
   "token_vector_x1.5": "Gradual widening",
   "token_vector_x2": "Doubling",
@@ -55,29 +56,29 @@
    ],
    "starting_parameters": 9420,
    "parameters": 602124,
-   "final_validation_loss": 4.174641121991361,
-   "final_validation_token_accuracy": 0.1871740630060513,
-   "final_test_loss": 4.160801387472742,
-   "final_test_perplexity": 64.12288929507166,
-   "final_test_token_accuracy": 0.18666751549828448,
-   "final_test_loss_per_paper_token": 5.500579434238965,
+   "final_validation_loss": 2.7700263177567224,
+   "final_validation_token_accuracy": 0.3797598786542231,
+   "final_test_loss": 2.7587077425780033,
+   "final_test_perplexity": 15.779438670573242,
+   "final_test_token_accuracy": 0.38036043258733626,
+   "final_test_loss_per_paper_token": 3.6470116356881204,
    "generations": [
     {
      "generation": 0,
      "epochs": 10,
      "learning_rate": 0.009939057285945933,
      "parameters": 9420,
-     "validation_loss": 4.201478433865045,
-     "validation_token_accuracy": 0.18255068503366573,
-     "test_loss": 4.186687611075988,
-     "test_token_accuracy": 0.18263454996490955,
+     "validation_loss": 4.200279316714807,
+     "validation_token_accuracy": 0.18255301553311173,
+     "test_loss": 4.185773423516743,
+     "test_token_accuracy": 0.1826561768948846,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.2014784345152965,
-     "validation_loss_after_action": 4.2014776464111305,
+     "validation_loss_before_action": 4.200279317121214,
+     "validation_loss_after_action": 4.199178293986179,
      "parameters_after_action": 18828
     },
     {
@@ -85,17 +86,17 @@
      "epochs": 20,
      "learning_rate": 0.00946048229473242,
      "parameters": 18828,
-     "validation_loss": 4.200131279646177,
-     "validation_token_accuracy": 0.1824764419798858,
-     "test_loss": 4.184973089381151,
-     "test_token_accuracy": 0.18300860447208359,
+     "validation_loss": 3.73836591285807,
+     "validation_token_accuracy": 0.23838312611863974,
+     "test_loss": 3.726465392395324,
+     "test_token_accuracy": 0.23838938464987525,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.200131278386316,
-     "validation_loss_after_action": 4.200131567097743,
+     "validation_loss_before_action": 3.738365912675187,
+     "validation_loss_after_action": 3.7405589334619105,
      "parameters_after_action": 37644
     },
     {
@@ -103,17 +104,17 @@
      "epochs": 30,
      "learning_rate": 0.00855017856687341,
      "parameters": 37644,
-     "validation_loss": 4.1960534781616365,
-     "validation_token_accuracy": 0.1818745072658314,
-     "test_loss": 4.182329250140556,
-     "test_token_accuracy": 0.18225744941126013,
+     "validation_loss": 3.364051600058528,
+     "validation_token_accuracy": 0.2822437915494758,
+     "test_loss": 3.354336215642119,
+     "test_token_accuracy": 0.28177848906347475,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.196053479177653,
-     "validation_loss_after_action": 4.196053494783676,
+     "validation_loss_before_action": 3.364051599713082,
+     "validation_loss_after_action": 3.3651582852334894,
      "parameters_after_action": 75276
     },
     {
@@ -121,17 +122,17 @@
      "epochs": 40,
      "learning_rate": 0.007297252973710758,
      "parameters": 75276,
-     "validation_loss": 4.19451368030843,
-     "validation_token_accuracy": 0.18250174454529958,
-     "test_loss": 4.177677714965973,
-     "test_token_accuracy": 0.18197508090299438,
+     "validation_loss": 3.037286452053047,
+     "validation_token_accuracy": 0.3333622981121623,
+     "test_loss": 3.0204290723473446,
+     "test_token_accuracy": 0.33468191964285715,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.19451367969882,
-     "validation_loss_after_action": 4.194514220707619,
+     "validation_loss_before_action": 3.037286451341835,
+     "validation_loss_after_action": 3.0375890105132157,
      "parameters_after_action": 150540
     },
     {
@@ -139,17 +140,17 @@
      "epochs": 50,
      "learning_rate": 0.005824350601949144,
      "parameters": 150540,
-     "validation_loss": 4.188816105548271,
-     "validation_token_accuracy": 0.18278739719168158,
-     "test_loss": 4.176111719568149,
-     "test_token_accuracy": 0.18262267038365565,
+     "validation_loss": 2.88815343238748,
+     "validation_token_accuracy": 0.35537120195176,
+     "test_loss": 2.875859964511131,
+     "test_token_accuracy": 0.35568441009045537,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.188816105345067,
-     "validation_loss_after_action": 4.188816784207071,
+     "validation_loss_before_action": 2.888153432509402,
+     "validation_loss_after_action": 2.8885712993832833,
      "parameters_after_action": 301068
     },
     {
@@ -157,17 +158,17 @@
      "epochs": 60,
      "learning_rate": 0.004275649398050859,
      "parameters": 301068,
-     "validation_loss": 4.188798987488505,
-     "validation_token_accuracy": 0.1858763077431177,
-     "test_loss": 4.174433785531941,
-     "test_token_accuracy": 0.18522947695726763,
+     "validation_loss": 2.832860611511864,
+     "validation_token_accuracy": 0.3662359903690446,
+     "test_loss": 2.8225477536023593,
+     "test_token_accuracy": 0.3664232469393325,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.188798988138757,
-     "validation_loss_after_action": 4.188798215640614,
+     "validation_loss_before_action": 2.83286061128834,
+     "validation_loss_after_action": 2.8331918712366595,
      "parameters_after_action": 602124
     },
     {
@@ -175,10 +176,10 @@
      "epochs": 70,
      "learning_rate": 0.0028027470262892437,
      "parameters": 602124,
-     "validation_loss": 4.188287786070693,
-     "validation_token_accuracy": 0.1853303050157675,
-     "test_loss": 4.1751191736531865,
-     "test_token_accuracy": 0.1841609238537118,
+     "validation_loss": 2.8098720312220133,
+     "validation_token_accuracy": 0.37081475592346375,
+     "test_loss": 2.7997331828975858,
+     "test_token_accuracy": 0.3712031030684654,
      "action": null
     },
     {
@@ -186,10 +187,10 @@
      "epochs": 80,
      "learning_rate": 0.0015498214331265902,
      "parameters": 602124,
-     "validation_loss": 4.177938907700996,
-     "validation_token_accuracy": 0.18584800882127334,
-     "test_loss": 4.164727629829925,
-     "test_token_accuracy": 0.18557002495321273,
+     "validation_loss": 2.785128473615764,
+     "validation_token_accuracy": 0.37669826823915453,
+     "test_loss": 2.7752198502188983,
+     "test_token_accuracy": 0.37692357834918905,
      "action": null
     },
     {
@@ -197,10 +198,10 @@
      "epochs": 90,
      "learning_rate": 0.001,
      "parameters": 602124,
-     "validation_loss": 4.173958412899666,
-     "validation_token_accuracy": 0.18651386580584675,
-     "test_loss": 4.160186302044655,
-     "test_token_accuracy": 0.18578081136930755,
+     "validation_loss": 2.7746393088844137,
+     "validation_token_accuracy": 0.37893821113525955,
+     "test_loss": 2.762780051043981,
+     "test_token_accuracy": 0.3793436622738615,
      "action": null
     },
     {
@@ -208,14 +209,14 @@
      "epochs": 100,
      "learning_rate": 0.001,
      "parameters": 602124,
-     "validation_loss": 4.174641121991361,
-     "validation_token_accuracy": 0.1871740630060513,
-     "test_loss": 4.160801387472742,
-     "test_token_accuracy": 0.18666751549828448,
+     "validation_loss": 2.7700263177567224,
+     "validation_token_accuracy": 0.3797598786542231,
+     "test_loss": 2.7587077425780033,
+     "test_token_accuracy": 0.38036043258733626,
      "action": null
     }
    ],
-   "seconds": 2323
+   "seconds": 1065
   },
   "token_vector_x1.5_seed1": {
    "name": "token_vector_x1.5_seed1",
@@ -257,29 +258,29 @@
    ],
    "starting_parameters": 9420,
    "parameters": 98796,
-   "final_validation_loss": 2.9663364214431005,
-   "final_validation_token_accuracy": 0.34392412160146596,
-   "final_test_loss": 2.9555679121689726,
-   "final_test_perplexity": 19.21263070892769,
-   "final_test_token_accuracy": 0.3438133577666875,
-   "final_test_loss_per_paper_token": 3.907260779887382,
+   "final_validation_loss": 2.9573329849782874,
+   "final_validation_token_accuracy": 0.3476868794212904,
+   "final_test_loss": 2.943483408138444,
+   "final_test_perplexity": 18.981852822307562,
+   "final_test_token_accuracy": 0.3488755824040861,
+   "final_test_loss_per_paper_token": 3.891285065559023,
    "generations": [
     {
      "generation": 0,
      "epochs": 10,
      "learning_rate": 0.009939057285945933,
      "parameters": 9420,
-     "validation_loss": 4.201478433865045,
-     "validation_token_accuracy": 0.18255068503366573,
-     "test_loss": 4.186687611075988,
-     "test_token_accuracy": 0.18263454996490955,
+     "validation_loss": 4.2010769704657625,
+     "validation_token_accuracy": 0.18164045853575386,
+     "test_loss": 4.18676657536888,
+     "test_token_accuracy": 0.18189466527604492,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       1.5
      ],
-     "validation_loss_before_action": 4.2014784345152965,
-     "validation_loss_after_action": 4.358690205106424,
+     "validation_loss_before_action": 4.201076972172672,
+     "validation_loss_after_action": 4.3591407119775685,
      "parameters_after_action": 14124
     },
     {
@@ -287,17 +288,17 @@
      "epochs": 20,
      "learning_rate": 0.00946048229473242,
      "parameters": 14124,
-     "validation_loss": 3.909058118917078,
-     "validation_token_accuracy": 0.21714295416773205,
-     "test_loss": 3.895659921768674,
-     "test_token_accuracy": 0.21730708778462257,
+     "validation_loss": 3.914528096066628,
+     "validation_token_accuracy": 0.21636856249467315,
+     "test_loss": 3.9017393629177612,
+     "test_token_accuracy": 0.21691597541718652,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       1.5
      ],
-     "validation_loss_before_action": 3.909058119181242,
-     "validation_loss_after_action": 4.07986303758796,
+     "validation_loss_before_action": 3.9145280952944552,
+     "validation_loss_after_action": 4.030295246917249,
      "parameters_after_action": 21180
     },
     {
@@ -305,17 +306,17 @@
      "epochs": 30,
      "learning_rate": 0.00855017856687341,
      "parameters": 21180,
-     "validation_loss": 3.6676757590886346,
-     "validation_token_accuracy": 0.2479431677746527,
-     "test_loss": 3.656988256957779,
-     "test_token_accuracy": 0.24743431505380536,
+     "validation_loss": 3.6703490304853426,
+     "validation_token_accuracy": 0.24652289482655756,
+     "test_loss": 3.6585605795950125,
+     "test_token_accuracy": 0.24629813971849657,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       1.5
      ],
-     "validation_loss_before_action": 3.6676757599217686,
-     "validation_loss_after_action": 4.265359302255124,
+     "validation_loss_before_action": 3.6703490300586155,
+     "validation_loss_after_action": 4.5272118270849315,
      "parameters_after_action": 30588
     },
     {
@@ -323,17 +324,17 @@
      "epochs": 40,
      "learning_rate": 0.007297252973710758,
      "parameters": 30588,
-     "validation_loss": 3.4741762037991686,
-     "validation_token_accuracy": 0.2670769011548624,
-     "test_loss": 3.4608072444787266,
-     "test_token_accuracy": 0.2668080844510293,
+     "validation_loss": 3.4713034365657323,
+     "validation_token_accuracy": 0.2696041613398108,
+     "test_loss": 3.459014648805167,
+     "test_token_accuracy": 0.26880050345056145,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       1.5
      ],
-     "validation_loss_before_action": 3.4741762038194888,
-     "validation_loss_after_action": 4.221519476067102,
+     "validation_loss_before_action": 3.4713034366876543,
+     "validation_loss_after_action": 4.156364792703739,
      "parameters_after_action": 44700
     },
     {
@@ -341,17 +342,17 @@
      "epochs": 50,
      "learning_rate": 0.005824350601949144,
      "parameters": 44700,
-     "validation_loss": 3.2924377337488018,
-     "validation_token_accuracy": 0.2904401581010824,
-     "test_loss": 3.2837048446990815,
-     "test_token_accuracy": 0.2897231874805053,
+     "validation_loss": 3.292094820673322,
+     "validation_token_accuracy": 0.29221599867893977,
+     "test_loss": 3.282096968839411,
+     "test_token_accuracy": 0.2921883528930131,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       1.5
      ],
-     "validation_loss_before_action": 3.2924377342568105,
-     "validation_loss_after_action": 4.193012611768257,
+     "validation_loss_before_action": 3.292094820510759,
+     "validation_loss_after_action": 4.135935166379349,
      "parameters_after_action": 65868
     },
     {
@@ -359,17 +360,17 @@
      "epochs": 60,
      "learning_rate": 0.004275649398050859,
      "parameters": 65868,
-     "validation_loss": 3.1244023183946017,
-     "validation_token_accuracy": 0.31862288790164495,
-     "test_loss": 3.115376458046069,
-     "test_token_accuracy": 0.3183243454655334,
+     "validation_loss": 3.126879606488354,
+     "validation_token_accuracy": 0.31703148970851447,
+     "test_loss": 3.1138182770663025,
+     "test_token_accuracy": 0.3169651995282283,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       1.5
      ],
-     "validation_loss_before_action": 3.1244023179272338,
-     "validation_loss_after_action": 3.3397234951881845,
+     "validation_loss_before_action": 3.126879606325791,
+     "validation_loss_after_action": 3.3266560934819926,
      "parameters_after_action": 98796
     },
     {
@@ -377,10 +378,10 @@
      "epochs": 70,
      "learning_rate": 0.0028027470262892437,
      "parameters": 98796,
-     "validation_loss": 3.006522887707935,
-     "validation_token_accuracy": 0.33448226956021476,
-     "test_loss": 2.9975829360935737,
-     "test_token_accuracy": 0.3340474281620399,
+     "validation_loss": 3.0004246763222704,
+     "validation_token_accuracy": 0.33892553321827323,
+     "test_loss": 2.987888182689455,
+     "test_token_accuracy": 0.33935607795929507,
      "action": null
     },
     {
@@ -388,10 +389,10 @@
      "epochs": 80,
      "learning_rate": 0.0015498214331265902,
      "parameters": 98796,
-     "validation_loss": 2.981688753556567,
-     "validation_token_accuracy": 0.3398494097843689,
-     "test_loss": 2.9715354811453625,
-     "test_token_accuracy": 0.3396189517701185,
+     "validation_loss": 2.9738604740180863,
+     "validation_token_accuracy": 0.3438478809767323,
+     "test_loss": 2.960472289577396,
+     "test_token_accuracy": 0.34478717882485965,
      "action": null
     },
     {
@@ -399,10 +400,10 @@
      "epochs": 90,
      "learning_rate": 0.001,
      "parameters": 98796,
-     "validation_loss": 2.9703916984984997,
-     "validation_token_accuracy": 0.3427435571678173,
-     "test_loss": 2.959828791585626,
-     "test_token_accuracy": 0.3424395908063007,
+     "validation_loss": 2.9626901898960787,
+     "validation_token_accuracy": 0.3463435129549135,
+     "test_loss": 2.949214657916178,
+     "test_token_accuracy": 0.34729041981830944,
      "action": null
     },
     {
@@ -410,14 +411,14 @@
      "epochs": 100,
      "learning_rate": 0.001,
      "parameters": 98796,
-     "validation_loss": 2.9663364214431005,
-     "validation_token_accuracy": 0.34392412160146596,
-     "test_loss": 2.9555679121689726,
-     "test_token_accuracy": 0.3438133577666875,
+     "validation_loss": 2.9573329849782874,
+     "validation_token_accuracy": 0.3476868794212904,
+     "test_loss": 2.943483408138444,
+     "test_token_accuracy": 0.3488755824040861,
      "action": null
     }
    ],
-   "seconds": 1506
+   "seconds": 926
   },
   "then_wider_attention_seed1": {
    "name": "then_wider_attention_seed1",
@@ -459,29 +460,29 @@
    ],
    "starting_parameters": 9420,
    "parameters": 153612,
-   "final_validation_loss": 4.17105457726458,
-   "final_validation_token_accuracy": 0.18775402443961475,
-   "final_test_loss": 4.15678157853991,
-   "final_test_perplexity": 63.865644914910945,
-   "final_test_token_accuracy": 0.1869855227503119,
-   "final_test_loss_per_paper_token": 5.495265246829761,
+   "final_validation_loss": 2.6698801049509084,
+   "final_validation_token_accuracy": 0.40570499605812665,
+   "final_test_loss": 2.660294703074864,
+   "final_test_perplexity": 14.300502879910773,
+   "final_test_token_accuracy": 0.4057809088427948,
+   "final_test_loss_per_paper_token": 3.5169095974649704,
    "generations": [
     {
      "generation": 0,
      "epochs": 10,
      "learning_rate": 0.009939057285945933,
      "parameters": 9420,
-     "validation_loss": 4.201478433865045,
-     "validation_token_accuracy": 0.18255068503366573,
-     "test_loss": 4.186687611075988,
-     "test_token_accuracy": 0.18263454996490955,
+     "validation_loss": 4.200765362930331,
+     "validation_token_accuracy": 0.18289826237961307,
+     "test_loss": 4.186186757447641,
+     "test_token_accuracy": 0.18311125623830318,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.2014784345152965,
-     "validation_loss_after_action": 4.2014776464111305,
+     "validation_loss_before_action": 4.200765364108911,
+     "validation_loss_after_action": 4.200034086675602,
      "parameters_after_action": 18828
     },
     {
@@ -489,17 +490,17 @@
      "epochs": 20,
      "learning_rate": 0.00946048229473242,
      "parameters": 18828,
-     "validation_loss": 4.200131279646177,
-     "validation_token_accuracy": 0.1824764419798858,
-     "test_loss": 4.184973089381151,
-     "test_token_accuracy": 0.18300860447208359,
+     "validation_loss": 3.7344721399344802,
+     "validation_token_accuracy": 0.23856590386090515,
+     "test_loss": 3.722747344488809,
+     "test_token_accuracy": 0.2383302913482533,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.200131278386316,
-     "validation_loss_after_action": 4.200131567097743,
+     "validation_loss_before_action": 3.734472139690636,
+     "validation_loss_after_action": 3.736121831581963,
      "parameters_after_action": 37644
     },
     {
@@ -507,17 +508,17 @@
      "epochs": 30,
      "learning_rate": 0.00855017856687341,
      "parameters": 37644,
-     "validation_loss": 4.1960534781616365,
-     "validation_token_accuracy": 0.1818745072658314,
-     "test_loss": 4.182329250140556,
-     "test_token_accuracy": 0.18225744941126013,
+     "validation_loss": 3.372817927061988,
+     "validation_token_accuracy": 0.27982739655245886,
+     "test_loss": 3.3630497455596924,
+     "test_token_accuracy": 0.2795164949508734,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.196053479177653,
-     "validation_loss_after_action": 4.196053494783676,
+     "validation_loss_before_action": 3.3728179268384646,
+     "validation_loss_after_action": 3.3743515853472177,
      "parameters_after_action": 75276
     },
     {
@@ -525,17 +526,17 @@
      "epochs": 40,
      "learning_rate": 0.007297252973710758,
      "parameters": 75276,
-     "validation_loss": 4.19451368030843,
-     "validation_token_accuracy": 0.18250174454529958,
-     "test_loss": 4.177677714965973,
-     "test_token_accuracy": 0.18197508090299438,
+     "validation_loss": 3.076282487341909,
+     "validation_token_accuracy": 0.3270456458280065,
+     "test_loss": 3.0643399080037326,
+     "test_token_accuracy": 0.327768003353088,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.19451367969882,
-     "validation_loss_after_action": 4.194514220707619,
+     "validation_loss_before_action": 3.0762824865900567,
+     "validation_loss_after_action": 3.0763934441136245,
      "parameters_after_action": 150540
     },
     {
@@ -543,17 +544,17 @@
      "epochs": 50,
      "learning_rate": 0.005824350601949144,
      "parameters": 150540,
-     "validation_loss": 4.188816105548271,
-     "validation_token_accuracy": 0.18278739719168158,
-     "test_loss": 4.176111719568149,
-     "test_token_accuracy": 0.18262267038365565,
+     "validation_loss": 2.886181176922911,
+     "validation_token_accuracy": 0.3564961673271968,
+     "test_loss": 2.874354966788908,
+     "test_token_accuracy": 0.35717788667732375,
      "action": [
       "AddNeurons",
       "steps.1.q_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.188816105345067,
-     "validation_loss_after_action": 4.251922968961409,
+     "validation_loss_before_action": 2.8861811771261148,
+     "validation_loss_after_action": 3.0772104792447386,
      "parameters_after_action": 151564
     },
     {
@@ -561,17 +562,17 @@
      "epochs": 60,
      "learning_rate": 0.004275649398050859,
      "parameters": 151564,
-     "validation_loss": 4.183450288544182,
-     "validation_token_accuracy": 0.18626050722321658,
-     "test_loss": 4.1695976438778155,
-     "test_token_accuracy": 0.18571136150966938,
+     "validation_loss": 2.7868195342294175,
+     "validation_token_accuracy": 0.37898548698116424,
+     "test_loss": 2.774916523334315,
+     "test_token_accuracy": 0.37950723496958827,
      "action": [
       "AddNeurons",
       "steps.1.q_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.183450289031871,
-     "validation_loss_after_action": 4.259138190044239,
+     "validation_loss_before_action": 2.786819534737426,
+     "validation_loss_after_action": 3.0870427315592575,
      "parameters_after_action": 153612
     },
     {
@@ -579,10 +580,10 @@
      "epochs": 70,
      "learning_rate": 0.0028027470262892437,
      "parameters": 153612,
-     "validation_loss": 4.179868492844017,
-     "validation_token_accuracy": 0.1855883245972897,
-     "test_loss": 4.167352935484031,
-     "test_token_accuracy": 0.1846485958944167,
+     "validation_loss": 2.715945280777832,
+     "validation_token_accuracy": 0.39408146360692065,
+     "test_loss": 2.7051441009090755,
+     "test_token_accuracy": 0.39434757339753584,
      "action": null
     },
     {
@@ -590,10 +591,10 @@
      "epochs": 80,
      "learning_rate": 0.0015498214331265902,
      "parameters": 153612,
-     "validation_loss": 4.173688723548623,
-     "validation_token_accuracy": 0.18701825247166112,
-     "test_loss": 4.160039984726266,
-     "test_token_accuracy": 0.1863723535948222,
+     "validation_loss": 2.688764523110568,
+     "validation_token_accuracy": 0.4006055303417711,
+     "test_loss": 2.6788978423465437,
+     "test_token_accuracy": 0.40087159573845915,
      "action": null
     },
     {
@@ -601,10 +602,10 @@
      "epochs": 90,
      "learning_rate": 0.001,
      "parameters": 153612,
-     "validation_loss": 4.171103293253802,
-     "validation_token_accuracy": 0.18778465386090515,
-     "test_loss": 4.156923149796627,
-     "test_token_accuracy": 0.18716919935277604,
+     "validation_loss": 2.6765396301981883,
+     "validation_token_accuracy": 0.4037117531748061,
+     "test_loss": 2.666386479522315,
+     "test_token_accuracy": 0.4039819137944479,
      "action": null
     },
     {
@@ -612,14 +613,14 @@
      "epochs": 100,
      "learning_rate": 0.001,
      "parameters": 153612,
-     "validation_loss": 4.17105457726458,
-     "validation_token_accuracy": 0.18775402443961475,
-     "test_loss": 4.15678157853991,
-     "test_token_accuracy": 0.1869855227503119,
+     "validation_loss": 2.6698801049509084,
+     "validation_token_accuracy": 0.40570499605812665,
+     "test_loss": 2.660294703074864,
+     "test_token_accuracy": 0.4057809088427948,
      "action": null
     }
    ],
-   "seconds": 1593
+   "seconds": 1099
   },
   "then_more_attention_steps_seed1": {
    "name": "then_more_attention_steps_seed1",
@@ -663,29 +664,29 @@
    ],
    "starting_parameters": 9420,
    "parameters": 152716,
-   "final_validation_loss": 3.7025816611882765,
-   "final_validation_token_accuracy": 0.24288232176340238,
-   "final_test_loss": 3.6877657230838863,
-   "final_test_perplexity": 39.95547555752692,
-   "final_test_token_accuracy": 0.2431759420812539,
-   "final_test_loss_per_paper_token": 4.875226285916898,
+   "final_validation_loss": 2.7111724503030357,
+   "final_validation_token_accuracy": 0.39500300967357027,
+   "final_test_loss": 2.695384874540199,
+   "final_test_perplexity": 14.81121811720999,
+   "final_test_token_accuracy": 0.3961346888646288,
+   "final_test_loss_per_paper_token": 3.5632988041421436,
    "generations": [
     {
      "generation": 0,
      "epochs": 10,
      "learning_rate": 0.009939057285945933,
      "parameters": 9420,
-     "validation_loss": 4.201478433865045,
-     "validation_token_accuracy": 0.18255068503366573,
-     "test_loss": 4.186687611075988,
-     "test_token_accuracy": 0.18263454996490955,
+     "validation_loss": 4.199134733227221,
+     "validation_token_accuracy": 0.18322952622943833,
+     "test_loss": 4.185018833027136,
+     "test_token_accuracy": 0.1832437592599813,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.2014784345152965,
-     "validation_loss_after_action": 4.2014776464111305,
+     "validation_loss_before_action": 4.199134732373767,
+     "validation_loss_after_action": 4.198774927708739,
      "parameters_after_action": 18828
     },
     {
@@ -693,17 +694,17 @@
      "epochs": 20,
      "learning_rate": 0.00946048229473242,
      "parameters": 18828,
-     "validation_loss": 4.200131279646177,
-     "validation_token_accuracy": 0.1824764419798858,
-     "test_loss": 4.184973089381151,
-     "test_token_accuracy": 0.18300860447208359,
+     "validation_loss": 3.738686016084877,
+     "validation_token_accuracy": 0.238755007244524,
+     "test_loss": 3.7250455437194385,
+     "test_token_accuracy": 0.23794252963194013,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.200131278386316,
-     "validation_loss_after_action": 4.200131567097743,
+     "validation_loss_before_action": 3.738686015617509,
+     "validation_loss_after_action": 3.7397435577712503,
      "parameters_after_action": 37644
     },
     {
@@ -711,17 +712,17 @@
      "epochs": 30,
      "learning_rate": 0.00855017856687341,
      "parameters": 37644,
-     "validation_loss": 4.1960534781616365,
-     "validation_token_accuracy": 0.1818745072658314,
-     "test_loss": 4.182329250140556,
-     "test_token_accuracy": 0.18225744941126013,
+     "validation_loss": 3.3628692228877615,
+     "validation_token_accuracy": 0.2849441745504134,
+     "test_loss": 3.3520123158405517,
+     "test_token_accuracy": 0.28391346303805365,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.196053479177653,
-     "validation_loss_after_action": 4.196053494783676,
+     "validation_loss_before_action": 3.3628692223797527,
+     "validation_loss_after_action": 3.3647922927803124,
      "parameters_after_action": 75276
     },
     {
@@ -729,17 +730,17 @@
      "epochs": 40,
      "learning_rate": 0.007297252973710758,
      "parameters": 75276,
-     "validation_loss": 4.19451368030843,
-     "validation_token_accuracy": 0.18250174454529958,
-     "test_loss": 4.177677714965973,
-     "test_token_accuracy": 0.18197508090299438,
+     "validation_loss": 3.0660118362965165,
+     "validation_token_accuracy": 0.3269024865763232,
+     "test_loss": 3.0521703347963465,
+     "test_token_accuracy": 0.32727545763802246,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.19451367969882,
-     "validation_loss_after_action": 4.194514220707619,
+     "validation_loss_before_action": 3.0660118363777977,
+     "validation_loss_after_action": 3.06632052351424,
      "parameters_after_action": 150540
     },
     {
@@ -747,18 +748,18 @@
      "epochs": 50,
      "learning_rate": 0.005824350601949144,
      "parameters": 150540,
-     "validation_loss": 4.188816105548271,
-     "validation_token_accuracy": 0.18278739719168158,
-     "test_loss": 4.176111719568149,
-     "test_token_accuracy": 0.18262267038365565,
+     "validation_loss": 2.915089495273682,
+     "validation_token_accuracy": 0.34884447178897127,
+     "test_loss": 2.901881350774878,
+     "test_token_accuracy": 0.3492874078875546,
      "action": [
       "ResidualBlockAction",
       "duplicate",
       "add_2",
       "add_4"
      ],
-     "validation_loss_before_action": 4.188816105345067,
-     "validation_loss_after_action": 4.188816105345067,
+     "validation_loss_before_action": 2.915089495964574,
+     "validation_loss_after_action": 2.915089495964574,
      "parameters_after_action": 151628
     },
     {
@@ -766,18 +767,18 @@
      "epochs": 60,
      "learning_rate": 0.004275649398050859,
      "parameters": 151628,
-     "validation_loss": 3.7382244076009887,
-     "validation_token_accuracy": 0.23703742915281684,
-     "test_loss": 3.7264502411400313,
-     "test_token_accuracy": 0.2369878986665627,
+     "validation_loss": 2.806480739322514,
+     "validation_token_accuracy": 0.37506691862694963,
+     "test_loss": 2.793553127472057,
+     "test_token_accuracy": 0.3754112162741734,
      "action": [
       "ResidualBlockAction",
       "duplicate",
       "add_2",
       "add_4"
      ],
-     "validation_loss_before_action": 3.7382244076619497,
-     "validation_loss_after_action": 3.7382244076619497,
+     "validation_loss_before_action": 2.806480738692583,
+     "validation_loss_after_action": 2.806480738692583,
      "parameters_after_action": 152716
     },
     {
@@ -785,10 +786,10 @@
      "epochs": 70,
      "learning_rate": 0.0028027470262892437,
      "parameters": 152716,
-     "validation_loss": 3.716370413901403,
-     "validation_token_accuracy": 0.24024486224750702,
-     "test_loss": 3.70377146877948,
-     "test_token_accuracy": 0.24050821457813476,
+     "validation_loss": 2.7507734097941072,
+     "validation_token_accuracy": 0.38612280799880677,
+     "test_loss": 2.7358181983771654,
+     "test_token_accuracy": 0.3869383699508734,
      "action": null
     },
     {
@@ -796,10 +797,10 @@
      "epochs": 80,
      "learning_rate": 0.0015498214331265902,
      "parameters": 152716,
-     "validation_loss": 3.7078991006790885,
-     "validation_token_accuracy": 0.24214421929600272,
-     "test_loss": 3.6941283998531027,
-     "test_token_accuracy": 0.24225573144104803,
+     "validation_loss": 2.727594570279233,
+     "validation_token_accuracy": 0.3914470004474559,
+     "test_loss": 2.711776742173669,
+     "test_token_accuracy": 0.39262351109248284,
      "action": null
     },
     {
@@ -807,10 +808,10 @@
      "epochs": 90,
      "learning_rate": 0.001,
      "parameters": 152716,
-     "validation_loss": 3.7033435055781414,
-     "validation_token_accuracy": 0.24275747357879485,
-     "test_loss": 3.6889851713507755,
-     "test_token_accuracy": 0.2431412171514348,
+     "validation_loss": 2.7168445516849817,
+     "validation_token_accuracy": 0.3938061317437995,
+     "test_loss": 2.7007769608750465,
+     "test_token_accuracy": 0.3948989078095758,
      "action": null
     },
     {
@@ -818,14 +819,14 @@
      "epochs": 100,
      "learning_rate": 0.001,
      "parameters": 152716,
-     "validation_loss": 3.7025816611882765,
-     "validation_token_accuracy": 0.24288232176340238,
-     "test_loss": 3.6877657230838863,
-     "test_token_accuracy": 0.2431759420812539,
+     "validation_loss": 2.7111724503030357,
+     "validation_token_accuracy": 0.39500300967357027,
+     "test_loss": 2.695384874540199,
+     "test_token_accuracy": 0.3961346888646288,
      "action": null
     }
    ],
-   "seconds": 1863
+   "seconds": 1117
   },
   "then_more_convolution_steps_seed1": {
    "name": "then_more_convolution_steps_seed1",
@@ -869,29 +870,29 @@
    ],
    "starting_parameters": 9420,
    "parameters": 152740,
-   "final_validation_loss": 3.683655950345012,
-   "final_validation_token_accuracy": 0.2492559048197392,
-   "final_test_loss": 3.6721474945879846,
-   "final_test_perplexity": 39.33628969018694,
-   "final_test_token_accuracy": 0.24904415061603244,
-   "final_test_loss_per_paper_token": 4.854578987845316,
+   "final_validation_loss": 2.6997549934764353,
+   "final_validation_token_accuracy": 0.39998029063325663,
+   "final_test_loss": 2.687279986204836,
+   "final_test_perplexity": 14.691660005305078,
+   "final_test_token_accuracy": 0.4004296143948846,
+   "final_test_loss_per_paper_token": 3.5525841417627935,
    "generations": [
     {
      "generation": 0,
      "epochs": 10,
      "learning_rate": 0.009939057285945933,
      "parameters": 9420,
-     "validation_loss": 4.201478433865045,
-     "validation_token_accuracy": 0.18255068503366573,
-     "test_loss": 4.186687611075988,
-     "test_token_accuracy": 0.18263454996490955,
+     "validation_loss": 4.198875577413425,
+     "validation_token_accuracy": 0.18244414791613398,
+     "test_loss": 4.184628429519929,
+     "test_token_accuracy": 0.18244843652526513,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.2014784345152965,
-     "validation_loss_after_action": 4.2014776464111305,
+     "validation_loss_before_action": 4.198875578754568,
+     "validation_loss_after_action": 4.1984896001878385,
      "parameters_after_action": 18828
     },
     {
@@ -899,17 +900,17 @@
      "epochs": 20,
      "learning_rate": 0.00946048229473242,
      "parameters": 18828,
-     "validation_loss": 4.200131279646177,
-     "validation_token_accuracy": 0.1824764419798858,
-     "test_loss": 4.184973089381151,
-     "test_token_accuracy": 0.18300860447208359,
+     "validation_loss": 3.7383627764335183,
+     "validation_token_accuracy": 0.23885621750617916,
+     "test_loss": 3.7255524183464885,
+     "test_token_accuracy": 0.23909454440892078,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.200131278386316,
-     "validation_loss_after_action": 4.200131567097743,
+     "validation_loss_before_action": 3.7383627758645486,
+     "validation_loss_after_action": 3.740471115769058,
      "parameters_after_action": 37644
     },
     {
@@ -917,17 +918,17 @@
      "epochs": 30,
      "learning_rate": 0.00855017856687341,
      "parameters": 37644,
-     "validation_loss": 4.1960534781616365,
-     "validation_token_accuracy": 0.1818745072658314,
-     "test_loss": 4.182329250140556,
-     "test_token_accuracy": 0.18225744941126013,
+     "validation_loss": 3.363065283265777,
+     "validation_token_accuracy": 0.2829935465141055,
+     "test_loss": 3.352693448420695,
+     "test_token_accuracy": 0.2826009216118216,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.196053479177653,
-     "validation_loss_after_action": 4.196053494783676,
+     "validation_loss_before_action": 3.36306528344866,
+     "validation_loss_after_action": 3.3640743272846887,
      "parameters_after_action": 75276
     },
     {
@@ -935,17 +936,17 @@
      "epochs": 40,
      "learning_rate": 0.007297252973710758,
      "parameters": 75276,
-     "validation_loss": 4.19451368030843,
-     "validation_token_accuracy": 0.18250174454529958,
-     "test_loss": 4.177677714965973,
-     "test_token_accuracy": 0.18197508090299438,
+     "validation_loss": 3.0539478364222843,
+     "validation_token_accuracy": 0.32939778562601213,
+     "test_loss": 3.0389120087947834,
+     "test_token_accuracy": 0.3303294238342171,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.19451367969882,
-     "validation_loss_after_action": 4.194514220707619,
+     "validation_loss_before_action": 3.0539478369302926,
+     "validation_loss_after_action": 3.054629872158788,
      "parameters_after_action": 150540
     },
     {
@@ -953,18 +954,18 @@
      "epochs": 50,
      "learning_rate": 0.005824350601949144,
      "parameters": 150540,
-     "validation_loss": 4.188816105548271,
-     "validation_token_accuracy": 0.18278739719168158,
-     "test_loss": 4.176111719568149,
-     "test_token_accuracy": 0.18262267038365565,
+     "validation_loss": 2.877745497575209,
+     "validation_token_accuracy": 0.3597601982655757,
+     "test_loss": 2.867000174686006,
+     "test_token_accuracy": 0.3598066247855583,
      "action": [
       "ResidualBlockAction",
       "duplicate",
       "add",
       "add_2"
      ],
-     "validation_loss_before_action": 4.188816105345067,
-     "validation_loss_after_action": 4.188816105345067,
+     "validation_loss_before_action": 2.877745497412646,
+     "validation_loss_after_action": 2.877745497412646,
      "parameters_after_action": 151640
     },
     {
@@ -972,18 +973,18 @@
      "epochs": 60,
      "learning_rate": 0.004275649398050859,
      "parameters": 151640,
-     "validation_loss": 3.727961728449501,
-     "validation_token_accuracy": 0.24237959974004944,
-     "test_loss": 3.715560264462467,
-     "test_token_accuracy": 0.24195813270040548,
+     "validation_loss": 2.783580576480426,
+     "validation_token_accuracy": 0.3804194099974431,
+     "test_loss": 2.771637038000658,
+     "test_token_accuracy": 0.380659858955864,
      "action": [
       "ResidualBlockAction",
       "duplicate",
       "add",
       "add_2"
      ],
-     "validation_loss_before_action": 3.7279617282259774,
-     "validation_loss_after_action": 3.7279617282259774,
+     "validation_loss_before_action": 2.7835805761756203,
+     "validation_loss_after_action": 2.7835805761756203,
      "parameters_after_action": 152740
     },
     {
@@ -991,10 +992,10 @@
      "epochs": 70,
      "learning_rate": 0.0028027470262892437,
      "parameters": 152740,
-     "validation_loss": 3.6989211775422817,
-     "validation_token_accuracy": 0.2460061898065286,
-     "test_loss": 3.687683505113617,
-     "test_token_accuracy": 0.24513180852308172,
+     "validation_loss": 2.731549228557508,
+     "validation_token_accuracy": 0.3922060774098696,
+     "test_loss": 2.7193956153510292,
+     "test_token_accuracy": 0.39267681690580164,
      "action": null
     },
     {
@@ -1002,10 +1003,10 @@
      "epochs": 80,
      "learning_rate": 0.0015498214331265902,
      "parameters": 152740,
-     "validation_loss": 3.6883648099227093,
-     "validation_token_accuracy": 0.24968305207534305,
-     "test_loss": 3.6776230359032835,
-     "test_token_accuracy": 0.24912578466157206,
+     "validation_loss": 2.712590821734436,
+     "validation_token_accuracy": 0.39695030842495527,
+     "test_loss": 2.7006715963724175,
+     "test_token_accuracy": 0.3971712584801934,
      "action": null
     },
     {
@@ -1013,10 +1014,10 @@
      "epochs": 90,
      "learning_rate": 0.001,
      "parameters": 152740,
-     "validation_loss": 3.6852544017290403,
-     "validation_token_accuracy": 0.24846087158015853,
-     "test_loss": 3.6734932829868177,
-     "test_token_accuracy": 0.24833716322910168,
+     "validation_loss": 2.703727003803219,
+     "validation_token_accuracy": 0.3988023896275462,
+     "test_loss": 2.691144380432624,
+     "test_token_accuracy": 0.399018990272146,
      "action": null
     },
     {
@@ -1024,14 +1025,14 @@
      "epochs": 100,
      "learning_rate": 0.001,
      "parameters": 152740,
-     "validation_loss": 3.683655950345012,
-     "validation_token_accuracy": 0.2492559048197392,
-     "test_loss": 3.6721474945879846,
-     "test_token_accuracy": 0.24904415061603244,
+     "validation_loss": 2.6997549934764353,
+     "validation_token_accuracy": 0.39998029063325663,
+     "test_loss": 2.687279986204836,
+     "test_token_accuracy": 0.4004296143948846,
      "action": null
     }
    ],
-   "seconds": 1711
+   "seconds": 1144
   },
   "four_widenings_seed1": {
    "name": "four_widenings_seed1",
@@ -1063,29 +1064,29 @@
    ],
    "starting_parameters": 9420,
    "parameters": 150540,
-   "final_validation_loss": 4.170699418398828,
-   "final_validation_token_accuracy": 0.18743441308701952,
-   "final_test_loss": 4.156543566596114,
-   "final_test_perplexity": 63.85044593746382,
-   "final_test_token_accuracy": 0.18685149670539614,
-   "final_test_loss_per_paper_token": 5.494950595040063,
+   "final_validation_loss": 2.820342733845182,
+   "final_validation_token_accuracy": 0.3735471000596608,
+   "final_test_loss": 2.8071626214332603,
+   "final_test_perplexity": 16.56285639052228,
+   "final_test_token_accuracy": 0.3740947149875234,
+   "final_test_loss_per_paper_token": 3.7110689855347703,
    "generations": [
     {
      "generation": 0,
      "epochs": 10,
      "learning_rate": 0.009939057285945933,
      "parameters": 9420,
-     "validation_loss": 4.201478433865045,
-     "validation_token_accuracy": 0.18255068503366573,
-     "test_loss": 4.186687611075988,
-     "test_token_accuracy": 0.18263454996490955,
+     "validation_loss": 4.200339648584001,
+     "validation_token_accuracy": 0.1821984466888264,
+     "test_loss": 4.185906142200891,
+     "test_token_accuracy": 0.1824362523393637,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.2014784345152965,
-     "validation_loss_after_action": 4.2014776464111305,
+     "validation_loss_before_action": 4.200339647405421,
+     "validation_loss_after_action": 4.199923762496471,
      "parameters_after_action": 18828
     },
     {
@@ -1093,17 +1094,17 @@
      "epochs": 20,
      "learning_rate": 0.00946048229473242,
      "parameters": 18828,
-     "validation_loss": 4.200131279646177,
-     "validation_token_accuracy": 0.1824764419798858,
-     "test_loss": 4.184973089381151,
-     "test_token_accuracy": 0.18300860447208359,
+     "validation_loss": 3.7303148722959523,
+     "validation_token_accuracy": 0.2404785780490923,
+     "test_loss": 3.720620780755636,
+     "test_token_accuracy": 0.24029529592950719,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.200131278386316,
-     "validation_loss_after_action": 4.200131567097743,
+     "validation_loss_before_action": 3.7303148720114674,
+     "validation_loss_after_action": 3.7317765893548445,
      "parameters_after_action": 37644
     },
     {
@@ -1111,17 +1112,17 @@
      "epochs": 30,
      "learning_rate": 0.00855017856687341,
      "parameters": 37644,
-     "validation_loss": 4.1960534781616365,
-     "validation_token_accuracy": 0.1818745072658314,
-     "test_loss": 4.182329250140556,
-     "test_token_accuracy": 0.18225744941126013,
+     "validation_loss": 3.3653742263437607,
+     "validation_token_accuracy": 0.2813721847566692,
+     "test_loss": 3.3559687039440154,
+     "test_token_accuracy": 0.2806843491695259,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.196053479177653,
-     "validation_loss_after_action": 4.196053494783676,
+     "validation_loss_before_action": 3.3653742257747914,
+     "validation_loss_after_action": 3.3661810051477405,
      "parameters_after_action": 75276
     },
     {
@@ -1129,17 +1130,17 @@
      "epochs": 40,
      "learning_rate": 0.007297252973710758,
      "parameters": 75276,
-     "validation_loss": 4.19451368030843,
-     "validation_token_accuracy": 0.18250174454529958,
-     "test_loss": 4.177677714965973,
-     "test_token_accuracy": 0.18197508090299438,
+     "validation_loss": 3.074570356321225,
+     "validation_token_accuracy": 0.3243246212605472,
+     "test_loss": 3.0612477597339556,
+     "test_token_accuracy": 0.324762164691204,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.19451367969882,
-     "validation_loss_after_action": 4.194514220707619,
+     "validation_loss_before_action": 3.074570356300905,
+     "validation_loss_after_action": 3.0749851461872364,
      "parameters_after_action": 150540
     },
     {
@@ -1147,10 +1148,10 @@
      "epochs": 50,
      "learning_rate": 0.005824350601949144,
      "parameters": 150540,
-     "validation_loss": 4.188816105548271,
-     "validation_token_accuracy": 0.18278739719168158,
-     "test_loss": 4.176111719568149,
-     "test_token_accuracy": 0.18262267038365565,
+     "validation_loss": 2.899990044499281,
+     "validation_token_accuracy": 0.3524570788587744,
+     "test_loss": 2.885879410852586,
+     "test_token_accuracy": 0.3535348150927948,
      "action": null
     },
     {
@@ -1158,10 +1159,10 @@
      "epochs": 60,
      "learning_rate": 0.004275649398050859,
      "parameters": 150540,
-     "validation_loss": 4.183021488188071,
-     "validation_token_accuracy": 0.18504498529787777,
-     "test_loss": 4.169277736416327,
-     "test_token_accuracy": 0.1849565511930755,
+     "validation_loss": 2.8612689809361087,
+     "validation_token_accuracy": 0.36300891449330946,
+     "test_loss": 2.848780062075191,
+     "test_token_accuracy": 0.3635608770664379,
      "action": null
     },
     {
@@ -1169,10 +1170,10 @@
      "epochs": 70,
      "learning_rate": 0.0028027470262892437,
      "parameters": 150540,
-     "validation_loss": 4.178754628024666,
-     "validation_token_accuracy": 0.18548445090769625,
-     "test_loss": 4.1658514695694056,
-     "test_token_accuracy": 0.18460442822052403,
+     "validation_loss": 2.8405184529783334,
+     "validation_token_accuracy": 0.3678819888349101,
+     "test_loss": 2.828113605882403,
+     "test_token_accuracy": 0.3685908136111978,
      "action": null
     },
     {
@@ -1180,10 +1181,10 @@
      "epochs": 80,
      "learning_rate": 0.0015498214331265902,
      "parameters": 150540,
-     "validation_loss": 4.1728022803047535,
-     "validation_token_accuracy": 0.18702025004261486,
-     "test_loss": 4.15961610237212,
-     "test_token_accuracy": 0.1865115579187461,
+     "validation_loss": 2.82824349738667,
+     "validation_token_accuracy": 0.37129117659592603,
+     "test_loss": 2.816021315395572,
+     "test_token_accuracy": 0.37193415422255144,
      "action": null
     },
     {
@@ -1191,10 +1192,10 @@
      "epochs": 90,
      "learning_rate": 0.001,
      "parameters": 150540,
-     "validation_loss": 4.171073692651454,
-     "validation_token_accuracy": 0.18846915484104662,
-     "test_loss": 4.157377898953367,
-     "test_token_accuracy": 0.1879407629249844,
+     "validation_loss": 2.8223519754421984,
+     "validation_token_accuracy": 0.3729538214864059,
+     "test_loss": 2.809434227845257,
+     "test_token_accuracy": 0.37346144192529634,
      "action": null
     },
     {
@@ -1202,14 +1203,14 @@
      "epochs": 100,
      "learning_rate": 0.001,
      "parameters": 150540,
-     "validation_loss": 4.170699418398828,
-     "validation_token_accuracy": 0.18743441308701952,
-     "test_loss": 4.156543566596114,
-     "test_token_accuracy": 0.18685149670539614,
+     "validation_loss": 2.820342733845182,
+     "validation_token_accuracy": 0.3735471000596608,
+     "test_loss": 2.8071626214332603,
+     "test_token_accuracy": 0.3740947149875234,
      "action": null
     }
    ],
-   "seconds": 1590
+   "seconds": 879
   },
   "four_widenings_convolution_start_seed1": {
    "name": "four_widenings_convolution_start_seed1",
@@ -1241,29 +1242,29 @@
    ],
    "starting_parameters": 8328,
    "parameters": 133068,
-   "final_validation_loss": 4.16887906420051,
-   "final_validation_token_accuracy": 0.188218792614847,
-   "final_test_loss": 4.15674365734355,
-   "final_test_perplexity": 63.86322309916884,
-   "final_test_token_accuracy": 0.1878752729257642,
-   "final_test_loss_per_paper_token": 5.495215115008174,
+   "final_validation_loss": 2.974375393591217,
+   "final_validation_token_accuracy": 0.3362351380721043,
+   "final_test_loss": 2.9716579316187413,
+   "final_test_perplexity": 19.52426266973306,
+   "final_test_token_accuracy": 0.33457469880692453,
+   "final_test_loss_per_paper_token": 3.928531785599976,
    "generations": [
     {
      "generation": 0,
      "epochs": 10,
      "learning_rate": 0.009939057285945933,
      "parameters": 8328,
-     "validation_loss": 4.207223426429022,
-     "validation_token_accuracy": 0.18539123092985596,
-     "test_loss": 4.194805238072901,
-     "test_token_accuracy": 0.18416640673736745,
+     "validation_loss": 4.212523035855587,
+     "validation_token_accuracy": 0.18281369854257223,
+     "test_loss": 4.199120079809179,
+     "test_token_accuracy": 0.18157391658218963,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.207223427770165,
-     "validation_loss_after_action": 4.207222806130246,
+     "validation_loss_before_action": 4.212523035530461,
+     "validation_loss_after_action": 4.213825009621633,
      "parameters_after_action": 16644
     },
     {
@@ -1271,17 +1272,17 @@
      "epochs": 20,
      "learning_rate": 0.00946048229473242,
      "parameters": 16644,
-     "validation_loss": 4.203485650113199,
-     "validation_token_accuracy": 0.18279072647660444,
-     "test_loss": 4.1916078435430215,
-     "test_token_accuracy": 0.18260317568621334,
+     "validation_loss": 3.7343726650707194,
+     "validation_token_accuracy": 0.238043206128015,
+     "test_loss": 3.7240455219021307,
+     "test_token_accuracy": 0.23840217804507174,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.203485649991277,
-     "validation_loss_after_action": 4.203487819228485,
+     "validation_loss_before_action": 3.7343726642985464,
+     "validation_loss_after_action": 3.734406685428852,
      "parameters_after_action": 33276
     },
     {
@@ -1289,17 +1290,17 @@
      "epochs": 30,
      "learning_rate": 0.00855017856687341,
      "parameters": 33276,
-     "validation_loss": 4.193419481841721,
-     "validation_token_accuracy": 0.1847090604491605,
-     "test_loss": 4.181639152843359,
-     "test_token_accuracy": 0.18451030538443544,
+     "validation_loss": 3.3654910081448706,
+     "validation_token_accuracy": 0.2815995749169011,
+     "test_loss": 3.3591398239433206,
+     "test_token_accuracy": 0.28039863001013726,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.193419481597877,
-     "validation_loss_after_action": 4.193418337156185,
+     "validation_loss_before_action": 3.3654910082464724,
+     "validation_loss_after_action": 3.366261995205497,
      "parameters_after_action": 66540
     },
     {
@@ -1307,17 +1308,17 @@
      "epochs": 40,
      "learning_rate": 0.007297252973710758,
      "parameters": 66540,
-     "validation_loss": 4.206068453719261,
-     "validation_token_accuracy": 0.18306339491178727,
-     "test_loss": 4.190607013512015,
-     "test_token_accuracy": 0.18366137223175297,
+     "validation_loss": 3.1250632952050683,
+     "validation_token_accuracy": 0.3144719354598142,
+     "test_loss": 3.118213521341049,
+     "test_token_accuracy": 0.31372390147379914,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.206068452012353,
-     "validation_loss_after_action": 4.206059358902907,
+     "validation_loss_before_action": 3.125063295428592,
+     "validation_loss_after_action": 3.125278307411521,
      "parameters_after_action": 133068
     },
     {
@@ -1325,10 +1326,10 @@
      "epochs": 50,
      "learning_rate": 0.005824350601949144,
      "parameters": 133068,
-     "validation_loss": 4.1867146049427335,
-     "validation_token_accuracy": 0.1856765506477457,
-     "test_loss": 4.176152058861364,
-     "test_token_accuracy": 0.18543264825717404,
+     "validation_loss": 3.0227802139327093,
+     "validation_token_accuracy": 0.32554347247080884,
+     "test_loss": 3.0207859040496503,
+     "test_token_accuracy": 0.3235665914496257,
      "action": null
     },
     {
@@ -1336,10 +1337,10 @@
      "epochs": 60,
      "learning_rate": 0.004275649398050859,
      "parameters": 133068,
-     "validation_loss": 4.178956682050278,
-     "validation_token_accuracy": 0.18756691862694963,
-     "test_loss": 4.1679900985022895,
-     "test_token_accuracy": 0.18724199986353712,
+     "validation_loss": 3.0029803479021595,
+     "validation_token_accuracy": 0.3303815893207193,
+     "test_loss": 3.0010396869050213,
+     "test_token_accuracy": 0.3286766390166875,
      "action": null
     },
     {
@@ -1347,10 +1348,10 @@
      "epochs": 70,
      "learning_rate": 0.0028027470262892437,
      "parameters": 133068,
-     "validation_loss": 4.17295280803777,
-     "validation_token_accuracy": 0.18832999073127077,
-     "test_loss": 4.161915251112549,
-     "test_token_accuracy": 0.18679910470601996,
+     "validation_loss": 2.9892037370001114,
+     "validation_token_accuracy": 0.33312525302565416,
+     "test_loss": 2.9872817350638634,
+     "test_token_accuracy": 0.3313026356830942,
      "action": null
     },
     {
@@ -1358,10 +1359,10 @@
      "epochs": 80,
      "learning_rate": 0.0015498214331265902,
      "parameters": 133068,
-     "validation_loss": 4.1684442692214265,
-     "validation_token_accuracy": 0.18811558478223814,
-     "test_loss": 4.157141867237246,
-     "test_token_accuracy": 0.18776470143870866,
+     "validation_loss": 2.9793296557278275,
+     "validation_token_accuracy": 0.33501129293445836,
+     "test_loss": 2.9775896514123925,
+     "test_token_accuracy": 0.33324601333437304,
      "action": null
     },
     {
@@ -1369,10 +1370,10 @@
      "epochs": 90,
      "learning_rate": 0.001,
      "parameters": 133068,
-     "validation_loss": 4.168946375131993,
-     "validation_token_accuracy": 0.1897848882425637,
-     "test_loss": 4.15688914741045,
-     "test_token_accuracy": 0.1883135990135683,
+     "validation_loss": 2.976182542411728,
+     "validation_token_accuracy": 0.3362910700588085,
+     "test_loss": 2.973682011058757,
+     "test_token_accuracy": 0.3344455464363693,
      "action": null
     },
     {
@@ -1380,818 +1381,14 @@
      "epochs": 100,
      "learning_rate": 0.001,
      "parameters": 133068,
-     "validation_loss": 4.16887906420051,
-     "validation_token_accuracy": 0.188218792614847,
-     "test_loss": 4.15674365734355,
-     "test_token_accuracy": 0.1878752729257642,
+     "validation_loss": 2.974375393591217,
+     "validation_token_accuracy": 0.3362351380721043,
+     "test_loss": 2.9716579316187413,
+     "test_token_accuracy": 0.33457469880692453,
      "action": null
     }
    ],
-   "seconds": 1287
-  },
-  "token_vector_x2_from_scratch_seed1": {
-   "name": "token_vector_x2_from_scratch_seed1",
-   "list": "token_vector_x2",
-   "from_scratch": true,
-   "seed": 1,
-   "start": "attention",
-   "actions": [
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ]
-   ],
-   "starting_parameters": 602124,
-   "parameters": 602124,
-   "final_validation_loss": 2.7453970429152164,
-   "final_validation_token_accuracy": 0.38434730034944176,
-   "final_test_loss": 2.734260733545533,
-   "final_test_perplexity": 15.398355739324872,
-   "final_test_token_accuracy": 0.38474430267467247,
-   "final_test_loss_per_paper_token": 3.614692689747195,
-   "generations": [
-    {
-     "generation": 0,
-     "epochs": 10,
-     "learning_rate": 0.009939057285945933,
-     "parameters": 602124,
-     "validation_loss": 2.82824224037028,
-     "validation_token_accuracy": 0.36572461220489216,
-     "test_loss": 2.8154242351065557,
-     "test_token_accuracy": 0.36659534856519027,
-     "action": null
-    },
-    {
-     "generation": 1,
-     "epochs": 20,
-     "learning_rate": 0.00946048229473242,
-     "parameters": 602124,
-     "validation_loss": 2.80334310414571,
-     "validation_token_accuracy": 0.37037395859967615,
-     "test_loss": 2.7900444525744272,
-     "test_token_accuracy": 0.3716024397613849,
-     "action": null
-    },
-    {
-     "generation": 2,
-     "epochs": 30,
-     "learning_rate": 0.00855017856687341,
-     "parameters": 602124,
-     "validation_loss": 2.7886048306145144,
-     "validation_token_accuracy": 0.37412739442171655,
-     "test_loss": 2.777118864166536,
-     "test_token_accuracy": 0.37471184400343105,
-     "action": null
-    },
-    {
-     "generation": 3,
-     "epochs": 40,
-     "learning_rate": 0.007297252973710758,
-     "parameters": 602124,
-     "validation_loss": 2.7786122484401417,
-     "validation_token_accuracy": 0.3763786568865593,
-     "test_loss": 2.7670529239711654,
-     "test_token_accuracy": 0.3771267496490954,
-     "action": null
-    },
-    {
-     "generation": 4,
-     "epochs": 50,
-     "learning_rate": 0.005824350601949144,
-     "parameters": 602124,
-     "validation_loss": 2.7697310876858507,
-     "validation_token_accuracy": 0.3782597028679792,
-     "test_loss": 2.759486538577065,
-     "test_token_accuracy": 0.3786677445609794,
-     "action": null
-    },
-    {
-     "generation": 5,
-     "epochs": 60,
-     "learning_rate": 0.004275649398050859,
-     "parameters": 602124,
-     "validation_loss": 2.7618920880693776,
-     "validation_token_accuracy": 0.37971226987982615,
-     "test_loss": 2.751640101484559,
-     "test_token_accuracy": 0.38012223175296317,
-     "action": null
-    },
-    {
-     "generation": 6,
-     "epochs": 70,
-     "learning_rate": 0.0028027470262892437,
-     "parameters": 602124,
-     "validation_loss": 2.754311610597139,
-     "validation_token_accuracy": 0.3817854156012955,
-     "test_loss": 2.7442526357737616,
-     "test_token_accuracy": 0.3818472078719588,
-     "action": null
-    },
-    {
-     "generation": 7,
-     "epochs": 80,
-     "learning_rate": 0.0015498214331265902,
-     "parameters": 602124,
-     "validation_loss": 2.7489177454445537,
-     "validation_token_accuracy": 0.3830708525100145,
-     "test_loss": 2.738039252167557,
-     "test_token_accuracy": 0.3833482995750156,
-     "action": null
-    },
-    {
-     "generation": 8,
-     "epochs": 90,
-     "learning_rate": 0.001,
-     "parameters": 602124,
-     "validation_loss": 2.746004142430415,
-     "validation_token_accuracy": 0.3840350134236768,
-     "test_loss": 2.735028607207243,
-     "test_token_accuracy": 0.3841381394260761,
-     "action": null
-    },
-    {
-     "generation": 9,
-     "epochs": 100,
-     "learning_rate": 0.001,
-     "parameters": 602124,
-     "validation_loss": 2.7453970429152164,
-     "validation_token_accuracy": 0.38434730034944176,
-     "test_loss": 2.734260733545533,
-     "test_token_accuracy": 0.38474430267467247,
-     "action": null
-    }
-   ],
-   "seconds": 3372
-  },
-  "token_vector_x1.5_from_scratch_seed1": {
-   "name": "token_vector_x1.5_from_scratch_seed1",
-   "list": "token_vector_x1.5",
-   "from_scratch": true,
-   "seed": 1,
-   "start": "attention",
-   "actions": [
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     1.5
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     1.5
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     1.5
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     1.5
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     1.5
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     1.5
-    ]
-   ],
-   "starting_parameters": 98796,
-   "parameters": 98796,
-   "final_validation_loss": 2.8613558547896902,
-   "final_validation_token_accuracy": 0.37135842815136794,
-   "final_test_loss": 2.8494462281261024,
-   "final_test_perplexity": 17.27821100349703,
-   "final_test_token_accuracy": 0.37150527087882096,
-   "final_test_loss_per_paper_token": 3.7669679135827074,
-   "generations": [
-    {
-     "generation": 0,
-     "epochs": 10,
-     "learning_rate": 0.009939057285945933,
-     "parameters": 98796,
-     "validation_loss": 2.93412739369181,
-     "validation_token_accuracy": 0.35475295374158355,
-     "test_loss": 2.921396994248674,
-     "test_token_accuracy": 0.35537675939644414,
-     "action": null
-    },
-    {
-     "generation": 1,
-     "epochs": 20,
-     "learning_rate": 0.00946048229473242,
-     "parameters": 98796,
-     "validation_loss": 2.9141737163031305,
-     "validation_token_accuracy": 0.36045402124350123,
-     "test_loss": 2.901263559303355,
-     "test_token_accuracy": 0.36071556505380536,
-     "action": null
-    },
-    {
-     "generation": 2,
-     "epochs": 30,
-     "learning_rate": 0.00855017856687341,
-     "parameters": 98796,
-     "validation_loss": 2.9026061394305462,
-     "validation_token_accuracy": 0.3621306491306571,
-     "test_loss": 2.890362652851802,
-     "test_token_accuracy": 0.36239424126637554,
-     "action": null
-    },
-    {
-     "generation": 3,
-     "epochs": 40,
-     "learning_rate": 0.007297252973710758,
-     "parameters": 98796,
-     "validation_loss": 2.892863228875211,
-     "validation_token_accuracy": 0.36388684692746953,
-     "test_loss": 2.8794647258144574,
-     "test_token_accuracy": 0.36435163073144106,
-     "action": null
-    },
-    {
-     "generation": 4,
-     "epochs": 50,
-     "learning_rate": 0.005824350601949144,
-     "parameters": 98796,
-     "validation_loss": 2.8835814037175065,
-     "validation_token_accuracy": 0.3652678343134748,
-     "test_loss": 2.8723221954076794,
-     "test_token_accuracy": 0.36569859248284464,
-     "action": null
-    },
-    {
-     "generation": 5,
-     "epochs": 60,
-     "learning_rate": 0.004275649398050859,
-     "parameters": 98796,
-     "validation_loss": 2.87673224606681,
-     "validation_token_accuracy": 0.3669168291357709,
-     "test_loss": 2.865355266159353,
-     "test_token_accuracy": 0.3670973370243294,
-     "action": null
-    },
-    {
-     "generation": 6,
-     "epochs": 70,
-     "learning_rate": 0.0028027470262892437,
-     "parameters": 98796,
-     "validation_loss": 2.869998230792307,
-     "validation_token_accuracy": 0.3686037778061877,
-     "test_loss": 2.8581839230978257,
-     "test_token_accuracy": 0.3689840582111666,
-     "action": null
-    },
-    {
-     "generation": 7,
-     "epochs": 80,
-     "learning_rate": 0.0015498214331265902,
-     "parameters": 98796,
-     "validation_loss": 2.8642407985007092,
-     "validation_token_accuracy": 0.37068324916901046,
-     "test_loss": 2.852927422716851,
-     "test_token_accuracy": 0.3708144275382096,
-     "action": null
-    },
-    {
-     "generation": 8,
-     "epochs": 90,
-     "learning_rate": 0.001,
-     "parameters": 98796,
-     "validation_loss": 2.8617347523876138,
-     "validation_token_accuracy": 0.37099253973834484,
-     "test_loss": 2.8499762033270954,
-     "test_token_accuracy": 0.37099383967560823,
-     "action": null
-    },
-    {
-     "generation": 9,
-     "epochs": 100,
-     "learning_rate": 0.001,
-     "parameters": 98796,
-     "validation_loss": 2.8613558547896902,
-     "validation_token_accuracy": 0.37135842815136794,
-     "test_loss": 2.8494462281261024,
-     "test_token_accuracy": 0.37150527087882096,
-     "action": null
-    }
-   ],
-   "seconds": 1542
-  },
-  "then_wider_attention_from_scratch_seed1": {
-   "name": "then_wider_attention_from_scratch_seed1",
-   "list": "then_wider_attention",
-   "from_scratch": true,
-   "seed": 1,
-   "start": "attention",
-   "actions": [
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ],
-    [
-     "AddNeurons",
-     "steps.1.q_proj",
-     2.0
-    ],
-    [
-     "AddNeurons",
-     "steps.1.q_proj",
-     2.0
-    ]
-   ],
-   "starting_parameters": 153612,
-   "parameters": 153612,
-   "final_validation_loss": 2.59908350180718,
-   "final_validation_token_accuracy": 0.42286346469359926,
-   "final_test_loss": 2.5890149539214553,
-   "final_test_perplexity": 13.316647628871072,
-   "final_test_token_accuracy": 0.42278058961712417,
-   "final_test_loss_per_paper_token": 3.422677769084164,
-   "generations": [
-    {
-     "generation": 0,
-     "epochs": 10,
-     "learning_rate": 0.009939057285945933,
-     "parameters": 153612,
-     "validation_loss": 2.688302332469186,
-     "validation_token_accuracy": 0.4029869678470979,
-     "test_loss": 2.678597813610427,
-     "test_token_accuracy": 0.40286157790081095,
-     "action": null
-    },
-    {
-     "generation": 1,
-     "epochs": 20,
-     "learning_rate": 0.00946048229473242,
-     "parameters": 153612,
-     "validation_loss": 2.6610899780104047,
-     "validation_token_accuracy": 0.40915546695218613,
-     "test_loss": 2.6499926924928605,
-     "test_token_accuracy": 0.40941880214831566,
-     "action": null
-    },
-    {
-     "generation": 2,
-     "epochs": 30,
-     "learning_rate": 0.00855017856687341,
-     "parameters": 153612,
-     "validation_loss": 2.6504005380352673,
-     "validation_token_accuracy": 0.4106306731015086,
-     "test_loss": 2.6398425609412524,
-     "test_token_accuracy": 0.4104169915782907,
-     "action": null
-    },
-    {
-     "generation": 3,
-     "epochs": 40,
-     "learning_rate": 0.007297252973710758,
-     "parameters": 153612,
-     "validation_loss": 2.635682389669728,
-     "validation_token_accuracy": 0.41445768612034434,
-     "test_loss": 2.625210622215152,
-     "test_token_accuracy": 0.4145489536221148,
-     "action": null
-    },
-    {
-     "generation": 4,
-     "epochs": 50,
-     "learning_rate": 0.005824350601949144,
-     "parameters": 153612,
-     "validation_loss": 2.625610618754684,
-     "validation_token_accuracy": 0.41668630944771157,
-     "test_loss": 2.615839879660032,
-     "test_token_accuracy": 0.41658371266765437,
-     "action": null
-    },
-    {
-     "generation": 5,
-     "epochs": 60,
-     "learning_rate": 0.004275649398050859,
-     "parameters": 153612,
-     "validation_loss": 2.6170834928870375,
-     "validation_token_accuracy": 0.41862894720020455,
-     "test_loss": 2.6077462029471965,
-     "test_token_accuracy": 0.41831143022847783,
-     "action": null
-    },
-    {
-     "generation": 6,
-     "epochs": 70,
-     "learning_rate": 0.0028027470262892437,
-     "parameters": 153612,
-     "validation_loss": 2.6087006181237196,
-     "validation_token_accuracy": 0.42013278519986363,
-     "test_loss": 2.5995165763314785,
-     "test_token_accuracy": 0.4200735681144729,
-     "action": null
-    },
-    {
-     "generation": 7,
-     "epochs": 80,
-     "learning_rate": 0.0015498214331265902,
-     "parameters": 153612,
-     "validation_loss": 2.602454046799502,
-     "validation_token_accuracy": 0.421734504176255,
-     "test_loss": 2.592841351099187,
-     "test_token_accuracy": 0.4216502017701185,
-     "action": null
-    },
-    {
-     "generation": 8,
-     "epochs": 90,
-     "learning_rate": 0.001,
-     "parameters": 153612,
-     "validation_loss": 2.5995972822219082,
-     "validation_token_accuracy": 0.42239470137645957,
-     "test_loss": 2.5896067138916985,
-     "test_token_accuracy": 0.4222953544135995,
-     "action": null
-    },
-    {
-     "generation": 9,
-     "epochs": 100,
-     "learning_rate": 0.001,
-     "parameters": 153612,
-     "validation_loss": 2.59908350180718,
-     "validation_token_accuracy": 0.42286346469359926,
-     "test_loss": 2.5890149539214553,
-     "test_token_accuracy": 0.42278058961712417,
-     "action": null
-    }
-   ],
-   "seconds": 1651
-  },
-  "then_more_attention_steps_from_scratch_seed1": {
-   "name": "then_more_attention_steps_from_scratch_seed1",
-   "list": "then_more_attention_steps",
-   "from_scratch": true,
-   "seed": 1,
-   "start": "attention",
-   "actions": [
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ],
-    [
-     "ResidualBlockAction",
-     "duplicate",
-     "add_2",
-     "add_4"
-    ],
-    [
-     "ResidualBlockAction",
-     "duplicate",
-     "add_2",
-     "add_4"
-    ]
-   ],
-   "starting_parameters": 152716,
-   "parameters": 152716,
-   "final_validation_loss": 2.638452360212046,
-   "final_validation_token_accuracy": 0.41141538555782836,
-   "final_test_loss": 2.6230404188093064,
-   "final_test_perplexity": 13.77754948933805,
-   "final_test_token_accuracy": 0.41256993722707425,
-   "final_test_loss_per_paper_token": 3.467659433665903,
-   "generations": [
-    {
-     "generation": 0,
-     "epochs": 10,
-     "learning_rate": 0.009939057285945933,
-     "parameters": 152716,
-     "validation_loss": 2.733038416687489,
-     "validation_token_accuracy": 0.3913394645444473,
-     "test_loss": 2.7172002887547353,
-     "test_token_accuracy": 0.39248095611743605,
-     "action": null
-    },
-    {
-     "generation": 1,
-     "epochs": 20,
-     "learning_rate": 0.00946048229473242,
-     "parameters": 152716,
-     "validation_loss": 2.705556384094493,
-     "validation_token_accuracy": 0.39697860734679963,
-     "test_loss": 2.6892843777435838,
-     "test_token_accuracy": 0.3983857172099189,
-     "action": null
-    },
-    {
-     "generation": 2,
-     "epochs": 30,
-     "learning_rate": 0.00855017856687341,
-     "parameters": 152716,
-     "validation_loss": 2.689088997243057,
-     "validation_token_accuracy": 0.3999796247762721,
-     "test_loss": 2.674254945123188,
-     "test_token_accuracy": 0.4008015366695259,
-     "action": null
-    },
-    {
-     "generation": 3,
-     "epochs": 40,
-     "learning_rate": 0.007297252973710758,
-     "parameters": 152716,
-     "validation_loss": 2.6787356577453574,
-     "validation_token_accuracy": 0.402346080499446,
-     "test_loss": 2.663379353727316,
-     "test_token_accuracy": 0.40336234794135994,
-     "action": null
-    },
-    {
-     "generation": 4,
-     "epochs": 50,
-     "learning_rate": 0.005824350601949144,
-     "parameters": 152716,
-     "validation_loss": 2.6671138449641005,
-     "validation_token_accuracy": 0.4049818753728799,
-     "test_loss": 2.6523100543007283,
-     "test_token_accuracy": 0.4058838652136619,
-     "action": null
-    },
-    {
-     "generation": 5,
-     "epochs": 60,
-     "learning_rate": 0.004275649398050859,
-     "parameters": 152716,
-     "validation_loss": 2.6581437251436366,
-     "validation_token_accuracy": 0.4064807194451547,
-     "test_loss": 2.6436339776663207,
-     "test_token_accuracy": 0.4072850465923269,
-     "action": null
-    },
-    {
-     "generation": 6,
-     "epochs": 70,
-     "learning_rate": 0.0028027470262892437,
-     "parameters": 152716,
-     "validation_loss": 2.6485886204774083,
-     "validation_token_accuracy": 0.4092340380763658,
-     "test_loss": 2.634194666790501,
-     "test_token_accuracy": 0.41001003976918277,
-     "action": null
-    },
-    {
-     "generation": 7,
-     "epochs": 80,
-     "learning_rate": 0.0015498214331265902,
-     "parameters": 152716,
-     "validation_loss": 2.6423548855745387,
-     "validation_token_accuracy": 0.41092864410210517,
-     "test_loss": 2.6272533261173603,
-     "test_token_accuracy": 0.41182365584061137,
-     "action": null
-    },
-    {
-     "generation": 8,
-     "epochs": 90,
-     "learning_rate": 0.001,
-     "parameters": 152716,
-     "validation_loss": 2.639255154765822,
-     "validation_token_accuracy": 0.4112132979630103,
-     "test_loss": 2.623874012262317,
-     "test_token_accuracy": 0.41221446360339986,
-     "action": null
-    },
-    {
-     "generation": 9,
-     "epochs": 100,
-     "learning_rate": 0.001,
-     "parameters": 152716,
-     "validation_loss": 2.638452360212046,
-     "validation_token_accuracy": 0.41141538555782836,
-     "test_loss": 2.6230404188093064,
-     "test_token_accuracy": 0.41256993722707425,
-     "action": null
-    }
-   ],
-   "seconds": 2268
-  },
-  "then_more_convolution_steps_from_scratch_seed1": {
-   "name": "then_more_convolution_steps_from_scratch_seed1",
-   "list": "then_more_convolution_steps",
-   "from_scratch": true,
-   "seed": 1,
-   "start": "attention",
-   "actions": [
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ],
-    [
-     "ResidualBlockAction",
-     "duplicate",
-     "add",
-     "add_2"
-    ],
-    [
-     "ResidualBlockAction",
-     "duplicate",
-     "add",
-     "add_2"
-    ]
-   ],
-   "starting_parameters": 152740,
-   "parameters": 152740,
-   "final_validation_loss": 2.6425851109508844,
-   "final_validation_token_accuracy": 0.40930328720276143,
-   "final_test_loss": 2.6294180442598263,
-   "final_test_perplexity": 13.865698330973897,
-   "final_test_token_accuracy": 0.41003867260605115,
-   "final_test_loss_per_paper_token": 3.4760906545114905,
-   "generations": [
-    {
-     "generation": 0,
-     "epochs": 10,
-     "learning_rate": 0.009939057285945933,
-     "parameters": 152740,
-     "validation_loss": 2.723192597983957,
-     "validation_token_accuracy": 0.3916470904713202,
-     "test_loss": 2.709669329862779,
-     "test_token_accuracy": 0.3924328285831254,
-     "action": null
-    },
-    {
-     "generation": 1,
-     "epochs": 20,
-     "learning_rate": 0.00946048229473242,
-     "parameters": 152740,
-     "validation_loss": 2.7017049173315923,
-     "validation_token_accuracy": 0.39640164226966673,
-     "test_loss": 2.687469769178594,
-     "test_token_accuracy": 0.39730376150187147,
-     "action": null
-    },
-    {
-     "generation": 2,
-     "epochs": 30,
-     "learning_rate": 0.00855017856687341,
-     "parameters": 152740,
-     "validation_loss": 2.6867781244234226,
-     "validation_token_accuracy": 0.39959675701014236,
-     "test_loss": 2.674085699165901,
-     "test_token_accuracy": 0.4000098691905802,
-     "action": null
-    },
-    {
-     "generation": 3,
-     "epochs": 40,
-     "learning_rate": 0.007297252973710758,
-     "parameters": 152740,
-     "validation_loss": 2.6764199727434823,
-     "validation_token_accuracy": 0.40205143878377225,
-     "test_loss": 2.6631289349447096,
-     "test_token_accuracy": 0.40290970543512167,
-     "action": null
-    },
-    {
-     "generation": 4,
-     "epochs": 50,
-     "learning_rate": 0.005824350601949144,
-     "parameters": 152740,
-     "validation_loss": 2.6673097524112177,
-     "validation_token_accuracy": 0.4036341808361033,
-     "test_loss": 2.6551558233690646,
-     "test_token_accuracy": 0.40399744863147224,
-     "action": null
-    },
-    {
-     "generation": 5,
-     "epochs": 60,
-     "learning_rate": 0.004275649398050859,
-     "parameters": 152740,
-     "validation_loss": 2.659080136516236,
-     "validation_token_accuracy": 0.40525853894997016,
-     "test_loss": 2.646685138614343,
-     "test_token_accuracy": 0.4060072300959139,
-     "action": null
-    },
-    {
-     "generation": 6,
-     "epochs": 70,
-     "learning_rate": 0.0028027470262892437,
-     "parameters": 152740,
-     "validation_loss": 2.6516710735287883,
-     "validation_token_accuracy": 0.4074525377141396,
-     "test_loss": 2.6388458528893484,
-     "test_token_accuracy": 0.408130933698534,
-     "action": null
-    },
-    {
-     "generation": 7,
-     "epochs": 80,
-     "learning_rate": 0.0015498214331265902,
-     "parameters": 152740,
-     "validation_loss": 2.6461212675477763,
-     "validation_token_accuracy": 0.40822093667433734,
-     "test_loss": 2.6330572165181616,
-     "test_token_accuracy": 0.4089993615486588,
-     "action": null
-    },
-    {
-     "generation": 8,
-     "epochs": 90,
-     "learning_rate": 0.001,
-     "parameters": 152740,
-     "validation_loss": 2.6433877625104096,
-     "validation_token_accuracy": 0.409151804738771,
-     "test_loss": 2.630209420520071,
-     "test_token_accuracy": 0.4098927669798815,
-     "action": null
-    },
-    {
-     "generation": 9,
-     "epochs": 100,
-     "learning_rate": 0.001,
-     "parameters": 152740,
-     "validation_loss": 2.6425851109508844,
-     "validation_token_accuracy": 0.40930328720276143,
-     "test_loss": 2.6294180442598263,
-     "test_token_accuracy": 0.41003867260605115,
-     "action": null
-    }
-   ],
-   "seconds": 1913
+   "seconds": 675
   },
   "token_vector_x2_seed2": {
    "name": "token_vector_x2_seed2",
@@ -2233,29 +1430,29 @@
    ],
    "starting_parameters": 9420,
    "parameters": 602124,
-   "final_validation_loss": 4.193599787045346,
-   "final_validation_token_accuracy": 0.18374323489303673,
-   "final_test_loss": 4.178806119313183,
-   "final_test_perplexity": 65.28786075039231,
-   "final_test_token_accuracy": 0.1833890556768559,
-   "final_test_loss_per_paper_token": 5.524381689732029,
+   "final_validation_loss": 2.7715696440545288,
+   "final_validation_token_accuracy": 0.37966332939145997,
+   "final_test_loss": 2.762439634527776,
+   "final_test_perplexity": 15.838435847794043,
+   "final_test_token_accuracy": 0.37972533189722396,
+   "final_test_loss_per_paper_token": 3.65194519684572,
    "generations": [
     {
      "generation": 0,
      "epochs": 10,
      "learning_rate": 0.009939057285945933,
      "parameters": 9420,
-     "validation_loss": 4.2207290950073855,
-     "validation_token_accuracy": 0.18191812089832096,
-     "test_loss": 4.205871484165108,
-     "test_token_accuracy": 0.18109842872738616,
+     "validation_loss": 4.222653127413602,
+     "validation_token_accuracy": 0.18187550605130828,
+     "test_loss": 4.208523206835751,
+     "test_token_accuracy": 0.1808355549165627,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.220729093422398,
-     "validation_loss_after_action": 4.220725836965583,
+     "validation_loss_before_action": 4.222653128795385,
+     "validation_loss_after_action": 4.221812731447726,
      "parameters_after_action": 18828
     },
     {
@@ -2263,17 +1460,17 @@
      "epochs": 20,
      "learning_rate": 0.00946048229473242,
      "parameters": 18828,
-     "validation_loss": 4.21226044883003,
-     "validation_token_accuracy": 0.18359341707150773,
-     "test_loss": 4.1962494332568765,
-     "test_token_accuracy": 0.18327635195726763,
+     "validation_loss": 3.738659708658204,
+     "validation_token_accuracy": 0.23917949107218955,
+     "test_loss": 3.7256537530843126,
+     "test_token_accuracy": 0.23927030129054896,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.212260448586186,
-     "validation_loss_after_action": 4.212260165076767,
+     "validation_loss_before_action": 3.7386597090646108,
+     "validation_loss_after_action": 3.7389991166574776,
      "parameters_after_action": 37644
     },
     {
@@ -2281,17 +1478,17 @@
      "epochs": 30,
      "learning_rate": 0.00855017856687341,
      "parameters": 37644,
-     "validation_loss": 4.210267084268498,
-     "validation_token_accuracy": 0.18133283260888095,
-     "test_loss": 4.196739464793738,
-     "test_token_accuracy": 0.18059583105895197,
+     "validation_loss": 3.359974068956465,
+     "validation_token_accuracy": 0.2823526591664536,
+     "test_loss": 3.3494503945762935,
+     "test_token_accuracy": 0.28184915734170307,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.210267083455684,
-     "validation_loss_after_action": 4.210266321361558,
+     "validation_loss_before_action": 3.359974068407816,
+     "validation_loss_after_action": 3.360181662327776,
      "parameters_after_action": 75276
     },
     {
@@ -2299,17 +1496,17 @@
      "epochs": 40,
      "learning_rate": 0.007297252973710758,
      "parameters": 75276,
-     "validation_loss": 4.208648202283745,
-     "validation_token_accuracy": 0.18278107155032813,
-     "test_loss": 4.193524059919142,
-     "test_token_accuracy": 0.18196411513568309,
+     "validation_loss": 3.07021952622343,
+     "validation_token_accuracy": 0.3244321571635558,
+     "test_loss": 3.059151500593627,
+     "test_token_accuracy": 0.32419377241890207,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.208648203055917,
-     "validation_loss_after_action": 4.208647870127425,
+     "validation_loss_before_action": 3.070219525817023,
+     "validation_loss_after_action": 3.070466237534325,
      "parameters_after_action": 150540
     },
     {
@@ -2317,17 +1514,17 @@
      "epochs": 50,
      "learning_rate": 0.005824350601949144,
      "parameters": 150540,
-     "validation_loss": 4.209419725821734,
-     "validation_token_accuracy": 0.18182889606238814,
-     "test_loss": 4.193643829336184,
-     "test_token_accuracy": 0.18132962365486588,
+     "validation_loss": 2.9037049109090636,
+     "validation_token_accuracy": 0.35226697668967866,
+     "test_loss": 2.890149841588211,
+     "test_token_accuracy": 0.3535247631394261,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.209419725821734,
-     "validation_loss_after_action": 4.209419213423977,
+     "validation_loss_before_action": 2.9037049112341893,
+     "validation_loss_after_action": 2.9036761272251277,
      "parameters_after_action": 301068
     },
     {
@@ -2335,17 +1532,17 @@
      "epochs": 60,
      "learning_rate": 0.004275649398050859,
      "parameters": 301068,
-     "validation_loss": 4.210467665516323,
-     "validation_token_accuracy": 0.18118534528679792,
-     "test_loss": 4.193280131684492,
-     "test_token_accuracy": 0.1816534183951965,
+     "validation_loss": 2.8424361594587113,
+     "validation_token_accuracy": 0.36430467218528934,
+     "test_loss": 2.830144834607672,
+     "test_token_accuracy": 0.3646970524017467,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.210467665069276,
-     "validation_loss_after_action": 4.210464486642576,
+     "validation_loss_before_action": 2.842436160129283,
+     "validation_loss_after_action": 2.8428772565685128,
      "parameters_after_action": 602124
     },
     {
@@ -2353,10 +1550,10 @@
      "epochs": 70,
      "learning_rate": 0.0028027470262892437,
      "parameters": 602124,
-     "validation_loss": 4.206415165459258,
-     "validation_token_accuracy": 0.18187550605130828,
-     "test_loss": 4.1907838781550755,
-     "test_token_accuracy": 0.1816777867669994,
+     "validation_loss": 2.812991309245204,
+     "validation_token_accuracy": 0.3707281945154692,
+     "test_loss": 2.8038168078426713,
+     "test_token_accuracy": 0.3707812256316282,
      "action": null
     },
     {
@@ -2364,10 +1561,10 @@
      "epochs": 80,
      "learning_rate": 0.0015498214331265902,
      "parameters": 602124,
-     "validation_loss": 4.197716748471619,
-     "validation_token_accuracy": 0.18413941979885792,
-     "test_loss": 4.1825795845917,
-     "test_token_accuracy": 0.18344875818777293,
+     "validation_loss": 2.7887703113560787,
+     "validation_token_accuracy": 0.3749473972982187,
+     "test_loss": 2.77829579599039,
+     "test_token_accuracy": 0.3754407629249844,
      "action": null
     },
     {
@@ -2375,10 +1572,10 @@
      "epochs": 90,
      "learning_rate": 0.001,
      "parameters": 602124,
-     "validation_loss": 4.193131605499613,
-     "validation_token_accuracy": 0.18450930335378846,
-     "test_loss": 4.178895132584789,
-     "test_token_accuracy": 0.18416701594666252,
+     "validation_loss": 2.7748099153511037,
+     "validation_token_accuracy": 0.37864390234807804,
+     "test_loss": 2.7660633106195993,
+     "test_token_accuracy": 0.3789199572091391,
      "action": null
     },
     {
@@ -2386,14 +1583,14 @@
      "epochs": 100,
      "learning_rate": 0.001,
      "parameters": 602124,
-     "validation_loss": 4.193599787045346,
-     "validation_token_accuracy": 0.18374323489303673,
-     "test_loss": 4.178806119313183,
-     "test_token_accuracy": 0.1833890556768559,
+     "validation_loss": 2.7715696440545288,
+     "validation_token_accuracy": 0.37966332939145997,
+     "test_loss": 2.762439634527776,
+     "test_token_accuracy": 0.37972533189722396,
      "action": null
     }
    ],
-   "seconds": 2308
+   "seconds": 980
   },
   "token_vector_x1.5_seed2": {
    "name": "token_vector_x1.5_seed2",
@@ -2435,29 +1632,29 @@
    ],
    "starting_parameters": 9420,
    "parameters": 98796,
-   "final_validation_loss": 2.9584717014140103,
-   "final_validation_token_accuracy": 0.34556446028296256,
-   "final_test_loss": 2.945912152472988,
-   "final_test_perplexity": 19.02801092022852,
-   "final_test_token_accuracy": 0.3463196448066126,
-   "final_test_loss_per_paper_token": 3.89449586556929,
+   "final_validation_loss": 2.9610893568053407,
+   "final_validation_token_accuracy": 0.3464646989261059,
+   "final_test_loss": 2.9504332097708548,
+   "final_test_perplexity": 19.114232407141042,
+   "final_test_token_accuracy": 0.34719751540081095,
+   "final_test_loss_per_paper_token": 3.90047270331707,
    "generations": [
     {
      "generation": 0,
      "epochs": 10,
      "learning_rate": 0.009939057285945933,
      "parameters": 9420,
-     "validation_loss": 4.2207290950073855,
-     "validation_token_accuracy": 0.18191812089832096,
-     "test_loss": 4.205871484165108,
-     "test_token_accuracy": 0.18109842872738616,
+     "validation_loss": 4.221185412724325,
+     "validation_token_accuracy": 0.18203897394102106,
+     "test_loss": 4.2069405768710375,
+     "test_token_accuracy": 0.18086236012554585,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       1.5
      ],
-     "validation_loss_before_action": 4.220729093422398,
-     "validation_loss_after_action": 4.3010073266532896,
+     "validation_loss_before_action": 4.221185413537139,
+     "validation_loss_after_action": 4.299183510559493,
      "parameters_after_action": 14124
     },
     {
@@ -2465,17 +1662,17 @@
      "epochs": 20,
      "learning_rate": 0.00946048229473242,
      "parameters": 14124,
-     "validation_loss": 3.9134122699278144,
-     "validation_token_accuracy": 0.21854092090684393,
-     "test_loss": 3.8980771042150923,
-     "test_token_accuracy": 0.21924437334295072,
+     "validation_loss": 3.9175143654385276,
+     "validation_token_accuracy": 0.21356896680303417,
+     "test_loss": 3.9037829590676654,
+     "test_token_accuracy": 0.21430459977386151,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       1.5
      ],
-     "validation_loss_before_action": 3.9134122698465332,
-     "validation_loss_after_action": 4.0604632683323745,
+     "validation_loss_before_action": 3.917514365032121,
+     "validation_loss_after_action": 4.051350328833472,
      "parameters_after_action": 21180
     },
     {
@@ -2483,17 +1680,17 @@
      "epochs": 30,
      "learning_rate": 0.00855017856687341,
      "parameters": 21180,
-     "validation_loss": 3.661881118380362,
-     "validation_token_accuracy": 0.2480060912596949,
-     "test_loss": 3.649924787668905,
-     "test_token_accuracy": 0.2474830517974111,
+     "validation_loss": 3.6647905084998023,
+     "validation_token_accuracy": 0.2476954689763914,
+     "test_loss": 3.654305424306516,
+     "test_token_accuracy": 0.2471525557548347,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       1.5
      ],
-     "validation_loss_before_action": 3.6618811187054874,
-     "validation_loss_after_action": 4.548510753111716,
+     "validation_loss_before_action": 3.6647905079714733,
+     "validation_loss_after_action": 4.177932524674995,
      "parameters_after_action": 30588
     },
     {
@@ -2501,17 +1698,17 @@
      "epochs": 40,
      "learning_rate": 0.007297252973710758,
      "parameters": 30588,
-     "validation_loss": 3.4646420990487026,
-     "validation_token_accuracy": 0.26939907738856217,
-     "test_loss": 3.452324883311671,
-     "test_token_accuracy": 0.26840055754834685,
+     "validation_loss": 3.4625878556756366,
+     "validation_token_accuracy": 0.2705180500511378,
+     "test_loss": 3.451412852823325,
+     "test_token_accuracy": 0.2702626057587336,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       1.5
      ],
-     "validation_loss_before_action": 3.4646420993738283,
-     "validation_loss_after_action": 4.249003841537024,
+     "validation_loss_before_action": 3.4625878551473077,
+     "validation_loss_after_action": 4.274181418312,
      "parameters_after_action": 44700
     },
     {
@@ -2519,17 +1716,17 @@
      "epochs": 50,
      "learning_rate": 0.005824350601949144,
      "parameters": 44700,
-     "validation_loss": 3.2877775981259,
-     "validation_token_accuracy": 0.2922526208130913,
-     "test_loss": 3.273432560734502,
-     "test_token_accuracy": 0.29301596372036803,
+     "validation_loss": 3.2837221350580856,
+     "validation_token_accuracy": 0.29391127056166366,
+     "test_loss": 3.2705448952899157,
+     "test_token_accuracy": 0.2940464412429819,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       1.5
      ],
-     "validation_loss_before_action": 3.287777598898073,
-     "validation_loss_after_action": 4.191962609924665,
+     "validation_loss_before_action": 3.2837221345094365,
+     "validation_loss_after_action": 4.013474401586005,
      "parameters_after_action": 65868
     },
     {
@@ -2537,17 +1734,17 @@
      "epochs": 60,
      "learning_rate": 0.004275649398050859,
      "parameters": 65868,
-     "validation_loss": 3.128263060276256,
-     "validation_token_accuracy": 0.31627441031705444,
-     "test_loss": 3.114532069719663,
-     "test_token_accuracy": 0.3168256905996569,
+     "validation_loss": 3.122840660709377,
+     "validation_token_accuracy": 0.32050127045512655,
+     "test_loss": 3.1086170286665245,
+     "test_token_accuracy": 0.32165032361197754,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       1.5
      ],
-     "validation_loss_before_action": 3.1282630607639446,
-     "validation_loss_after_action": 3.3746180920042894,
+     "validation_loss_before_action": 3.1228406609125803,
+     "validation_loss_after_action": 3.3305345101398367,
      "parameters_after_action": 98796
     },
     {
@@ -2555,10 +1752,10 @@
      "epochs": 70,
      "learning_rate": 0.0028027470262892437,
      "parameters": 98796,
-     "validation_loss": 3.0062782420411414,
-     "validation_token_accuracy": 0.33590054493735616,
-     "test_loss": 2.99343384569017,
-     "test_token_accuracy": 0.3364906620399251,
+     "validation_loss": 3.007317039329134,
+     "validation_token_accuracy": 0.33638229246569507,
+     "test_loss": 2.99598576988344,
+     "test_token_accuracy": 0.3373264971927636,
      "action": null
     },
     {
@@ -2566,10 +1763,10 @@
      "epochs": 80,
      "learning_rate": 0.0015498214331265902,
      "parameters": 98796,
-     "validation_loss": 2.9789120420047737,
-     "validation_token_accuracy": 0.34148641918094264,
-     "test_loss": 2.9658979735966406,
-     "test_token_accuracy": 0.3423418127144417,
+     "validation_loss": 2.9784988452332977,
+     "validation_token_accuracy": 0.34269994353532773,
+     "test_loss": 2.9671043063132228,
+     "test_token_accuracy": 0.3436708027916407,
      "action": null
     },
     {
@@ -2577,10 +1774,10 @@
      "epochs": 90,
      "learning_rate": 0.001,
      "parameters": 98796,
-     "validation_loss": 2.9649736186097186,
-     "validation_token_accuracy": 0.3441475166197903,
-     "test_loss": 2.9529355131531236,
-     "test_token_accuracy": 0.3449827350085777,
+     "validation_loss": 2.9660888344676843,
+     "validation_token_accuracy": 0.34530976998636326,
+     "test_loss": 2.955570788660127,
+     "test_token_accuracy": 0.3458709621607923,
      "action": null
     },
     {
@@ -2588,14 +1785,14 @@
      "epochs": 100,
      "learning_rate": 0.001,
      "parameters": 98796,
-     "validation_loss": 2.9584717014140103,
-     "validation_token_accuracy": 0.34556446028296256,
-     "test_loss": 2.945912152472988,
-     "test_token_accuracy": 0.3463196448066126,
+     "validation_loss": 2.9610893568053407,
+     "validation_token_accuracy": 0.3464646989261059,
+     "test_loss": 2.9504332097708548,
+     "test_token_accuracy": 0.34719751540081095,
      "action": null
     }
    ],
-   "seconds": 1507
+   "seconds": 1008
   },
   "then_wider_attention_seed2": {
    "name": "then_wider_attention_seed2",
@@ -2637,29 +1834,29 @@
    ],
    "starting_parameters": 9420,
    "parameters": 153612,
-   "final_validation_loss": 4.1907610549835725,
-   "final_validation_token_accuracy": 0.18444271765533113,
-   "final_test_loss": 4.175968461682182,
-   "final_test_perplexity": 65.10285876441183,
-   "final_test_token_accuracy": 0.18400801232064878,
-   "final_test_loss_per_paper_token": 5.520630306343845,
+   "final_validation_loss": 2.689445231562938,
+   "final_validation_token_accuracy": 0.39976222247080884,
+   "final_test_loss": 2.6779359814827695,
+   "final_test_perplexity": 14.555020439385189,
+   "final_test_token_accuracy": 0.399809134727854,
+   "final_test_loss_per_paper_token": 3.5402313675202213,
    "generations": [
     {
      "generation": 0,
      "epochs": 10,
      "learning_rate": 0.009939057285945933,
      "parameters": 9420,
-     "validation_loss": 4.2207290950073855,
-     "validation_token_accuracy": 0.18191812089832096,
-     "test_loss": 4.205871484165108,
-     "test_token_accuracy": 0.18109842872738616,
+     "validation_loss": 4.220153900970027,
+     "validation_token_accuracy": 0.18121730642205744,
+     "test_loss": 4.205082957624125,
+     "test_token_accuracy": 0.18021629366812228,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.220729093422398,
-     "validation_loss_after_action": 4.220725836965583,
+     "validation_loss_before_action": 4.220153899628885,
+     "validation_loss_after_action": 4.21925257116513,
      "parameters_after_action": 18828
     },
     {
@@ -2667,17 +1864,17 @@
      "epochs": 20,
      "learning_rate": 0.00946048229473242,
      "parameters": 18828,
-     "validation_loss": 4.21226044883003,
-     "validation_token_accuracy": 0.18359341707150773,
-     "test_loss": 4.1962494332568765,
-     "test_token_accuracy": 0.18327635195726763,
+     "validation_loss": 3.739553052792004,
+     "validation_token_accuracy": 0.2396043078283474,
+     "test_loss": 3.7246104661033663,
+     "test_token_accuracy": 0.23962272886774796,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.212260448586186,
-     "validation_loss_after_action": 4.212260165076767,
+     "validation_loss_before_action": 3.739553052446558,
+     "validation_loss_after_action": 3.7403821458315023,
      "parameters_after_action": 37644
     },
     {
@@ -2685,17 +1882,17 @@
      "epochs": 30,
      "learning_rate": 0.00855017856687341,
      "parameters": 37644,
-     "validation_loss": 4.210267084268498,
-     "validation_token_accuracy": 0.18133283260888095,
-     "test_loss": 4.196739464793738,
-     "test_token_accuracy": 0.18059583105895197,
+     "validation_loss": 3.366094336245134,
+     "validation_token_accuracy": 0.282476175637092,
+     "test_loss": 3.3518172458641544,
+     "test_token_accuracy": 0.28209466868761696,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.210267083455684,
-     "validation_loss_after_action": 4.210266321361558,
+     "validation_loss_before_action": 3.366094337098588,
+     "validation_loss_after_action": 3.3664044157720876,
      "parameters_after_action": 75276
     },
     {
@@ -2703,17 +1900,17 @@
      "epochs": 40,
      "learning_rate": 0.007297252973710758,
      "parameters": 75276,
-     "validation_loss": 4.208648202283745,
-     "validation_token_accuracy": 0.18278107155032813,
-     "test_loss": 4.193524059919142,
-     "test_token_accuracy": 0.18196411513568309,
+     "validation_loss": 3.062536714937156,
+     "validation_token_accuracy": 0.32876022756328305,
+     "test_loss": 3.050327971958772,
+     "test_token_accuracy": 0.3282992338583905,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.208648203055917,
-     "validation_loss_after_action": 4.208647870127425,
+     "validation_loss_before_action": 3.062536714469788,
+     "validation_loss_after_action": 3.062619027138,
      "parameters_after_action": 150540
     },
     {
@@ -2721,17 +1918,17 @@
      "epochs": 50,
      "learning_rate": 0.005824350601949144,
      "parameters": 150540,
-     "validation_loss": 4.209419725821734,
-     "validation_token_accuracy": 0.18182889606238814,
-     "test_loss": 4.193643829336184,
-     "test_token_accuracy": 0.18132962365486588,
+     "validation_loss": 2.9004194826703036,
+     "validation_token_accuracy": 0.3540611283346118,
+     "test_loss": 2.886945673323243,
+     "test_token_accuracy": 0.3552378596771678,
      "action": [
       "AddNeurons",
       "steps.1.q_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.209419725821734,
-     "validation_loss_after_action": 4.366633187065362,
+     "validation_loss_before_action": 2.900419483137671,
+     "validation_loss_after_action": 3.1305761933072715,
      "parameters_after_action": 151564
     },
     {
@@ -2739,17 +1936,17 @@
      "epochs": 60,
      "learning_rate": 0.004275649398050859,
      "parameters": 151564,
-     "validation_loss": 4.202874997647067,
-     "validation_token_accuracy": 0.18221642482740988,
-     "test_loss": 4.18594742089008,
-     "test_token_accuracy": 0.1825587034076731,
+     "validation_loss": 2.805449873409663,
+     "validation_token_accuracy": 0.3739952218102787,
+     "test_loss": 2.7911446284890844,
+     "test_token_accuracy": 0.37473986763100436,
      "action": [
       "AddNeurons",
       "steps.1.q_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.202874996712331,
-     "validation_loss_after_action": 4.384183028749541,
+     "validation_loss_before_action": 2.8054498737347884,
+     "validation_loss_after_action": 3.1344374511427437,
      "parameters_after_action": 153612
     },
     {
@@ -2757,10 +1954,10 @@
      "epochs": 70,
      "learning_rate": 0.0028027470262892437,
      "parameters": 153612,
-     "validation_loss": 4.198322921968487,
-     "validation_token_accuracy": 0.18256000703144976,
-     "test_loss": 4.182822268825729,
-     "test_token_accuracy": 0.1823744175959139,
+     "validation_loss": 2.7311577217806273,
+     "validation_token_accuracy": 0.39077614953549816,
+     "test_loss": 2.719918262341286,
+     "test_token_accuracy": 0.3907495833008422,
      "action": null
     },
     {
@@ -2768,10 +1965,10 @@
      "epochs": 80,
      "learning_rate": 0.0015498214331265902,
      "parameters": 153612,
-     "validation_loss": 4.193126339198358,
-     "validation_token_accuracy": 0.1843155389712776,
-     "test_loss": 4.178140752403274,
-     "test_token_accuracy": 0.1837091951614161,
+     "validation_loss": 2.707112679302281,
+     "validation_token_accuracy": 0.3958413236171482,
+     "test_loss": 2.6953325038096048,
+     "test_token_accuracy": 0.39606158374922024,
      "action": null
     },
     {
@@ -2779,10 +1976,10 @@
      "epochs": 90,
      "learning_rate": 0.001,
      "parameters": 153612,
-     "validation_loss": 4.190417861629608,
-     "validation_token_accuracy": 0.1847167178044831,
-     "test_loss": 4.175499679294141,
-     "test_token_accuracy": 0.1845450303142545,
+     "validation_loss": 2.6956692299939964,
+     "validation_token_accuracy": 0.39854370418903945,
+     "test_loss": 2.6843033204283926,
+     "test_token_accuracy": 0.39871651785714285,
      "action": null
     },
     {
@@ -2790,14 +1987,14 @@
      "epochs": 100,
      "learning_rate": 0.001,
      "parameters": 153612,
-     "validation_loss": 4.1907610549835725,
-     "validation_token_accuracy": 0.18444271765533113,
-     "test_loss": 4.175968461682182,
-     "test_token_accuracy": 0.18400801232064878,
+     "validation_loss": 2.689445231562938,
+     "validation_token_accuracy": 0.39976222247080884,
+     "test_loss": 2.6779359814827695,
+     "test_token_accuracy": 0.399809134727854,
      "action": null
     }
    ],
-   "seconds": 1608
+   "seconds": 888
   },
   "then_more_attention_steps_seed2": {
    "name": "then_more_attention_steps_seed2",
@@ -2841,29 +2038,29 @@
    ],
    "starting_parameters": 9420,
    "parameters": 152716,
-   "final_validation_loss": 3.7115528192766423,
-   "final_validation_token_accuracy": 0.24193846948776954,
-   "final_test_loss": 3.6942554967372176,
-   "final_test_perplexity": 40.21562077886065,
-   "final_test_token_accuracy": 0.2427513232025889,
-   "final_test_loss_per_paper_token": 4.883805766686602,
+   "final_validation_loss": 2.7091524552823456,
+   "final_validation_token_accuracy": 0.3931149721938123,
+   "final_test_loss": 2.6939800273457393,
+   "final_test_perplexity": 14.79042522782738,
+   "final_test_token_accuracy": 0.3941008436330318,
+   "final_test_loss_per_paper_token": 3.5614415961510675,
    "generations": [
     {
      "generation": 0,
      "epochs": 10,
      "learning_rate": 0.009939057285945933,
      "parameters": 9420,
-     "validation_loss": 4.2207290950073855,
-     "validation_token_accuracy": 0.18191812089832096,
-     "test_loss": 4.205871484165108,
-     "test_token_accuracy": 0.18109842872738616,
+     "validation_loss": 4.223794871417801,
+     "validation_token_accuracy": 0.1812412772735021,
+     "test_loss": 4.209496857446205,
+     "test_token_accuracy": 0.1802513232025889,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.220729093422398,
-     "validation_loss_after_action": 4.220725836965583,
+     "validation_loss_before_action": 4.223794870645628,
+     "validation_loss_after_action": 4.222640513926732,
      "parameters_after_action": 18828
     },
     {
@@ -2871,17 +2068,17 @@
      "epochs": 20,
      "learning_rate": 0.00946048229473242,
      "parameters": 18828,
-     "validation_loss": 4.21226044883003,
-     "validation_token_accuracy": 0.18359341707150773,
-     "test_loss": 4.1962494332568765,
-     "test_token_accuracy": 0.18327635195726763,
+     "validation_loss": 3.7339845324054375,
+     "validation_token_accuracy": 0.2397694403605216,
+     "test_loss": 3.718136690887004,
+     "test_token_accuracy": 0.24043236802089832,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.212260448586186,
-     "validation_loss_after_action": 4.212260165076767,
+     "validation_loss_before_action": 3.7339845321006324,
+     "validation_loss_after_action": 3.7340581951305545,
      "parameters_after_action": 37644
     },
     {
@@ -2889,17 +2086,17 @@
      "epochs": 30,
      "learning_rate": 0.00855017856687341,
      "parameters": 37644,
-     "validation_loss": 4.210267084268498,
-     "validation_token_accuracy": 0.18133283260888095,
-     "test_loss": 4.196739464793738,
-     "test_token_accuracy": 0.18059583105895197,
+     "validation_loss": 3.359815950803335,
+     "validation_token_accuracy": 0.2828190919841473,
+     "test_loss": 3.347020148784759,
+     "test_token_accuracy": 0.28280896658608856,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.210267083455684,
-     "validation_loss_after_action": 4.210266321361558,
+     "validation_loss_before_action": 3.3598159507830143,
+     "validation_loss_after_action": 3.3598479197212856,
      "parameters_after_action": 75276
     },
     {
@@ -2907,17 +2104,17 @@
      "epochs": 40,
      "learning_rate": 0.007297252973710758,
      "parameters": 75276,
-     "validation_loss": 4.208648202283745,
-     "validation_token_accuracy": 0.18278107155032813,
-     "test_loss": 4.193524059919142,
-     "test_token_accuracy": 0.18196411513568309,
+     "validation_loss": 3.0527028996428496,
+     "validation_token_accuracy": 0.3331442299497145,
+     "test_loss": 3.038502959110405,
+     "test_token_accuracy": 0.33362951058562074,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.208648203055917,
-     "validation_loss_after_action": 4.208647870127425,
+     "validation_loss_before_action": 3.0527029002524597,
+     "validation_loss_after_action": 3.0530351862967966,
      "parameters_after_action": 150540
     },
     {
@@ -2925,18 +2122,18 @@
      "epochs": 50,
      "learning_rate": 0.005824350601949144,
      "parameters": 150540,
-     "validation_loss": 4.209419725821734,
-     "validation_token_accuracy": 0.18182889606238814,
-     "test_loss": 4.193643829336184,
-     "test_token_accuracy": 0.18132962365486588,
+     "validation_loss": 2.906557420996218,
+     "validation_token_accuracy": 0.3516074453464587,
+     "test_loss": 2.893033936554688,
+     "test_token_accuracy": 0.3528092468223643,
      "action": [
       "ResidualBlockAction",
       "duplicate",
       "add_2",
       "add_4"
      ],
-     "validation_loss_before_action": 4.209419725821734,
-     "validation_loss_after_action": 4.209419725821734,
+     "validation_loss_before_action": 2.906557421748071,
+     "validation_loss_after_action": 2.906557421748071,
      "parameters_after_action": 151628
     },
     {
@@ -2944,18 +2141,18 @@
      "epochs": 60,
      "learning_rate": 0.004275649398050859,
      "parameters": 151628,
-     "validation_loss": 3.7427209370339263,
-     "validation_token_accuracy": 0.23649275813943577,
-     "test_loss": 3.7267933440669507,
-     "test_token_accuracy": 0.23751730154398004,
+     "validation_loss": 2.8076556428948156,
+     "validation_token_accuracy": 0.37279168531066226,
+     "test_loss": 2.79309470640148,
+     "test_token_accuracy": 0.37381082345601996,
      "action": [
       "ResidualBlockAction",
       "duplicate",
       "add_2",
       "add_4"
      ],
-     "validation_loss_before_action": 3.7427209372777703,
-     "validation_loss_after_action": 3.7427209372777703,
+     "validation_loss_before_action": 2.807655643341863,
+     "validation_loss_after_action": 2.807655643341863,
      "parameters_after_action": 152716
     },
     {
@@ -2963,10 +2160,10 @@
      "epochs": 70,
      "learning_rate": 0.0028027470262892437,
      "parameters": 152716,
-     "validation_loss": 3.7266371228613027,
-     "validation_token_accuracy": 0.23961562739708514,
-     "test_loss": 3.7100222631312874,
-     "test_token_accuracy": 0.2404390693231441,
+     "validation_loss": 2.744345797243137,
+     "validation_token_accuracy": 0.38523688528083183,
+     "test_loss": 2.729201106079206,
+     "test_token_accuracy": 0.3862146293083281,
      "action": null
     },
     {
@@ -2974,10 +2171,10 @@
      "epochs": 80,
      "learning_rate": 0.0015498214331265902,
      "parameters": 152716,
-     "validation_loss": 3.7174821035093655,
-     "validation_token_accuracy": 0.24046159869598568,
-     "test_loss": 3.7009356314884596,
-     "test_token_accuracy": 0.24164256228555833,
+     "validation_loss": 2.7244165627677797,
+     "validation_token_accuracy": 0.38961655959686353,
+     "test_loss": 2.7091491192635044,
+     "test_token_accuracy": 0.39044558786260136,
      "action": null
     },
     {
@@ -2985,10 +2182,10 @@
      "epochs": 90,
      "learning_rate": 0.001,
      "parameters": 152716,
-     "validation_loss": 3.713256772883477,
-     "validation_token_accuracy": 0.24196077569675276,
-     "test_loss": 3.696553812574314,
-     "test_token_accuracy": 0.24294139650265129,
+     "validation_loss": 2.7138124017634984,
+     "validation_token_accuracy": 0.391824541357709,
+     "test_loss": 2.6988835859804396,
+     "test_token_accuracy": 0.39273651941671867,
      "action": null
     },
     {
@@ -2996,14 +2193,14 @@
      "epochs": 100,
      "learning_rate": 0.001,
      "parameters": 152716,
-     "validation_loss": 3.7115528192766423,
-     "validation_token_accuracy": 0.24193846948776954,
-     "test_loss": 3.6942554967372176,
-     "test_token_accuracy": 0.2427513232025889,
+     "validation_loss": 2.7091524552823456,
+     "validation_token_accuracy": 0.3931149721938123,
+     "test_loss": 2.6939800273457393,
+     "test_token_accuracy": 0.3941008436330318,
      "action": null
     }
    ],
-   "seconds": 1867
+   "seconds": 1290
   },
   "then_more_convolution_steps_seed2": {
    "name": "then_more_convolution_steps_seed2",
@@ -3047,29 +2244,29 @@
    ],
    "starting_parameters": 9420,
    "parameters": 152740,
-   "final_validation_loss": 3.688894328219216,
-   "final_validation_token_accuracy": 0.24742812739708514,
-   "final_test_loss": 3.676422459887328,
-   "final_test_perplexity": 39.50481091817,
-   "final_test_token_accuracy": 0.24658873255224578,
-   "final_test_loss_per_paper_token": 4.8602304919710475,
+   "final_validation_loss": 2.7244782371410454,
+   "final_validation_token_accuracy": 0.3925523230418478,
+   "final_test_loss": 2.712074237693791,
+   "final_test_perplexity": 15.060482158468165,
+   "final_test_token_accuracy": 0.3929661913209607,
+   "final_test_loss_per_paper_token": 3.585362142231192,
    "generations": [
     {
      "generation": 0,
      "epochs": 10,
      "learning_rate": 0.009939057285945933,
      "parameters": 9420,
-     "validation_loss": 4.2207290950073855,
-     "validation_token_accuracy": 0.18191812089832096,
-     "test_loss": 4.205871484165108,
-     "test_token_accuracy": 0.18109842872738616,
+     "validation_loss": 4.220868948058055,
+     "validation_token_accuracy": 0.1815116152092389,
+     "test_loss": 4.20701580826967,
+     "test_token_accuracy": 0.18092906854335622,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.220729093422398,
-     "validation_loss_after_action": 4.220725836965583,
+     "validation_loss_before_action": 4.220868949399197,
+     "validation_loss_after_action": 4.2200390757131,
      "parameters_after_action": 18828
     },
     {
@@ -3077,17 +2274,17 @@
      "epochs": 20,
      "learning_rate": 0.00946048229473242,
      "parameters": 18828,
-     "validation_loss": 4.21226044883003,
-     "validation_token_accuracy": 0.18359341707150773,
-     "test_loss": 4.1962494332568765,
-     "test_token_accuracy": 0.18327635195726763,
+     "validation_loss": 3.7325366367761776,
+     "validation_token_accuracy": 0.24262263753941873,
+     "test_loss": 3.7217514470303272,
+     "test_token_accuracy": 0.24244306329928259,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.212260448586186,
-     "validation_loss_after_action": 4.212260165076767,
+     "validation_loss_before_action": 3.7325366364916928,
+     "validation_loss_after_action": 3.733049778136453,
      "parameters_after_action": 37644
     },
     {
@@ -3095,17 +2292,17 @@
      "epochs": 30,
      "learning_rate": 0.00855017856687341,
      "parameters": 37644,
-     "validation_loss": 4.210267084268498,
-     "validation_token_accuracy": 0.18133283260888095,
-     "test_loss": 4.196739464793738,
-     "test_token_accuracy": 0.18059583105895197,
+     "validation_loss": 3.3587553028071575,
+     "validation_token_accuracy": 0.2838341909571295,
+     "test_loss": 3.35013902462503,
+     "test_token_accuracy": 0.28321987825561445,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.210267083455684,
-     "validation_loss_after_action": 4.210266321361558,
+     "validation_loss_before_action": 3.3587553030306814,
+     "validation_loss_after_action": 3.3592710300732644,
      "parameters_after_action": 75276
     },
     {
@@ -3113,17 +2310,17 @@
      "epochs": 40,
      "learning_rate": 0.007297252973710758,
      "parameters": 75276,
-     "validation_loss": 4.208648202283745,
-     "validation_token_accuracy": 0.18278107155032813,
-     "test_loss": 4.193524059919142,
-     "test_token_accuracy": 0.18196411513568309,
+     "validation_loss": 3.059431809268725,
+     "validation_token_accuracy": 0.3274884407227478,
+     "test_loss": 3.0450324897682823,
+     "test_token_accuracy": 0.32901962384981287,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.208648203055917,
-     "validation_loss_after_action": 4.208647870127425,
+     "validation_loss_before_action": 3.059431809045201,
+     "validation_loss_after_action": 3.0594530397390938,
      "parameters_after_action": 150540
     },
     {
@@ -3131,18 +2328,18 @@
      "epochs": 50,
      "learning_rate": 0.005824350601949144,
      "parameters": 150540,
-     "validation_loss": 4.209419725821734,
-     "validation_token_accuracy": 0.18182889606238814,
-     "test_loss": 4.193643829336184,
-     "test_token_accuracy": 0.18132962365486588,
+     "validation_loss": 2.9108907603591665,
+     "validation_token_accuracy": 0.35064228564731953,
+     "test_loss": 2.8971665436523972,
+     "test_token_accuracy": 0.35178638441593885,
      "action": [
       "ResidualBlockAction",
       "duplicate",
       "add",
       "add_2"
      ],
-     "validation_loss_before_action": 4.209419725821734,
-     "validation_loss_after_action": 4.209419725821734,
+     "validation_loss_before_action": 2.9108907604810885,
+     "validation_loss_after_action": 2.9108907604810885,
      "parameters_after_action": 151640
     },
     {
@@ -3150,18 +2347,18 @@
      "epochs": 60,
      "learning_rate": 0.004275649398050859,
      "parameters": 151640,
-     "validation_loss": 3.7348826046155805,
-     "validation_token_accuracy": 0.2397667769325833,
-     "test_loss": 3.7199012983313815,
-     "test_token_accuracy": 0.23979208905177793,
+     "validation_loss": 2.8118365546133597,
+     "validation_token_accuracy": 0.37359837104747295,
+     "test_loss": 2.7975180775243196,
+     "test_token_accuracy": 0.3744105900070181,
      "action": [
       "ResidualBlockAction",
       "duplicate",
       "add",
       "add_2"
      ],
-     "validation_loss_before_action": 3.734882604107572,
-     "validation_loss_after_action": 3.734882604107572,
+     "validation_loss_before_action": 2.8118365541459918,
+     "validation_loss_after_action": 2.8118365541459918,
      "parameters_after_action": 152740
     },
     {
@@ -3169,10 +2366,10 @@
      "epochs": 70,
      "learning_rate": 0.0028027470262892437,
      "parameters": 152740,
-     "validation_loss": 3.707555540217815,
-     "validation_token_accuracy": 0.2442616445069462,
-     "test_loss": 3.6944944080678805,
-     "test_token_accuracy": 0.24352715123986277,
+     "validation_loss": 2.758478522595365,
+     "validation_token_accuracy": 0.38462795906843944,
+     "test_loss": 2.7458997508993166,
+     "test_token_accuracy": 0.38529868313318777,
      "action": null
     },
     {
@@ -3180,10 +2377,10 @@
      "epochs": 80,
      "learning_rate": 0.0015498214331265902,
      "parameters": 152740,
-     "validation_loss": 3.6952589272050655,
-     "validation_token_accuracy": 0.24586902326770646,
-     "test_loss": 3.6820170287407716,
-     "test_token_accuracy": 0.2454662644260761,
+     "validation_loss": 2.739623100223377,
+     "validation_token_accuracy": 0.38901495781130147,
+     "test_loss": 2.7260992202770686,
+     "test_token_accuracy": 0.3897562675452277,
      "action": null
     },
     {
@@ -3191,10 +2388,10 @@
      "epochs": 90,
      "learning_rate": 0.001,
      "parameters": 152740,
-     "validation_loss": 3.690553721224958,
-     "validation_token_accuracy": 0.24798411797920394,
-     "test_loss": 3.6781759085093,
-     "test_token_accuracy": 0.24711996305754835,
+     "validation_loss": 2.7284414468697147,
+     "validation_token_accuracy": 0.39169902731611694,
+     "test_loss": 2.7159899868075725,
+     "test_token_accuracy": 0.39199572091391144,
      "action": null
     },
     {
@@ -3202,14 +2399,14 @@
      "epochs": 100,
      "learning_rate": 0.001,
      "parameters": 152740,
-     "validation_loss": 3.688894328219216,
-     "validation_token_accuracy": 0.24742812739708514,
-     "test_loss": 3.676422459887328,
-     "test_token_accuracy": 0.24658873255224578,
+     "validation_loss": 2.7244782371410454,
+     "validation_token_accuracy": 0.3925523230418478,
+     "test_loss": 2.712074237693791,
+     "test_token_accuracy": 0.3929661913209607,
      "action": null
     }
    ],
-   "seconds": 1708
+   "seconds": 1146
   },
   "four_widenings_seed2": {
    "name": "four_widenings_seed2",
@@ -3241,29 +2438,29 @@
    ],
    "starting_parameters": 9420,
    "parameters": 150540,
-   "final_validation_loss": 4.19034937882397,
-   "final_validation_token_accuracy": 0.18387840386090515,
-   "final_test_loss": 4.175429909064185,
-   "final_test_perplexity": 65.06780688887201,
-   "final_test_token_accuracy": 0.18339301553727386,
-   "final_test_loss_per_paper_token": 5.519918339782853,
+   "final_validation_loss": 2.834446001792517,
+   "final_validation_token_accuracy": 0.3694717223855791,
+   "final_test_loss": 2.8232033480277154,
+   "final_test_perplexity": 16.83067893294869,
+   "final_test_token_accuracy": 0.369637435180131,
+   "final_test_loss_per_paper_token": 3.73227482609264,
    "generations": [
     {
      "generation": 0,
      "epochs": 10,
      "learning_rate": 0.009939057285945933,
      "parameters": 9420,
-     "validation_loss": 4.2207290950073855,
-     "validation_token_accuracy": 0.18191812089832096,
-     "test_loss": 4.205871484165108,
-     "test_token_accuracy": 0.18109842872738616,
+     "validation_loss": 4.226333678149714,
+     "validation_token_accuracy": 0.18101754932668543,
+     "test_loss": 4.21297233400684,
+     "test_token_accuracy": 0.18019771278462257,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.220729093422398,
-     "validation_loss_after_action": 4.220725836965583,
+     "validation_loss_before_action": 4.226333676686649,
+     "validation_loss_after_action": 4.225540331498564,
      "parameters_after_action": 18828
     },
     {
@@ -3271,17 +2468,17 @@
      "epochs": 20,
      "learning_rate": 0.00946048229473242,
      "parameters": 18828,
-     "validation_loss": 4.21226044883003,
-     "validation_token_accuracy": 0.18359341707150773,
-     "test_loss": 4.1962494332568765,
-     "test_token_accuracy": 0.18327635195726763,
+     "validation_loss": 3.734541330924376,
+     "validation_token_accuracy": 0.23986199448137732,
+     "test_loss": 3.7208152004725026,
+     "test_token_accuracy": 0.23974731216859013,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.212260448586186,
-     "validation_loss_after_action": 4.212260165076767,
+     "validation_loss_before_action": 3.734541331594947,
+     "validation_loss_after_action": 3.734990519757142,
      "parameters_after_action": 37644
     },
     {
@@ -3289,17 +2486,17 @@
      "epochs": 30,
      "learning_rate": 0.00855017856687341,
      "parameters": 37644,
-     "validation_loss": 4.210267084268498,
-     "validation_token_accuracy": 0.18133283260888095,
-     "test_loss": 4.196739464793738,
-     "test_token_accuracy": 0.18059583105895197,
+     "validation_loss": 3.360788848021548,
+     "validation_token_accuracy": 0.2832422440978437,
+     "test_loss": 3.3493533442337218,
+     "test_token_accuracy": 0.2832311486275733,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.210267083455684,
-     "validation_loss_after_action": 4.210266321361558,
+     "validation_loss_before_action": 3.3607888484685957,
+     "validation_loss_after_action": 3.3615593724489354,
      "parameters_after_action": 75276
     },
     {
@@ -3307,17 +2504,17 @@
      "epochs": 40,
      "learning_rate": 0.007297252973710758,
      "parameters": 75276,
-     "validation_loss": 4.208648202283745,
-     "validation_token_accuracy": 0.18278107155032813,
-     "test_loss": 4.193524059919142,
-     "test_token_accuracy": 0.18196411513568309,
+     "validation_loss": 3.0795935988680214,
+     "validation_token_accuracy": 0.323176017962158,
+     "test_loss": 3.0679710433398344,
+     "test_token_accuracy": 0.32327599861587647,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.208648203055917,
-     "validation_loss_after_action": 4.208647870127425,
+     "validation_loss_before_action": 3.0795935995995536,
+     "validation_loss_after_action": 3.079979883784235,
      "parameters_after_action": 150540
     },
     {
@@ -3325,10 +2522,10 @@
      "epochs": 50,
      "learning_rate": 0.005824350601949144,
      "parameters": 150540,
-     "validation_loss": 4.209419725821734,
-     "validation_token_accuracy": 0.18182889606238814,
-     "test_loss": 4.193643829336184,
-     "test_token_accuracy": 0.18132962365486588,
+     "validation_loss": 2.907393395682283,
+     "validation_token_accuracy": 0.3524354385067758,
+     "test_loss": 2.894262477002587,
+     "test_token_accuracy": 0.3533024017467249,
      "action": null
     },
     {
@@ -3336,10 +2533,10 @@
      "epochs": 60,
      "learning_rate": 0.004275649398050859,
      "parameters": 150540,
-     "validation_loss": 4.202217513009389,
-     "validation_token_accuracy": 0.18254069717889712,
-     "test_loss": 4.1854736018165974,
-     "test_token_accuracy": 0.1827292820102932,
+     "validation_loss": 2.872339298035659,
+     "validation_token_accuracy": 0.36079693759055653,
+     "test_loss": 2.8599650632271674,
+     "test_token_accuracy": 0.36119257593184656,
      "action": null
     },
     {
@@ -3347,10 +2544,10 @@
      "epochs": 70,
      "learning_rate": 0.0028027470262892437,
      "parameters": 150540,
-     "validation_loss": 4.200144093694828,
-     "validation_token_accuracy": 0.18240985628142845,
-     "test_loss": 4.184420046327416,
-     "test_token_accuracy": 0.18224648364394885,
+     "validation_loss": 2.8537888076008104,
+     "validation_token_accuracy": 0.36511402135003834,
+     "test_loss": 2.842810967083061,
+     "test_token_accuracy": 0.36500927216547097,
      "action": null
     },
     {
@@ -3358,10 +2555,10 @@
      "epochs": 80,
      "learning_rate": 0.0015498214331265902,
      "parameters": 150540,
-     "validation_loss": 4.192961453314501,
-     "validation_token_accuracy": 0.18400125447455892,
-     "test_loss": 4.177861726514563,
-     "test_token_accuracy": 0.18329005916640673,
+     "validation_loss": 2.8425793795088596,
+     "validation_token_accuracy": 0.36704400781982444,
+     "test_loss": 2.831042294047136,
+     "test_token_accuracy": 0.3674525060433562,
      "action": null
     },
     {
@@ -3369,10 +2566,10 @@
      "epochs": 90,
      "learning_rate": 0.001,
      "parameters": 150540,
-     "validation_loss": 4.190484854466448,
-     "validation_token_accuracy": 0.18451163385323446,
-     "test_loss": 4.1754849464240404,
-     "test_token_accuracy": 0.18416366529553962,
+     "validation_loss": 2.835548942517637,
+     "validation_token_accuracy": 0.3692523225091622,
+     "test_loss": 2.824981511122572,
+     "test_token_accuracy": 0.36920459197598254,
      "action": null
     },
     {
@@ -3380,14 +2577,14 @@
      "epochs": 100,
      "learning_rate": 0.001,
      "parameters": 150540,
-     "validation_loss": 4.19034937882397,
-     "validation_token_accuracy": 0.18387840386090515,
-     "test_loss": 4.175429909064185,
-     "test_token_accuracy": 0.18339301553727386,
+     "validation_loss": 2.834446001792517,
+     "validation_token_accuracy": 0.3694717223855791,
+     "test_loss": 2.8232033480277154,
+     "test_token_accuracy": 0.369637435180131,
      "action": null
     }
    ],
-   "seconds": 1583
+   "seconds": 841
   },
   "four_widenings_convolution_start_seed2": {
    "name": "four_widenings_convolution_start_seed2",
@@ -3419,29 +2616,29 @@
    ],
    "starting_parameters": 8328,
    "parameters": 133068,
-   "final_validation_loss": 4.172002303450957,
-   "final_validation_token_accuracy": 0.18741909837637433,
-   "final_test_loss": 4.155834173903344,
-   "final_test_perplexity": 63.80516695987241,
-   "final_test_token_accuracy": 0.1870013621919838,
-   "final_test_loss_per_paper_token": 5.49401277790022,
+   "final_validation_loss": 2.9811824072375583,
+   "final_validation_token_accuracy": 0.33496901101593796,
+   "final_test_loss": 2.9794219927868095,
+   "final_test_perplexity": 19.676440232870554,
+   "final_test_token_accuracy": 0.33269224208515286,
+   "final_test_loss_per_paper_token": 3.9387958744641622,
    "generations": [
     {
      "generation": 0,
      "epochs": 10,
      "learning_rate": 0.009939057285945933,
      "parameters": 8328,
-     "validation_loss": 4.202603311456602,
-     "validation_token_accuracy": 0.18312432082587574,
-     "test_loss": 4.1848439521813345,
-     "test_token_accuracy": 0.18296687363537117,
+     "validation_loss": 4.202843607879199,
+     "validation_token_accuracy": 0.18267353564731953,
+     "test_loss": 4.185585110617368,
+     "test_token_accuracy": 0.1822443514114161,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.202603311456602,
-     "validation_loss_after_action": 4.20260602170261,
+     "validation_loss_before_action": 4.202843607797917,
+     "validation_loss_after_action": 4.202861255609013,
      "parameters_after_action": 16644
     },
     {
@@ -3449,17 +2646,17 @@
      "epochs": 20,
      "learning_rate": 0.00946048229473242,
      "parameters": 16644,
-     "validation_loss": 4.1938397214813605,
-     "validation_token_accuracy": 0.18430987918690872,
-     "test_loss": 4.176001136777406,
-     "test_token_accuracy": 0.18524531639893949,
+     "validation_loss": 3.7254697220471575,
+     "validation_token_accuracy": 0.24292293903946136,
+     "test_loss": 3.71412269145492,
+     "test_token_accuracy": 0.24262856752963194,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.19383972318827,
-     "validation_loss_after_action": 4.193839777809351,
+     "validation_loss_before_action": 3.7254697220471575,
+     "validation_loss_after_action": 3.7260924491859564,
      "parameters_after_action": 33276
     },
     {
@@ -3467,17 +2664,17 @@
      "epochs": 30,
      "learning_rate": 0.00855017856687341,
      "parameters": 33276,
-     "validation_loss": 4.190269849595639,
-     "validation_token_accuracy": 0.18576311205574023,
-     "test_loss": 4.174904293517209,
-     "test_token_accuracy": 0.18586092239160948,
+     "validation_loss": 3.362322122008459,
+     "validation_token_accuracy": 0.28353488824256373,
+     "test_loss": 3.358375872363913,
+     "test_token_accuracy": 0.28218635468652525,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.1902698506116565,
-     "validation_loss_after_action": 4.190269725763471,
+     "validation_loss_before_action": 3.36232212202878,
+     "validation_loss_after_action": 3.362438516950888,
      "parameters_after_action": 66540
     },
     {
@@ -3485,17 +2682,17 @@
      "epochs": 40,
      "learning_rate": 0.007297252973710758,
      "parameters": 66540,
-     "validation_loss": 4.194514826050624,
-     "validation_token_accuracy": 0.18699994140458537,
-     "test_loss": 4.177567188396204,
-     "test_token_accuracy": 0.18637509503665003,
+     "validation_loss": 3.1291749874649173,
+     "validation_token_accuracy": 0.31365559479672717,
+     "test_loss": 3.1255298230474025,
+     "test_token_accuracy": 0.3117424482415783,
      "action": [
       "AddNeurons",
       "steps.0.out_proj",
       2.0
      ],
-     "validation_loss_before_action": 4.194514826741516,
-     "validation_loss_after_action": 4.1945102177627005,
+     "validation_loss_before_action": 3.1291749883183715,
+     "validation_loss_after_action": 3.129619778183063,
      "parameters_after_action": 133068
     },
     {
@@ -3503,10 +2700,10 @@
      "epochs": 50,
      "learning_rate": 0.005824350601949144,
      "parameters": 133068,
-     "validation_loss": 4.198660368038689,
-     "validation_token_accuracy": 0.18380083152220233,
-     "test_loss": 4.181209282211713,
-     "test_token_accuracy": 0.1835952730232377,
+     "validation_loss": 3.035416148095589,
+     "validation_token_accuracy": 0.32336279084633085,
+     "test_loss": 3.032167192109287,
+     "test_token_accuracy": 0.32188060472551466,
      "action": null
     },
     {
@@ -3514,10 +2711,10 @@
      "epochs": 60,
      "learning_rate": 0.004275649398050859,
      "parameters": 133068,
-     "validation_loss": 4.188713067634366,
-     "validation_token_accuracy": 0.1865528184394443,
-     "test_loss": 4.171856403648295,
-     "test_token_accuracy": 0.18653714470913912,
+     "validation_loss": 3.0112229663576096,
+     "validation_token_accuracy": 0.3273835682476775,
+     "test_loss": 3.008011193700827,
+     "test_token_accuracy": 0.32575700347005615,
      "action": null
     },
     {
@@ -3525,10 +2722,10 @@
      "epochs": 70,
      "learning_rate": 0.0028027470262892437,
      "parameters": 133068,
-     "validation_loss": 4.178378576189115,
-     "validation_token_accuracy": 0.18818549976561835,
-     "test_loss": 4.163019933182972,
-     "test_token_accuracy": 0.18751462102308172,
+     "validation_loss": 2.996322840932262,
+     "validation_token_accuracy": 0.331314787884599,
+     "test_loss": 2.9951188503320116,
+     "test_token_accuracy": 0.32897271473409234,
      "action": null
     },
     {
@@ -3536,10 +2733,10 @@
      "epochs": 80,
      "learning_rate": 0.0015498214331265902,
      "parameters": 133068,
-     "validation_loss": 4.17423063526269,
-     "validation_token_accuracy": 0.18774703294127673,
-     "test_loss": 4.158603376696724,
-     "test_token_accuracy": 0.18626300052635683,
+     "validation_loss": 2.987924730870198,
+     "validation_token_accuracy": 0.33272407419244865,
+     "test_loss": 2.985645900275361,
+     "test_token_accuracy": 0.3305694522964754,
      "action": null
     },
     {
@@ -3547,10 +2744,10 @@
      "epochs": 90,
      "learning_rate": 0.001,
      "parameters": 133068,
-     "validation_loss": 4.16927272670157,
-     "validation_token_accuracy": 0.1895295320889798,
-     "test_loss": 4.154391291137048,
-     "test_token_accuracy": 0.1891805038404554,
+     "validation_loss": 2.9817545648874106,
+     "validation_token_accuracy": 0.33405412351913405,
+     "test_loss": 2.9809437287426412,
+     "test_token_accuracy": 0.33173517428259514,
      "action": null
     },
     {
@@ -3558,1049 +2755,14 @@
      "epochs": 100,
      "learning_rate": 0.001,
      "parameters": 133068,
-     "validation_loss": 4.172002303450957,
-     "validation_token_accuracy": 0.18741909837637433,
-     "test_loss": 4.155834173903344,
-     "test_token_accuracy": 0.1870013621919838,
+     "validation_loss": 2.9811824072375583,
+     "validation_token_accuracy": 0.33496901101593796,
+     "test_loss": 2.9794219927868095,
+     "test_token_accuracy": 0.33269224208515286,
      "action": null
     }
    ],
-   "seconds": 1283
-  },
-  "token_vector_x2_from_scratch_seed2": {
-   "name": "token_vector_x2_from_scratch_seed2",
-   "list": "token_vector_x2",
-   "from_scratch": true,
-   "seed": 2,
-   "start": "attention",
-   "actions": [
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ]
-   ],
-   "starting_parameters": 602124,
-   "parameters": 602124,
-   "final_validation_loss": 2.7406214752293176,
-   "final_validation_token_accuracy": 0.3863575225858689,
-   "final_test_loss": 2.7295118130822518,
-   "final_test_perplexity": 15.32540353187187,
-   "final_test_token_accuracy": 0.3867050427908609,
-   "final_test_loss_per_paper_token": 3.608414616894737,
-   "generations": [
-    {
-     "generation": 0,
-     "epochs": 10,
-     "learning_rate": 0.009939057285945933,
-     "parameters": 602124,
-     "validation_loss": 2.8249399780079014,
-     "validation_token_accuracy": 0.3659939513551521,
-     "test_loss": 2.812488655856603,
-     "test_token_accuracy": 0.3667662317724579,
-     "action": null
-    },
-    {
-     "generation": 1,
-     "epochs": 20,
-     "learning_rate": 0.00946048229473242,
-     "parameters": 602124,
-     "validation_loss": 2.798566737748428,
-     "validation_token_accuracy": 0.37242246761271625,
-     "test_loss": 2.786251817876967,
-     "test_token_accuracy": 0.3727148559341859,
-     "action": null
-    },
-    {
-     "generation": 2,
-     "epochs": 30,
-     "learning_rate": 0.00855017856687341,
-     "parameters": 602124,
-     "validation_loss": 2.7830193125662124,
-     "validation_token_accuracy": 0.3768197871388392,
-     "test_loss": 2.771239087943055,
-     "test_token_accuracy": 0.3772671723916095,
-     "action": null
-    },
-    {
-     "generation": 3,
-     "epochs": 40,
-     "learning_rate": 0.007297252973710758,
-     "parameters": 602124,
-     "validation_loss": 2.773539707258942,
-     "validation_token_accuracy": 0.378518388306486,
-     "test_loss": 2.7613265086023495,
-     "test_token_accuracy": 0.37866987679351216,
-     "action": null
-    },
-    {
-     "generation": 4,
-     "epochs": 50,
-     "learning_rate": 0.005824350601949144,
-     "parameters": 602124,
-     "validation_loss": 2.7651426989048895,
-     "validation_token_accuracy": 0.38020300647745675,
-     "test_loss": 2.7533867371059997,
-     "test_token_accuracy": 0.38056786835230816,
-     "action": null
-    },
-    {
-     "generation": 5,
-     "epochs": 60,
-     "learning_rate": 0.004275649398050859,
-     "parameters": 602124,
-     "validation_loss": 2.7577188222861233,
-     "validation_token_accuracy": 0.3822688277720958,
-     "test_loss": 2.7460511291465832,
-     "test_token_accuracy": 0.3827180725592639,
-     "action": null
-    },
-    {
-     "generation": 6,
-     "epochs": 70,
-     "learning_rate": 0.0028027470262892437,
-     "parameters": 602124,
-     "validation_loss": 2.7500791201595147,
-     "validation_token_accuracy": 0.38415619939486917,
-     "test_loss": 2.7392973861170797,
-     "test_token_accuracy": 0.38425632602932003,
-     "action": null
-    },
-    {
-     "generation": 7,
-     "epochs": 80,
-     "learning_rate": 0.0015498214331265902,
-     "parameters": 602124,
-     "validation_loss": 2.744052246140568,
-     "validation_token_accuracy": 0.38546460836955593,
-     "test_loss": 2.732882525425588,
-     "test_token_accuracy": 0.38578087229023705,
-     "action": null
-    },
-    {
-     "generation": 8,
-     "epochs": 90,
-     "learning_rate": 0.001,
-     "parameters": 602124,
-     "validation_loss": 2.7412398674294414,
-     "validation_token_accuracy": 0.38611914578539164,
-     "test_loss": 2.7301139284206495,
-     "test_token_accuracy": 0.3863757651668746,
-     "action": null
-    },
-    {
-     "generation": 9,
-     "epochs": 100,
-     "learning_rate": 0.001,
-     "parameters": 602124,
-     "validation_loss": 2.7406214752293176,
-     "validation_token_accuracy": 0.3863575225858689,
-     "test_loss": 2.7295118130822518,
-     "test_token_accuracy": 0.3867050427908609,
-     "action": null
-    }
-   ],
-   "seconds": 3368
-  },
-  "token_vector_x1.5_from_scratch_seed2": {
-   "name": "token_vector_x1.5_from_scratch_seed2",
-   "list": "token_vector_x1.5",
-   "from_scratch": true,
-   "seed": 2,
-   "start": "attention",
-   "actions": [
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     1.5
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     1.5
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     1.5
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     1.5
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     1.5
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     1.5
-    ]
-   ],
-   "starting_parameters": 98796,
-   "parameters": 98796,
-   "final_validation_loss": 2.8662927463049983,
-   "final_validation_token_accuracy": 0.36975471160402285,
-   "final_test_loss": 2.852957913671816,
-   "final_test_perplexity": 17.3389933090421,
-   "final_test_token_accuracy": 0.3704891097746413,
-   "final_test_loss_per_paper_token": 3.771610361874141,
-   "generations": [
-    {
-     "generation": 0,
-     "epochs": 10,
-     "learning_rate": 0.009939057285945933,
-     "parameters": 98796,
-     "validation_loss": 2.934963756293213,
-     "validation_token_accuracy": 0.3545784992116253,
-     "test_loss": 2.921253413761398,
-     "test_token_accuracy": 0.3552698431651591,
-     "action": null
-    },
-    {
-     "generation": 1,
-     "epochs": 20,
-     "learning_rate": 0.00946048229473242,
-     "parameters": 98796,
-     "validation_loss": 2.9132774331162654,
-     "validation_token_accuracy": 0.3580066638967016,
-     "test_loss": 2.8989632138593153,
-     "test_token_accuracy": 0.3588358497738615,
-     "action": null
-    },
-    {
-     "generation": 2,
-     "epochs": 30,
-     "learning_rate": 0.00855017856687341,
-     "parameters": 98796,
-     "validation_loss": 2.9006407253376247,
-     "validation_token_accuracy": 0.36196917881189805,
-     "test_loss": 2.887995304796596,
-     "test_token_accuracy": 0.3627326570297879,
-     "action": null
-    },
-    {
-     "generation": 3,
-     "epochs": 40,
-     "learning_rate": 0.007297252973710758,
-     "parameters": 98796,
-     "validation_loss": 2.892788799361968,
-     "validation_token_accuracy": 0.36322898022671096,
-     "test_loss": 2.8794500619563475,
-     "test_token_accuracy": 0.3637332832969432,
-     "action": null
-    },
-    {
-     "generation": 4,
-     "epochs": 50,
-     "learning_rate": 0.005824350601949144,
-     "parameters": 98796,
-     "validation_loss": 2.8867285353422347,
-     "validation_token_accuracy": 0.36521856089661636,
-     "test_loss": 2.8729833299787955,
-     "test_token_accuracy": 0.36609000945492826,
-     "action": null
-    },
-    {
-     "generation": 5,
-     "epochs": 60,
-     "learning_rate": 0.004275649398050859,
-     "parameters": 98796,
-     "validation_loss": 2.879573906777633,
-     "validation_token_accuracy": 0.36617406566947924,
-     "test_loss": 2.86573986120694,
-     "test_token_accuracy": 0.36689081507330007,
-     "action": null
-    },
-    {
-     "generation": 6,
-     "epochs": 70,
-     "learning_rate": 0.0028027470262892437,
-     "parameters": 98796,
-     "validation_loss": 2.873730121605396,
-     "validation_token_accuracy": 0.3681653109818461,
-     "test_loss": 2.8606882055179077,
-     "test_token_accuracy": 0.3690446745360262,
-     "action": null
-    },
-    {
-     "generation": 7,
-     "epochs": 80,
-     "learning_rate": 0.0015498214331265902,
-     "parameters": 98796,
-     "validation_loss": 2.869175170679628,
-     "validation_token_accuracy": 0.3684929126182562,
-     "test_loss": 2.855709752959158,
-     "test_token_accuracy": 0.36934531932314413,
-     "action": null
-    },
-    {
-     "generation": 8,
-     "epochs": 90,
-     "learning_rate": 0.001,
-     "parameters": 98796,
-     "validation_loss": 2.8665575774482255,
-     "validation_token_accuracy": 0.3697753531705446,
-     "test_loss": 2.853333105686971,
-     "test_token_accuracy": 0.370270099033063,
-     "action": null
-    },
-    {
-     "generation": 9,
-     "epochs": 100,
-     "learning_rate": 0.001,
-     "parameters": 98796,
-     "validation_loss": 2.8662927463049983,
-     "validation_token_accuracy": 0.36975471160402285,
-     "test_loss": 2.852957913671816,
-     "test_token_accuracy": 0.3704891097746413,
-     "action": null
-    }
-   ],
-   "seconds": 1545
-  },
-  "then_wider_attention_from_scratch_seed2": {
-   "name": "then_wider_attention_from_scratch_seed2",
-   "list": "then_wider_attention",
-   "from_scratch": true,
-   "seed": 2,
-   "start": "attention",
-   "actions": [
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ],
-    [
-     "AddNeurons",
-     "steps.1.q_proj",
-     2.0
-    ],
-    [
-     "AddNeurons",
-     "steps.1.q_proj",
-     2.0
-    ]
-   ],
-   "starting_parameters": 153612,
-   "parameters": 153612,
-   "final_validation_loss": 2.6008449570658994,
-   "final_validation_token_accuracy": 0.42105466419500553,
-   "final_test_loss": 2.590727490182973,
-   "final_test_perplexity": 13.339472409371163,
-   "final_test_token_accuracy": 0.4209398637320649,
-   "final_test_loss_per_paper_token": 3.4249417420218906,
-   "generations": [
-    {
-     "generation": 0,
-     "epochs": 10,
-     "learning_rate": 0.009939057285945933,
-     "parameters": 153612,
-     "validation_loss": 2.690614924145956,
-     "validation_token_accuracy": 0.4016745637305037,
-     "test_loss": 2.6798549384083215,
-     "test_token_accuracy": 0.40185577335464756,
-     "action": null
-    },
-    {
-     "generation": 1,
-     "epochs": 20,
-     "learning_rate": 0.00946048229473242,
-     "parameters": 153612,
-     "validation_loss": 2.66268666262193,
-     "validation_token_accuracy": 0.40741225336657294,
-     "test_loss": 2.651510813350761,
-     "test_token_accuracy": 0.407493700775889,
-     "action": null
-    },
-    {
-     "generation": 2,
-     "epochs": 30,
-     "learning_rate": 0.00855017856687341,
-     "parameters": 153612,
-     "validation_loss": 2.648830727198682,
-     "validation_token_accuracy": 0.41057573990028123,
-     "test_loss": 2.639106636410271,
-     "test_token_accuracy": 0.4103210411143169,
-     "action": null
-    },
-    {
-     "generation": 3,
-     "epochs": 40,
-     "learning_rate": 0.007297252973710758,
-     "parameters": 153612,
-     "validation_loss": 2.637168156341713,
-     "validation_token_accuracy": 0.41292787969828687,
-     "test_loss": 2.6265716191313824,
-     "test_token_accuracy": 0.41248678015829693,
-     "action": null
-    },
-    {
-     "generation": 4,
-     "epochs": 50,
-     "learning_rate": 0.005824350601949144,
-     "parameters": 153612,
-     "validation_loss": 2.6293983538925194,
-     "validation_token_accuracy": 0.4147892828986619,
-     "test_loss": 2.618730849648593,
-     "test_token_accuracy": 0.4148410694791017,
-     "action": null
-    },
-    {
-     "generation": 5,
-     "epochs": 60,
-     "learning_rate": 0.004275649398050859,
-     "parameters": 153612,
-     "validation_loss": 2.6183991638238213,
-     "validation_token_accuracy": 0.41709314806528597,
-     "test_loss": 2.6073093070734017,
-     "test_token_accuracy": 0.4171773871257018,
-     "action": null
-    },
-    {
-     "generation": 6,
-     "epochs": 70,
-     "learning_rate": 0.0028027470262892437,
-     "parameters": 153612,
-     "validation_loss": 2.611044568112467,
-     "validation_token_accuracy": 0.41896287447796815,
-     "test_loss": 2.6011814111779796,
-     "test_token_accuracy": 0.4186370525966937,
-     "action": null
-    },
-    {
-     "generation": 7,
-     "epochs": 80,
-     "learning_rate": 0.0015498214331265902,
-     "parameters": 153612,
-     "validation_loss": 2.60460750645997,
-     "validation_token_accuracy": 0.4201188022031876,
-     "test_loss": 2.5946058383675124,
-     "test_token_accuracy": 0.4197095655606675,
-     "action": null
-    },
-    {
-     "generation": 8,
-     "epochs": 90,
-     "learning_rate": 0.001,
-     "parameters": 153612,
-     "validation_loss": 2.601380219577798,
-     "validation_token_accuracy": 0.4212507590769624,
-     "test_loss": 2.591477248197188,
-     "test_token_accuracy": 0.420843304058796,
-     "action": null
-    },
-    {
-     "generation": 9,
-     "epochs": 100,
-     "learning_rate": 0.001,
-     "parameters": 153612,
-     "validation_loss": 2.6008449570658994,
-     "validation_token_accuracy": 0.42105466419500553,
-     "test_loss": 2.590727490182973,
-     "test_token_accuracy": 0.4209398637320649,
-     "action": null
-    }
-   ],
-   "seconds": 1656
-  },
-  "then_more_attention_steps_from_scratch_seed2": {
-   "name": "then_more_attention_steps_from_scratch_seed2",
-   "list": "then_more_attention_steps",
-   "from_scratch": true,
-   "seed": 2,
-   "start": "attention",
-   "actions": [
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ],
-    [
-     "ResidualBlockAction",
-     "duplicate",
-     "add_2",
-     "add_4"
-    ],
-    [
-     "ResidualBlockAction",
-     "duplicate",
-     "add_2",
-     "add_4"
-    ]
-   ],
-   "starting_parameters": 152716,
-   "parameters": 152716,
-   "final_validation_loss": 2.637459613534584,
-   "final_validation_token_accuracy": 0.41244280288502516,
-   "final_test_loss": 2.625352500158775,
-   "final_test_perplexity": 13.809441158413374,
-   "final_test_token_accuracy": 0.41278346508499686,
-   "final_test_loss_per_paper_token": 3.470716005209901,
-   "generations": [
-    {
-     "generation": 0,
-     "epochs": 10,
-     "learning_rate": 0.009939057285945933,
-     "parameters": 152716,
-     "validation_loss": 2.739603608361516,
-     "validation_token_accuracy": 0.38969879293445836,
-     "test_loss": 2.726010943083784,
-     "test_token_accuracy": 0.3906277414418278,
-     "action": null
-    },
-    {
-     "generation": 1,
-     "epochs": 20,
-     "learning_rate": 0.00946048229473242,
-     "parameters": 152716,
-     "validation_loss": 2.709588779956496,
-     "validation_token_accuracy": 0.39615161297195944,
-     "test_loss": 2.6961067061980515,
-     "test_token_accuracy": 0.39686117094900186,
-     "action": null
-    },
-    {
-     "generation": 2,
-     "epochs": 30,
-     "learning_rate": 0.00855017856687341,
-     "parameters": 152716,
-     "validation_loss": 2.6916014091911435,
-     "validation_token_accuracy": 0.40041309767322936,
-     "test_loss": 2.679368603772397,
-     "test_token_accuracy": 0.40069005136852776,
-     "action": null
-    },
-    {
-     "generation": 3,
-     "epochs": 40,
-     "learning_rate": 0.007297252973710758,
-     "parameters": 152716,
-     "validation_loss": 2.6788673661792104,
-     "validation_token_accuracy": 0.40290207108156484,
-     "test_loss": 2.666332545759376,
-     "test_token_accuracy": 0.4031963384084529,
-     "action": null
-    },
-    {
-     "generation": 4,
-     "epochs": 50,
-     "learning_rate": 0.005824350601949144,
-     "parameters": 152716,
-     "validation_loss": 2.666881014926247,
-     "validation_token_accuracy": 0.4059150739367596,
-     "test_loss": 2.654220890864981,
-     "test_token_accuracy": 0.4061835961868372,
-     "action": null
-    },
-    {
-     "generation": 5,
-     "epochs": 60,
-     "learning_rate": 0.004275649398050859,
-     "parameters": 152716,
-     "validation_loss": 2.658143434440816,
-     "validation_token_accuracy": 0.40788667646808147,
-     "test_loss": 2.644729470284522,
-     "test_token_accuracy": 0.4082122631394261,
-     "action": null
-    },
-    {
-     "generation": 6,
-     "epochs": 70,
-     "learning_rate": 0.0028027470262892437,
-     "parameters": 152716,
-     "validation_loss": 2.648244322834748,
-     "validation_token_accuracy": 0.4099731393292423,
-     "test_loss": 2.635997665872889,
-     "test_token_accuracy": 0.41032652399797254,
-     "action": null
-    },
-    {
-     "generation": 7,
-     "epochs": 80,
-     "learning_rate": 0.0015498214331265902,
-     "parameters": 152716,
-     "validation_loss": 2.6416990803928515,
-     "validation_token_accuracy": 0.4116144767962158,
-     "test_loss": 2.629401647962783,
-     "test_token_accuracy": 0.4118626452354959,
-     "action": null
-    },
-    {
-     "generation": 8,
-     "epochs": 90,
-     "learning_rate": 0.001,
-     "parameters": 152716,
-     "validation_loss": 2.6381922203653416,
-     "validation_token_accuracy": 0.41219510408676385,
-     "test_loss": 2.6259052637436953,
-     "test_token_accuracy": 0.4124965275070181,
-     "action": null
-    },
-    {
-     "generation": 9,
-     "epochs": 100,
-     "learning_rate": 0.001,
-     "parameters": 152716,
-     "validation_loss": 2.637459613534584,
-     "validation_token_accuracy": 0.41244280288502516,
-     "test_loss": 2.625352500158775,
-     "test_token_accuracy": 0.41278346508499686,
-     "action": null
-    }
-   ],
-   "seconds": 2274
-  },
-  "then_more_convolution_steps_from_scratch_seed2": {
-   "name": "then_more_convolution_steps_from_scratch_seed2",
-   "list": "then_more_convolution_steps",
-   "from_scratch": true,
-   "seed": 2,
-   "start": "attention",
-   "actions": [
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ],
-    [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ],
-    [
-     "ResidualBlockAction",
-     "duplicate",
-     "add",
-     "add_2"
-    ],
-    [
-     "ResidualBlockAction",
-     "duplicate",
-     "add",
-     "add_2"
-    ]
-   ],
-   "starting_parameters": 152740,
-   "parameters": 152740,
-   "final_validation_loss": 2.6426006911671256,
-   "final_validation_token_accuracy": 0.41137709878121537,
-   "final_test_loss": 2.631138557058086,
-   "final_test_perplexity": 13.889574976556396,
-   "final_test_token_accuracy": 0.4113521278462258,
-   "final_test_loss_per_paper_token": 3.47836517243079,
-   "generations": [
-    {
-     "generation": 0,
-     "epochs": 10,
-     "learning_rate": 0.009939057285945933,
-     "parameters": 152740,
-     "validation_loss": 2.727525837675625,
-     "validation_token_accuracy": 0.3897387443535328,
-     "test_loss": 2.7134926393488685,
-     "test_token_accuracy": 0.3902396751208671,
-     "action": null
-    },
-    {
-     "generation": 1,
-     "epochs": 20,
-     "learning_rate": 0.00946048229473242,
-     "parameters": 152740,
-     "validation_loss": 2.7025552172698624,
-     "validation_token_accuracy": 0.3961782472513424,
-     "test_loss": 2.688589219666241,
-     "test_token_accuracy": 0.39626871490954463,
-     "action": null
-    },
-    {
-     "generation": 2,
-     "epochs": 30,
-     "learning_rate": 0.00855017856687341,
-     "parameters": 152740,
-     "validation_loss": 2.686312063569599,
-     "validation_token_accuracy": 0.400280259204807,
-     "test_loss": 2.6743154848506876,
-     "test_token_accuracy": 0.40046068406893326,
-     "action": null
-    },
-    {
-     "generation": 3,
-     "epochs": 40,
-     "learning_rate": 0.007297252973710758,
-     "parameters": 152740,
-     "validation_loss": 2.6775284384274984,
-     "validation_token_accuracy": 0.4033904771797494,
-     "test_loss": 2.6647799068588953,
-     "test_token_accuracy": 0.40327584022145974,
-     "action": null
-    },
-    {
-     "generation": 4,
-     "epochs": 50,
-     "learning_rate": 0.005824350601949144,
-     "parameters": 152740,
-     "validation_loss": 2.668888189294175,
-     "validation_token_accuracy": 0.40550057796386263,
-     "test_loss": 2.6568981296779657,
-     "test_token_accuracy": 0.40538675042888334,
-     "action": null
-    },
-    {
-     "generation": 5,
-     "epochs": 60,
-     "learning_rate": 0.004275649398050859,
-     "parameters": 152740,
-     "validation_loss": 2.6602033117304553,
-     "validation_token_accuracy": 0.40707233337594817,
-     "test_loss": 2.647505178796598,
-     "test_token_accuracy": 0.4071348765010917,
-     "action": null
-    },
-    {
-     "generation": 6,
-     "epochs": 70,
-     "learning_rate": 0.0028027470262892437,
-     "parameters": 152740,
-     "validation_loss": 2.65260781191666,
-     "validation_token_accuracy": 0.4095829471362823,
-     "test_loss": 2.641157670238207,
-     "test_token_accuracy": 0.40927076428961323,
-     "action": null
-    },
-    {
-     "generation": 7,
-     "epochs": 80,
-     "learning_rate": 0.0015498214331265902,
-     "parameters": 152740,
-     "validation_loss": 2.6463246629598407,
-     "validation_token_accuracy": 0.41046321006988834,
-     "test_loss": 2.6343898117281985,
-     "test_token_accuracy": 0.4105150742747973,
-     "action": null
-    },
-    {
-     "generation": 8,
-     "epochs": 90,
-     "learning_rate": 0.001,
-     "parameters": 152740,
-     "validation_loss": 2.6432915270546964,
-     "validation_token_accuracy": 0.41140106963266004,
-     "test_loss": 2.6317206566882594,
-     "test_token_accuracy": 0.41115626705786024,
-     "action": null
-    },
-    {
-     "generation": 9,
-     "epochs": 100,
-     "learning_rate": 0.001,
-     "parameters": 152740,
-     "validation_loss": 2.6426006911671256,
-     "validation_token_accuracy": 0.41137709878121537,
-     "test_loss": 2.631138557058086,
-     "test_token_accuracy": 0.4113521278462258,
-     "action": null
-    }
-   ],
-   "seconds": 1915
+   "seconds": 652
   }
- },
- "widening_check": {
-  "status": "complete",
-  "seed": 1,
-  "epochs": 3,
-  "noise": 0.01,
-  "started_at": "2026-12-16T08:24:02",
-  "arms": {
-   "x2": {
-    "action": [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ],
-    "noise": 0.0,
-    "width_before": 4,
-    "directions_before": 4,
-    "validation_loss_before": [
-     4.255843451654455,
-     4.234045889781359,
-     4.2256324096357165
-    ],
-    "width_after": 8,
-    "validation_loss_after_action": 4.22563217554537,
-    "directions_after_action": 4,
-    "validation_loss_after": [
-     4.2235537679931205,
-     4.2183810476044465,
-     4.2148687976670365
-    ],
-    "directions_after_training": 4
-   },
-   "x2_with_noise": {
-    "action": [
-     "AddNeurons",
-     "steps.0.out_proj",
-     2.0
-    ],
-    "noise": 0.01,
-    "width_before": 4,
-    "directions_before": 4,
-    "validation_loss_before": [
-     4.255843451654455,
-     4.234045889781359,
-     4.2256324096357165
-    ],
-    "width_after": 8,
-    "validation_loss_after_action": 4.22553364691868,
-    "directions_after_action": 8,
-    "validation_loss_after": [
-     3.784725378106889,
-     3.7673173275463703,
-     3.7613754122903216
-    ],
-    "directions_after_training": 8
-   },
-   "x1.5": {
-    "action": [
-     "AddNeurons",
-     "steps.0.out_proj",
-     1.5
-    ],
-    "noise": 0.0,
-    "width_before": 4,
-    "directions_before": 4,
-    "validation_loss_before": [
-     4.255843451654455,
-     4.234045889781359,
-     4.2256324096357165
-    ],
-    "width_after": 6,
-    "validation_loss_after_action": 4.36041687890858,
-    "directions_after_action": 4,
-    "validation_loss_after": [
-     3.9517891920507995,
-     3.9391684607350794,
-     3.935236952386731
-    ],
-    "directions_after_training": 6
-   }
-  },
-  "updated_at": "2026-12-16T08:27:30"
- },
- "copied_step_check": {
-  "status": "complete",
-  "seed": 1,
-  "epochs": 3,
-  "started_at": "2026-12-16T08:44:01",
-  "arms": {
-   "attention_step": {
-    "action": [
-     "ResidualBlockAction",
-     "duplicate",
-     "add_2",
-     "add_4"
-    ],
-    "width": 64,
-    "rows": [
-     {
-      "after": "start",
-      "validation_loss": [
-       4.255453342693618,
-       4.232891897203001,
-       4.223449202436504
-      ],
-      "directions": 4
-     },
-     {
-      "after": "four_widenings",
-      "validation_loss_after_action": 4.223400693714776,
-      "validation_loss": [
-       4.248593345908042,
-       4.233407270509061,
-       4.230706970740247
-      ],
-      "directions": 4
-     },
-     {
-      "after": "copy_1",
-      "units_read": [
-       7,
-       8,
-       23,
-       24,
-       39,
-       40,
-       55,
-       56
-      ],
-      "validation_loss_after_action": 4.230706970740247,
-      "validation_loss": [
-       3.786117547208428,
-       3.7704469854240577,
-       3.7530027705060647
-      ],
-      "directions": 8
-     },
-     {
-      "after": "copy_2",
-      "units_read": [
-       7,
-       8,
-       23,
-       24,
-       39,
-       40,
-       55,
-       56
-      ],
-      "validation_loss_after_action": 3.7530027705060647,
-      "validation_loss": [
-       3.748024215054494,
-       3.740948725100278,
-       3.732548991259961
-      ],
-      "directions": 8
-     }
-    ]
-   },
-   "convolution_step": {
-    "action": [
-     "ResidualBlockAction",
-     "duplicate",
-     "add",
-     "add_2"
-    ],
-    "width": 64,
-    "rows": [
-     {
-      "after": "start",
-      "validation_loss": [
-       4.255453342693618,
-       4.232891897203001,
-       4.223449202436504
-      ],
-      "directions": 4
-     },
-     {
-      "after": "four_widenings",
-      "validation_loss_after_action": 4.223400693714776,
-      "validation_loss": [
-       4.248593345908042,
-       4.233407270509061,
-       4.230706970740247
-      ],
-      "directions": 4
-     },
-     {
-      "after": "copy_1",
-      "units_read": [
-       7,
-       8,
-       23,
-       24,
-       39,
-       40,
-       55,
-       56
-      ],
-      "validation_loss_after_action": 4.230706970740247,
-      "validation_loss": [
-       3.7797591904286056,
-       3.7620077917543933,
-       3.7409400871665057
-      ],
-      "directions": 8
-     },
-     {
-      "after": "copy_2",
-      "units_read": [
-       7,
-       8,
-       23,
-       24,
-       39,
-       40,
-       55,
-       56
-      ],
-      "validation_loss_after_action": 3.7409400871665057,
-      "validation_loss": [
-       3.7257614818505695,
-       3.7204575512218807,
-       3.7113487109050394
-      ],
-      "directions": 8
-     }
-    ]
-   }
-  },
-  "updated_at": "2026-12-16T08:49:30"
  }
 }
