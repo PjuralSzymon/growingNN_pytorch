@@ -1,0 +1,6110 @@
+{
+ "script": "experiments/exp024_boltzmann_tree_search_settings.py",
+ "results": "experiments/output/bts_2064829/exp024_boltzmann_tree_search_settings",
+ "status": "running",
+ "done": 31,
+ "total": 34,
+ "code_version": "2e9e84929ea5ad1b925fad0b9c56006420189d9e",
+ "training": {
+  "generations": 10,
+  "epochs": 30,
+  "schedule_epochs": 450,
+  "scoring_epochs": 10,
+  "batch_size": 128,
+  "simulation_set_fraction": 0.1,
+  "max_rollouts": 30
+ },
+ "start_settings": {
+  "temperature": 0.035,
+  "child_score_weight": 0.5,
+  "explore_weight": 3.0,
+  "level_influence": 2.0,
+  "rollouts_per_action": 1.0,
+  "prescore_action_type": 0.1,
+  "prescore_layer": 0.1,
+  "prescore_random": 0.0
+ },
+ "final_settings": {
+  "temperature": 0.2,
+  "child_score_weight": 0.5,
+  "explore_weight": 3.0,
+  "level_influence": 2.0,
+  "rollouts_per_action": 1.0,
+  "prescore_action_type": 0.1,
+  "prescore_layer": 0.1,
+  "prescore_random": 0.0
+ },
+ "checks": [
+  {
+   "setting": "temperature",
+   "other_settings": {
+    "temperature": 0.035,
+    "child_score_weight": 0.5,
+    "explore_weight": 3.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 1.0,
+    "prescore_action_type": 0.1,
+    "prescore_layer": 0.1,
+    "prescore_random": 0.0
+   },
+   "value_before": 0.035,
+   "kept_value": 0.2,
+   "best_on_every_seed": false,
+   "values": [
+    {
+     "value": 0.015,
+     "folder": "t0.015_c0.5_e3_l2_r1_pt0.1_pl0.1_pr0",
+     "validation_accuracy_of_seed": {
+      "1": 0.7855333333333333,
+      "2": 0.6881333333333334
+     },
+     "mean_validation_accuracy": 0.7368333333333333,
+     "seeds_finished": 2
+    },
+    {
+     "value": 0.035,
+     "folder": "t0.035_c0.5_e3_l2_r1_pt0.1_pl0.1_pr0",
+     "validation_accuracy_of_seed": {
+      "1": 0.6793333333333335,
+      "2": 0.8183333333333334
+     },
+     "mean_validation_accuracy": 0.7488333333333335,
+     "seeds_finished": 2
+    },
+    {
+     "value": 0.08,
+     "folder": "t0.08_c0.5_e3_l2_r1_pt0.1_pl0.1_pr0",
+     "validation_accuracy_of_seed": {
+      "1": 0.8071333333333334,
+      "2": 0.6574666666666666
+     },
+     "mean_validation_accuracy": 0.7323,
+     "seeds_finished": 2
+    },
+    {
+     "value": 0.2,
+     "folder": "t0.2_c0.5_e3_l2_r1_pt0.1_pl0.1_pr0",
+     "validation_accuracy_of_seed": {
+      "1": 0.8328000000000001,
+      "2": 0.8081999999999999
+     },
+     "mean_validation_accuracy": 0.8205,
+     "seeds_finished": 2
+    }
+   ]
+  },
+  {
+   "setting": "child_score_weight",
+   "other_settings": {
+    "temperature": 0.2,
+    "child_score_weight": 0.5,
+    "explore_weight": 3.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 1.0,
+    "prescore_action_type": 0.1,
+    "prescore_layer": 0.1,
+    "prescore_random": 0.0
+   },
+   "value_before": 0.5,
+   "kept_value": 0.5,
+   "best_on_every_seed": true,
+   "values": [
+    {
+     "value": 0.0,
+     "folder": "t0.2_c0_e3_l2_r1_pt0.1_pl0.1_pr0",
+     "validation_accuracy_of_seed": {
+      "1": 0.7830666666666666,
+      "2": 0.6917333333333334
+     },
+     "mean_validation_accuracy": 0.7374,
+     "seeds_finished": 2
+    },
+    {
+     "value": 0.25,
+     "folder": "t0.2_c0.25_e3_l2_r1_pt0.1_pl0.1_pr0",
+     "validation_accuracy_of_seed": {
+      "1": 0.8030666666666667,
+      "2": 0.7865333333333333
+     },
+     "mean_validation_accuracy": 0.7948,
+     "seeds_finished": 2
+    },
+    {
+     "value": 0.5,
+     "folder": "t0.2_c0.5_e3_l2_r1_pt0.1_pl0.1_pr0",
+     "validation_accuracy_of_seed": {
+      "1": 0.8328000000000001,
+      "2": 0.8081999999999999
+     },
+     "mean_validation_accuracy": 0.8205,
+     "seeds_finished": 2
+    }
+   ]
+  },
+  {
+   "setting": "explore_weight",
+   "other_settings": {
+    "temperature": 0.2,
+    "child_score_weight": 0.5,
+    "explore_weight": 3.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 1.0,
+    "prescore_action_type": 0.1,
+    "prescore_layer": 0.1,
+    "prescore_random": 0.0
+   },
+   "value_before": 3.0,
+   "kept_value": 3.0,
+   "best_on_every_seed": true,
+   "values": [
+    {
+     "value": 1.0,
+     "folder": "t0.2_c0.5_e1_l2_r1_pt0.1_pl0.1_pr0",
+     "validation_accuracy_of_seed": {
+      "1": 0.6387999999999999,
+      "2": 0.7458666666666667
+     },
+     "mean_validation_accuracy": 0.6923333333333332,
+     "seeds_finished": 2
+    },
+    {
+     "value": 3.0,
+     "folder": "t0.2_c0.5_e3_l2_r1_pt0.1_pl0.1_pr0",
+     "validation_accuracy_of_seed": {
+      "1": 0.8328000000000001,
+      "2": 0.8081999999999999
+     },
+     "mean_validation_accuracy": 0.8205,
+     "seeds_finished": 2
+    },
+    {
+     "value": 10.0,
+     "folder": "t0.2_c0.5_e10_l2_r1_pt0.1_pl0.1_pr0",
+     "validation_accuracy_of_seed": {
+      "1": 0.7553333333333333,
+      "2": 0.6705333333333333
+     },
+     "mean_validation_accuracy": 0.7129333333333333,
+     "seeds_finished": 2
+    }
+   ]
+  },
+  {
+   "setting": "level_influence",
+   "other_settings": {
+    "temperature": 0.2,
+    "child_score_weight": 0.5,
+    "explore_weight": 3.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 1.0,
+    "prescore_action_type": 0.1,
+    "prescore_layer": 0.1,
+    "prescore_random": 0.0
+   },
+   "value_before": 2.0,
+   "kept_value": 2.0,
+   "best_on_every_seed": true,
+   "values": [
+    {
+     "value": 0.0,
+     "folder": "t0.2_c0.5_e3_l0_r1_pt0.1_pl0.1_pr0",
+     "validation_accuracy_of_seed": {
+      "1": 0.8240666666666666,
+      "2": 0.7827999999999999
+     },
+     "mean_validation_accuracy": 0.8034333333333332,
+     "seeds_finished": 2
+    },
+    {
+     "value": 2.0,
+     "folder": "t0.2_c0.5_e3_l2_r1_pt0.1_pl0.1_pr0",
+     "validation_accuracy_of_seed": {
+      "1": 0.8328000000000001,
+      "2": 0.8081999999999999
+     },
+     "mean_validation_accuracy": 0.8205,
+     "seeds_finished": 2
+    }
+   ]
+  },
+  {
+   "setting": "rollouts_per_action",
+   "other_settings": {
+    "temperature": 0.2,
+    "child_score_weight": 0.5,
+    "explore_weight": 3.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 1.0,
+    "prescore_action_type": 0.1,
+    "prescore_layer": 0.1,
+    "prescore_random": 0.0
+   },
+   "value_before": 1.0,
+   "kept_value": 1.0,
+   "best_on_every_seed": true,
+   "values": [
+    {
+     "value": 1.0,
+     "folder": "t0.2_c0.5_e3_l2_r1_pt0.1_pl0.1_pr0",
+     "validation_accuracy_of_seed": {
+      "1": 0.8328000000000001,
+      "2": 0.8081999999999999
+     },
+     "mean_validation_accuracy": 0.8205,
+     "seeds_finished": 2
+    },
+    {
+     "value": 1.5,
+     "folder": "t0.2_c0.5_e3_l2_r1.5_pt0.1_pl0.1_pr0",
+     "validation_accuracy_of_seed": {
+      "1": 0.8270666666666666,
+      "2": 0.5698
+     },
+     "mean_validation_accuracy": 0.6984333333333332,
+     "seeds_finished": 2
+    },
+    {
+     "value": 2.0,
+     "folder": "t0.2_c0.5_e3_l2_r2_pt0.1_pl0.1_pr0",
+     "validation_accuracy_of_seed": {
+      "1": 0.8038666666666666,
+      "2": 0.6920000000000001
+     },
+     "mean_validation_accuracy": 0.7479333333333333,
+     "seeds_finished": 2
+    }
+   ]
+  },
+  {
+   "setting": "prescore_action_type",
+   "other_settings": {
+    "temperature": 0.2,
+    "child_score_weight": 0.5,
+    "explore_weight": 3.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 1.0,
+    "prescore_action_type": 0.1,
+    "prescore_layer": 0.1,
+    "prescore_random": 0.0
+   },
+   "value_before": 0.1,
+   "kept_value": 0.1,
+   "best_on_every_seed": true,
+   "values": [
+    {
+     "value": 0.0,
+     "folder": "t0.2_c0.5_e3_l2_r1_pt0_pl0.1_pr0",
+     "validation_accuracy_of_seed": {
+      "1": 0.7633333333333333,
+      "2": 0.7088000000000001
+     },
+     "mean_validation_accuracy": 0.7360666666666666,
+     "seeds_finished": 2
+    },
+    {
+     "value": 0.1,
+     "folder": "t0.2_c0.5_e3_l2_r1_pt0.1_pl0.1_pr0",
+     "validation_accuracy_of_seed": {
+      "1": 0.8328000000000001,
+      "2": 0.8081999999999999
+     },
+     "mean_validation_accuracy": 0.8205,
+     "seeds_finished": 2
+    },
+    {
+     "value": 0.2,
+     "folder": "t0.2_c0.5_e3_l2_r1_pt0.2_pl0.1_pr0",
+     "validation_accuracy_of_seed": {
+      "1": 0.7803333333333334,
+      "2": 0.7998
+     },
+     "mean_validation_accuracy": 0.7900666666666667,
+     "seeds_finished": 2
+    }
+   ]
+  },
+  {
+   "setting": "prescore_layer",
+   "other_settings": {
+    "temperature": 0.2,
+    "child_score_weight": 0.5,
+    "explore_weight": 3.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 1.0,
+    "prescore_action_type": 0.1,
+    "prescore_layer": 0.1,
+    "prescore_random": 0.0
+   },
+   "value_before": 0.1,
+   "kept_value": 0.1,
+   "best_on_every_seed": true,
+   "values": [
+    {
+     "value": 0.0,
+     "folder": "t0.2_c0.5_e3_l2_r1_pt0.1_pl0_pr0",
+     "validation_accuracy_of_seed": {
+      "1": 0.8108666666666666,
+      "2": 0.7756
+     },
+     "mean_validation_accuracy": 0.7932333333333332,
+     "seeds_finished": 2
+    },
+    {
+     "value": 0.1,
+     "folder": "t0.2_c0.5_e3_l2_r1_pt0.1_pl0.1_pr0",
+     "validation_accuracy_of_seed": {
+      "1": 0.8328000000000001,
+      "2": 0.8081999999999999
+     },
+     "mean_validation_accuracy": 0.8205,
+     "seeds_finished": 2
+    },
+    {
+     "value": 0.2,
+     "folder": "t0.2_c0.5_e3_l2_r1_pt0.1_pl0.2_pr0",
+     "validation_accuracy_of_seed": {
+      "1": 0.8041333333333333,
+      "2": 0.7774000000000001
+     },
+     "mean_validation_accuracy": 0.7907666666666666,
+     "seeds_finished": 2
+    }
+   ]
+  },
+  {
+   "setting": "prescore_random",
+   "other_settings": {
+    "temperature": 0.2,
+    "child_score_weight": 0.5,
+    "explore_weight": 3.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 1.0,
+    "prescore_action_type": 0.1,
+    "prescore_layer": 0.1,
+    "prescore_random": 0.0
+   },
+   "value_before": 0.0,
+   "kept_value": null,
+   "best_on_every_seed": null,
+   "values": [
+    {
+     "value": 0.0,
+     "folder": "t0.2_c0.5_e3_l2_r1_pt0.1_pl0.1_pr0",
+     "validation_accuracy_of_seed": {
+      "1": 0.8328000000000001,
+      "2": 0.8081999999999999
+     },
+     "mean_validation_accuracy": 0.8205,
+     "seeds_finished": 2
+    },
+    {
+     "value": 0.1,
+     "folder": "t0.2_c0.5_e3_l2_r1_pt0.1_pl0.1_pr0.1",
+     "validation_accuracy_of_seed": {
+      "1": 0.6165333333333333
+     },
+     "mean_validation_accuracy": 0.6165333333333333,
+     "seeds_finished": 1
+    },
+    {
+     "value": 0.2,
+     "folder": "t0.2_c0.5_e3_l2_r1_pt0.1_pl0.1_pr0.2",
+     "validation_accuracy_of_seed": {},
+     "mean_validation_accuracy": null,
+     "seeds_finished": 0
+    }
+   ]
+  }
+ ],
+ "reference_validation_accuracy": {
+  "old code (Experiment 013 Phase 18), seed 1": 0.809,
+  "Experiment 017, seed 1": 0.707,
+  "Experiment 017, seed 2": 0.623,
+  "Experiment 017, seed 3": 0.816
+ },
+ "monte_carlo_2_searches": [
+  [
+   [
+    14,
+    20,
+    14
+   ],
+   [
+    19,
+    24,
+    19
+   ],
+   [
+    17,
+    20,
+    17
+   ],
+   [
+    19,
+    20,
+    19
+   ],
+   [
+    16,
+    16,
+    25
+   ],
+   [
+    16,
+    16,
+    110
+   ],
+   [
+    15,
+    15,
+    62
+   ],
+   [
+    21,
+    21,
+    87
+   ],
+   [
+    28,
+    28,
+    112
+   ]
+  ],
+  [
+   [
+    14,
+    24,
+    18
+   ],
+   [
+    20,
+    35,
+    24
+   ],
+   [
+    27,
+    44,
+    29
+   ],
+   [
+    35,
+    43,
+    29
+   ],
+   [
+    31,
+    36,
+    30
+   ],
+   [
+    31,
+    32,
+    30
+   ],
+   [
+    39,
+    39,
+    38
+   ],
+   [
+    39,
+    39,
+    48
+   ],
+   [
+    47,
+    47,
+    54
+   ]
+  ],
+  [
+   [
+    14,
+    129,
+    26
+   ],
+   [
+    20,
+    126,
+    26
+   ],
+   [
+    26,
+    125,
+    26
+   ],
+   [
+    34,
+    195,
+    25
+   ],
+   [
+    45,
+    228,
+    26
+   ],
+   [
+    38,
+    214,
+    26
+   ],
+   [
+    45,
+    205,
+    26
+   ],
+   [
+    51,
+    177,
+    26
+   ],
+   [
+    59,
+    180,
+    26
+   ]
+  ],
+  [
+   [
+    14,
+    179,
+    25
+   ],
+   [
+    14,
+    136,
+    26
+   ],
+   [
+    19,
+    88,
+    27
+   ],
+   [
+    17,
+    88,
+    27
+   ],
+   [
+    23,
+    84,
+    27
+   ],
+   [
+    26,
+    85,
+    27
+   ],
+   [
+    34,
+    78,
+    28
+   ],
+   [
+    43,
+    73,
+    28
+   ],
+   [
+    37,
+    67,
+    29
+   ]
+  ]
+ ],
+ "runs": {
+  "t0.015_c0.5_e3_l2_r1_pt0.1_pl0.1_pr0 seed 1": {
+   "seed": 1,
+   "final_validation_accuracy": 0.8038,
+   "best_validation_accuracy": 0.8038,
+   "final_test_accuracy": 0.8045,
+   "parameters": 84736,
+   "actions": [
+    "WidenConv block_conv -> channels",
+    "AddSeqConvLayer block_conv -> linear2",
+    "ResidualBlockAction duplicate -> relu",
+    "AddSeqConvLayer block_conv_block_0 -> seq_conv_0",
+    "AddResConvLayer seq_conv_1 -> seq_conv_0",
+    "AddResConvLayer block_conv_block_0 -> seq_conv_0",
+    "AddSeqConvLayer seq_conv_0 -> linear2",
+    "AddResConvLayer conv1 -> res_conv__1",
+    "AddSeqConvLayer res_conv__0 -> seq_conv_2"
+   ],
+   "settings": {
+    "temperature": 0.015,
+    "child_score_weight": 0.5,
+    "explore_weight": 3.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 1.0,
+    "prescore_action_type": 0.1,
+    "prescore_layer": 0.1,
+    "prescore_random": 0.0
+   },
+   "training": {
+    "generations": 10,
+    "epochs": 30,
+    "schedule_epochs": 450,
+    "scoring_epochs": 10,
+    "batch_size": 128,
+    "simulation_set_fraction": 0.1,
+    "max_rollouts": 30
+   },
+   "validation_accuracy": 0.7855333333333333,
+   "seconds": 2694,
+   "searches": [
+    {
+     "generation": 0,
+     "seconds": 103.857,
+     "rollouts": 16,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 9
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Widen Conv Action: ['block_conv', 'channels', 32, 3387541014] ) ",
+     "chosen_own_score": 0.43348214285714287,
+     "best_own_score": 0.4401785714285714
+    },
+    {
+     "generation": 1,
+     "seconds": 95.381,
+     "rollouts": 16,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 7,
+      "3": 1
+     },
+     "most_visits_of_a_root_action": 3,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['block_conv', 'linear2', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_0', True] ) ",
+     "chosen_own_score": 0.5361607142857143,
+     "best_own_score": 0.5375000000000001
+    },
+    {
+     "generation": 2,
+     "seconds": 134.927,
+     "rollouts": 23,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 13,
+      "3": 1
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": "Residual Block Action: ['duplicate', 'relu', 'add']",
+     "chosen_own_score": 0.5745535714285714,
+     "best_own_score": 0.5785714285714285
+    },
+    {
+     "generation": 3,
+     "seconds": 196.131,
+     "rollouts": 30,
+     "root_actions_scored": 11,
+     "rollouts_at_depth": {
+      "1": 11,
+      "2": 15,
+      "3": 3,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['block_conv_block_0', 'seq_conv_0', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False, True, True] ) ",
+     "chosen_own_score": 0.6441964285714286,
+     "best_own_score": 0.6455357142857143
+    },
+    {
+     "generation": 4,
+     "seconds": 193.547,
+     "rollouts": 30,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 11,
+      "3": 8,
+      "4": 2
+     },
+     "most_visits_of_a_root_action": 8,
+     "chosen_action": " ( Add Res Conv Layer Action: ['seq_conv_1', 'seq_conv_0', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__0'] ) ",
+     "chosen_own_score": 0.6383928571428572,
+     "best_own_score": 0.6611607142857143
+    },
+    {
+     "generation": 5,
+     "seconds": 198.993,
+     "rollouts": 30,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 17,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Res Conv Layer Action: ['block_conv_block_0', 'seq_conv_0', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__1'] ) ",
+     "chosen_own_score": 0.6723214285714285,
+     "best_own_score": 0.6723214285714285
+    },
+    {
+     "generation": 6,
+     "seconds": 211.07,
+     "rollouts": 30,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 15,
+      "3": 6
+     },
+     "most_visits_of_a_root_action": 7,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['seq_conv_0', 'linear2', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', True, True, True] ) ",
+     "chosen_own_score": 0.6553571428571429,
+     "best_own_score": 0.6553571428571429
+    },
+    {
+     "generation": 7,
+     "seconds": 210.011,
+     "rollouts": 30,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 15,
+      "3": 6
+     },
+     "most_visits_of_a_root_action": 8,
+     "chosen_action": " ( Add Res Conv Layer Action: ['conv1', 'res_conv__1', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__2'] ) ",
+     "chosen_own_score": 0.6897321428571428,
+     "best_own_score": 0.6897321428571428
+    },
+    {
+     "generation": 8,
+     "seconds": 219.333,
+     "rollouts": 30,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 14,
+      "3": 7,
+      "4": 1,
+      "5": 1
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['res_conv__0', 'seq_conv_2', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_3', False, True, True] ) ",
+     "chosen_own_score": 0.6714285714285715,
+     "best_own_score": 0.6794642857142856
+    }
+   ]
+  },
+  "t0.015_c0.5_e3_l2_r1_pt0.1_pl0.1_pr0 seed 2": {
+   "seed": 2,
+   "final_validation_accuracy": 0.7046,
+   "best_validation_accuracy": 0.706,
+   "final_test_accuracy": 0.7089,
+   "parameters": 31432,
+   "actions": [
+    "AddResConvLayer conv1 -> block_conv",
+    "AddSeqConvLayer conv1 -> linear2",
+    "AddSeqConvLayer res_conv__0 -> seq_conv_0",
+    "WidenConv conv1 -> kernel",
+    "WidenConv block_conv -> kernel",
+    "WidenConv block_conv -> kernel",
+    "WidenConv res_conv__0 -> channels",
+    "WidenConv seq_conv_1 -> channels",
+    "WidenConv seq_conv_1 -> kernel"
+   ],
+   "settings": {
+    "temperature": 0.015,
+    "child_score_weight": 0.5,
+    "explore_weight": 3.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 1.0,
+    "prescore_action_type": 0.1,
+    "prescore_layer": 0.1,
+    "prescore_random": 0.0
+   },
+   "training": {
+    "generations": 10,
+    "epochs": 30,
+    "schedule_epochs": 450,
+    "scoring_epochs": 10,
+    "batch_size": 128,
+    "simulation_set_fraction": 0.1,
+    "max_rollouts": 30
+   },
+   "validation_accuracy": 0.6881333333333334,
+   "seconds": 2663,
+   "searches": [
+    {
+     "generation": 0,
+     "seconds": 95.219,
+     "rollouts": 16,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 8,
+      "3": 1
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Res Conv Layer Action: ['conv1', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__0'] ) ",
+     "chosen_own_score": 0.44107142857142856,
+     "best_own_score": 0.44107142857142856
+    },
+    {
+     "generation": 1,
+     "seconds": 147.724,
+     "rollouts": 25,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 14,
+      "3": 1
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'linear2', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_0', True, True, True] ) ",
+     "chosen_own_score": 0.5013392857142857,
+     "best_own_score": 0.5013392857142857
+    },
+    {
+     "generation": 2,
+     "seconds": 191.709,
+     "rollouts": 30,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 14,
+      "3": 7
+     },
+     "most_visits_of_a_root_action": 7,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['res_conv__0', 'seq_conv_0', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False, True, True] ) ",
+     "chosen_own_score": 0.5053571428571428,
+     "best_own_score": 0.5142857142857142
+    },
+    {
+     "generation": 3,
+     "seconds": 188.173,
+     "rollouts": 30,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 17,
+      "3": 3
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['conv1', 'kernel', (5, 5)] ) ",
+     "chosen_own_score": 0.5160714285714285,
+     "best_own_score": 0.5191964285714286
+    },
+    {
+     "generation": 4,
+     "seconds": 200.686,
+     "rollouts": 30,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 17,
+      "3": 6
+     },
+     "most_visits_of_a_root_action": 7,
+     "chosen_action": " ( Widen Conv Action: ['block_conv', 'kernel', (5, 5)] ) ",
+     "chosen_own_score": 0.5129464285714286,
+     "best_own_score": 0.5294642857142857
+    },
+    {
+     "generation": 5,
+     "seconds": 187.556,
+     "rollouts": 30,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 16,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Widen Conv Action: ['block_conv', 'kernel', (7, 7)] ) ",
+     "chosen_own_score": 0.5285714285714286,
+     "best_own_score": 0.5428571428571429
+    },
+    {
+     "generation": 6,
+     "seconds": 198.349,
+     "rollouts": 30,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 14,
+      "3": 7
+     },
+     "most_visits_of_a_root_action": 7,
+     "chosen_action": " ( Widen Conv Action: ['res_conv__0', 'channels', 16, 782564880] ) ",
+     "chosen_own_score": 0.5303571428571429,
+     "best_own_score": 0.5549107142857144
+    },
+    {
+     "generation": 7,
+     "seconds": 204.042,
+     "rollouts": 30,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 15,
+      "3": 5
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_1', 'channels', 32, 2494323236] ) ",
+     "chosen_own_score": 0.5531250000000001,
+     "best_own_score": 0.5589285714285714
+    },
+    {
+     "generation": 8,
+     "seconds": 199.468,
+     "rollouts": 30,
+     "root_actions_scored": 12,
+     "rollouts_at_depth": {
+      "1": 12,
+      "2": 15,
+      "3": 3
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_1', 'kernel', (5, 5)] ) ",
+     "chosen_own_score": 0.5950892857142858,
+     "best_own_score": 0.6160714285714286
+    }
+   ]
+  },
+  "t0.035_c0.5_e3_l2_r1_pt0.1_pl0.1_pr0 seed 1": {
+   "seed": 1,
+   "final_validation_accuracy": 0.681,
+   "best_validation_accuracy": 0.7174,
+   "final_test_accuracy": 0.6847,
+   "parameters": 19344,
+   "actions": [
+    "WidenConv block_conv -> channels",
+    "AddSeqConvLayer block_conv -> linear2",
+    "ResidualBlockAction duplicate -> relu",
+    "AddNormalization seq_conv_0 -> BatchNorm2d",
+    "AddResConvLayer conv1 -> seq_conv_0",
+    "AddSeqConvLayer block_conv -> seq_conv_0",
+    "AddSeqConvLayer conv1 -> res_conv__0",
+    "AddSeqConvLayer conv1 -> block_conv",
+    "AddResConvLayer seq_conv_2 -> res_conv__0"
+   ],
+   "settings": {
+    "temperature": 0.035,
+    "child_score_weight": 0.5,
+    "explore_weight": 3.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 1.0,
+    "prescore_action_type": 0.1,
+    "prescore_layer": 0.1,
+    "prescore_random": 0.0
+   },
+   "training": {
+    "generations": 10,
+    "epochs": 30,
+    "schedule_epochs": 450,
+    "scoring_epochs": 10,
+    "batch_size": 128,
+    "simulation_set_fraction": 0.1,
+    "max_rollouts": 30
+   },
+   "validation_accuracy": 0.6793333333333335,
+   "seconds": 2575,
+   "searches": [
+    {
+     "generation": 0,
+     "seconds": 91.723,
+     "rollouts": 16,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 9
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Widen Conv Action: ['block_conv', 'channels', 16, 2798570523] ) ",
+     "chosen_own_score": 0.43348214285714287,
+     "best_own_score": 0.4401785714285714
+    },
+    {
+     "generation": 1,
+     "seconds": 92.659,
+     "rollouts": 16,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 6,
+      "3": 1
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['block_conv', 'linear2', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_0', True] ) ",
+     "chosen_own_score": 0.5004464285714285,
+     "best_own_score": 0.503125
+    },
+    {
+     "generation": 2,
+     "seconds": 140.623,
+     "rollouts": 23,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 13,
+      "3": 1
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": "Residual Block Action: ['duplicate', 'relu', 'add']",
+     "chosen_own_score": 0.5517857142857143,
+     "best_own_score": 0.5517857142857143
+    },
+    {
+     "generation": 3,
+     "seconds": 183.213,
+     "rollouts": 30,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 18,
+      "3": 5
+     },
+     "most_visits_of_a_root_action": 8,
+     "chosen_action": " ( Add Normalization Action: ['seq_conv_0', 'BatchNorm2d', 16, 'norm_0'] ) ",
+     "chosen_own_score": 0.5808035714285714,
+     "best_own_score": 0.5808035714285714
+    },
+    {
+     "generation": 4,
+     "seconds": 192.75,
+     "rollouts": 30,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 14,
+      "3": 5,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 7,
+     "chosen_action": " ( Add Res Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__0'] ) ",
+     "chosen_own_score": 0.5776785714285715,
+     "best_own_score": 0.5910714285714286
+    },
+    {
+     "generation": 5,
+     "seconds": 196.092,
+     "rollouts": 30,
+     "root_actions_scored": 11,
+     "rollouts_at_depth": {
+      "1": 11,
+      "2": 14,
+      "3": 4,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['block_conv', 'seq_conv_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False, True, True] ) ",
+     "chosen_own_score": 0.5915178571428572,
+     "best_own_score": 0.5915178571428572
+    },
+    {
+     "generation": 6,
+     "seconds": 202.8,
+     "rollouts": 30,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 17,
+      "3": 5
+     },
+     "most_visits_of_a_root_action": 7,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'res_conv__0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False, True, True] ) ",
+     "chosen_own_score": 0.5852678571428571,
+     "best_own_score": 0.5852678571428571
+    },
+    {
+     "generation": 7,
+     "seconds": 200.299,
+     "rollouts": 30,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 15,
+      "3": 5
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'block_conv', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_3', False, True, True] ) ",
+     "chosen_own_score": 0.546875,
+     "best_own_score": 0.5495535714285714
+    },
+    {
+     "generation": 8,
+     "seconds": 214.122,
+     "rollouts": 30,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 15,
+      "3": 5,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 7,
+     "chosen_action": " ( Add Res Conv Layer Action: ['seq_conv_2', 'res_conv__0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__1'] ) ",
+     "chosen_own_score": 0.6169642857142856,
+     "best_own_score": 0.6169642857142856
+    }
+   ]
+  },
+  "t0.035_c0.5_e3_l2_r1_pt0.1_pl0.1_pr0 seed 2": {
+   "seed": 2,
+   "final_validation_accuracy": 0.821,
+   "best_validation_accuracy": 0.8266,
+   "final_test_accuracy": 0.8277,
+   "parameters": 3718208,
+   "actions": [
+    "WidenConv block_conv -> kernel",
+    "WidenConv conv1 -> channels",
+    "AddSeqConvLayer block_conv -> linear2",
+    "WidenConv block_conv -> kernel",
+    "WidenConv seq_conv_0 -> kernel",
+    "AddSeqConvLayer block_conv -> seq_conv_0",
+    "WidenConv seq_conv_0 -> channels",
+    "WidenConv seq_conv_0 -> channels",
+    "AddSeqConvLayer seq_conv_0 -> linear2"
+   ],
+   "settings": {
+    "temperature": 0.035,
+    "child_score_weight": 0.5,
+    "explore_weight": 3.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 1.0,
+    "prescore_action_type": 0.1,
+    "prescore_layer": 0.1,
+    "prescore_random": 0.0
+   },
+   "training": {
+    "generations": 10,
+    "epochs": 30,
+    "schedule_epochs": 450,
+    "scoring_epochs": 10,
+    "batch_size": 128,
+    "simulation_set_fraction": 0.1,
+    "max_rollouts": 30
+   },
+   "validation_accuracy": 0.8183333333333334,
+   "seconds": 2614,
+   "searches": [
+    {
+     "generation": 0,
+     "seconds": 94.453,
+     "rollouts": 16,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 7,
+      "3": 1
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Widen Conv Action: ['block_conv', 'kernel', (5, 5)] ) ",
+     "chosen_own_score": 0.42589285714285713,
+     "best_own_score": 0.4401785714285714
+    },
+    {
+     "generation": 1,
+     "seconds": 92.961,
+     "rollouts": 16,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 6
+     },
+     "most_visits_of_a_root_action": 3,
+     "chosen_action": " ( Widen Conv Action: ['conv1', 'channels', 32, 356066432] ) ",
+     "chosen_own_score": 0.48125,
+     "best_own_score": 0.4888392857142857
+    },
+    {
+     "generation": 2,
+     "seconds": 93.895,
+     "rollouts": 16,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 8,
+      "3": 1
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['block_conv', 'linear2', Conv2d(32, 32, kernel_size=(5, 5), stride=(1, 1), padding=(2, 2)), 'seq_conv_0', True, True, True] ) ",
+     "chosen_own_score": 0.6013392857142856,
+     "best_own_score": 0.6013392857142856
+    },
+    {
+     "generation": 3,
+     "seconds": 147.198,
+     "rollouts": 22,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 10,
+      "3": 5
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Widen Conv Action: ['block_conv', 'kernel', (7, 7)] ) ",
+     "chosen_own_score": 0.6678571428571429,
+     "best_own_score": 0.6834821428571429
+    },
+    {
+     "generation": 4,
+     "seconds": 141.459,
+     "rollouts": 21,
+     "root_actions_scored": 6,
+     "rollouts_at_depth": {
+      "1": 6,
+      "2": 10,
+      "3": 5
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_0', 'kernel', (7, 7)] ) ",
+     "chosen_own_score": 0.6825892857142857,
+     "best_own_score": 0.6870535714285715
+    },
+    {
+     "generation": 5,
+     "seconds": 133.781,
+     "rollouts": 20,
+     "root_actions_scored": 6,
+     "rollouts_at_depth": {
+      "1": 6,
+      "2": 8,
+      "3": 5,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['block_conv', 'seq_conv_0', Conv2d(32, 32, kernel_size=(7, 7), stride=(1, 1), padding=(3, 3)), 'seq_conv_1', False, True, True] ) ",
+     "chosen_own_score": 0.7142857142857143,
+     "best_own_score": 0.715625
+    },
+    {
+     "generation": 6,
+     "seconds": 240.952,
+     "rollouts": 27,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 12,
+      "3": 7,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_0', 'channels', 64, 2637659864] ) ",
+     "chosen_own_score": 0.765625,
+     "best_own_score": 0.7705357142857143
+    },
+    {
+     "generation": 7,
+     "seconds": 216.784,
+     "rollouts": 24,
+     "root_actions_scored": 6,
+     "rollouts_at_depth": {
+      "1": 6,
+      "2": 9,
+      "3": 8,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 7,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_0', 'channels', 256, 3749498761] ) ",
+     "chosen_own_score": 0.7691964285714286,
+     "best_own_score": 0.7691964285714286
+    },
+    {
+     "generation": 8,
+     "seconds": 249.633,
+     "rollouts": 22,
+     "root_actions_scored": 5,
+     "rollouts_at_depth": {
+      "1": 5,
+      "2": 11,
+      "3": 6
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['seq_conv_0', 'linear2', Conv2d(256, 256, kernel_size=(7, 7), stride=(1, 1), padding=(3, 3)), 'seq_conv_2', True, True, True] ) ",
+     "chosen_own_score": 0.78125,
+     "best_own_score": 0.7821428571428571
+    }
+   ]
+  },
+  "t0.08_c0.5_e3_l2_r1_pt0.1_pl0.1_pr0 seed 1": {
+   "seed": 1,
+   "final_validation_accuracy": 0.808,
+   "best_validation_accuracy": 0.8222,
+   "final_test_accuracy": 0.8106,
+   "parameters": 125824,
+   "actions": [
+    "WidenConv conv1 -> channels",
+    "AddSeqConvLayer conv1 -> block_conv",
+    "AddSeqConvLayer conv1 -> seq_conv_0",
+    "AddResConvLayer conv1 -> block_conv",
+    "AddSeqLinearLayer conv1 -> linear2",
+    "WidenConv block_conv -> kernel",
+    "AddSeqConvLayer res_conv__0 -> seq_linear_0",
+    "WidenConv seq_conv_2 -> kernel",
+    "ResidualBlockAction duplicate -> relu"
+   ],
+   "settings": {
+    "temperature": 0.08,
+    "child_score_weight": 0.5,
+    "explore_weight": 3.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 1.0,
+    "prescore_action_type": 0.1,
+    "prescore_layer": 0.1,
+    "prescore_random": 0.0
+   },
+   "training": {
+    "generations": 10,
+    "epochs": 30,
+    "schedule_epochs": 450,
+    "scoring_epochs": 10,
+    "batch_size": 128,
+    "simulation_set_fraction": 0.1,
+    "max_rollouts": 30
+   },
+   "validation_accuracy": 0.8071333333333334,
+   "seconds": 2637,
+   "searches": [
+    {
+     "generation": 0,
+     "seconds": 92.302,
+     "rollouts": 16,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 8
+     },
+     "most_visits_of_a_root_action": 3,
+     "chosen_action": " ( Widen Conv Action: ['conv1', 'channels', 32, 1930549411] ) ",
+     "chosen_own_score": 0.4401785714285714,
+     "best_own_score": 0.4401785714285714
+    },
+    {
+     "generation": 1,
+     "seconds": 96.069,
+     "rollouts": 16,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 7,
+      "3": 2
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'block_conv', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_0', False, True, True] ) ",
+     "chosen_own_score": 0.5526785714285714,
+     "best_own_score": 0.5544642857142857
+    },
+    {
+     "generation": 2,
+     "seconds": 146.154,
+     "rollouts": 23,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 12,
+      "3": 3
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False, True, True] ) ",
+     "chosen_own_score": 0.6147321428571428,
+     "best_own_score": 0.63125
+    },
+    {
+     "generation": 3,
+     "seconds": 201.117,
+     "rollouts": 30,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 15,
+      "3": 5,
+      "4": 2
+     },
+     "most_visits_of_a_root_action": 7,
+     "chosen_action": " ( Add Res Conv Layer Action: ['conv1', 'block_conv', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__0'] ) ",
+     "chosen_own_score": 0.6607142857142857,
+     "best_own_score": 0.6741071428571428
+    },
+    {
+     "generation": 4,
+     "seconds": 198.96,
+     "rollouts": 30,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 13,
+      "3": 7
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Seq Linear Layer Action: ['conv1', 'linear2', Linear(in_features=32, out_features=32, bias=True), 'seq_linear_0'] ) ",
+     "chosen_own_score": 0.6732142857142858,
+     "best_own_score": 0.6732142857142858
+    },
+    {
+     "generation": 5,
+     "seconds": 199.666,
+     "rollouts": 30,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 14,
+      "3": 5,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Widen Conv Action: ['block_conv', 'kernel', (5, 5)] ) ",
+     "chosen_own_score": 0.6223214285714286,
+     "best_own_score": 0.6357142857142857
+    },
+    {
+     "generation": 6,
+     "seconds": 216.457,
+     "rollouts": 30,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 16,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['res_conv__0', 'seq_linear_0', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', True, True, True] ) ",
+     "chosen_own_score": 0.6883928571428571,
+     "best_own_score": 0.6883928571428571
+    },
+    {
+     "generation": 7,
+     "seconds": 210.288,
+     "rollouts": 30,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 14,
+      "3": 6,
+      "4": 2,
+      "5": 1
+     },
+     "most_visits_of_a_root_action": 7,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_2', 'kernel', (5, 5)] ) ",
+     "chosen_own_score": 0.6848214285714286,
+     "best_own_score": 0.6973214285714285
+    },
+    {
+     "generation": 8,
+     "seconds": 231.754,
+     "rollouts": 30,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 13,
+      "3": 9,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": "Residual Block Action: ['duplicate', 'relu', 'add']",
+     "chosen_own_score": 0.7245535714285715,
+     "best_own_score": 0.7245535714285715
+    }
+   ]
+  },
+  "t0.08_c0.5_e3_l2_r1_pt0.1_pl0.1_pr0 seed 2": {
+   "seed": 2,
+   "final_validation_accuracy": 0.6652,
+   "best_validation_accuracy": 0.6684,
+   "final_test_accuracy": 0.6658,
+   "parameters": 23328,
+   "actions": [
+    "WidenConv conv1 -> channels",
+    "AddSeqConvLayer conv1 -> linear2",
+    "AddResConvLayer conv1 -> block_conv",
+    "AddResConvLayer res_conv__0 -> seq_conv_0",
+    "AddResConvLayer conv1 -> res_conv__1",
+    "AddResConvLayer conv1 -> seq_conv_0",
+    "AddResConvLayer conv1 -> seq_conv_0",
+    "WidenConv res_conv__1 -> kernel",
+    "AddResConvLayer conv1 -> res_conv__1"
+   ],
+   "settings": {
+    "temperature": 0.08,
+    "child_score_weight": 0.5,
+    "explore_weight": 3.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 1.0,
+    "prescore_action_type": 0.1,
+    "prescore_layer": 0.1,
+    "prescore_random": 0.0
+   },
+   "training": {
+    "generations": 10,
+    "epochs": 30,
+    "schedule_epochs": 450,
+    "scoring_epochs": 10,
+    "batch_size": 128,
+    "simulation_set_fraction": 0.1,
+    "max_rollouts": 30
+   },
+   "validation_accuracy": 0.6574666666666666,
+   "seconds": 2607,
+   "searches": [
+    {
+     "generation": 0,
+     "seconds": 92.85,
+     "rollouts": 16,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 8,
+      "3": 1
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Widen Conv Action: ['conv1', 'channels', 16, 364522461] ) ",
+     "chosen_own_score": 0.421875,
+     "best_own_score": 0.42589285714285713
+    },
+    {
+     "generation": 1,
+     "seconds": 97.837,
+     "rollouts": 16,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 6,
+      "3": 1
+     },
+     "most_visits_of_a_root_action": 3,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'linear2', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_0', True, True, True] ) ",
+     "chosen_own_score": 0.49642857142857144,
+     "best_own_score": 0.49642857142857144
+    },
+    {
+     "generation": 2,
+     "seconds": 138.515,
+     "rollouts": 22,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 11,
+      "3": 1
+     },
+     "most_visits_of_a_root_action": 3,
+     "chosen_action": " ( Add Res Conv Layer Action: ['conv1', 'block_conv', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__0'] ) ",
+     "chosen_own_score": 0.5459821428571429,
+     "best_own_score": 0.5522321428571428
+    },
+    {
+     "generation": 3,
+     "seconds": 191.071,
+     "rollouts": 30,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 16,
+      "3": 5
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Res Conv Layer Action: ['res_conv__0', 'seq_conv_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__1'] ) ",
+     "chosen_own_score": 0.5674107142857143,
+     "best_own_score": 0.5959821428571428
+    },
+    {
+     "generation": 4,
+     "seconds": 191.803,
+     "rollouts": 30,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 15,
+      "3": 6
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Res Conv Layer Action: ['conv1', 'res_conv__1', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__2'] ) ",
+     "chosen_own_score": 0.6178571428571429,
+     "best_own_score": 0.6178571428571429
+    },
+    {
+     "generation": 5,
+     "seconds": 208.207,
+     "rollouts": 30,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 16,
+      "3": 4,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Res Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__3'] ) ",
+     "chosen_own_score": 0.6044642857142857,
+     "best_own_score": 0.6075892857142857
+    },
+    {
+     "generation": 6,
+     "seconds": 198.539,
+     "rollouts": 30,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 16,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Res Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__4'] ) ",
+     "chosen_own_score": 0.596875,
+     "best_own_score": 0.6049107142857142
+    },
+    {
+     "generation": 7,
+     "seconds": 210.626,
+     "rollouts": 30,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 14,
+      "3": 6,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Widen Conv Action: ['res_conv__1', 'kernel', (5, 5)] ) ",
+     "chosen_own_score": 0.6151785714285714,
+     "best_own_score": 0.6151785714285714
+    },
+    {
+     "generation": 8,
+     "seconds": 202.74,
+     "rollouts": 30,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 17,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Res Conv Layer Action: ['conv1', 'res_conv__1', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__5'] ) ",
+     "chosen_own_score": 0.5928571428571427,
+     "best_own_score": 0.5928571428571427
+    }
+   ]
+  },
+  "t0.2_c0.25_e3_l2_r1_pt0.1_pl0.1_pr0 seed 1": {
+   "seed": 1,
+   "final_validation_accuracy": 0.8262,
+   "best_validation_accuracy": 0.8288,
+   "final_test_accuracy": 0.8201,
+   "parameters": 173216,
+   "actions": [
+    "WidenConv conv1 -> channels",
+    "AddSeqConvLayer conv1 -> block_conv",
+    "WidenConv block_conv -> kernel",
+    "AddSeqConvLayer seq_conv_0 -> block_conv",
+    "AddNormalization seq_conv_1 -> BatchNorm2d",
+    "AddResConvLayer seq_conv_0 -> block_conv",
+    "ResidualBlockAction duplicate -> relu",
+    "AddSeqConvLayer conv1 -> seq_conv_0",
+    "WidenConv seq_conv_2 -> channels"
+   ],
+   "settings": {
+    "temperature": 0.2,
+    "child_score_weight": 0.25,
+    "explore_weight": 3.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 1.0,
+    "prescore_action_type": 0.1,
+    "prescore_layer": 0.1,
+    "prescore_random": 0.0
+   },
+   "training": {
+    "generations": 10,
+    "epochs": 30,
+    "schedule_epochs": 450,
+    "scoring_epochs": 10,
+    "batch_size": 128,
+    "simulation_set_fraction": 0.1,
+    "max_rollouts": 30
+   },
+   "validation_accuracy": 0.8030666666666667,
+   "seconds": 2931,
+   "searches": [
+    {
+     "generation": 0,
+     "seconds": 99.881,
+     "rollouts": 16,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 8
+     },
+     "most_visits_of_a_root_action": 3,
+     "chosen_action": " ( Widen Conv Action: ['conv1', 'channels', 32, 1930549411] ) ",
+     "chosen_own_score": 0.4401785714285714,
+     "best_own_score": 0.4401785714285714
+    },
+    {
+     "generation": 1,
+     "seconds": 110.199,
+     "rollouts": 16,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 6,
+      "3": 3
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'block_conv', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_0', False, True, True] ) ",
+     "chosen_own_score": 0.5526785714285714,
+     "best_own_score": 0.5526785714285714
+    },
+    {
+     "generation": 2,
+     "seconds": 145.232,
+     "rollouts": 23,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 10,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['block_conv', 'kernel', (5, 5)] ) ",
+     "chosen_own_score": 0.6254464285714285,
+     "best_own_score": 0.6321428571428571
+    },
+    {
+     "generation": 3,
+     "seconds": 153.658,
+     "rollouts": 23,
+     "root_actions_scored": 5,
+     "rollouts_at_depth": {
+      "1": 5,
+      "2": 11,
+      "3": 7
+     },
+     "most_visits_of_a_root_action": 7,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['seq_conv_0', 'block_conv', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False] ) ",
+     "chosen_own_score": 0.6745535714285714,
+     "best_own_score": 0.6745535714285714
+    },
+    {
+     "generation": 4,
+     "seconds": 187.57,
+     "rollouts": 30,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 18,
+      "3": 5
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Normalization Action: ['seq_conv_1', 'BatchNorm2d', 32, 'norm_0'] ) ",
+     "chosen_own_score": 0.7035714285714285,
+     "best_own_score": 0.7178571428571429
+    },
+    {
+     "generation": 5,
+     "seconds": 209.207,
+     "rollouts": 30,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 14,
+      "3": 6,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Res Conv Layer Action: ['seq_conv_0', 'block_conv', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__0'] ) ",
+     "chosen_own_score": 0.6973214285714286,
+     "best_own_score": 0.70625
+    },
+    {
+     "generation": 6,
+     "seconds": 230.745,
+     "rollouts": 30,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 15,
+      "3": 5
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": "Residual Block Action: ['duplicate', 'relu', 'add']",
+     "chosen_own_score": 0.6776785714285714,
+     "best_own_score": 0.6776785714285714
+    },
+    {
+     "generation": 7,
+     "seconds": 246.427,
+     "rollouts": 30,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 12,
+      "3": 8,
+      "4": 3
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False, True, True] ) ",
+     "chosen_own_score": 0.715625,
+     "best_own_score": 0.715625
+    },
+    {
+     "generation": 8,
+     "seconds": 458.436,
+     "rollouts": 30,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 16,
+      "3": 5
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_2', 'channels', 128, 190616114] ) ",
+     "chosen_own_score": 0.7549107142857143,
+     "best_own_score": 0.7549107142857143
+    }
+   ]
+  },
+  "t0.2_c0.25_e3_l2_r1_pt0.1_pl0.1_pr0 seed 2": {
+   "seed": 2,
+   "final_validation_accuracy": 0.7774,
+   "best_validation_accuracy": 0.8004,
+   "final_test_accuracy": 0.7728,
+   "parameters": 99008,
+   "actions": [
+    "ResidualBlockAction duplicate -> relu",
+    "WidenConv block_conv_block_0 -> channels",
+    "WidenConv block_conv_block_0 -> channels",
+    "AddSeqConvLayer conv1 -> block_conv",
+    "AddSeqConvLayer conv1 -> linear2",
+    "AddResConvLayer seq_conv_0 -> block_conv",
+    "AddResConvLayer conv1 -> seq_conv_1",
+    "WidenConv res_conv__1 -> kernel",
+    "AddSeqConvLayer res_conv__1 -> linear2"
+   ],
+   "settings": {
+    "temperature": 0.2,
+    "child_score_weight": 0.25,
+    "explore_weight": 3.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 1.0,
+    "prescore_action_type": 0.1,
+    "prescore_layer": 0.1,
+    "prescore_random": 0.0
+   },
+   "training": {
+    "generations": 10,
+    "epochs": 30,
+    "schedule_epochs": 450,
+    "scoring_epochs": 10,
+    "batch_size": 128,
+    "simulation_set_fraction": 0.1,
+    "max_rollouts": 30
+   },
+   "validation_accuracy": 0.7865333333333333,
+   "seconds": 2720,
+   "searches": [
+    {
+     "generation": 0,
+     "seconds": 93.527,
+     "rollouts": 16,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 8
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": "Residual Block Action: ['duplicate', 'relu', 'add']",
+     "chosen_own_score": 0.4401785714285714,
+     "best_own_score": 0.4401785714285714
+    },
+    {
+     "generation": 1,
+     "seconds": 174.507,
+     "rollouts": 29,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 16,
+      "3": 3
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['block_conv_block_0', 'channels', 16, 90816536] ) ",
+     "chosen_own_score": 0.484375,
+     "best_own_score": 0.4901785714285714
+    },
+    {
+     "generation": 2,
+     "seconds": 177.395,
+     "rollouts": 29,
+     "root_actions_scored": 12,
+     "rollouts_at_depth": {
+      "1": 12,
+      "2": 13,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['block_conv_block_0', 'channels', 32, 2394107848] ) ",
+     "chosen_own_score": 0.5392857142857143,
+     "best_own_score": 0.54375
+    },
+    {
+     "generation": 3,
+     "seconds": 183.884,
+     "rollouts": 29,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 15,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 7,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'block_conv', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_0', False, True, True] ) ",
+     "chosen_own_score": 0.5986607142857143,
+     "best_own_score": 0.6022321428571429
+    },
+    {
+     "generation": 4,
+     "seconds": 196.898,
+     "rollouts": 30,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 16,
+      "3": 6
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'linear2', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', True, True, True] ) ",
+     "chosen_own_score": 0.628125,
+     "best_own_score": 0.628125
+    },
+    {
+     "generation": 5,
+     "seconds": 199.77,
+     "rollouts": 30,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 15,
+      "3": 6
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Res Conv Layer Action: ['seq_conv_0', 'block_conv', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__0'] ) ",
+     "chosen_own_score": 0.6397321428571429,
+     "best_own_score": 0.6397321428571429
+    },
+    {
+     "generation": 6,
+     "seconds": 215.824,
+     "rollouts": 30,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 12,
+      "3": 8
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Res Conv Layer Action: ['conv1', 'seq_conv_1', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__1'] ) ",
+     "chosen_own_score": 0.7169642857142857,
+     "best_own_score": 0.7169642857142857
+    },
+    {
+     "generation": 7,
+     "seconds": 217.324,
+     "rollouts": 30,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 12,
+      "3": 7,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['res_conv__1', 'kernel', (5, 5)] ) ",
+     "chosen_own_score": 0.6866071428571429,
+     "best_own_score": 0.6866071428571429
+    },
+    {
+     "generation": 8,
+     "seconds": 207.226,
+     "rollouts": 30,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 15,
+      "3": 6
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['res_conv__1', 'linear2', Conv2d(32, 32, kernel_size=(5, 5), stride=(1, 1), padding=(2, 2)), 'seq_conv_2', True, True, True] ) ",
+     "chosen_own_score": 0.6370535714285714,
+     "best_own_score": 0.64375
+    }
+   ]
+  },
+  "t0.2_c0.5_e10_l2_r1_pt0.1_pl0.1_pr0 seed 1": {
+   "seed": 1,
+   "final_validation_accuracy": 0.7272,
+   "best_validation_accuracy": 0.7854,
+   "final_test_accuracy": 0.7272,
+   "parameters": 226704,
+   "actions": [
+    "WidenConv block_conv -> channels",
+    "AddSeqConvLayer conv1 -> linear2",
+    "AddSeqConvLayer conv1 -> seq_conv_0",
+    "WidenConv seq_conv_0 -> kernel",
+    "AddResConvLayer conv1 -> seq_conv_0",
+    "WidenConv seq_conv_0 -> channels",
+    "AddSeqConvLayer block_conv -> seq_conv_1",
+    "WidenConv seq_conv_0 -> channels",
+    "AddSeqConvLayer res_conv__0 -> linear2"
+   ],
+   "settings": {
+    "temperature": 0.2,
+    "child_score_weight": 0.5,
+    "explore_weight": 10.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 1.0,
+    "prescore_action_type": 0.1,
+    "prescore_layer": 0.1,
+    "prescore_random": 0.0
+   },
+   "training": {
+    "generations": 10,
+    "epochs": 30,
+    "schedule_epochs": 450,
+    "scoring_epochs": 10,
+    "batch_size": 128,
+    "simulation_set_fraction": 0.1,
+    "max_rollouts": 30
+   },
+   "validation_accuracy": 0.7553333333333333,
+   "seconds": 2556,
+   "searches": [
+    {
+     "generation": 0,
+     "seconds": 94.097,
+     "rollouts": 16,
+     "root_actions_scored": 11,
+     "rollouts_at_depth": {
+      "1": 11,
+      "2": 5
+     },
+     "most_visits_of_a_root_action": 2,
+     "chosen_action": " ( Widen Conv Action: ['block_conv', 'channels', 16, 2798570523] ) ",
+     "chosen_own_score": 0.43348214285714287,
+     "best_own_score": 0.4401785714285714
+    },
+    {
+     "generation": 1,
+     "seconds": 93.891,
+     "rollouts": 16,
+     "root_actions_scored": 13,
+     "rollouts_at_depth": {
+      "1": 13,
+      "2": 3
+     },
+     "most_visits_of_a_root_action": 3,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'linear2', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_0', True, True, True] ) ",
+     "chosen_own_score": 0.5022321428571429,
+     "best_own_score": 0.5022321428571429
+    },
+    {
+     "generation": 2,
+     "seconds": 143.525,
+     "rollouts": 22,
+     "root_actions_scored": 12,
+     "rollouts_at_depth": {
+      "1": 12,
+      "2": 10
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False] ) ",
+     "chosen_own_score": 0.58125,
+     "best_own_score": 0.5843750000000001
+    },
+    {
+     "generation": 3,
+     "seconds": 185.951,
+     "rollouts": 30,
+     "root_actions_scored": 15,
+     "rollouts_at_depth": {
+      "1": 15,
+      "2": 14,
+      "3": 1
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_0', 'kernel', (5, 5)] ) ",
+     "chosen_own_score": 0.6120535714285714,
+     "best_own_score": 0.6147321428571428
+    },
+    {
+     "generation": 4,
+     "seconds": 191.323,
+     "rollouts": 30,
+     "root_actions_scored": 11,
+     "rollouts_at_depth": {
+      "1": 11,
+      "2": 13,
+      "3": 6
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Res Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__0'] ) ",
+     "chosen_own_score": 0.6263392857142858,
+     "best_own_score": 0.6330357142857143
+    },
+    {
+     "generation": 5,
+     "seconds": 188.418,
+     "rollouts": 30,
+     "root_actions_scored": 14,
+     "rollouts_at_depth": {
+      "1": 14,
+      "2": 13,
+      "3": 3
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_0', 'channels', 32, 1673822090] ) ",
+     "chosen_own_score": 0.6553571428571429,
+     "best_own_score": 0.6611607142857143
+    },
+    {
+     "generation": 6,
+     "seconds": 202.884,
+     "rollouts": 30,
+     "root_actions_scored": 13,
+     "rollouts_at_depth": {
+      "1": 13,
+      "2": 16,
+      "3": 1
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['block_conv', 'seq_conv_1', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False] ) ",
+     "chosen_own_score": 0.6616071428571428,
+     "best_own_score": 0.6616071428571428
+    },
+    {
+     "generation": 7,
+     "seconds": 197.88,
+     "rollouts": 30,
+     "root_actions_scored": 11,
+     "rollouts_at_depth": {
+      "1": 11,
+      "2": 17,
+      "3": 2
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_0', 'channels', 128, 1944045692] ) ",
+     "chosen_own_score": 0.6321428571428571,
+     "best_own_score": 0.6321428571428571
+    },
+    {
+     "generation": 8,
+     "seconds": 205.047,
+     "rollouts": 30,
+     "root_actions_scored": 18,
+     "rollouts_at_depth": {
+      "1": 18,
+      "2": 12
+     },
+     "most_visits_of_a_root_action": 3,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['res_conv__0', 'linear2', Conv2d(128, 128, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_3', True, True, True] ) ",
+     "chosen_own_score": 0.6325892857142857,
+     "best_own_score": 0.6325892857142857
+    }
+   ]
+  },
+  "t0.2_c0.5_e10_l2_r1_pt0.1_pl0.1_pr0 seed 2": {
+   "seed": 2,
+   "final_validation_accuracy": 0.6604,
+   "best_validation_accuracy": 0.717,
+   "final_test_accuracy": 0.6605,
+   "parameters": 75032,
+   "actions": [
+    "AddSeqConvLayer conv1 -> block_conv",
+    "AddSeqConvLayer seq_conv_0 -> block_conv",
+    "AddSeqConvLayer seq_conv_1 -> block_conv",
+    "AddSeqConvLayer conv1 -> linear2",
+    "WidenConv block_conv -> channels",
+    "WidenConv seq_conv_1 -> channels",
+    "WidenConv block_conv -> channels",
+    "WidenConv seq_conv_3 -> kernel",
+    "WidenConv seq_conv_3 -> kernel"
+   ],
+   "settings": {
+    "temperature": 0.2,
+    "child_score_weight": 0.5,
+    "explore_weight": 10.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 1.0,
+    "prescore_action_type": 0.1,
+    "prescore_layer": 0.1,
+    "prescore_random": 0.0
+   },
+   "training": {
+    "generations": 10,
+    "epochs": 30,
+    "schedule_epochs": 450,
+    "scoring_epochs": 10,
+    "batch_size": 128,
+    "simulation_set_fraction": 0.1,
+    "max_rollouts": 30
+   },
+   "validation_accuracy": 0.6705333333333333,
+   "seconds": 2683,
+   "searches": [
+    {
+     "generation": 0,
+     "seconds": 92.518,
+     "rollouts": 16,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 6
+     },
+     "most_visits_of_a_root_action": 3,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_0', False, True, True] ) ",
+     "chosen_own_score": 0.45803571428571427,
+     "best_own_score": 0.45803571428571427
+    },
+    {
+     "generation": 1,
+     "seconds": 137.212,
+     "rollouts": 23,
+     "root_actions_scored": 15,
+     "rollouts_at_depth": {
+      "1": 15,
+      "2": 8
+     },
+     "most_visits_of_a_root_action": 3,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['seq_conv_0', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False] ) ",
+     "chosen_own_score": 0.48839285714285713,
+     "best_own_score": 0.48839285714285713
+    },
+    {
+     "generation": 2,
+     "seconds": 185.879,
+     "rollouts": 30,
+     "root_actions_scored": 16,
+     "rollouts_at_depth": {
+      "1": 16,
+      "2": 14
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['seq_conv_1', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False, True, True] ) ",
+     "chosen_own_score": 0.5098214285714286,
+     "best_own_score": 0.5098214285714286
+    },
+    {
+     "generation": 3,
+     "seconds": 187.849,
+     "rollouts": 30,
+     "root_actions_scored": 19,
+     "rollouts_at_depth": {
+      "1": 19,
+      "2": 11
+     },
+     "most_visits_of_a_root_action": 3,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'linear2', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_3', True] ) ",
+     "chosen_own_score": 0.5169642857142858,
+     "best_own_score": 0.5169642857142858
+    },
+    {
+     "generation": 4,
+     "seconds": 198.718,
+     "rollouts": 30,
+     "root_actions_scored": 17,
+     "rollouts_at_depth": {
+      "1": 17,
+      "2": 12,
+      "3": 1
+     },
+     "most_visits_of_a_root_action": 3,
+     "chosen_action": " ( Widen Conv Action: ['block_conv', 'channels', 32, 1816723961] ) ",
+     "chosen_own_score": 0.5263392857142857,
+     "best_own_score": 0.5263392857142857
+    },
+    {
+     "generation": 5,
+     "seconds": 197.449,
+     "rollouts": 30,
+     "root_actions_scored": 14,
+     "rollouts_at_depth": {
+      "1": 14,
+      "2": 16
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_1', 'channels', 16, 2774160460] ) ",
+     "chosen_own_score": 0.5522321428571428,
+     "best_own_score": 0.5714285714285714
+    },
+    {
+     "generation": 6,
+     "seconds": 200.35,
+     "rollouts": 30,
+     "root_actions_scored": 19,
+     "rollouts_at_depth": {
+      "1": 19,
+      "2": 11
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Widen Conv Action: ['block_conv', 'channels', 128, 2988349100] ) ",
+     "chosen_own_score": 0.559375,
+     "best_own_score": 0.559375
+    },
+    {
+     "generation": 7,
+     "seconds": 202.512,
+     "rollouts": 30,
+     "root_actions_scored": 15,
+     "rollouts_at_depth": {
+      "1": 15,
+      "2": 15
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_3', 'kernel', (5, 5)] ) ",
+     "chosen_own_score": 0.5705357142857144,
+     "best_own_score": 0.5825892857142857
+    },
+    {
+     "generation": 8,
+     "seconds": 217.972,
+     "rollouts": 30,
+     "root_actions_scored": 15,
+     "rollouts_at_depth": {
+      "1": 15,
+      "2": 14,
+      "3": 1
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_3', 'kernel', (7, 7)] ) ",
+     "chosen_own_score": 0.5477678571428571,
+     "best_own_score": 0.5741071428571429
+    }
+   ]
+  },
+  "t0.2_c0.5_e1_l2_r1_pt0.1_pl0.1_pr0 seed 1": {
+   "seed": 1,
+   "final_validation_accuracy": 0.6742,
+   "best_validation_accuracy": 0.6808,
+   "final_test_accuracy": 0.6783,
+   "parameters": 15392,
+   "actions": [
+    "AddSeqConvLayer conv1 -> block_conv",
+    "WidenConv block_conv -> channels",
+    "AddSeqLinearLayer block_conv -> linear2",
+    "AddNormalization seq_linear_0 -> BatchNorm1d",
+    "AddNeurons seq_linear_0 -> 2.0",
+    "WidenConv seq_conv_0 -> channels",
+    "AddSeqConvLayer block_conv -> seq_linear_0",
+    "AddResConvLayer seq_conv_0 -> seq_linear_0",
+    "AddSeqConvLayer seq_conv_1 -> seq_linear_0"
+   ],
+   "settings": {
+    "temperature": 0.2,
+    "child_score_weight": 0.5,
+    "explore_weight": 1.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 1.0,
+    "prescore_action_type": 0.1,
+    "prescore_layer": 0.1,
+    "prescore_random": 0.0
+   },
+   "training": {
+    "generations": 10,
+    "epochs": 30,
+    "schedule_epochs": 450,
+    "scoring_epochs": 10,
+    "batch_size": 128,
+    "simulation_set_fraction": 0.1,
+    "max_rollouts": 30
+   },
+   "validation_accuracy": 0.6387999999999999,
+   "seconds": 2595,
+   "searches": [
+    {
+     "generation": 0,
+     "seconds": 94.62,
+     "rollouts": 16,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 8,
+      "3": 1
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_0', False, True, True] ) ",
+     "chosen_own_score": 0.42500000000000004,
+     "best_own_score": 0.44107142857142856
+    },
+    {
+     "generation": 1,
+     "seconds": 141.736,
+     "rollouts": 23,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 9,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Widen Conv Action: ['block_conv', 'channels', 16, 685586411] ) ",
+     "chosen_own_score": 0.5116071428571429,
+     "best_own_score": 0.5116071428571429
+    },
+    {
+     "generation": 2,
+     "seconds": 144.183,
+     "rollouts": 21,
+     "root_actions_scored": 5,
+     "rollouts_at_depth": {
+      "1": 5,
+      "2": 10,
+      "3": 3,
+      "4": 2,
+      "5": 1
+     },
+     "most_visits_of_a_root_action": 7,
+     "chosen_action": " ( Add Seq Linear Layer Action: ['block_conv', 'linear2', Linear(in_features=16, out_features=16, bias=True), 'seq_linear_0'] ) ",
+     "chosen_own_score": 0.5486607142857143,
+     "best_own_score": 0.5486607142857143
+    },
+    {
+     "generation": 3,
+     "seconds": 186.169,
+     "rollouts": 29,
+     "root_actions_scored": 6,
+     "rollouts_at_depth": {
+      "1": 6,
+      "2": 13,
+      "3": 9,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 7,
+     "chosen_action": " ( Add Normalization Action: ['seq_linear_0', 'BatchNorm1d', 16, 'norm_0'] ) ",
+     "chosen_own_score": 0.5540178571428571,
+     "best_own_score": 0.559375
+    },
+    {
+     "generation": 4,
+     "seconds": 185.181,
+     "rollouts": 28,
+     "root_actions_scored": 11,
+     "rollouts_at_depth": {
+      "1": 11,
+      "2": 11,
+      "3": 5,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Neurons Action: ['seq_linear_0', 2.0] ) ",
+     "chosen_own_score": 0.5535714285714286,
+     "best_own_score": 0.5535714285714286
+    },
+    {
+     "generation": 5,
+     "seconds": 186.13,
+     "rollouts": 28,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 13,
+      "3": 6,
+      "4": 2
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_0', 'channels', 16, 4165726059] ) ",
+     "chosen_own_score": 0.528125,
+     "best_own_score": 0.5375
+    },
+    {
+     "generation": 6,
+     "seconds": 192.24,
+     "rollouts": 30,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 16,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['block_conv', 'seq_linear_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', True, True, True] ) ",
+     "chosen_own_score": 0.5129464285714286,
+     "best_own_score": 0.5375
+    },
+    {
+     "generation": 7,
+     "seconds": 202.447,
+     "rollouts": 30,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 11,
+      "3": 8,
+      "4": 4
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Res Conv Layer Action: ['seq_conv_0', 'seq_linear_0', Sequential(\n  (0): Conv2d(16, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1))\n  (1): AdaptiveMaxPool2d(output_size=1)\n  (2): Flatten(start_dim=1, end_dim=-1)\n), 'res_conv__0'] ) ",
+     "chosen_own_score": 0.49464285714285716,
+     "best_own_score": 0.559375
+    },
+    {
+     "generation": 8,
+     "seconds": 210.735,
+     "rollouts": 30,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 10,
+      "3": 7,
+      "4": 4
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['seq_conv_1', 'seq_linear_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', True] ) ",
+     "chosen_own_score": 0.5571428571428572,
+     "best_own_score": 0.5571428571428572
+    }
+   ]
+  },
+  "t0.2_c0.5_e1_l2_r1_pt0.1_pl0.1_pr0 seed 2": {
+   "seed": 2,
+   "final_validation_accuracy": 0.7602,
+   "best_validation_accuracy": 0.7814,
+   "final_test_accuracy": 0.7769,
+   "parameters": 222496,
+   "actions": [
+    "AddSeqConvLayer conv1 -> block_conv",
+    "WidenConv conv1 -> channels",
+    "AddSeqConvLayer block_conv -> linear2",
+    "WidenConv seq_conv_0 -> channels",
+    "WidenConv seq_conv_1 -> channels",
+    "WidenConv seq_conv_0 -> channels",
+    "WidenConv seq_conv_0 -> kernel",
+    "WidenConv conv1 -> channels",
+    "WidenConv seq_conv_1 -> channels"
+   ],
+   "settings": {
+    "temperature": 0.2,
+    "child_score_weight": 0.5,
+    "explore_weight": 1.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 1.0,
+    "prescore_action_type": 0.1,
+    "prescore_layer": 0.1,
+    "prescore_random": 0.0
+   },
+   "training": {
+    "generations": 10,
+    "epochs": 30,
+    "schedule_epochs": 450,
+    "scoring_epochs": 10,
+    "batch_size": 128,
+    "simulation_set_fraction": 0.1,
+    "max_rollouts": 30
+   },
+   "validation_accuracy": 0.7458666666666667,
+   "seconds": 2517,
+   "searches": [
+    {
+     "generation": 0,
+     "seconds": 93.39,
+     "rollouts": 16,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 6,
+      "3": 3
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_0', False, True, True] ) ",
+     "chosen_own_score": 0.45803571428571427,
+     "best_own_score": 0.45803571428571427
+    },
+    {
+     "generation": 1,
+     "seconds": 143.851,
+     "rollouts": 23,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 11,
+      "3": 4,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Widen Conv Action: ['conv1', 'channels', 32, 155774154] ) ",
+     "chosen_own_score": 0.49776785714285715,
+     "best_own_score": 0.49776785714285715
+    },
+    {
+     "generation": 2,
+     "seconds": 146.006,
+     "rollouts": 21,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 7,
+      "3": 3,
+      "4": 3
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['block_conv', 'linear2', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', True, True, True] ) ",
+     "chosen_own_score": 0.565625,
+     "best_own_score": 0.565625
+    },
+    {
+     "generation": 3,
+     "seconds": 177.117,
+     "rollouts": 27,
+     "root_actions_scored": 6,
+     "rollouts_at_depth": {
+      "1": 6,
+      "2": 10,
+      "3": 7,
+      "4": 4
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_0', 'channels', 16, 1620491932] ) ",
+     "chosen_own_score": 0.5169642857142858,
+     "best_own_score": 0.540625
+    },
+    {
+     "generation": 4,
+     "seconds": 182.077,
+     "rollouts": 27,
+     "root_actions_scored": 6,
+     "rollouts_at_depth": {
+      "1": 6,
+      "2": 12,
+      "3": 7,
+      "4": 2
+     },
+     "most_visits_of_a_root_action": 7,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_1', 'channels', 128, 2520508576] ) ",
+     "chosen_own_score": 0.6241071428571429,
+     "best_own_score": 0.6241071428571429
+    },
+    {
+     "generation": 5,
+     "seconds": 159.551,
+     "rollouts": 24,
+     "root_actions_scored": 6,
+     "rollouts_at_depth": {
+      "1": 6,
+      "2": 9,
+      "3": 5,
+      "4": 4
+     },
+     "most_visits_of_a_root_action": 7,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_0', 'channels', 32, 3390078937] ) ",
+     "chosen_own_score": 0.5799107142857143,
+     "best_own_score": 0.6049107142857143
+    },
+    {
+     "generation": 6,
+     "seconds": 189.937,
+     "rollouts": 26,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 12,
+      "3": 6,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_0', 'kernel', (5, 5)] ) ",
+     "chosen_own_score": 0.640625,
+     "best_own_score": 0.653125
+    },
+    {
+     "generation": 7,
+     "seconds": 178.307,
+     "rollouts": 26,
+     "root_actions_scored": 6,
+     "rollouts_at_depth": {
+      "1": 6,
+      "2": 10,
+      "3": 6,
+      "4": 4
+     },
+     "most_visits_of_a_root_action": 7,
+     "chosen_action": " ( Widen Conv Action: ['conv1', 'channels', 64, 3666590349] ) ",
+     "chosen_own_score": 0.66875,
+     "best_own_score": 0.66875
+    },
+    {
+     "generation": 8,
+     "seconds": 190.548,
+     "rollouts": 24,
+     "root_actions_scored": 6,
+     "rollouts_at_depth": {
+      "1": 6,
+      "2": 10,
+      "3": 5,
+      "4": 3
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_1', 'channels', 256, 1404136543] ) ",
+     "chosen_own_score": 0.65625,
+     "best_own_score": 0.7174107142857142
+    }
+   ]
+  },
+  "t0.2_c0.5_e3_l0_r1_pt0.1_pl0.1_pr0 seed 1": {
+   "seed": 1,
+   "final_validation_accuracy": 0.8256,
+   "best_validation_accuracy": 0.8534,
+   "final_test_accuracy": 0.8283,
+   "parameters": 1367104,
+   "actions": [
+    "WidenConv conv1 -> channels",
+    "AddSeqConvLayer conv1 -> block_conv",
+    "WidenConv conv1 -> channels",
+    "WidenConv conv1 -> channels",
+    "AddSeqConvLayer seq_conv_0 -> block_conv",
+    "AddSeqConvLayer seq_conv_0 -> seq_conv_1",
+    "AddSeqConvLayer block_conv -> linear2",
+    "AddSeqConvLayer seq_conv_1 -> block_conv",
+    "AddSeqConvLayer conv1 -> seq_conv_0"
+   ],
+   "settings": {
+    "temperature": 0.2,
+    "child_score_weight": 0.5,
+    "explore_weight": 3.0,
+    "level_influence": 0.0,
+    "rollouts_per_action": 1.0,
+    "prescore_action_type": 0.1,
+    "prescore_layer": 0.1,
+    "prescore_random": 0.0
+   },
+   "training": {
+    "generations": 10,
+    "epochs": 30,
+    "schedule_epochs": 450,
+    "scoring_epochs": 10,
+    "batch_size": 128,
+    "simulation_set_fraction": 0.1,
+    "max_rollouts": 30
+   },
+   "validation_accuracy": 0.8240666666666666,
+   "seconds": 2847,
+   "searches": [
+    {
+     "generation": 0,
+     "seconds": 96.029,
+     "rollouts": 16,
+     "root_actions_scored": 5,
+     "rollouts_at_depth": {
+      "1": 5,
+      "2": 10,
+      "3": 1
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['conv1', 'channels', 32, 1930549411] ) ",
+     "chosen_own_score": 0.4401785714285714,
+     "best_own_score": 0.4401785714285714
+    },
+    {
+     "generation": 1,
+     "seconds": 100.108,
+     "rollouts": 16,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 6,
+      "3": 1
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'block_conv', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_0', False, True, True] ) ",
+     "chosen_own_score": 0.5375,
+     "best_own_score": 0.559375
+    },
+    {
+     "generation": 2,
+     "seconds": 143.159,
+     "rollouts": 23,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 13,
+      "3": 2
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Widen Conv Action: ['conv1', 'channels', 128, 3115849269] ) ",
+     "chosen_own_score": 0.590625,
+     "best_own_score": 0.590625
+    },
+    {
+     "generation": 3,
+     "seconds": 131.575,
+     "rollouts": 19,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 9,
+      "3": 1
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Widen Conv Action: ['conv1', 'channels', 256, 3162891742] ) ",
+     "chosen_own_score": 0.6553571428571429,
+     "best_own_score": 0.6696428571428572
+    },
+    {
+     "generation": 4,
+     "seconds": 133.406,
+     "rollouts": 17,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 8,
+      "3": 2
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['seq_conv_0', 'block_conv', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False, True, True] ) ",
+     "chosen_own_score": 0.6392857142857142,
+     "best_own_score": 0.6392857142857142
+    },
+    {
+     "generation": 5,
+     "seconds": 182.144,
+     "rollouts": 23,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 14,
+      "3": 1
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['seq_conv_0', 'seq_conv_1', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False] ) ",
+     "chosen_own_score": 0.6517857142857143,
+     "best_own_score": 0.6656249999999999
+    },
+    {
+     "generation": 6,
+     "seconds": 244.533,
+     "rollouts": 30,
+     "root_actions_scored": 11,
+     "rollouts_at_depth": {
+      "1": 11,
+      "2": 16,
+      "3": 3
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['block_conv', 'linear2', Conv2d(256, 256, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_3', True, True, True] ) ",
+     "chosen_own_score": 0.7098214285714286,
+     "best_own_score": 0.7267857142857144
+    },
+    {
+     "generation": 7,
+     "seconds": 290.458,
+     "rollouts": 30,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 17,
+      "3": 3
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['seq_conv_1', 'block_conv', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_4', False, True, True] ) ",
+     "chosen_own_score": 0.7776785714285714,
+     "best_own_score": 0.7776785714285714
+    },
+    {
+     "generation": 8,
+     "seconds": 289.582,
+     "rollouts": 30,
+     "root_actions_scored": 14,
+     "rollouts_at_depth": {
+      "1": 14,
+      "2": 11,
+      "3": 5
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(256, 256, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_5', False, True, True] ) ",
+     "chosen_own_score": 0.7897321428571429,
+     "best_own_score": 0.7915178571428572
+    }
+   ]
+  },
+  "t0.2_c0.5_e3_l0_r1_pt0.1_pl0.1_pr0 seed 2": {
+   "seed": 2,
+   "final_validation_accuracy": 0.784,
+   "best_validation_accuracy": 0.8022,
+   "final_test_accuracy": 0.7827,
+   "parameters": 326720,
+   "actions": [
+    "AddResConvLayer conv1 -> block_conv",
+    "WidenConv conv1 -> channels",
+    "WidenConv res_conv__0 -> channels",
+    "AddSeqConvLayer res_conv__0 -> linear2",
+    "WidenConv seq_conv_0 -> kernel",
+    "AddResConvLayer conv1 -> seq_conv_0",
+    "AddResConvLayer conv1 -> res_conv__1",
+    "AddResConvLayer conv1 -> block_conv",
+    "AddSeqConvLayer conv1 -> res_conv__2"
+   ],
+   "settings": {
+    "temperature": 0.2,
+    "child_score_weight": 0.5,
+    "explore_weight": 3.0,
+    "level_influence": 0.0,
+    "rollouts_per_action": 1.0,
+    "prescore_action_type": 0.1,
+    "prescore_layer": 0.1,
+    "prescore_random": 0.0
+   },
+   "training": {
+    "generations": 10,
+    "epochs": 30,
+    "schedule_epochs": 450,
+    "scoring_epochs": 10,
+    "batch_size": 128,
+    "simulation_set_fraction": 0.1,
+    "max_rollouts": 30
+   },
+   "validation_accuracy": 0.7827999999999999,
+   "seconds": 2776,
+   "searches": [
+    {
+     "generation": 0,
+     "seconds": 93.063,
+     "rollouts": 16,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 9
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Res Conv Layer Action: ['conv1', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__0'] ) ",
+     "chosen_own_score": 0.44107142857142856,
+     "best_own_score": 0.44107142857142856
+    },
+    {
+     "generation": 1,
+     "seconds": 150.084,
+     "rollouts": 25,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 13,
+      "3": 2
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['conv1', 'channels', 32, 108854731] ) ",
+     "chosen_own_score": 0.49910714285714286,
+     "best_own_score": 0.49910714285714286
+    },
+    {
+     "generation": 2,
+     "seconds": 156.993,
+     "rollouts": 25,
+     "root_actions_scored": 12,
+     "rollouts_at_depth": {
+      "1": 12,
+      "2": 11,
+      "3": 2
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Widen Conv Action: ['res_conv__0', 'channels', 64, 2604656930] ) ",
+     "chosen_own_score": 0.5611607142857142,
+     "best_own_score": 0.5611607142857142
+    },
+    {
+     "generation": 3,
+     "seconds": 165.157,
+     "rollouts": 25,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 12,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['res_conv__0', 'linear2', Conv2d(64, 64, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_0', True, True, True] ) ",
+     "chosen_own_score": 0.5901785714285714,
+     "best_own_score": 0.5901785714285714
+    },
+    {
+     "generation": 4,
+     "seconds": 208.002,
+     "rollouts": 30,
+     "root_actions_scored": 11,
+     "rollouts_at_depth": {
+      "1": 11,
+      "2": 17,
+      "3": 2
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_0', 'kernel', (5, 5)] ) ",
+     "chosen_own_score": 0.640625,
+     "best_own_score": 0.6575892857142858
+    },
+    {
+     "generation": 5,
+     "seconds": 224.607,
+     "rollouts": 30,
+     "root_actions_scored": 11,
+     "rollouts_at_depth": {
+      "1": 11,
+      "2": 16,
+      "3": 3
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Res Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(64, 64, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__1'] ) ",
+     "chosen_own_score": 0.73125,
+     "best_own_score": 0.73125
+    },
+    {
+     "generation": 6,
+     "seconds": 221.179,
+     "rollouts": 30,
+     "root_actions_scored": 13,
+     "rollouts_at_depth": {
+      "1": 13,
+      "2": 15,
+      "3": 2
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Res Conv Layer Action: ['conv1', 'res_conv__1', Conv2d(64, 64, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__2'] ) ",
+     "chosen_own_score": 0.734375,
+     "best_own_score": 0.734375
+    },
+    {
+     "generation": 7,
+     "seconds": 220.858,
+     "rollouts": 30,
+     "root_actions_scored": 13,
+     "rollouts_at_depth": {
+      "1": 13,
+      "2": 15,
+      "3": 2
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Res Conv Layer Action: ['conv1', 'block_conv', Conv2d(64, 64, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__3'] ) ",
+     "chosen_own_score": 0.7214285714285714,
+     "best_own_score": 0.7214285714285714
+    },
+    {
+     "generation": 8,
+     "seconds": 225.52,
+     "rollouts": 30,
+     "root_actions_scored": 12,
+     "rollouts_at_depth": {
+      "1": 12,
+      "2": 17,
+      "3": 1
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'res_conv__2', Conv2d(64, 64, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False] ) ",
+     "chosen_own_score": 0.675,
+     "best_own_score": 0.7160714285714286
+    }
+   ]
+  },
+  "t0.2_c0.5_e3_l2_r1.5_pt0.1_pl0.1_pr0 seed 1": {
+   "seed": 1,
+   "final_validation_accuracy": 0.7916,
+   "best_validation_accuracy": 0.8488,
+   "final_test_accuracy": 0.791,
+   "parameters": 442848,
+   "actions": [
+    "WidenConv conv1 -> channels",
+    "AddSeqConvLayer conv1 -> block_conv",
+    "WidenConv block_conv -> channels",
+    "WidenConv conv1 -> kernel",
+    "AddSeqConvLayer conv1 -> linear2",
+    "AddSeqConvLayer seq_conv_0 -> block_conv",
+    "AddResConvLayer conv1 -> seq_conv_1",
+    "AddSeqConvLayer res_conv__0 -> linear2",
+    "WidenConv seq_conv_0 -> channels"
+   ],
+   "settings": {
+    "temperature": 0.2,
+    "child_score_weight": 0.5,
+    "explore_weight": 3.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 1.5,
+    "prescore_action_type": 0.1,
+    "prescore_layer": 0.1,
+    "prescore_random": 0.0
+   },
+   "training": {
+    "generations": 10,
+    "epochs": 30,
+    "schedule_epochs": 450,
+    "scoring_epochs": 10,
+    "batch_size": 128,
+    "simulation_set_fraction": 0.1,
+    "max_rollouts": 30
+   },
+   "validation_accuracy": 0.8270666666666666,
+   "seconds": 2884,
+   "searches": [
+    {
+     "generation": 0,
+     "seconds": 142.166,
+     "rollouts": 24,
+     "root_actions_scored": 12,
+     "rollouts_at_depth": {
+      "1": 12,
+      "2": 12
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Widen Conv Action: ['conv1', 'channels', 32, 1930549411] ) ",
+     "chosen_own_score": 0.4401785714285714,
+     "best_own_score": 0.4401785714285714
+    },
+    {
+     "generation": 1,
+     "seconds": 144.264,
+     "rollouts": 24,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 12,
+      "3": 3
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'block_conv', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_0', False, True, True] ) ",
+     "chosen_own_score": 0.53125,
+     "best_own_score": 0.5366071428571428
+    },
+    {
+     "generation": 2,
+     "seconds": 192.137,
+     "rollouts": 30,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 15,
+      "3": 6,
+      "4": 2
+     },
+     "most_visits_of_a_root_action": 7,
+     "chosen_action": " ( Widen Conv Action: ['block_conv', 'channels', 64, 3414428118] ) ",
+     "chosen_own_score": 0.6348214285714286,
+     "best_own_score": 0.6361607142857143
+    },
+    {
+     "generation": 3,
+     "seconds": 209.856,
+     "rollouts": 30,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 18,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['conv1', 'kernel', (5, 5)] ) ",
+     "chosen_own_score": 0.6272321428571428,
+     "best_own_score": 0.6459821428571428
+    },
+    {
+     "generation": 4,
+     "seconds": 199.832,
+     "rollouts": 30,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 17,
+      "3": 3
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'linear2', Conv2d(64, 64, kernel_size=(5, 5), stride=(1, 1), padding=(2, 2)), 'seq_conv_1', True, True, True] ) ",
+     "chosen_own_score": 0.6066964285714286,
+     "best_own_score": 0.6120535714285714
+    },
+    {
+     "generation": 5,
+     "seconds": 231.507,
+     "rollouts": 30,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 14,
+      "3": 8
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['seq_conv_0', 'block_conv', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False, True, True] ) ",
+     "chosen_own_score": 0.7232142857142857,
+     "best_own_score": 0.7263392857142856
+    },
+    {
+     "generation": 6,
+     "seconds": 217.764,
+     "rollouts": 30,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 13,
+      "3": 7,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Res Conv Layer Action: ['conv1', 'seq_conv_1', Conv2d(64, 64, kernel_size=(5, 5), stride=(1, 1), padding=(2, 2)), 'res_conv__0'] ) ",
+     "chosen_own_score": 0.7526785714285714,
+     "best_own_score": 0.7526785714285714
+    },
+    {
+     "generation": 7,
+     "seconds": 236.167,
+     "rollouts": 30,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 16,
+      "3": 6
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['res_conv__0', 'linear2', Conv2d(64, 64, kernel_size=(5, 5), stride=(1, 1), padding=(2, 2)), 'seq_conv_3', True, True, True] ) ",
+     "chosen_own_score": 0.75,
+     "best_own_score": 0.7602678571428572
+    },
+    {
+     "generation": 8,
+     "seconds": 244.113,
+     "rollouts": 30,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 16,
+      "3": 4,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_0', 'channels', 128, 546335249] ) ",
+     "chosen_own_score": 0.7741071428571429,
+     "best_own_score": 0.7741071428571429
+    }
+   ]
+  },
+  "t0.2_c0.5_e3_l2_r1.5_pt0.1_pl0.1_pr0 seed 2": {
+   "seed": 2,
+   "final_validation_accuracy": 0.5472,
+   "best_validation_accuracy": 0.619,
+   "final_test_accuracy": 0.5456,
+   "parameters": 12936,
+   "actions": [
+    "AddSeqConvLayer conv1 -> block_conv",
+    "AddNormalization seq_conv_0 -> BatchNorm2d",
+    "WidenConv seq_conv_0 -> kernel",
+    "WidenConv seq_conv_0 -> channels",
+    "AddSeqConvLayer conv1 -> linear2",
+    "AddNormalization seq_conv_1 -> BatchNorm2d",
+    "WidenConv seq_conv_1 -> channels",
+    "AddResConvLayer conv1 -> block_conv",
+    "AddSeqConvLayer conv1 -> res_conv__0"
+   ],
+   "settings": {
+    "temperature": 0.2,
+    "child_score_weight": 0.5,
+    "explore_weight": 3.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 1.5,
+    "prescore_action_type": 0.1,
+    "prescore_layer": 0.1,
+    "prescore_random": 0.0
+   },
+   "training": {
+    "generations": 10,
+    "epochs": 30,
+    "schedule_epochs": 450,
+    "scoring_epochs": 10,
+    "batch_size": 128,
+    "simulation_set_fraction": 0.1,
+    "max_rollouts": 30
+   },
+   "validation_accuracy": 0.5698,
+   "seconds": 2715,
+   "searches": [
+    {
+     "generation": 0,
+     "seconds": 140.355,
+     "rollouts": 24,
+     "root_actions_scored": 13,
+     "rollouts_at_depth": {
+      "1": 13,
+      "2": 10,
+      "3": 1
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_0', False] ) ",
+     "chosen_own_score": 0.4446428571428571,
+     "best_own_score": 0.4446428571428571
+    },
+    {
+     "generation": 1,
+     "seconds": 181.877,
+     "rollouts": 30,
+     "root_actions_scored": 12,
+     "rollouts_at_depth": {
+      "1": 12,
+      "2": 14,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Normalization Action: ['seq_conv_0', 'BatchNorm2d', 8, 'norm_0'] ) ",
+     "chosen_own_score": 0.4736607142857143,
+     "best_own_score": 0.478125
+    },
+    {
+     "generation": 2,
+     "seconds": 185.375,
+     "rollouts": 30,
+     "root_actions_scored": 16,
+     "rollouts_at_depth": {
+      "1": 16,
+      "2": 13,
+      "3": 1
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_0', 'kernel', (5, 5)] ) ",
+     "chosen_own_score": 0.48526785714285714,
+     "best_own_score": 0.48526785714285714
+    },
+    {
+     "generation": 3,
+     "seconds": 180.258,
+     "rollouts": 30,
+     "root_actions_scored": 13,
+     "rollouts_at_depth": {
+      "1": 13,
+      "2": 12,
+      "3": 5
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_0', 'channels', 32, 3316493843] ) ",
+     "chosen_own_score": 0.5058035714285715,
+     "best_own_score": 0.509375
+    },
+    {
+     "generation": 4,
+     "seconds": 187.742,
+     "rollouts": 30,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 16,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'linear2', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', True] ) ",
+     "chosen_own_score": 0.4959821428571428,
+     "best_own_score": 0.49955357142857143
+    },
+    {
+     "generation": 5,
+     "seconds": 188.3,
+     "rollouts": 30,
+     "root_actions_scored": 12,
+     "rollouts_at_depth": {
+      "1": 12,
+      "2": 15,
+      "3": 3
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Add Normalization Action: ['seq_conv_1', 'BatchNorm2d', 8, 'norm_1'] ) ",
+     "chosen_own_score": 0.5232142857142856,
+     "best_own_score": 0.5232142857142856
+    },
+    {
+     "generation": 6,
+     "seconds": 196.093,
+     "rollouts": 30,
+     "root_actions_scored": 11,
+     "rollouts_at_depth": {
+      "1": 11,
+      "2": 17,
+      "3": 2
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_1', 'channels', 32, 3644146538] ) ",
+     "chosen_own_score": 0.5138392857142857,
+     "best_own_score": 0.515625
+    },
+    {
+     "generation": 7,
+     "seconds": 192.576,
+     "rollouts": 30,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 14,
+      "3": 6
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Add Res Conv Layer Action: ['conv1', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__0'] ) ",
+     "chosen_own_score": 0.5352678571428572,
+     "best_own_score": 0.5352678571428572
+    },
+    {
+     "generation": 8,
+     "seconds": 200.506,
+     "rollouts": 30,
+     "root_actions_scored": 14,
+     "rollouts_at_depth": {
+      "1": 14,
+      "2": 14,
+      "3": 2
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'res_conv__0', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False] ) ",
+     "chosen_own_score": 0.5428571428571429,
+     "best_own_score": 0.5428571428571429
+    }
+   ]
+  },
+  "t0.2_c0.5_e3_l2_r1_pt0.1_pl0.1_pr0 seed 1": {
+   "seed": 1,
+   "final_validation_accuracy": 0.8322,
+   "best_validation_accuracy": 0.8494,
+   "final_test_accuracy": 0.8297,
+   "parameters": 802624,
+   "actions": [
+    "WidenConv conv1 -> channels",
+    "AddSeqConvLayer conv1 -> block_conv",
+    "WidenConv seq_conv_0 -> channels",
+    "WidenConv conv1 -> channels",
+    "AddNormalization seq_conv_0 -> BatchNorm2d",
+    "WidenConv block_conv -> kernel",
+    "ResidualBlockAction duplicate -> relu",
+    "AddSeqConvLayer block_conv_block_0 -> linear2",
+    "WidenConv seq_conv_0 -> channels"
+   ],
+   "settings": {
+    "temperature": 0.2,
+    "child_score_weight": 0.5,
+    "explore_weight": 3.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 1.0,
+    "prescore_action_type": 0.1,
+    "prescore_layer": 0.1,
+    "prescore_random": 0.0
+   },
+   "training": {
+    "generations": 10,
+    "epochs": 30,
+    "schedule_epochs": 450,
+    "scoring_epochs": 10,
+    "batch_size": 128,
+    "simulation_set_fraction": 0.1,
+    "max_rollouts": 30
+   },
+   "validation_accuracy": 0.8328000000000001,
+   "seconds": 2481,
+   "searches": [
+    {
+     "generation": 0,
+     "seconds": 95.326,
+     "rollouts": 16,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 8
+     },
+     "most_visits_of_a_root_action": 3,
+     "chosen_action": " ( Widen Conv Action: ['conv1', 'channels', 32, 1930549411] ) ",
+     "chosen_own_score": 0.4401785714285714,
+     "best_own_score": 0.4401785714285714
+    },
+    {
+     "generation": 1,
+     "seconds": 96.846,
+     "rollouts": 16,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 6,
+      "3": 3
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'block_conv', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_0', False] ) ",
+     "chosen_own_score": 0.5316964285714285,
+     "best_own_score": 0.5526785714285714
+    },
+    {
+     "generation": 2,
+     "seconds": 161.166,
+     "rollouts": 24,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 12,
+      "3": 2
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_0', 'channels', 64, 1581011820] ) ",
+     "chosen_own_score": 0.5816964285714286,
+     "best_own_score": 0.5897321428571429
+    },
+    {
+     "generation": 3,
+     "seconds": 137.731,
+     "rollouts": 22,
+     "root_actions_scored": 5,
+     "rollouts_at_depth": {
+      "1": 5,
+      "2": 13,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['conv1', 'channels', 64, 1397871297] ) ",
+     "chosen_own_score": 0.6026785714285714,
+     "best_own_score": 0.6111607142857143
+    },
+    {
+     "generation": 4,
+     "seconds": 153.94,
+     "rollouts": 24,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 12,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Normalization Action: ['seq_conv_0', 'BatchNorm2d', 64, 'norm_0'] ) ",
+     "chosen_own_score": 0.6254464285714285,
+     "best_own_score": 0.6254464285714285
+    },
+    {
+     "generation": 5,
+     "seconds": 150.597,
+     "rollouts": 23,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 10,
+      "3": 5
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['block_conv', 'kernel', (5, 5)] ) ",
+     "chosen_own_score": 0.6482142857142856,
+     "best_own_score": 0.6482142857142856
+    },
+    {
+     "generation": 6,
+     "seconds": 159.755,
+     "rollouts": 23,
+     "root_actions_scored": 11,
+     "rollouts_at_depth": {
+      "1": 11,
+      "2": 9,
+      "3": 3
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": "Residual Block Action: ['duplicate', 'relu', 'add']",
+     "chosen_own_score": 0.6678571428571429,
+     "best_own_score": 0.6776785714285714
+    },
+    {
+     "generation": 7,
+     "seconds": 229.238,
+     "rollouts": 30,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 13,
+      "3": 9
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['block_conv_block_0', 'linear2', Conv2d(64, 64, kernel_size=(5, 5), stride=(1, 1), padding=(2, 2)), 'seq_conv_1', True, True, True] ) ",
+     "chosen_own_score": 0.7321428571428572,
+     "best_own_score": 0.746875
+    },
+    {
+     "generation": 8,
+     "seconds": 235.343,
+     "rollouts": 30,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 11,
+      "3": 8,
+      "4": 3
+     },
+     "most_visits_of_a_root_action": 7,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_0', 'channels', 256, 3270563287] ) ",
+     "chosen_own_score": 0.7758928571428572,
+     "best_own_score": 0.784375
+    }
+   ]
+  },
+  "t0.2_c0.5_e3_l2_r1_pt0.1_pl0.1_pr0 seed 2": {
+   "seed": 2,
+   "final_validation_accuracy": 0.7974,
+   "best_validation_accuracy": 0.8404,
+   "final_test_accuracy": 0.8025,
+   "parameters": 327040,
+   "actions": [
+    "ResidualBlockAction duplicate -> relu",
+    "WidenConv block_conv_block_0 -> channels",
+    "WidenConv conv1 -> channels",
+    "ResidualBlockAction duplicate -> relu_1",
+    "WidenConv conv1 -> channels",
+    "AddSeqConvLayer conv1 -> linear2",
+    "WidenConv block_conv_block_0_block_0 -> kernel",
+    "AddSeqConvLayer conv1 -> block_conv",
+    "WidenConv seq_conv_1 -> channels"
+   ],
+   "settings": {
+    "temperature": 0.2,
+    "child_score_weight": 0.5,
+    "explore_weight": 3.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 1.0,
+    "prescore_action_type": 0.1,
+    "prescore_layer": 0.1,
+    "prescore_random": 0.0
+   },
+   "training": {
+    "generations": 10,
+    "epochs": 30,
+    "schedule_epochs": 450,
+    "scoring_epochs": 10,
+    "batch_size": 128,
+    "simulation_set_fraction": 0.1,
+    "max_rollouts": 30
+   },
+   "validation_accuracy": 0.8081999999999999,
+   "seconds": 2852,
+   "searches": [
+    {
+     "generation": 0,
+     "seconds": 94.928,
+     "rollouts": 16,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 8
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": "Residual Block Action: ['duplicate', 'relu', 'add']",
+     "chosen_own_score": 0.4401785714285714,
+     "best_own_score": 0.4401785714285714
+    },
+    {
+     "generation": 1,
+     "seconds": 185.004,
+     "rollouts": 29,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 16,
+      "3": 3
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['block_conv_block_0', 'channels', 16, 90816536] ) ",
+     "chosen_own_score": 0.484375,
+     "best_own_score": 0.4901785714285714
+    },
+    {
+     "generation": 2,
+     "seconds": 177.513,
+     "rollouts": 29,
+     "root_actions_scored": 12,
+     "rollouts_at_depth": {
+      "1": 12,
+      "2": 13,
+      "3": 3,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['conv1', 'channels', 32, 579263329] ) ",
+     "chosen_own_score": 0.534375,
+     "best_own_score": 0.54375
+    },
+    {
+     "generation": 3,
+     "seconds": 175.455,
+     "rollouts": 29,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 16,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": "Residual Block Action: ['duplicate', 'relu_1', 'add_1']",
+     "chosen_own_score": 0.5897321428571428,
+     "best_own_score": 0.6098214285714285
+    },
+    {
+     "generation": 4,
+     "seconds": 200.555,
+     "rollouts": 30,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 16,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['conv1', 'channels', 64, 1199962511] ) ",
+     "chosen_own_score": 0.6200892857142857,
+     "best_own_score": 0.6227678571428572
+    },
+    {
+     "generation": 5,
+     "seconds": 208.782,
+     "rollouts": 30,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 14,
+      "3": 7,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'linear2', Conv2d(64, 64, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_0', True, True, True] ) ",
+     "chosen_own_score": 0.68125,
+     "best_own_score": 0.6848214285714286
+    },
+    {
+     "generation": 6,
+     "seconds": 228.682,
+     "rollouts": 30,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 17,
+      "3": 4,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['block_conv_block_0_block_0', 'kernel', (5, 5)] ) ",
+     "chosen_own_score": 0.7383928571428572,
+     "best_own_score": 0.7383928571428572
+    },
+    {
+     "generation": 7,
+     "seconds": 230.002,
+     "rollouts": 30,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 13,
+      "3": 8,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 7,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'block_conv', Conv2d(64, 64, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False, True, True] ) ",
+     "chosen_own_score": 0.7727678571428571,
+     "best_own_score": 0.7834821428571428
+    },
+    {
+     "generation": 8,
+     "seconds": 243.454,
+     "rollouts": 30,
+     "root_actions_scored": 11,
+     "rollouts_at_depth": {
+      "1": 11,
+      "2": 16,
+      "3": 3
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_1', 'channels', 128, 3447129323] ) ",
+     "chosen_own_score": 0.8151785714285714,
+     "best_own_score": 0.8151785714285714
+    }
+   ]
+  },
+  "t0.2_c0.5_e3_l2_r1_pt0.1_pl0.1_pr0.1 seed 1": {
+   "seed": 1,
+   "final_validation_accuracy": 0.6204,
+   "best_validation_accuracy": 0.6574,
+   "final_test_accuracy": 0.6299,
+   "parameters": 9088,
+   "actions": [
+    "AddSeqConvLayer block_conv -> linear2",
+    "AddSeqConvLayer conv1 -> block_conv",
+    "AddResConvLayer conv1 -> seq_conv_0",
+    "WidenConv res_conv__0 -> kernel",
+    "AddSeqConvLayer conv1 -> seq_conv_1",
+    "AddSeqConvLayer seq_conv_0 -> linear2",
+    "WidenConv seq_conv_0 -> channels",
+    "WidenConv seq_conv_2 -> kernel",
+    "WidenConv conv1 -> kernel"
+   ],
+   "settings": {
+    "temperature": 0.2,
+    "child_score_weight": 0.5,
+    "explore_weight": 3.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 1.0,
+    "prescore_action_type": 0.1,
+    "prescore_layer": 0.1,
+    "prescore_random": 0.1
+   },
+   "training": {
+    "generations": 10,
+    "epochs": 30,
+    "schedule_epochs": 450,
+    "scoring_epochs": 10,
+    "batch_size": 128,
+    "simulation_set_fraction": 0.1,
+    "max_rollouts": 30
+   },
+   "validation_accuracy": 0.6165333333333333,
+   "seconds": 2691,
+   "searches": [
+    {
+     "generation": 0,
+     "seconds": 95.706,
+     "rollouts": 16,
+     "root_actions_scored": 11,
+     "rollouts_at_depth": {
+      "1": 11,
+      "2": 5
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['block_conv', 'linear2', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_0', True, True, True] ) ",
+     "chosen_own_score": 0.4375,
+     "best_own_score": 0.44107142857142856
+    },
+    {
+     "generation": 1,
+     "seconds": 133.79,
+     "rollouts": 22,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 10,
+      "3": 2
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False] ) ",
+     "chosen_own_score": 0.5102678571428572,
+     "best_own_score": 0.5138392857142857
+    },
+    {
+     "generation": 2,
+     "seconds": 190.093,
+     "rollouts": 30,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 16,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Res Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__0'] ) ",
+     "chosen_own_score": 0.5196428571428571,
+     "best_own_score": 0.5196428571428571
+    },
+    {
+     "generation": 3,
+     "seconds": 189.331,
+     "rollouts": 30,
+     "root_actions_scored": 15,
+     "rollouts_at_depth": {
+      "1": 15,
+      "2": 15
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Widen Conv Action: ['res_conv__0', 'kernel', (5, 5)] ) ",
+     "chosen_own_score": 0.5223214285714286,
+     "best_own_score": 0.5375000000000001
+    },
+    {
+     "generation": 4,
+     "seconds": 188.972,
+     "rollouts": 30,
+     "root_actions_scored": 11,
+     "rollouts_at_depth": {
+      "1": 11,
+      "2": 14,
+      "3": 5
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'seq_conv_1', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False, True, True] ) ",
+     "chosen_own_score": 0.5428571428571429,
+     "best_own_score": 0.5428571428571429
+    },
+    {
+     "generation": 5,
+     "seconds": 199.813,
+     "rollouts": 30,
+     "root_actions_scored": 12,
+     "rollouts_at_depth": {
+      "1": 12,
+      "2": 14,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['seq_conv_0', 'linear2', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_3', True, True, True] ) ",
+     "chosen_own_score": 0.5441964285714286,
+     "best_own_score": 0.5464285714285715
+    },
+    {
+     "generation": 6,
+     "seconds": 204.58,
+     "rollouts": 30,
+     "root_actions_scored": 12,
+     "rollouts_at_depth": {
+      "1": 12,
+      "2": 16,
+      "3": 2
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_0', 'channels', 16, 2207453499] ) ",
+     "chosen_own_score": 0.5660714285714286,
+     "best_own_score": 0.5660714285714286
+    },
+    {
+     "generation": 7,
+     "seconds": 206.255,
+     "rollouts": 30,
+     "root_actions_scored": 11,
+     "rollouts_at_depth": {
+      "1": 11,
+      "2": 14,
+      "3": 5
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_2', 'kernel', (5, 5)] ) ",
+     "chosen_own_score": 0.5441964285714286,
+     "best_own_score": 0.546875
+    },
+    {
+     "generation": 8,
+     "seconds": 202.852,
+     "rollouts": 30,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 19,
+      "3": 1
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Widen Conv Action: ['conv1', 'kernel', (5, 5)] ) ",
+     "chosen_own_score": 0.5513392857142857,
+     "best_own_score": 0.5553571428571429
+    }
+   ]
+  },
+  "t0.2_c0.5_e3_l2_r1_pt0.1_pl0.2_pr0 seed 1": {
+   "seed": 1,
+   "final_validation_accuracy": 0.8138,
+   "best_validation_accuracy": 0.8186,
+   "final_test_accuracy": 0.8141,
+   "parameters": 568256,
+   "actions": [
+    "WidenConv conv1 -> channels",
+    "AddSeqConvLayer conv1 -> block_conv",
+    "WidenConv block_conv -> kernel",
+    "WidenConv seq_conv_0 -> kernel",
+    "AddResConvLayer seq_conv_0 -> block_conv",
+    "AddSeqConvLayer conv1 -> seq_conv_0",
+    "WidenConv conv1 -> channels",
+    "AddResConvLayer conv1 -> res_conv__0",
+    "AddSeqConvLayer conv1 -> seq_conv_1"
+   ],
+   "settings": {
+    "temperature": 0.2,
+    "child_score_weight": 0.5,
+    "explore_weight": 3.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 1.0,
+    "prescore_action_type": 0.1,
+    "prescore_layer": 0.2,
+    "prescore_random": 0.0
+   },
+   "training": {
+    "generations": 10,
+    "epochs": 30,
+    "schedule_epochs": 450,
+    "scoring_epochs": 10,
+    "batch_size": 128,
+    "simulation_set_fraction": 0.1,
+    "max_rollouts": 30
+   },
+   "validation_accuracy": 0.8041333333333333,
+   "seconds": 2782,
+   "searches": [
+    {
+     "generation": 0,
+     "seconds": 96.168,
+     "rollouts": 16,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 8
+     },
+     "most_visits_of_a_root_action": 3,
+     "chosen_action": " ( Widen Conv Action: ['conv1', 'channels', 32, 1930549411] ) ",
+     "chosen_own_score": 0.4401785714285714,
+     "best_own_score": 0.4401785714285714
+    },
+    {
+     "generation": 1,
+     "seconds": 100.83,
+     "rollouts": 16,
+     "root_actions_scored": 6,
+     "rollouts_at_depth": {
+      "1": 6,
+      "2": 6,
+      "3": 3,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'block_conv', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_0', False, True, True] ) ",
+     "chosen_own_score": 0.5526785714285714,
+     "best_own_score": 0.5526785714285714
+    },
+    {
+     "generation": 2,
+     "seconds": 143.86,
+     "rollouts": 23,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 12,
+      "3": 1
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['block_conv', 'kernel', (5, 5)] ) ",
+     "chosen_own_score": 0.5602678571428572,
+     "best_own_score": 0.6022321428571429
+    },
+    {
+     "generation": 3,
+     "seconds": 146.957,
+     "rollouts": 23,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 11,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_0', 'kernel', (5, 5)] ) ",
+     "chosen_own_score": 0.6683035714285714,
+     "best_own_score": 0.6683035714285714
+    },
+    {
+     "generation": 4,
+     "seconds": 156.056,
+     "rollouts": 23,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 13,
+      "3": 3
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Res Conv Layer Action: ['seq_conv_0', 'block_conv', Conv2d(32, 32, kernel_size=(5, 5), stride=(1, 1), padding=(2, 2)), 'res_conv__0'] ) ",
+     "chosen_own_score": 0.6571428571428571,
+     "best_own_score": 0.6571428571428571
+    },
+    {
+     "generation": 5,
+     "seconds": 214.632,
+     "rollouts": 30,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 12,
+      "3": 6,
+      "4": 2
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False, True, True] ) ",
+     "chosen_own_score": 0.6700892857142857,
+     "best_own_score": 0.671875
+    },
+    {
+     "generation": 6,
+     "seconds": 217.764,
+     "rollouts": 30,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 16,
+      "3": 4,
+      "4": 2
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Widen Conv Action: ['conv1', 'channels', 128, 1064789851] ) ",
+     "chosen_own_score": 0.71875,
+     "best_own_score": 0.7357142857142858
+    },
+    {
+     "generation": 7,
+     "seconds": 258.853,
+     "rollouts": 30,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 15,
+      "3": 7,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Res Conv Layer Action: ['conv1', 'res_conv__0', Conv2d(128, 128, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__1'] ) ",
+     "chosen_own_score": 0.7370535714285714,
+     "best_own_score": 0.7370535714285714
+    },
+    {
+     "generation": 8,
+     "seconds": 299.734,
+     "rollouts": 30,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 13,
+      "3": 7
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'seq_conv_1', Conv2d(128, 128, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False, True, True] ) ",
+     "chosen_own_score": 0.7598214285714286,
+     "best_own_score": 0.7598214285714286
+    }
+   ]
+  },
+  "t0.2_c0.5_e3_l2_r1_pt0.1_pl0.2_pr0 seed 2": {
+   "seed": 2,
+   "final_validation_accuracy": 0.789,
+   "best_validation_accuracy": 0.8278,
+   "final_test_accuracy": 0.7885,
+   "parameters": 118016,
+   "actions": [
+    "ResidualBlockAction duplicate -> relu",
+    "WidenConv block_conv -> channels",
+    "AddSeqConvLayer block_conv -> linear2",
+    "AddSeqConvLayer conv1 -> block_conv",
+    "WidenConv conv1 -> channels",
+    "AddSeqConvLayer conv1 -> seq_conv_0",
+    "ResidualBlockAction duplicate -> relu",
+    "WidenConv conv1 -> channels",
+    "ResidualBlockAction duplicate -> relu_1"
+   ],
+   "settings": {
+    "temperature": 0.2,
+    "child_score_weight": 0.5,
+    "explore_weight": 3.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 1.0,
+    "prescore_action_type": 0.1,
+    "prescore_layer": 0.2,
+    "prescore_random": 0.0
+   },
+   "training": {
+    "generations": 10,
+    "epochs": 30,
+    "schedule_epochs": 450,
+    "scoring_epochs": 10,
+    "batch_size": 128,
+    "simulation_set_fraction": 0.1,
+    "max_rollouts": 30
+   },
+   "validation_accuracy": 0.7774000000000001,
+   "seconds": 2845,
+   "searches": [
+    {
+     "generation": 0,
+     "seconds": 94.117,
+     "rollouts": 16,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 8
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": "Residual Block Action: ['duplicate', 'relu', 'add']",
+     "chosen_own_score": 0.4401785714285714,
+     "best_own_score": 0.4401785714285714
+    },
+    {
+     "generation": 1,
+     "seconds": 177.382,
+     "rollouts": 29,
+     "root_actions_scored": 12,
+     "rollouts_at_depth": {
+      "1": 12,
+      "2": 15,
+      "3": 2
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['block_conv', 'channels', 16, 4099813280] ) ",
+     "chosen_own_score": 0.47366071428571427,
+     "best_own_score": 0.4901785714285714
+    },
+    {
+     "generation": 2,
+     "seconds": 186.242,
+     "rollouts": 29,
+     "root_actions_scored": 12,
+     "rollouts_at_depth": {
+      "1": 12,
+      "2": 13,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['block_conv', 'linear2', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_0', True, True, True] ) ",
+     "chosen_own_score": 0.5638392857142858,
+     "best_own_score": 0.5687500000000001
+    },
+    {
+     "generation": 3,
+     "seconds": 189.685,
+     "rollouts": 30,
+     "root_actions_scored": 11,
+     "rollouts_at_depth": {
+      "1": 11,
+      "2": 15,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'block_conv', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False, True, True] ) ",
+     "chosen_own_score": 0.5754464285714286,
+     "best_own_score": 0.5808035714285714
+    },
+    {
+     "generation": 4,
+     "seconds": 201.011,
+     "rollouts": 30,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 15,
+      "3": 7
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Widen Conv Action: ['conv1', 'channels', 32, 539693331] ) ",
+     "chosen_own_score": 0.6049107142857143,
+     "best_own_score": 0.6178571428571429
+    },
+    {
+     "generation": 5,
+     "seconds": 211.073,
+     "rollouts": 30,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 14,
+      "3": 5,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False, True, True] ) ",
+     "chosen_own_score": 0.6642857142857143,
+     "best_own_score": 0.6642857142857143
+    },
+    {
+     "generation": 6,
+     "seconds": 212.18,
+     "rollouts": 30,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 16,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": "Residual Block Action: ['duplicate', 'relu', 'add']",
+     "chosen_own_score": 0.6598214285714286,
+     "best_own_score": 0.6772321428571428
+    },
+    {
+     "generation": 7,
+     "seconds": 223.532,
+     "rollouts": 30,
+     "root_actions_scored": 14,
+     "rollouts_at_depth": {
+      "1": 14,
+      "2": 12,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['conv1', 'channels', 64, 3972243374] ) ",
+     "chosen_own_score": 0.7071428571428572,
+     "best_own_score": 0.7107142857142856
+    },
+    {
+     "generation": 8,
+     "seconds": 232.219,
+     "rollouts": 30,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 15,
+      "3": 5
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": "Residual Block Action: ['duplicate', 'relu_1', 'add_2']",
+     "chosen_own_score": 0.7441964285714286,
+     "best_own_score": 0.7477678571428572
+    }
+   ]
+  },
+  "t0.2_c0.5_e3_l2_r1_pt0.1_pl0_pr0 seed 1": {
+   "seed": 1,
+   "final_validation_accuracy": 0.8132,
+   "best_validation_accuracy": 0.8416,
+   "final_test_accuracy": 0.8119,
+   "parameters": 495232,
+   "actions": [
+    "WidenConv conv1 -> channels",
+    "AddSeqConvLayer conv1 -> block_conv",
+    "AddSeqConvLayer conv1 -> seq_conv_0",
+    "WidenConv block_conv -> channels",
+    "AddSeqConvLayer seq_conv_1 -> seq_conv_0",
+    "WidenConv seq_conv_0 -> channels",
+    "AddSeqConvLayer block_conv -> linear2",
+    "AddSeqConvLayer seq_conv_0 -> block_conv",
+    "WidenConv seq_conv_0 -> channels"
+   ],
+   "settings": {
+    "temperature": 0.2,
+    "child_score_weight": 0.5,
+    "explore_weight": 3.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 1.0,
+    "prescore_action_type": 0.1,
+    "prescore_layer": 0.0,
+    "prescore_random": 0.0
+   },
+   "training": {
+    "generations": 10,
+    "epochs": 30,
+    "schedule_epochs": 450,
+    "scoring_epochs": 10,
+    "batch_size": 128,
+    "simulation_set_fraction": 0.1,
+    "max_rollouts": 30
+   },
+   "validation_accuracy": 0.8108666666666666,
+   "seconds": 2842,
+   "searches": [
+    {
+     "generation": 0,
+     "seconds": 96.061,
+     "rollouts": 16,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 8
+     },
+     "most_visits_of_a_root_action": 3,
+     "chosen_action": " ( Widen Conv Action: ['conv1', 'channels', 32, 1930549411] ) ",
+     "chosen_own_score": 0.4401785714285714,
+     "best_own_score": 0.4401785714285714
+    },
+    {
+     "generation": 1,
+     "seconds": 98.6,
+     "rollouts": 16,
+     "root_actions_scored": 6,
+     "rollouts_at_depth": {
+      "1": 6,
+      "2": 10
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'block_conv', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_0', False, True, True] ) ",
+     "chosen_own_score": 0.5526785714285714,
+     "best_own_score": 0.5526785714285714
+    },
+    {
+     "generation": 2,
+     "seconds": 152.085,
+     "rollouts": 23,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 11,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False, True, True] ) ",
+     "chosen_own_score": 0.5995535714285714,
+     "best_own_score": 0.6053571428571429
+    },
+    {
+     "generation": 3,
+     "seconds": 196.162,
+     "rollouts": 30,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 16,
+      "3": 5
+     },
+     "most_visits_of_a_root_action": 7,
+     "chosen_action": " ( Widen Conv Action: ['block_conv', 'channels', 128, 3209479749] ) ",
+     "chosen_own_score": 0.6446428571428571,
+     "best_own_score": 0.6446428571428571
+    },
+    {
+     "generation": 4,
+     "seconds": 179.803,
+     "rollouts": 25,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 9,
+      "3": 5,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['seq_conv_1', 'seq_conv_0', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False, True, True] ) ",
+     "chosen_own_score": 0.671875,
+     "best_own_score": 0.6785714285714286
+    },
+    {
+     "generation": 5,
+     "seconds": 225.319,
+     "rollouts": 30,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 14,
+      "3": 7,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_0', 'channels', 64, 2226639195] ) ",
+     "chosen_own_score": 0.7017857142857142,
+     "best_own_score": 0.7124999999999999
+    },
+    {
+     "generation": 6,
+     "seconds": 224.085,
+     "rollouts": 30,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 14,
+      "3": 5,
+      "4": 2
+     },
+     "most_visits_of_a_root_action": 7,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['block_conv', 'linear2', Conv2d(128, 128, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_3', True, True, True] ) ",
+     "chosen_own_score": 0.7267857142857143,
+     "best_own_score": 0.7276785714285714
+    },
+    {
+     "generation": 7,
+     "seconds": 253.731,
+     "rollouts": 30,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 12,
+      "3": 9,
+      "4": 2
+     },
+     "most_visits_of_a_root_action": 7,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['seq_conv_0', 'block_conv', Conv2d(64, 64, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_4', False, True, True] ) ",
+     "chosen_own_score": 0.7647321428571429,
+     "best_own_score": 0.7647321428571429
+    },
+    {
+     "generation": 8,
+     "seconds": 259.811,
+     "rollouts": 30,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 15,
+      "3": 7,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 7,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_0', 'channels', 256, 2625769618] ) ",
+     "chosen_own_score": 0.7830357142857143,
+     "best_own_score": 0.7924107142857143
+    }
+   ]
+  },
+  "t0.2_c0.5_e3_l2_r1_pt0.1_pl0_pr0 seed 2": {
+   "seed": 2,
+   "final_validation_accuracy": 0.7514,
+   "best_validation_accuracy": 0.7984,
+   "final_test_accuracy": 0.7557,
+   "parameters": 82560,
+   "actions": [
+    "ResidualBlockAction duplicate -> relu",
+    "WidenConv block_conv_block_0 -> channels",
+    "WidenConv conv1 -> channels",
+    "AddSeqConvLayer block_conv -> block_conv_block_0",
+    "WidenConv block_conv_block_0 -> kernel",
+    "AddSeqConvLayer block_conv -> linear2",
+    "AddResConvLayer seq_conv_0 -> block_conv_block_0",
+    "AddSeqConvLayer res_conv__0 -> seq_conv_1",
+    "AddResConvLayer conv1 -> seq_conv_1"
+   ],
+   "settings": {
+    "temperature": 0.2,
+    "child_score_weight": 0.5,
+    "explore_weight": 3.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 1.0,
+    "prescore_action_type": 0.1,
+    "prescore_layer": 0.0,
+    "prescore_random": 0.0
+   },
+   "training": {
+    "generations": 10,
+    "epochs": 30,
+    "schedule_epochs": 450,
+    "scoring_epochs": 10,
+    "batch_size": 128,
+    "simulation_set_fraction": 0.1,
+    "max_rollouts": 30
+   },
+   "validation_accuracy": 0.7756,
+   "seconds": 2852,
+   "searches": [
+    {
+     "generation": 0,
+     "seconds": 92.058,
+     "rollouts": 16,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 8
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": "Residual Block Action: ['duplicate', 'relu', 'add']",
+     "chosen_own_score": 0.4401785714285714,
+     "best_own_score": 0.4401785714285714
+    },
+    {
+     "generation": 1,
+     "seconds": 178.579,
+     "rollouts": 29,
+     "root_actions_scored": 13,
+     "rollouts_at_depth": {
+      "1": 13,
+      "2": 13,
+      "3": 3
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Widen Conv Action: ['block_conv_block_0', 'channels', 16, 90816536] ) ",
+     "chosen_own_score": 0.484375,
+     "best_own_score": 0.4901785714285714
+    },
+    {
+     "generation": 2,
+     "seconds": 187.513,
+     "rollouts": 29,
+     "root_actions_scored": 13,
+     "rollouts_at_depth": {
+      "1": 13,
+      "2": 14,
+      "3": 2
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Widen Conv Action: ['conv1', 'channels', 32, 2431357904] ) ",
+     "chosen_own_score": 0.5428571428571429,
+     "best_own_score": 0.546875
+    },
+    {
+     "generation": 3,
+     "seconds": 186.844,
+     "rollouts": 29,
+     "root_actions_scored": 13,
+     "rollouts_at_depth": {
+      "1": 13,
+      "2": 14,
+      "3": 2
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['block_conv', 'block_conv_block_0', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_0', False] ) ",
+     "chosen_own_score": 0.5767857142857142,
+     "best_own_score": 0.5941964285714285
+    },
+    {
+     "generation": 4,
+     "seconds": 195.608,
+     "rollouts": 30,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 15,
+      "3": 5
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['block_conv_block_0', 'kernel', (5, 5)] ) ",
+     "chosen_own_score": 0.6116071428571429,
+     "best_own_score": 0.6116071428571429
+    },
+    {
+     "generation": 5,
+     "seconds": 192.878,
+     "rollouts": 30,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 12,
+      "3": 8
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['block_conv', 'linear2', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', True, True, True] ) ",
+     "chosen_own_score": 0.6535714285714286,
+     "best_own_score": 0.66875
+    },
+    {
+     "generation": 6,
+     "seconds": 213.481,
+     "rollouts": 30,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 15,
+      "3": 8
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Res Conv Layer Action: ['seq_conv_0', 'block_conv_block_0', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__0'] ) ",
+     "chosen_own_score": 0.7111607142857143,
+     "best_own_score": 0.7236607142857143
+    },
+    {
+     "generation": 7,
+     "seconds": 213.632,
+     "rollouts": 30,
+     "root_actions_scored": 11,
+     "rollouts_at_depth": {
+      "1": 11,
+      "2": 15,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['res_conv__0', 'seq_conv_1', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False, True, True] ) ",
+     "chosen_own_score": 0.6933035714285715,
+     "best_own_score": 0.7049107142857143
+    },
+    {
+     "generation": 8,
+     "seconds": 217.92,
+     "rollouts": 30,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 12,
+      "3": 8,
+      "4": 2
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Res Conv Layer Action: ['conv1', 'seq_conv_1', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__1'] ) ",
+     "chosen_own_score": 0.7183035714285715,
+     "best_own_score": 0.7299107142857143
+    }
+   ]
+  },
+  "t0.2_c0.5_e3_l2_r1_pt0.2_pl0.1_pr0 seed 1": {
+   "seed": 1,
+   "final_validation_accuracy": 0.7728,
+   "best_validation_accuracy": 0.8054,
+   "final_test_accuracy": 0.7729,
+   "parameters": 468800,
+   "actions": [
+    "WidenConv conv1 -> channels",
+    "AddSeqConvLayer block_conv -> linear2",
+    "AddSeqConvLayer conv1 -> seq_conv_0",
+    "WidenConv seq_conv_0 -> kernel",
+    "WidenConv seq_conv_0 -> channels",
+    "WidenConv seq_conv_1 -> channels",
+    "WidenConv conv1 -> kernel",
+    "AddSeqConvLayer conv1 -> seq_conv_1",
+    "WidenConv seq_conv_0 -> channels"
+   ],
+   "settings": {
+    "temperature": 0.2,
+    "child_score_weight": 0.5,
+    "explore_weight": 3.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 1.0,
+    "prescore_action_type": 0.2,
+    "prescore_layer": 0.1,
+    "prescore_random": 0.0
+   },
+   "training": {
+    "generations": 10,
+    "epochs": 30,
+    "schedule_epochs": 450,
+    "scoring_epochs": 10,
+    "batch_size": 128,
+    "simulation_set_fraction": 0.1,
+    "max_rollouts": 30
+   },
+   "validation_accuracy": 0.7803333333333334,
+   "seconds": 2564,
+   "searches": [
+    {
+     "generation": 0,
+     "seconds": 96.435,
+     "rollouts": 16,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 8
+     },
+     "most_visits_of_a_root_action": 3,
+     "chosen_action": " ( Widen Conv Action: ['conv1', 'channels', 32, 1930549411] ) ",
+     "chosen_own_score": 0.4401785714285714,
+     "best_own_score": 0.4401785714285714
+    },
+    {
+     "generation": 1,
+     "seconds": 97.909,
+     "rollouts": 16,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 6,
+      "3": 3
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['block_conv', 'linear2', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_0', True, True, True] ) ",
+     "chosen_own_score": 0.54375,
+     "best_own_score": 0.54375
+    },
+    {
+     "generation": 2,
+     "seconds": 150.306,
+     "rollouts": 22,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 10,
+      "3": 2
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False] ) ",
+     "chosen_own_score": 0.5584821428571428,
+     "best_own_score": 0.5799107142857143
+    },
+    {
+     "generation": 3,
+     "seconds": 188.825,
+     "rollouts": 30,
+     "root_actions_scored": 11,
+     "rollouts_at_depth": {
+      "1": 11,
+      "2": 15,
+      "3": 3,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_0', 'kernel', (5, 5)] ) ",
+     "chosen_own_score": 0.6535714285714286,
+     "best_own_score": 0.665625
+    },
+    {
+     "generation": 4,
+     "seconds": 200.391,
+     "rollouts": 30,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 17,
+      "3": 6
+     },
+     "most_visits_of_a_root_action": 7,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_0', 'channels', 64, 295691935] ) ",
+     "chosen_own_score": 0.6812499999999999,
+     "best_own_score": 0.6986607142857143
+    },
+    {
+     "generation": 5,
+     "seconds": 179.822,
+     "rollouts": 28,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 17,
+      "3": 3
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_1', 'channels', 64, 3791648979] ) ",
+     "chosen_own_score": 0.6790178571428571,
+     "best_own_score": 0.6790178571428571
+    },
+    {
+     "generation": 6,
+     "seconds": 185.546,
+     "rollouts": 27,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 14,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 7,
+     "chosen_action": " ( Widen Conv Action: ['conv1', 'kernel', (5, 5)] ) ",
+     "chosen_own_score": 0.6982142857142857,
+     "best_own_score": 0.7084821428571428
+    },
+    {
+     "generation": 7,
+     "seconds": 186.414,
+     "rollouts": 27,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 12,
+      "3": 6
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'seq_conv_1', Conv2d(32, 32, kernel_size=(5, 5), stride=(1, 1), padding=(2, 2)), 'seq_conv_2', False] ) ",
+     "chosen_own_score": 0.6857142857142857,
+     "best_own_score": 0.6941964285714286
+    },
+    {
+     "generation": 8,
+     "seconds": 214.182,
+     "rollouts": 30,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 12,
+      "3": 9
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_0', 'channels', 256, 1914602501] ) ",
+     "chosen_own_score": 0.7214285714285714,
+     "best_own_score": 0.7236607142857143
+    }
+   ]
+  },
+  "t0.2_c0.5_e3_l2_r1_pt0.2_pl0.1_pr0 seed 2": {
+   "seed": 2,
+   "final_validation_accuracy": 0.7834,
+   "best_validation_accuracy": 0.8274,
+   "final_test_accuracy": 0.7913,
+   "parameters": 249616,
+   "actions": [
+    "ResidualBlockAction duplicate -> relu",
+    "AddResConvLayer conv1 -> block_conv",
+    "WidenConv res_conv__0 -> channels",
+    "AddResConvLayer conv1 -> block_conv",
+    "AddSeqConvLayer block_conv -> linear2",
+    "WidenConv block_conv_block_0 -> channels",
+    "WidenConv seq_conv_0 -> kernel",
+    "AddSeqConvLayer conv1 -> seq_conv_0",
+    "AddSeqConvLayer conv1 -> seq_conv_1"
+   ],
+   "settings": {
+    "temperature": 0.2,
+    "child_score_weight": 0.5,
+    "explore_weight": 3.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 1.0,
+    "prescore_action_type": 0.2,
+    "prescore_layer": 0.1,
+    "prescore_random": 0.0
+   },
+   "training": {
+    "generations": 10,
+    "epochs": 30,
+    "schedule_epochs": 450,
+    "scoring_epochs": 10,
+    "batch_size": 128,
+    "simulation_set_fraction": 0.1,
+    "max_rollouts": 30
+   },
+   "validation_accuracy": 0.7998,
+   "seconds": 2799,
+   "searches": [
+    {
+     "generation": 0,
+     "seconds": 95.288,
+     "rollouts": 16,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 8
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": "Residual Block Action: ['duplicate', 'relu', 'add']",
+     "chosen_own_score": 0.4401785714285714,
+     "best_own_score": 0.4401785714285714
+    },
+    {
+     "generation": 1,
+     "seconds": 177.308,
+     "rollouts": 29,
+     "root_actions_scored": 13,
+     "rollouts_at_depth": {
+      "1": 13,
+      "2": 13,
+      "3": 3
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Add Res Conv Layer Action: ['conv1', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__0'] ) ",
+     "chosen_own_score": 0.49642857142857144,
+     "best_own_score": 0.49642857142857144
+    },
+    {
+     "generation": 2,
+     "seconds": 192.564,
+     "rollouts": 30,
+     "root_actions_scored": 13,
+     "rollouts_at_depth": {
+      "1": 13,
+      "2": 14,
+      "3": 3
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Widen Conv Action: ['res_conv__0', 'channels', 16, 2159942099] ) ",
+     "chosen_own_score": 0.5299107142857142,
+     "best_own_score": 0.5299107142857142
+    },
+    {
+     "generation": 3,
+     "seconds": 189.127,
+     "rollouts": 30,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 14,
+      "3": 5,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Res Conv Layer Action: ['conv1', 'block_conv', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__1'] ) ",
+     "chosen_own_score": 0.5638392857142858,
+     "best_own_score": 0.5638392857142858
+    },
+    {
+     "generation": 4,
+     "seconds": 190.648,
+     "rollouts": 30,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 16,
+      "3": 5
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['block_conv', 'linear2', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_0', True, True, True] ) ",
+     "chosen_own_score": 0.5955357142857143,
+     "best_own_score": 0.5955357142857143
+    },
+    {
+     "generation": 5,
+     "seconds": 199.575,
+     "rollouts": 30,
+     "root_actions_scored": 11,
+     "rollouts_at_depth": {
+      "1": 11,
+      "2": 14,
+      "3": 5
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['block_conv_block_0', 'channels', 64, 2699890322] ) ",
+     "chosen_own_score": 0.5772321428571429,
+     "best_own_score": 0.5772321428571429
+    },
+    {
+     "generation": 6,
+     "seconds": 232.146,
+     "rollouts": 30,
+     "root_actions_scored": 11,
+     "rollouts_at_depth": {
+      "1": 11,
+      "2": 13,
+      "3": 6
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_0', 'kernel', (5, 5)] ) ",
+     "chosen_own_score": 0.6276785714285714,
+     "best_own_score": 0.6388392857142857
+    },
+    {
+     "generation": 7,
+     "seconds": 221.776,
+     "rollouts": 30,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 16,
+      "3": 5
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(64, 64, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False, True, True] ) ",
+     "chosen_own_score": 0.6419642857142858,
+     "best_own_score": 0.6669642857142857
+    },
+    {
+     "generation": 8,
+     "seconds": 224.771,
+     "rollouts": 30,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 16,
+      "3": 5
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'seq_conv_1', Conv2d(64, 64, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False, True, True] ) ",
+     "chosen_own_score": 0.7191964285714285,
+     "best_own_score": 0.7339285714285715
+    }
+   ]
+  },
+  "t0.2_c0.5_e3_l2_r1_pt0_pl0.1_pr0 seed 1": {
+   "seed": 1,
+   "final_validation_accuracy": 0.7606,
+   "best_validation_accuracy": 0.8024,
+   "final_test_accuracy": 0.7631,
+   "parameters": 84864,
+   "actions": [
+    "WidenConv conv1 -> channels",
+    "AddSeqConvLayer conv1 -> block_conv",
+    "AddResConvLayer conv1 -> seq_conv_0",
+    "AddResConvLayer conv1 -> res_conv__0",
+    "AddResConvLayer res_conv__1 -> block_conv",
+    "AddSeqConvLayer res_conv__2 -> linear2",
+    "AddNormalization res_conv__1 -> BatchNorm2d",
+    "ResidualBlockAction duplicate -> relu",
+    "AddSeqConvLayer seq_conv_0 -> block_conv"
+   ],
+   "settings": {
+    "temperature": 0.2,
+    "child_score_weight": 0.5,
+    "explore_weight": 3.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 1.0,
+    "prescore_action_type": 0.0,
+    "prescore_layer": 0.1,
+    "prescore_random": 0.0
+   },
+   "training": {
+    "generations": 10,
+    "epochs": 30,
+    "schedule_epochs": 450,
+    "scoring_epochs": 10,
+    "batch_size": 128,
+    "simulation_set_fraction": 0.1,
+    "max_rollouts": 30
+   },
+   "validation_accuracy": 0.7633333333333333,
+   "seconds": 2687,
+   "searches": [
+    {
+     "generation": 0,
+     "seconds": 93.715,
+     "rollouts": 16,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 8
+     },
+     "most_visits_of_a_root_action": 3,
+     "chosen_action": " ( Widen Conv Action: ['conv1', 'channels', 32, 1930549411] ) ",
+     "chosen_own_score": 0.4401785714285714,
+     "best_own_score": 0.4401785714285714
+    },
+    {
+     "generation": 1,
+     "seconds": 96.46,
+     "rollouts": 16,
+     "root_actions_scored": 6,
+     "rollouts_at_depth": {
+      "1": 6,
+      "2": 10
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'block_conv', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_0', False, True, True] ) ",
+     "chosen_own_score": 0.5526785714285714,
+     "best_own_score": 0.5526785714285714
+    },
+    {
+     "generation": 2,
+     "seconds": 149.441,
+     "rollouts": 23,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 12,
+      "3": 2
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Add Res Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__0'] ) ",
+     "chosen_own_score": 0.6174107142857143,
+     "best_own_score": 0.6174107142857143
+    },
+    {
+     "generation": 3,
+     "seconds": 199.952,
+     "rollouts": 30,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 18,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Res Conv Layer Action: ['conv1', 'res_conv__0', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__1'] ) ",
+     "chosen_own_score": 0.6508928571428572,
+     "best_own_score": 0.6508928571428572
+    },
+    {
+     "generation": 4,
+     "seconds": 195.745,
+     "rollouts": 30,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 18,
+      "3": 3
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Res Conv Layer Action: ['res_conv__1', 'block_conv', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__2'] ) ",
+     "chosen_own_score": 0.6450892857142858,
+     "best_own_score": 0.6450892857142858
+    },
+    {
+     "generation": 5,
+     "seconds": 212.162,
+     "rollouts": 30,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 15,
+      "3": 5
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['res_conv__2', 'linear2', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', True, True, True] ) ",
+     "chosen_own_score": 0.6178571428571429,
+     "best_own_score": 0.6245535714285715
+    },
+    {
+     "generation": 6,
+     "seconds": 210.141,
+     "rollouts": 30,
+     "root_actions_scored": 11,
+     "rollouts_at_depth": {
+      "1": 11,
+      "2": 15,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Add Normalization Action: ['res_conv__1', 'BatchNorm2d', 32, 'norm_0'] ) ",
+     "chosen_own_score": 0.659375,
+     "best_own_score": 0.6785714285714286
+    },
+    {
+     "generation": 7,
+     "seconds": 226.411,
+     "rollouts": 30,
+     "root_actions_scored": 11,
+     "rollouts_at_depth": {
+      "1": 11,
+      "2": 12,
+      "3": 6,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": "Residual Block Action: ['duplicate', 'relu', 'add']",
+     "chosen_own_score": 0.6611607142857143,
+     "best_own_score": 0.6629464285714286
+    },
+    {
+     "generation": 8,
+     "seconds": 227.173,
+     "rollouts": 30,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 15,
+      "3": 8
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['seq_conv_0', 'block_conv', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False, True, True] ) ",
+     "chosen_own_score": 0.6392857142857142,
+     "best_own_score": 0.6700892857142857
+    }
+   ]
+  },
+  "t0.2_c0.5_e3_l2_r1_pt0_pl0.1_pr0 seed 2": {
+   "seed": 2,
+   "final_validation_accuracy": 0.7466,
+   "best_validation_accuracy": 0.7516,
+   "final_test_accuracy": 0.7421,
+   "parameters": 29280,
+   "actions": [
+    "ResidualBlockAction duplicate -> relu",
+    "WidenConv block_conv_block_0 -> channels",
+    "WidenConv block_conv_block_0 -> kernel",
+    "AddSeqConvLayer block_conv -> block_conv_block_0",
+    "AddResConvLayer conv1 -> block_conv_block_0",
+    "AddSeqConvLayer res_conv__0 -> linear2",
+    "WidenConv block_conv -> kernel",
+    "AddSeqConvLayer block_conv -> seq_conv_1",
+    "AddResConvLayer seq_conv_0 -> seq_conv_1"
+   ],
+   "settings": {
+    "temperature": 0.2,
+    "child_score_weight": 0.5,
+    "explore_weight": 3.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 1.0,
+    "prescore_action_type": 0.0,
+    "prescore_layer": 0.1,
+    "prescore_random": 0.0
+   },
+   "training": {
+    "generations": 10,
+    "epochs": 30,
+    "schedule_epochs": 450,
+    "scoring_epochs": 10,
+    "batch_size": 128,
+    "simulation_set_fraction": 0.1,
+    "max_rollouts": 30
+   },
+   "validation_accuracy": 0.7088000000000001,
+   "seconds": 2709,
+   "searches": [
+    {
+     "generation": 0,
+     "seconds": 95.778,
+     "rollouts": 16,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 8
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": "Residual Block Action: ['duplicate', 'relu', 'add']",
+     "chosen_own_score": 0.4401785714285714,
+     "best_own_score": 0.4401785714285714
+    },
+    {
+     "generation": 1,
+     "seconds": 177.532,
+     "rollouts": 29,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 16,
+      "3": 3
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['block_conv_block_0', 'channels', 16, 90816536] ) ",
+     "chosen_own_score": 0.484375,
+     "best_own_score": 0.4901785714285714
+    },
+    {
+     "generation": 2,
+     "seconds": 179.629,
+     "rollouts": 29,
+     "root_actions_scored": 14,
+     "rollouts_at_depth": {
+      "1": 14,
+      "2": 13,
+      "3": 2
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Widen Conv Action: ['block_conv_block_0', 'kernel', (5, 5)] ) ",
+     "chosen_own_score": 0.5683035714285714,
+     "best_own_score": 0.5683035714285714
+    },
+    {
+     "generation": 3,
+     "seconds": 177.306,
+     "rollouts": 29,
+     "root_actions_scored": 12,
+     "rollouts_at_depth": {
+      "1": 12,
+      "2": 15,
+      "3": 2
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['block_conv', 'block_conv_block_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_0', False, True, True] ) ",
+     "chosen_own_score": 0.6080357142857142,
+     "best_own_score": 0.6080357142857142
+    },
+    {
+     "generation": 4,
+     "seconds": 193.682,
+     "rollouts": 30,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 19,
+      "3": 2
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Res Conv Layer Action: ['conv1', 'block_conv_block_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__0'] ) ",
+     "chosen_own_score": 0.6308035714285714,
+     "best_own_score": 0.6348214285714286
+    },
+    {
+     "generation": 5,
+     "seconds": 194.748,
+     "rollouts": 30,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 16,
+      "3": 5,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['res_conv__0', 'linear2', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', True, True, True] ) ",
+     "chosen_own_score": 0.6379464285714286,
+     "best_own_score": 0.6379464285714286
+    },
+    {
+     "generation": 6,
+     "seconds": 211.365,
+     "rollouts": 30,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 18,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['block_conv', 'kernel', (5, 5)] ) ",
+     "chosen_own_score": 0.6450892857142858,
+     "best_own_score": 0.6504464285714285
+    },
+    {
+     "generation": 7,
+     "seconds": 205.658,
+     "rollouts": 30,
+     "root_actions_scored": 11,
+     "rollouts_at_depth": {
+      "1": 11,
+      "2": 13,
+      "3": 5,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['block_conv', 'seq_conv_1', Conv2d(16, 16, kernel_size=(5, 5), stride=(1, 1), padding=(2, 2)), 'seq_conv_2', False, True, True] ) ",
+     "chosen_own_score": 0.6517857142857143,
+     "best_own_score": 0.6522321428571429
+    },
+    {
+     "generation": 8,
+     "seconds": 212.749,
+     "rollouts": 30,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 14,
+      "3": 5,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 7,
+     "chosen_action": " ( Add Res Conv Layer Action: ['seq_conv_0', 'seq_conv_1', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__1'] ) ",
+     "chosen_own_score": 0.6446428571428571,
+     "best_own_score": 0.6553571428571429
+    }
+   ]
+  },
+  "t0.2_c0.5_e3_l2_r2_pt0.1_pl0.1_pr0 seed 1": {
+   "seed": 1,
+   "final_validation_accuracy": 0.8238,
+   "best_validation_accuracy": 0.8264,
+   "final_test_accuracy": 0.8226,
+   "parameters": 145632,
+   "actions": [
+    "WidenConv conv1 -> channels",
+    "AddSeqConvLayer conv1 -> block_conv",
+    "WidenConv seq_conv_0 -> channels",
+    "AddSeqConvLayer seq_conv_0 -> block_conv",
+    "WidenConv block_conv -> kernel",
+    "AddResConvLayer conv1 -> block_conv",
+    "AddSeqConvLayer conv1 -> res_conv__0",
+    "AddSeqConvLayer res_conv__0 -> linear2",
+    "WidenConv seq_conv_3 -> channels"
+   ],
+   "settings": {
+    "temperature": 0.2,
+    "child_score_weight": 0.5,
+    "explore_weight": 3.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 2.0,
+    "prescore_action_type": 0.1,
+    "prescore_layer": 0.1,
+    "prescore_random": 0.0
+   },
+   "training": {
+    "generations": 10,
+    "epochs": 30,
+    "schedule_epochs": 450,
+    "scoring_epochs": 10,
+    "batch_size": 128,
+    "simulation_set_fraction": 0.1,
+    "max_rollouts": 30
+   },
+   "validation_accuracy": 0.8038666666666666,
+   "seconds": 2869,
+   "searches": [
+    {
+     "generation": 0,
+     "seconds": 178.189,
+     "rollouts": 30,
+     "root_actions_scored": 15,
+     "rollouts_at_depth": {
+      "1": 15,
+      "2": 14,
+      "3": 1
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['conv1', 'channels', 32, 1930549411] ) ",
+     "chosen_own_score": 0.4401785714285714,
+     "best_own_score": 0.4401785714285714
+    },
+    {
+     "generation": 1,
+     "seconds": 182.27,
+     "rollouts": 30,
+     "root_actions_scored": 11,
+     "rollouts_at_depth": {
+      "1": 11,
+      "2": 15,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'block_conv', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_0', False, True, True] ) ",
+     "chosen_own_score": 0.5620535714285715,
+     "best_own_score": 0.5683035714285714
+    },
+    {
+     "generation": 2,
+     "seconds": 186.89,
+     "rollouts": 30,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 19,
+      "3": 2,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 7,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_0', 'channels', 64, 3677682317] ) ",
+     "chosen_own_score": 0.6285714285714286,
+     "best_own_score": 0.6392857142857142
+    },
+    {
+     "generation": 3,
+     "seconds": 192.342,
+     "rollouts": 30,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 17,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['seq_conv_0', 'block_conv', Conv2d(64, 64, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False, True, True] ) ",
+     "chosen_own_score": 0.6388392857142857,
+     "best_own_score": 0.6388392857142857
+    },
+    {
+     "generation": 4,
+     "seconds": 203.231,
+     "rollouts": 30,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 15,
+      "3": 4,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['block_conv', 'kernel', (5, 5)] ) ",
+     "chosen_own_score": 0.7245535714285714,
+     "best_own_score": 0.7303571428571428
+    },
+    {
+     "generation": 5,
+     "seconds": 213.886,
+     "rollouts": 30,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 15,
+      "3": 6,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Res Conv Layer Action: ['conv1', 'block_conv', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__0'] ) ",
+     "chosen_own_score": 0.7352678571428571,
+     "best_own_score": 0.7352678571428571
+    },
+    {
+     "generation": 6,
+     "seconds": 216.785,
+     "rollouts": 30,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 15,
+      "3": 6,
+      "4": 2
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'res_conv__0', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False] ) ",
+     "chosen_own_score": 0.7482142857142857,
+     "best_own_score": 0.7799107142857142
+    },
+    {
+     "generation": 7,
+     "seconds": 218.17,
+     "rollouts": 30,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 14,
+      "3": 8
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['res_conv__0', 'linear2', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_3', True, True, True] ) ",
+     "chosen_own_score": 0.7625,
+     "best_own_score": 0.7625
+    },
+    {
+     "generation": 8,
+     "seconds": 228.785,
+     "rollouts": 30,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 10,
+      "3": 8,
+      "4": 4,
+      "5": 1
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_3', 'channels', 64, 2952627766] ) ",
+     "chosen_own_score": 0.7723214285714286,
+     "best_own_score": 0.7857142857142857
+    }
+   ]
+  },
+  "t0.2_c0.5_e3_l2_r2_pt0.1_pl0.1_pr0 seed 2": {
+   "seed": 2,
+   "final_validation_accuracy": 0.6982,
+   "best_validation_accuracy": 0.719,
+   "final_test_accuracy": 0.7028,
+   "parameters": 17624,
+   "actions": [
+    "AddSeqConvLayer conv1 -> block_conv",
+    "WidenConv block_conv -> channels",
+    "AddSeqConvLayer seq_conv_0 -> block_conv",
+    "WidenConv seq_conv_1 -> channels",
+    "AddSeqConvLayer conv1 -> seq_conv_0",
+    "WidenConv block_conv -> kernel",
+    "AddSeqConvLayer seq_conv_2 -> seq_conv_0",
+    "AddNormalization seq_conv_2 -> BatchNorm2d",
+    "WidenConv seq_conv_3 -> channels"
+   ],
+   "settings": {
+    "temperature": 0.2,
+    "child_score_weight": 0.5,
+    "explore_weight": 3.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 2.0,
+    "prescore_action_type": 0.1,
+    "prescore_layer": 0.1,
+    "prescore_random": 0.0
+   },
+   "training": {
+    "generations": 10,
+    "epochs": 30,
+    "schedule_epochs": 450,
+    "scoring_epochs": 10,
+    "batch_size": 128,
+    "simulation_set_fraction": 0.1,
+    "max_rollouts": 30
+   },
+   "validation_accuracy": 0.6920000000000001,
+   "seconds": 2772,
+   "searches": [
+    {
+     "generation": 0,
+     "seconds": 176.525,
+     "rollouts": 30,
+     "root_actions_scored": 15,
+     "rollouts_at_depth": {
+      "1": 15,
+      "2": 13,
+      "3": 2
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_0', False] ) ",
+     "chosen_own_score": 0.4446428571428571,
+     "best_own_score": 0.4446428571428571
+    },
+    {
+     "generation": 1,
+     "seconds": 181.709,
+     "rollouts": 30,
+     "root_actions_scored": 13,
+     "rollouts_at_depth": {
+      "1": 13,
+      "2": 13,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['block_conv', 'channels', 16, 1572748163] ) ",
+     "chosen_own_score": 0.4736607142857143,
+     "best_own_score": 0.4825892857142857
+    },
+    {
+     "generation": 2,
+     "seconds": 181.662,
+     "rollouts": 30,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 17,
+      "3": 3
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['seq_conv_0', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False, True, True] ) ",
+     "chosen_own_score": 0.5276785714285714,
+     "best_own_score": 0.5276785714285714
+    },
+    {
+     "generation": 3,
+     "seconds": 191.058,
+     "rollouts": 30,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 16,
+      "3": 3,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_1', 'channels', 16, 2602636541] ) ",
+     "chosen_own_score": 0.5383928571428571,
+     "best_own_score": 0.5513392857142857
+    },
+    {
+     "generation": 4,
+     "seconds": 193.654,
+     "rollouts": 30,
+     "root_actions_scored": 11,
+     "rollouts_at_depth": {
+      "1": 11,
+      "2": 15,
+      "3": 3,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False] ) ",
+     "chosen_own_score": 0.5598214285714285,
+     "best_own_score": 0.5674107142857143
+    },
+    {
+     "generation": 5,
+     "seconds": 190.921,
+     "rollouts": 30,
+     "root_actions_scored": 12,
+     "rollouts_at_depth": {
+      "1": 12,
+      "2": 17,
+      "3": 1
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['block_conv', 'kernel', (5, 5)] ) ",
+     "chosen_own_score": 0.49464285714285716,
+     "best_own_score": 0.553125
+    },
+    {
+     "generation": 6,
+     "seconds": 200.417,
+     "rollouts": 30,
+     "root_actions_scored": 11,
+     "rollouts_at_depth": {
+      "1": 11,
+      "2": 11,
+      "3": 6,
+      "4": 2
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['seq_conv_2', 'seq_conv_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_3', False, True, True] ) ",
+     "chosen_own_score": 0.5991071428571428,
+     "best_own_score": 0.5991071428571428
+    },
+    {
+     "generation": 7,
+     "seconds": 200.795,
+     "rollouts": 30,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 16,
+      "3": 5
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Normalization Action: ['seq_conv_2', 'BatchNorm2d', 16, 'norm_0'] ) ",
+     "chosen_own_score": 0.5642857142857143,
+     "best_own_score": 0.6026785714285714
+    },
+    {
+     "generation": 8,
+     "seconds": 200.47,
+     "rollouts": 30,
+     "root_actions_scored": 12,
+     "rollouts_at_depth": {
+      "1": 12,
+      "2": 14,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_3', 'channels', 32, 1855814596] ) ",
+     "chosen_own_score": 0.6303571428571428,
+     "best_own_score": 0.6303571428571428
+    }
+   ]
+  },
+  "t0.2_c0_e3_l2_r1_pt0.1_pl0.1_pr0 seed 1": {
+   "seed": 1,
+   "final_validation_accuracy": 0.8034,
+   "best_validation_accuracy": 0.8102,
+   "final_test_accuracy": 0.7988,
+   "parameters": 144352,
+   "actions": [
+    "WidenConv conv1 -> channels",
+    "AddSeqConvLayer conv1 -> block_conv",
+    "AddSeqConvLayer block_conv -> linear2",
+    "AddSeqConvLayer seq_conv_1 -> linear2",
+    "WidenConv seq_conv_2 -> channels",
+    "AddNormalization seq_conv_2 -> BatchNorm2d",
+    "WidenConv block_conv -> kernel",
+    "AddSeqConvLayer block_conv -> seq_conv_1",
+    "WidenConv seq_conv_0 -> channels"
+   ],
+   "settings": {
+    "temperature": 0.2,
+    "child_score_weight": 0.0,
+    "explore_weight": 3.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 1.0,
+    "prescore_action_type": 0.1,
+    "prescore_layer": 0.1,
+    "prescore_random": 0.0
+   },
+   "training": {
+    "generations": 10,
+    "epochs": 30,
+    "schedule_epochs": 450,
+    "scoring_epochs": 10,
+    "batch_size": 128,
+    "simulation_set_fraction": 0.1,
+    "max_rollouts": 30
+   },
+   "validation_accuracy": 0.7830666666666666,
+   "seconds": 2923,
+   "searches": [
+    {
+     "generation": 0,
+     "seconds": 103.996,
+     "rollouts": 16,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 8
+     },
+     "most_visits_of_a_root_action": 3,
+     "chosen_action": " ( Widen Conv Action: ['conv1', 'channels', 32, 1930549411] ) ",
+     "chosen_own_score": 0.4401785714285714,
+     "best_own_score": 0.4401785714285714
+    },
+    {
+     "generation": 1,
+     "seconds": 147.58,
+     "rollouts": 16,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 6,
+      "3": 3
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'block_conv', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_0', False, True, True] ) ",
+     "chosen_own_score": 0.5526785714285714,
+     "best_own_score": 0.5526785714285714
+    },
+    {
+     "generation": 2,
+     "seconds": 146.51,
+     "rollouts": 23,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 13,
+      "3": 3
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['block_conv', 'linear2', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', True, True, True] ) ",
+     "chosen_own_score": 0.6321428571428571,
+     "best_own_score": 0.6321428571428571
+    },
+    {
+     "generation": 3,
+     "seconds": 192.599,
+     "rollouts": 30,
+     "root_actions_scored": 12,
+     "rollouts_at_depth": {
+      "1": 12,
+      "2": 14,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['seq_conv_1', 'linear2', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', True] ) ",
+     "chosen_own_score": 0.6370535714285714,
+     "best_own_score": 0.6370535714285714
+    },
+    {
+     "generation": 4,
+     "seconds": 194.245,
+     "rollouts": 30,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 13,
+      "3": 5,
+      "4": 2
+     },
+     "most_visits_of_a_root_action": 7,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_2', 'channels', 128, 4165053734] ) ",
+     "chosen_own_score": 0.6553571428571429,
+     "best_own_score": 0.6553571428571429
+    },
+    {
+     "generation": 5,
+     "seconds": 199.586,
+     "rollouts": 30,
+     "root_actions_scored": 14,
+     "rollouts_at_depth": {
+      "1": 14,
+      "2": 12,
+      "3": 3,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Normalization Action: ['seq_conv_2', 'BatchNorm2d', 128, 'norm_0'] ) ",
+     "chosen_own_score": 0.665625,
+     "best_own_score": 0.665625
+    },
+    {
+     "generation": 6,
+     "seconds": 206.303,
+     "rollouts": 30,
+     "root_actions_scored": 10,
+     "rollouts_at_depth": {
+      "1": 10,
+      "2": 15,
+      "3": 5
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['block_conv', 'kernel', (5, 5)] ) ",
+     "chosen_own_score": 0.6785714285714286,
+     "best_own_score": 0.6785714285714286
+    },
+    {
+     "generation": 7,
+     "seconds": 204.262,
+     "rollouts": 30,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 12,
+      "3": 9
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['block_conv', 'seq_conv_1', Conv2d(32, 32, kernel_size=(5, 5), stride=(1, 1), padding=(2, 2)), 'seq_conv_3', False, True, True] ) ",
+     "chosen_own_score": 0.7026785714285715,
+     "best_own_score": 0.7026785714285715
+    },
+    {
+     "generation": 8,
+     "seconds": 227.442,
+     "rollouts": 30,
+     "root_actions_scored": 7,
+     "rollouts_at_depth": {
+      "1": 7,
+      "2": 13,
+      "3": 10
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_0', 'channels', 64, 1569964569] ) ",
+     "chosen_own_score": 0.7455357142857142,
+     "best_own_score": 0.7455357142857142
+    }
+   ]
+  },
+  "t0.2_c0_e3_l2_r1_pt0.1_pl0.1_pr0 seed 2": {
+   "seed": 2,
+   "final_validation_accuracy": 0.7008,
+   "best_validation_accuracy": 0.7216,
+   "final_test_accuracy": 0.6978,
+   "parameters": 30680,
+   "actions": [
+    "ResidualBlockAction duplicate -> relu",
+    "AddSeqConvLayer conv1 -> linear2",
+    "AddSeqConvLayer seq_conv_0 -> linear2",
+    "WidenConv seq_conv_0 -> channels",
+    "AddResConvLayer conv1 -> seq_conv_1",
+    "AddSeqLinearLayer res_conv__0 -> linear2",
+    "AddResConvLayer block_conv -> seq_conv_1",
+    "WidenConv block_conv_block_0 -> channels",
+    "AddResConvLayer res_conv__0 -> seq_linear_0"
+   ],
+   "settings": {
+    "temperature": 0.2,
+    "child_score_weight": 0.0,
+    "explore_weight": 3.0,
+    "level_influence": 2.0,
+    "rollouts_per_action": 1.0,
+    "prescore_action_type": 0.1,
+    "prescore_layer": 0.1,
+    "prescore_random": 0.0
+   },
+   "training": {
+    "generations": 10,
+    "epochs": 30,
+    "schedule_epochs": 450,
+    "scoring_epochs": 10,
+    "batch_size": 128,
+    "simulation_set_fraction": 0.1,
+    "max_rollouts": 30
+   },
+   "validation_accuracy": 0.6917333333333334,
+   "seconds": 2966,
+   "searches": [
+    {
+     "generation": 0,
+     "seconds": 93.533,
+     "rollouts": 16,
+     "root_actions_scored": 8,
+     "rollouts_at_depth": {
+      "1": 8,
+      "2": 8
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": "Residual Block Action: ['duplicate', 'relu', 'add']",
+     "chosen_own_score": 0.4401785714285714,
+     "best_own_score": 0.4401785714285714
+    },
+    {
+     "generation": 1,
+     "seconds": 177.239,
+     "rollouts": 29,
+     "root_actions_scored": 9,
+     "rollouts_at_depth": {
+      "1": 9,
+      "2": 14,
+      "3": 6
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['conv1', 'linear2', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_0', True, True, True] ) ",
+     "chosen_own_score": 0.4901785714285714,
+     "best_own_score": 0.4901785714285714
+    },
+    {
+     "generation": 2,
+     "seconds": 197.522,
+     "rollouts": 30,
+     "root_actions_scored": 14,
+     "rollouts_at_depth": {
+      "1": 14,
+      "2": 12,
+      "3": 3,
+      "4": 1
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Add Seq Conv Layer Action: ['seq_conv_0', 'linear2', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', True, True, True] ) ",
+     "chosen_own_score": 0.5477678571428571,
+     "best_own_score": 0.5477678571428571
+    },
+    {
+     "generation": 3,
+     "seconds": 191.665,
+     "rollouts": 30,
+     "root_actions_scored": 11,
+     "rollouts_at_depth": {
+      "1": 11,
+      "2": 16,
+      "3": 3
+     },
+     "most_visits_of_a_root_action": 6,
+     "chosen_action": " ( Widen Conv Action: ['seq_conv_0', 'channels', 16, 3072344205] ) ",
+     "chosen_own_score": 0.5303571428571429,
+     "best_own_score": 0.5303571428571429
+    },
+    {
+     "generation": 4,
+     "seconds": 221.143,
+     "rollouts": 30,
+     "root_actions_scored": 15,
+     "rollouts_at_depth": {
+      "1": 15,
+      "2": 13,
+      "3": 2
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Add Res Conv Layer Action: ['conv1', 'seq_conv_1', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__0'] ) ",
+     "chosen_own_score": 0.5379464285714286,
+     "best_own_score": 0.5379464285714286
+    },
+    {
+     "generation": 5,
+     "seconds": 207.434,
+     "rollouts": 30,
+     "root_actions_scored": 11,
+     "rollouts_at_depth": {
+      "1": 11,
+      "2": 17,
+      "3": 2
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Seq Linear Layer Action: ['res_conv__0', 'linear2', Linear(in_features=8, out_features=8, bias=True), 'seq_linear_0'] ) ",
+     "chosen_own_score": 0.525,
+     "best_own_score": 0.525
+    },
+    {
+     "generation": 6,
+     "seconds": 236.876,
+     "rollouts": 30,
+     "root_actions_scored": 13,
+     "rollouts_at_depth": {
+      "1": 13,
+      "2": 14,
+      "3": 3
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Res Conv Layer Action: ['block_conv', 'seq_conv_1', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__1'] ) ",
+     "chosen_own_score": 0.5366071428571428,
+     "best_own_score": 0.5366071428571428
+    },
+    {
+     "generation": 7,
+     "seconds": 213.578,
+     "rollouts": 30,
+     "root_actions_scored": 12,
+     "rollouts_at_depth": {
+      "1": 12,
+      "2": 16,
+      "3": 2
+     },
+     "most_visits_of_a_root_action": 4,
+     "chosen_action": " ( Widen Conv Action: ['block_conv_block_0', 'channels', 32, 2351070188] ) ",
+     "chosen_own_score": 0.5214285714285714,
+     "best_own_score": 0.5214285714285714
+    },
+    {
+     "generation": 8,
+     "seconds": 262.197,
+     "rollouts": 30,
+     "root_actions_scored": 11,
+     "rollouts_at_depth": {
+      "1": 11,
+      "2": 15,
+      "3": 4
+     },
+     "most_visits_of_a_root_action": 5,
+     "chosen_action": " ( Add Res Conv Layer Action: ['res_conv__0', 'seq_linear_0', Sequential(\n  (0): Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1))\n  (1): AdaptiveMaxPool2d(output_size=1)\n  (2): Flatten(start_dim=1, end_dim=-1)\n), 'res_conv__2'] ) ",
+     "chosen_own_score": 0.5499999999999999,
+     "best_own_score": 0.5499999999999999
+    }
+   ]
+  }
+ }
+}
