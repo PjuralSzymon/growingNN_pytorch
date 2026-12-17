@@ -12,7 +12,9 @@ ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT / "experiments") not in sys.path:
     sys.path.insert(0, str(ROOT / "experiments"))
 
-import llm_exp016_action_census as experiment  # noqa: E402
+with pytest.MonkeyPatch.context() as environment:  # the script hides the GPU; undo it for the other tests
+    environment.setenv("CUDA_VISIBLE_DEVICES", "-1")
+    import llm_exp016_action_census as experiment  # noqa: E402
 
 
 def _finished_model(model_id: str) -> dict:

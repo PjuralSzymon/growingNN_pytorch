@@ -176,6 +176,33 @@ def test_new_neurons_are_quasi_identity_rescaled_and_learn():
     assert torch.count_nonzero(traced.gm.l3.weight.grad[:, 10:]) > 0
 
 
+def test_doubled_neurons_keep_the_output_and_learn_to_differ():
+    """
+    Ratio 2.0 turns 4 neurons into 8, two copies of each. Right after the action the network computes
+    almost what it did before, and a short training makes all 8 neurons independent.
+    """
+    # Arrange
+    torch.manual_seed(0)
+    traced = TracedModel.create(nn.Sequential(nn.Linear(16, 4), nn.LayerNorm(4), nn.Linear(4, 16)), (1, 16))
+    inputs, targets = torch.randn(64, 16), torch.randn(64, 16)
+    with torch.no_grad():
+        before = traced.gm(inputs)
+
+    # Act
+    AddNeurons(["0", 2.0]).execute(traced)
+    with torch.no_grad():
+        after = traced.gm(inputs)
+    optimizer = torch.optim.Adam(traced.gm.parameters(), lr=0.01)
+    for _ in range(50):
+        optimizer.zero_grad()
+        nn.functional.mse_loss(traced.gm(inputs), targets).backward()
+        optimizer.step()
+
+    # Assert
+    assert (after - before).abs().mean() < 0.02 * before.abs().mean()
+    assert torch.linalg.matrix_rank(traced.gm.get_submodule("0").weight.detach(), rtol=0.01) == 8
+
+
 def test_home_made_dense_layer_is_grown_like_a_linear_layer():
     traced = _grow_and_check_the_network_still_runs(HomeMadeMlp(), (1, 8), "first")
 

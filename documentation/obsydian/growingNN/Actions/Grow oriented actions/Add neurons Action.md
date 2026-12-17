@@ -30,6 +30,8 @@ Items 2–5 are checked by `can_resize_linear_output(gm, layer_id, new_out)`.
 
 `AddNeurons.execute` grows the layer output with `resize_layer_output` (`growingnn/actions/utils/layer_output_resize.py`). Every axis that has the width is rescaled with the quasi-identity (`reproject_axis`, built on `get_reshsper`), the same as when deleting neurons; per-feature values such as BatchNorm statistics are averaged.
 
+Ratio 2.0 turns every neuron into two copies. Equal copies would get equal gradients and stay equal, so `tell_copies_apart` adds a small part of the next neuron to the first copy and takes it from the second. The two parts cancel out where the copies are read together, so the output stays almost the same, and training can make the copies learn different things.
+
 ---
 
 ## Comparison with the original growingNN paper

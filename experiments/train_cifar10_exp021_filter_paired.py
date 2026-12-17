@@ -42,7 +42,7 @@ the worst 40%). It lowered training accuracy and its code was removed; its unit 
 Run:  python -u experiments/train_cifar10_exp021_filter_paired.py
 Smoke test (tiny settings, its own folder):  python -u experiments/train_cifar10_exp021_filter_paired.py --smoke
 Output: experiments/output/train_cifar10/runs/exp021_filter_paired/v1_cpu/
-Report: documentation/website/content/experiments/experiment-020-action-filter.md
+Report: documentation/website/content/experiments/experiment-021-action-filter.md
 """
 
 from __future__ import annotations

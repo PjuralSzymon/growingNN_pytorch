@@ -1,4 +1,4 @@
-File: `growingnn/utils/fx_graph_drawer.py`. Debug-only Graphviz export for an `fx.GraphModule`.
+File: `growingnn/utils/fx_graph_drawer.py`. Debug-only Graphviz export for an `fx.GraphModule`. [[How to read network graphs]] explains the drawings.
 
 ### `draw_torch_fx_graph(gm, output_file, fmt)`
 

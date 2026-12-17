@@ -1,76 +1,106 @@
-"""Build the Experiment 020 report: which simulation action filter cuts the most without losing quality.
+"""Build the Experiment 020 report: growing a small language model along fixed lists of actions.
 
-The report follows the ``clear-experiment-reports`` skill. The numbers come from
-
-- the runs of ``experiments/exp023_action_filter_default.py`` (``summary.json`` and each run's ``history.pt``),
-- the two data snapshots of the Experiment 021 runs (``experiment-020-action-filter-paired-check.json`` and
-  ``experiment-020-action-filter-earlier-runs.json``). The scripts that wrote them were removed with the old page;
-  they are in git history as ``generate_experiment_021_charts.py`` and ``generate_experiment_021_history_charts.py``.
-
-The generator only reads files, so it can be rerun while the experiment is training: every finished run is
-shown and the page says it is partial.
+Script exp024 grew the network along seven hand-made lists of actions (no search). It ran twice: before
+and after AddNeurons with ratio 2.0 was fixed to make the two copies of a neuron differ (commit
+4fec4f4, the only change in growingnn/ between the two). The report is about the runs after the fix;
+RUNS holds them. BEFORE_FIX is the recorded result of the first time: the same seven lists, the end
+networks of five of them trained from scratch (the fix does not touch those, so they were not trained
+again), and two short checks of why doubling did not work.
 
     pipenv run python documentation/website/scripts/generate_experiment_020_report.py
-
-One chart alone (lists, watching, real-runs, cifar10 or summary):
-
-    pipenv run python documentation/website/scripts/generate_experiment_020_report.py watching
 """
 
 from __future__ import annotations
 
-import argparse
 import json
-import re
-import statistics
 from pathlib import Path
 
 import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-import torch
-from matplotlib.ticker import MultipleLocator
+from matplotlib.colors import to_rgb
+from matplotlib.ticker import MultipleLocator, StrMethodFormatter
 
 ROOT = Path(__file__).resolve().parents[3]
 ASSETS = ROOT / "documentation/website/app/public/assets/experiments"
-DATA = ROOT / "documentation/website/data/experiments"
-REPORT = ROOT / "documentation/website/content/experiments/experiment-020-action-filter.md"
-SNAPSHOT = DATA / "experiment-020-action-filter.json"
-PAIRED_CHECK = DATA / "experiment-020-action-filter-paired-check.json"
-EARLIER_RUNS = DATA / "experiment-020-action-filter-earlier-runs.json"
-SCRIPT = "experiments/exp023_action_filter_default.py"
-RUNS_RELATIVE = "experiments/output/filters/runs/exp023_action_filter_default"
-RUNS = ROOT / RUNS_RELATIVE
-BUDGET_HOURS = 60
-SEEDS_PLANNED = 4
-CIFAR10_SEEDS_PLANNED = 3
-CLEAR_POINTS = 2.0
+REPORT = ROOT / "documentation/website/content/experiments/experiment-020-tinystories-fixed-action-lists.md"
+SNAPSHOT = ROOT / "documentation/website/data/experiments/experiment-020-tinystories-fixed-action-lists.json"
+BEFORE_FIX = ROOT / "documentation/website/data/experiments/experiment-020-before-doubling-fix.json"
+RUNS = ROOT / "experiments/output/tinystories_2065876/exp024_tinystories_fixed_action_lists_after_fix"
+# Drawn from the full history of the runs before the fix. Only their values at the end of each generation
+# are kept in BEFORE_FIX, so this script does not draw it again: keep the file.
+BEFORE_FIX_CHART = "020-grown-training-before-fix.png"
+TRAINING_CHART = "020-grown-training.png"
+DOUBLING_CHART = "020-doubling-a-neuron.png"
+LATE_TRAINING_CHART = "020-grown-training-from-epoch-40.png"
+FINAL_CHART = "020-final-loss.png"
 
-FILTER_LABEL = re.compile(r"^(?P<filter>\w+)\((?P<settings>.*)\)$")
-FILTERS = ("ActionBudgetFilter", "PlaceBanWithinTypeFilter", "PlaceBanFilter", "ActionTypeBanFilter")
-WHAT_A_FILTER_DOES = {
-    "ActionBudgetFilter": "keeps at most a fixed number of actions (64): half are the places that scored best "
-                          "before, the rest are spread over the other places",
-    "PlaceBanWithinTypeFilter": "inside each action type, the places that scored worst sit out the next searches",
-    "PlaceBanFilter": "the places that scored worst over all action types sit out the next searches",
-    "ActionTypeBanFilter": "the action types that scored worst sit out the next searches",
+EPOCHS_PER_GENERATION = 10
+GENERATIONS = 10
+SEEDS = (1, 2)
+START_WIDTH = 4
+
+# list key -> its name in the report
+LISTS = {
+    "token_vector_x1.5": "Gradual widening",
+    "token_vector_x2": "Doubling",
+    "then_wider_attention": "Doubling + wide attention",
+    "then_more_attention_steps": "Doubling + attention copies",
+    "then_more_convolution_steps": "Doubling + convolution copies",
+    "four_widenings": "Short doubling",
+    "four_widenings_convolution_start": "Short doubling, no attention",
 }
-DATASETS = {"tinystories": "TinyStories", "tinystories_larger": "TinyStories, 4 blocks", "cifar10": "CIFAR-10"}
-NO_FILTER, RANDOM = "no filter", "one random action"
-NAMES = {NO_FILTER: "no filter (full search)", RANDOM: "one random action (no search)"}
+GRADUAL = "token_vector_x1.5"
+DOUBLING = "token_vector_x2"
+WIDE_ATTENTION = "then_wider_attention"
+CONTROLS = ("four_widenings", "four_widenings_convolution_start")
+FROM_SCRATCH = tuple(key for key in LISTS if key not in CONTROLS)  # their end network was also trained from scratch
 
-# The same palette as the Experiment 017 and 018 charts (checked there with the dataviz validator).
-SERIES = ("#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#8a5cd6", "#c2417a")
+# action kind -> its name in the report, in the order of the table
+ACTION_KINDS = {
+    "double_early": "**Double the token vector**, the first four times",
+    "double_late": "Double the token vector, the fifth and sixth time",
+    "widen_by_half": "Widen the token vector by half",
+    "double_attention": "Double the inside of the attention step",
+    "copy": "Copy a step",
+    "none": "No action, only training (the two controls)",
+}
+LATE_ACTIONS = {  # what the lists that share the first four doublings do after generations 4 and 5
+    WIDE_ATTENTION: "**double the inside of the attention step, twice**",
+    "then_more_attention_steps": "copy the attention step, twice",
+    "then_more_convolution_steps": "copy the convolution step, twice",
+    DOUBLING: "double the token vector, twice",
+    "four_widenings": "nothing, only training",
+}
+
+# A small example network for the doubling (made-up numbers, no activation): two inputs, three hidden
+# neurons and one output. A hidden neuron is (name, weight from x1, weight from x2, weight to the output,
+# role), the role picks its color. Doubling n1 copies its incoming weights and halves its outgoing weight.
+# The fix adds COPY_DIFFERENCE of the next neuron's (n2's) incoming weights to n1 and takes them from the
+# copy, as ``tell_copies_apart`` does with DOUBLED_NEURONS_DIFFERENCE.
+INPUTS = {"x1": 1.0, "x2": .5}
+COPY_DIFFERENCE = .1
+N2, N3 = ("n2", -.1, .8, 2.0, "other"), ("n3", .3, .4, -1.0, "other")
+EXAMPLE_NETWORKS = (
+    ("Before doubling", (("n1", .6, .4, 1.5, "doubled"), N2, N3)),
+    ("×2 before the fix: n1' is an exact copy of n1",
+     (("n1'", .6, .4, .75, "copy"), ("n1", .6, .4, .75, "doubled"), N2, N3)),
+    ("×2 now: n1 and n1' differ a little",
+     (("n1'", .6 - COPY_DIFFERENCE * N2[1], .4 - COPY_DIFFERENCE * N2[2], .75, "copy"),
+      ("n1", .6 + COPY_DIFFERENCE * N2[1], .4 + COPY_DIFFERENCE * N2[2], .75, "doubled"), N2, N3)),
+)
+EXAMPLE_NOTES = ("", "n1 and n1' get the same update in every step:\nthey stay equal, a wasted neuron",
+                 "n1 gets +10% of n2's weights, n1' gets −10%:\nthey get different updates and can learn")
+
+# Same palette as the other reports (checked with the dataviz validator); the numbers are also in tables.
+SERIES = ("#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#6a4ce2")
 INK, MUTED, GRID, LINE = "#0b0b0b", "#6b6a66", "#e4e3df", "#cccccc"
-
-
-def color_of(arm: str) -> str:
-    """One color per compared thing in every chart: black without a filter, gray for random growth."""
-    if arm in (NO_FILTER, RANDOM):
-        return INK if arm == NO_FILTER else "#9a9992"
-    return SERIES[FILTERS.index(arm.split("(")[0])]
-
+LIST_COLOR = {"token_vector_x1.5": SERIES[1], "token_vector_x2": SERIES[0], "then_wider_attention": SERIES[2],
+              "then_more_attention_steps": SERIES[3], "then_more_convolution_steps": SERIES[4],
+              "four_widenings": MUTED, "four_widenings_convolution_start": MUTED}
+ROLE_COLOR = {"doubled": SERIES[1], "copy": SERIES[2], "other": MUTED}
+LIST_LINE = {"four_widenings": "--", "four_widenings_convolution_start": ":"}  # the others are solid
 plt.rcParams.update({
     "axes.spines.top": False, "axes.spines.right": False, "axes.edgecolor": MUTED,
     "axes.labelcolor": INK, "xtick.color": MUTED, "ytick.color": MUTED, "grid.color": GRID,
@@ -78,694 +108,537 @@ plt.rcParams.update({
 })
 
 
-# ---------------------------------------------------------------- reading files
+# ---------------------------------------------------------------- reading run files
 
-def read_json(path: Path):
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return None
+def read_json(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
-def history_of(name: str) -> dict | None:
-    """The per-epoch history of a finished run (lists of numbers), or nothing when it is not written yet."""
-    try:
-        return torch.load(RUNS / name / "history.pt", weights_only=True)
-    except (OSError, RuntimeError, EOFError):
-        return None
+def run_name(key: str, seed: int, from_scratch: bool = False) -> str:
+    return f"{key}{'_from_scratch' if from_scratch else ''}_seed{seed}"
 
 
-def arm_of(run: dict) -> str:
-    """The name of what a run searched with, as the report writes it."""
-    if run["filter"] is None:
-        return NO_FILTER
-    return RANDOM if run["filter"] == "OneRandomAction" else run["filter"]
+def runs_of(summary: dict, key: str, from_scratch: bool = False) -> list[dict]:
+    """The runs of one list, in seed order."""
+    return [summary["runs"][run_name(key, seed, from_scratch)] for seed in SEEDS]
 
 
-def experiment() -> dict:
-    summary = read_json(RUNS / "summary.json") or {"status": "pending", "stages": {}, "runs": {}, "lists": None,
-                                                    "watching": {}, "comparisons": {}}
-    for name, run in summary["runs"].items():
-        run["arm"] = arm_of(run)
-        run["history"] = history_of(name)
-    return summary
+def history(key: str, seed: int) -> dict:
+    return read_json(RUNS / run_name(key, seed) / "history.json")
 
 
-def runs_of(data: dict, dataset: str, arm: str | None = None) -> list[dict]:
-    """The finished runs on *dataset* (of one arm when *arm* is given), by seed."""
-    runs = [run for run in data["runs"].values() if run["dataset"] == dataset and arm in (None, run["arm"])]
-    return sorted(runs, key=lambda run: run["seed"])
+def mean_loss(runs: list[dict]) -> float:
+    return sum(run["final_validation_loss"] for run in runs) / len(runs)
 
 
-def filter_arms(data: dict, dataset: str) -> list[str]:
-    """The filters that have a finished run on *dataset*."""
-    return sorted({run["arm"] for run in runs_of(data, dataset)} - {NO_FILTER, RANDOM})
+def mean_loss_after_generation(runs: list[dict], generation: int) -> float:
+    return sum(run["generations"][generation]["validation_loss"] for run in runs) / len(runs)
 
 
-def short(label: str) -> str:
-    """A filter label without the word Filter, for legends and tables."""
-    return label.replace("Filter(", "(")
+def list_loss(summary: dict, key: str) -> str:
+    """The mean final validation loss of a grown list, as the text prints it."""
+    return f"{mean_loss(runs_of(summary, key)):.2f}"
 
 
-def search_worth(data: dict) -> float | None:
-    """How much worse (validation loss) TinyStories runs end with one random action in place of the search."""
-    row = data.get("comparisons", {}).get("tinystories OneRandomAction")
-    return row["mean_worse_by"] if row else None
+def list_parameters(summary: dict, key: str) -> str:
+    return thousands(runs_of(summary, key)[0]["parameters"])
 
 
-def against_no_filter(data: dict, dataset: str, arm: str) -> dict | None:
-    """The finished runs of a filter against the runs without a filter of the same seeds.
+def thousands(number: int) -> str:
+    return f"{number:,}"
 
-    ``lost`` is positive when the filter's runs ended worse: validation loss on TinyStories, points of
-    validation accuracy on CIFAR-10."""
-    reference = {run["seed"]: run for run in runs_of(data, dataset, NO_FILTER)}
-    pairs = [(run, reference[run["seed"]]) for run in runs_of(data, dataset, arm) if run["seed"] in reference]
-    if not pairs:
-        return None
-    if dataset == "cifar10":
-        lost = [100 * (plain["validation_accuracy"] - run["validation_accuracy"]) for run, plain in pairs]
-    else:
-        lost = [run["validation_loss"] - plain["validation_loss"] for run, plain in pairs]
-    total = lambda runs, key: sum(run[key] for run in runs)
-    filtered, plain_runs = [run for run, _ in pairs], [plain for _, plain in pairs]
-    return {
-        "pairs": pairs, "seeds": [run["seed"] for run in filtered], "lost": lost, "mean_lost": statistics.fmean(lost),
-        "cut": 1 - total(filtered, "actions_searched") / total(filtered, "actions_generated"),
-        "search_time_saved": 1 - total(filtered, "search_seconds") / total(plain_runs, "search_seconds"),
-        "hours": total(filtered, "seconds") / 3600 / len(pairs),
-        "hours_without_filter": total(plain_runs, "seconds") / 3600 / len(pairs),
-    }
+
+def span(values, digits: int = 3, sign: bool = False) -> str:
+    """"lowest to highest", or the one number when both print the same."""
+    ends = [format(value, f"{'+' if sign else ''}.{digits}f") for value in (min(values), max(values))]
+    return ends[0] if ends[0] == ends[1] else " to ".join(ends)
+
+
+# ---------------------------------------------------------------- actions
+
+def is_token_vector(action: list) -> bool:
+    return action[:2] == ["AddNeurons", "steps.0.out_proj"]
+
+
+def changes_along(actions: list[list]) -> list[str]:
+    """What each action of a list changes, in words: the width of the token vector before and after it,
+    the same for the inside of the attention step, or the step that is copied."""
+    token_vector = attention = START_WIDTH
+    changes = []
+    for action in actions:
+        if is_token_vector(action):
+            wider = int(token_vector * action[-1])
+            changes.append(f"{token_vector}\N{NO-BREAK SPACE}→\N{NO-BREAK SPACE}{wider}")
+            token_vector = wider
+        elif action[0] == "AddNeurons":
+            wider = int(attention * action[-1])
+            changes.append(f"attention {attention}\N{NO-BREAK SPACE}→\N{NO-BREAK SPACE}{wider}")
+            attention = wider
+        else:
+            changes.append("copy attention" if action[2] == "add_2" else "copy convolution")
+    return changes
+
+
+def action_kind(action: list | None, index: int) -> str:
+    """The key in ACTION_KINDS of the action applied after generation *index*."""
+    if not action:
+        return "none"
+    if is_token_vector(action):
+        if action[-1] != 2:
+            return "widen_by_half"
+        return "double_early" if index < 4 else "double_late"
+    return "double_attention" if action[0] == "AddNeurons" else "copy"
+
+
+def loss_changes_by_action(summary: dict) -> dict[str, list[dict]]:
+    """For each kind of action, every time it was applied in either seed: the parameters it added and the
+    change of the validation loss right after it ("at_once") and at the end of the next generation
+    ("later"). "none" is the two controls in the generations in which the other lists got their fifth and
+    sixth action."""
+    found = {kind: [] for kind in ACTION_KINDS}
+    for key in LISTS:
+        for run in runs_of(summary, key):
+            rows = run["generations"]
+            for index in range(6):  # the generations after which an action is applied
+                row = rows[index]
+                applied = {"later": rows[index + 1]["validation_loss"] - row["validation_loss"], "at_once": 0.0, "added": 0}
+                if row["action"]:
+                    applied["at_once"] = row["validation_loss_after_action"] - row["validation_loss_before_action"]
+                    applied["added"] = row["parameters_after_action"] - row["parameters"]
+                found[action_kind(row["action"], index)].append(applied)
+    return found
 
 
 # ---------------------------------------------------------------- charts
 
-def save(fig, name: str) -> str:
+def save(fig, name: str) -> None:
     ASSETS.mkdir(parents=True, exist_ok=True)
     fig.savefig(ASSETS / name, dpi=170, bbox_inches="tight", facecolor="white")
     plt.close(fig)
-    print(f"wrote {(ASSETS / name).relative_to(ROOT)}")
-    return name
 
 
-def chart_lists(data: dict) -> str | None:
-    """How many actions a language model of each depth allows and how many each filter passes on."""
-    lists = data.get("lists")
-    if not lists:
-        return None
-    fig, axis = plt.subplots(figsize=(7.4, 3.8))
-    blocks = [row["blocks"] for row in lists]
-    axis.plot(blocks, [row["actions"] for row in lists], color=INK, lw=2.2, marker="o", label="all actions (no filter)")
-    print("lists: blocks", blocks, "actions", [row["actions"] for row in lists])
-    for label in lists[0]["filters"]:
-        color = color_of(label)
-        passed = [row["filters"][label]["fifth_search"] for row in lists]
-        axis.plot(blocks, passed, color=color, lw=1.6, marker="o", label=short(label))
-        print(f"lists: {label} fifth search", passed)
-    axis.set_yscale("log")
-    axis.set_xticks(blocks)
-    axis.grid(True, axis="y", alpha=.5)
-    axis.set_xlabel("Blocks of the language model (width 8)")
-    axis.set_ylabel("Actions passed to the fifth search (log scale)")
-    axis.legend(fontsize=7, loc="upper left", bbox_to_anchor=(1.01, 1))
-    return save(fig, "020-lists.png")
-
-
-def chart_watching(data: dict) -> str | None:
-    """Every watched setting on TinyStories: the share of actions it cut and the share of the gain it lost."""
-    table = data.get("watching", {}).get("tinystories")
-    if not table:
-        return None
-    fig, axis = plt.subplots(figsize=(7.4, 4.2))
-    for color, name in zip(SERIES, FILTERS):
-        rows = [row for label, row in table.items() if label.startswith(name + "(")]
-        cut = [100 * (1 - row["searched_share"]) for row in rows]
-        axis.scatter(cut, [row["blind_lost_share"] for row in rows], s=22, facecolors="none", edgecolors=color,
-                     lw=.8, alpha=.55)
-        axis.scatter(cut, [row["lost_share"] for row in rows], s=28, color=color, label=name)
-        print(f"watching tinystories {name}: {len(rows)} settings, cut {min(cut):.1f}% to {max(cut):.1f}%, "
-              f"lost share {min(r['lost_share'] for r in rows):.3f} to {max(r['lost_share'] for r in rows):.3f}")
-    axis.set_xlim(0, 100)
-    axis.set_ylim(bottom=-.01)
-    axis.grid(True, alpha=.5)
-    axis.set_xlabel("Actions cut before the search (% of all actions)")
-    axis.set_ylabel("Lost share of the search's gain")
-    axis.legend(fontsize=7, loc="upper left", title="filled: the filter\nhollow: a cut of the same size that ignores scores",
-                title_fontsize=7)
-    return save(fig, "020-watching.png")
-
-
-def mark_generations(axes, length: int, generations: int) -> None:
-    """Ticks, gray lines and generation numbers at every generation boundary."""
-    total = length * generations
+def mark_generations(axes, first_generation: int = 0) -> None:
+    total = EPOCHS_PER_GENERATION * GENERATIONS
     for axis in axes:
-        axis.set_xlim(0, total)
-        axis.xaxis.set_major_locator(MultipleLocator(length))
+        axis.set_xlim(first_generation * EPOCHS_PER_GENERATION, total)
+        axis.xaxis.set_major_locator(MultipleLocator(EPOCHS_PER_GENERATION))
         axis.grid(False, axis="x")
         axis.grid(True, axis="y", alpha=.5)
-        for boundary in range(length, total, length):
+        for boundary in range(EPOCHS_PER_GENERATION, total, EPOCHS_PER_GENERATION):
             axis.axvline(boundary + .5, color=LINE, lw=.8, zorder=0)
     top = axes[0].secondary_xaxis("top")
-    top.set_xticks([length * (g + .5) for g in range(generations)], [str(g) for g in range(generations)])
+    top.set_xticks([EPOCHS_PER_GENERATION * (g + .5) for g in range(first_generation, GENERATIONS)],
+                   [str(g) for g in range(first_generation, GENERATIONS)])
     top.tick_params(length=0, labelsize=7, colors=MUTED)
     top.set_xlabel("Generation", fontsize=8, color=MUTED)
 
 
-def chart_real_runs(data: dict, dataset: str = "tinystories", measure: str = "loss", name: str = "020-real-runs.png") -> str | None:
-    """TinyStories runs with a full search, with one random action and with each filter switched on.
-
-    Top: the mean training loss of an arm (bold) and every seed's validation loss (thin, dotted).
-    Bottom: every seed's parameters. The generation length is read from the runs."""
-    arms = [NO_FILTER, RANDOM] + filter_arms(data, dataset)
-    drawn = [(arm, [run for run in runs_of(data, dataset, arm) if run["history"]]) for arm in arms]
-    drawn = [(arm, runs) for arm, runs in drawn if runs]
-    if not drawn:
-        return None
-    first = drawn[0][1][0]
-    train, val = f"train_{measure}", f"val_{measure}"
-    length = len(first["history"][train]) // first["generations"]
-    fig, (top, bottom) = plt.subplots(2, 1, figsize=(10, 6.2), sharex=True, gridspec_kw={"height_ratios": [2.2, 1]})
-    for arm, runs in drawn:
-        color = color_of(arm)
-        training = [statistics.fmean(values) for values in zip(*[run["history"][train] for run in runs])]
-        epochs = range(1, len(training) + 1)
-        top.plot(epochs, training, color=color, lw=2.2, label=f"{NAMES.get(arm, short(arm))} (seeds: {len(runs)})")
-        for run in runs:
-            top.plot(epochs, run["history"][val], color=color, lw=1, ls=":", alpha=.7)
-            bottom.step(epochs, run["history"]["param_count"], where="post", color=color, lw=1.2, alpha=.8)
-        print(f"real runs {dataset} {arm}: seeds {[run['seed'] for run in runs]}, last validation {measure} "
-              f"{[round(run['history'][val][-1], 4) for run in runs]}, parameters "
-              f"{[run['parameters'] for run in runs]}, last mean training {measure} {training[-1]:.4f}")
-    mark_generations([top, bottom], length, first["generations"])
-    if measure == "loss":
-        top.set_ylim(top=max(max(run["history"]["val_loss"][2] for run in runs) for _, runs in drawn))
-        top.set_ylabel("Next-token loss")
-    else:
-        top.set_ylabel("Accuracy")
-        bottom.set_yscale("log")
-    top.legend(fontsize=7, loc="lower left" if measure == "loss" else "upper left", title="bold: training (mean of the seeds)\ndotted: validation (every seed)",
-               title_fontsize=7)
-    bottom.set_ylabel("Parameters" if measure == "loss" else "Parameters (log scale)")
-    bottom.set_xlabel(f"Epoch ({length} per generation)")
-    return save(fig, name)
+def neuron_value(neuron: tuple) -> float:
+    return neuron[1] * INPUTS["x1"] + neuron[2] * INPUTS["x2"]
 
 
-def summary_rows(data: dict, paired: dict | None, limit: float | None) -> list[dict]:
-    """One row per filter that was switched on in real searches: its cut, what it lost and the verdict."""
-    rows = []
-    for dataset in DATASETS:
-        for arm in filter_arms(data, dataset):
-            compared = against_no_filter(data, dataset, arm)
-            if not compared:
-                continue
-            label, lost, mean = FILTER_LABEL.match(arm), compared["lost"], compared["mean_lost"]
-            seeds = len(lost)
-            if dataset == "cifar10":
-                allowed, unit, digits = CLEAR_POINTS, "points of validation accuracy", 2
-                rejected = all(value > 0 for value in lost) and mean > allowed
-                verdict = (f"rejected: more than {allowed:.0f} points worse" if rejected else "quality kept") \
-                    + (" (one seed only)" if seeds == 1 else "")
-            else:
-                allowed, unit, digits = limit, "validation loss", 4
-                over = sum(value > allowed for value in lost) if allowed is not None else 0
-                verdict = ("not judged" if allowed is None else "quality lost" if mean > allowed
-                           else f"kept on average, but {over} of {seeds} seeds over the limit" if over else "quality kept")
-            numbers = f"lost {mean:+.{digits}f}" + (" on average" if seeds > 1 else "") \
-                + (f" (limit {allowed:.{digits}f})" if allowed is not None else "")
-            rows.append({"label": f"{label['filter'].replace('Filter', '')}\n{label['settings'].replace(', ', chr(10))}\n"
-                                  f"{DATASETS[dataset]}, seeds: {seeds}",
-                         "color": color_of(arm), "cut": compared["cut"], "lost": lost, "seeds": compared["seeds"],
-                         "mean": mean, "interval": None, "allowed": allowed, "unit": unit, "digits": digits,
-                         "title": f"{numbers}: {verdict}", "axis": None})
-    checked = []
-    for key, name in (("within_type", "PlaceBanWithinTypeFilter"), ("place_ban", "PlaceBanFilter")) if paired else ():
-        search, accuracy = paired["search"][key], paired["accuracy"][key]["val_acc_last2"]
-        mean, low, high = -accuracy["mean"], -accuracy["high"], -accuracy["low"]
-        inside = low <= 0 <= high
-        checked.append({"label": f"{name.replace('Filter', '')}\nlibrary settings\nCIFAR-10, {search['searches']} paired searches",
-                        "color": color_of(name), "cut": 1 - search["share_searched"], "lost": [mean], "seeds": [],
-                        "mean": mean, "interval": (low, high), "allowed": None, "unit": "points of validation accuracy",
-                        "digits": 2,
-                        "title": f"lost {mean:+.2f} ({low:+.2f} to {high:+.2f}): "
-                                 + ("no measurable loss, the interval contains zero" if inside else "a measurable loss")})
-    edge = 1.25 * max((max(abs(row["interval"][0]), abs(row["interval"][1])) for row in checked), default=1)
-    for row in checked:
-        row["axis"] = (-edge, edge)
-    return rows + checked
+def draw_neuron(axis, position: tuple[float, float], name: str, value: float, color: str) -> None:
+    fill = "#f1f0ec" if color == MUTED else tuple(.82 + .18 * part for part in to_rgb(color))  # a light, solid tint
+    axis.add_patch(plt.Circle(position, .2, facecolor=fill, edgecolor=color, lw=1.6, zorder=3))
+    axis.text(position[0], position[1] + .07, name, ha="center", va="center", fontsize=8, color=INK, zorder=5)
+    axis.text(position[0], position[1] - .06, f"{value:g}", ha="center", va="center", fontsize=9.5, weight="bold", color=INK, zorder=5)
 
 
-def chart_summary(data: dict) -> str | None:
-    """Every filter that ran in real searches, one row each: left what it cut, right what it lost."""
-    worth = search_worth(data)
-    rows = summary_rows(data, read_json(PAIRED_CHECK), None if worth is None else worth / 10)
-    if not rows:
-        return None
-    fig, axes = plt.subplots(len(rows), 2, figsize=(10, 1.9 * len(rows) + .4), squeeze=False,
-                             gridspec_kw={"width_ratios": [1, 1.7], "hspace": 1.25, "wspace": .06})
-    for (left, right), row in zip(axes, rows):
-        left.barh([0], [100 * row["cut"]], color=row["color"], height=.55)
-        left.text(100 * row["cut"] + 2, 0, f"{100 * row['cut']:.0f}%", va="center", fontsize=11, fontweight="bold", color=INK)
-        left.set_xlim(0, 118)
-        left.set_ylim(-.6, .6)
-        left.set_xticks([0, 25, 50, 75, 100])
-        left.set_yticks([0], [row["label"]], fontsize=7, color=INK)
-        left.tick_params(axis="y", length=0)
-        left.set_xlabel("Actions cut before the search (%)", fontsize=7.5)
-
-        values, digits = row["lost"], row["digits"]
-        low, high = row["interval"] or (min(values), max(values))
-        if row["axis"]:
-            right.set_xlim(*row["axis"])
-        else:
-            span = max(high, row["allowed"] or 0) - min(low, 0)
-            right.set_xlim(min(low, 0) - .12 * span, max(high, row["allowed"] or 0) + .3 * span)
-        if row["allowed"] is not None:
-            right.axvspan(right.get_xlim()[0], row["allowed"], color="#e9f4ed", zorder=0)
-            right.axvline(row["allowed"], color=MUTED, ls="--", lw=1.1, zorder=1)
-            right.text(right.get_xlim()[0], -.56, " allowed", fontsize=6.5, color=MUTED, va="bottom")
-        right.axvline(0, color=INK, lw=.8, zorder=1)
-        if row["interval"]:
-            right.errorbar([row["mean"]], [0], xerr=[[row["mean"] - low], [high - row["mean"]]], fmt="o", ms=7,
-                           color=row["color"], capsize=4, lw=1.8, zorder=3)
-        else:
-            if len(values) > 1:
-                right.axvline(row["mean"], color=row["color"], lw=2.2, zorder=2)
-            heights = [.36 - .72 * index / max(len(values) - 1, 1) for index in range(len(values))] if len(values) > 1 else [0]
-            right.scatter(values, heights, s=42, color=row["color"], edgecolors="white", lw=.6, zorder=3)
-            for seed, value, height in zip(row["seeds"], values, heights):
-                right.annotate(f"seed {seed}: {value:+.{digits}f}", (value, height), xytext=(6, 0),
-                               textcoords="offset points", va="center", fontsize=6.5, color=INK, zorder=4,
-                               bbox={"facecolor": "white", "edgecolor": "none", "alpha": .85, "pad": .6})
-        right.set_ylim(-.6, .6)
-        right.set_yticks([])
-        right.spines["left"].set_visible(False)
-        right.set_title(row["title"], loc="left", fontsize=8.5, fontweight="bold", color=INK)
-        right.set_xlabel(f"Quality lost, {row['unit']} (right of zero: the filter is worse)", fontsize=7.5)
-        print(f"summary {row['label'].splitlines()[0]} ({row['label'].splitlines()[-1]}): cut {100 * row['cut']:.1f}%, "
-              f"lost {[round(value, digits) for value in values]}, mean {row['mean']:+.{digits}f}, "
-              f"interval {row['interval']}, allowed {row['allowed']}, {row['title']}")
-    return save(fig, "020-summary.png")
+def draw_weight(axis, start: tuple[float, float], end: tuple[float, float], weight: float, color: str, at: float) -> None:
+    """A connection with its weight written *at* the given share of the way from *start* to *end*."""
+    axis.plot((start[0], end[0]), (start[1], end[1]), color=color, lw=1.4, zorder=1)
+    label = (start[0] + at * (end[0] - start[0]), start[1] + at * (end[1] - start[1]))
+    axis.text(*label, f"{weight:g}", ha="center", va="center", fontsize=7.5, color=INK if color == MUTED else color,
+              weight="normal" if color == MUTED else "bold", zorder=2,
+              bbox={"boxstyle": "round,pad=.15", "facecolor": "white", "edgecolor": "none"})
 
 
-CHARTS = {"lists": chart_lists, "watching": chart_watching, "real-runs": chart_real_runs,
-          "cifar10": lambda data: chart_real_runs(data, "cifar10", "acc", "020-cifar10-runs.png"),
-          "summary": chart_summary}
+def draw_example_network(axis, title: str, hidden: tuple, note: str) -> None:
+    """One panel of DOUBLING_CHART: the inputs, the hidden neurons, the output and how the output is computed."""
+    inputs = {"x1": (0, 2.0), "x2": (0, 1.1)}
+    output = (2.4, 1.55)
+    for name, position in inputs.items():
+        draw_neuron(axis, position, name, INPUTS[name], MUTED)
+    out = sum(neuron[3] * neuron_value(neuron) for neuron in hidden)
+    draw_neuron(axis, output, "out", round(out, 3), MUTED)
+    for index, neuron in enumerate(hidden):
+        position = (1.2, 2.9 - .78 * index if len(hidden) == 4 else 2.45 - .9 * index)
+        color = ROLE_COLOR[neuron[4]]
+        for weight, source in zip(neuron[1:3], inputs.values()):
+            draw_weight(axis, source, position, round(weight, 3), color, .74)
+        draw_weight(axis, position, output, neuron[3], color, .45)
+        draw_neuron(axis, position, neuron[0], round(neuron_value(neuron), 3), color)
+    terms = " + ".join(f"{neuron[3]:g}×{neuron_value(neuron):g}" for neuron in hidden).replace("+ -", "− ")
+    axis.text(1.2, .25, f"out = {terms} = {out:g}", ha="center", va="top", fontsize=7.5, color=INK)
+    if note:
+        axis.text(1.2, .02, note, ha="center", va="top", fontsize=7.5, color=MUTED)
+    axis.set_title(title, fontsize=9, color=INK)
+    axis.set_xlim(-.3, 2.7)
+    axis.set_ylim(-.35, 3.2)
+    axis.set_aspect("equal")
+    axis.axis("off")
 
 
-# ---------------------------------------------------------------- the checks
+def chart_doubling_a_neuron() -> None:
+    """The example network before doubling n1, after it with an exact copy, and after it with the fix."""
+    fig, axes = plt.subplots(1, 3, figsize=(13.2, 5.6), gridspec_kw={"wspace": .06})
+    for axis, (title, hidden), note in zip(axes, EXAMPLE_NETWORKS, EXAMPLE_NOTES):
+        draw_example_network(axis, title, hidden, note)
+    save(fig, DOUBLING_CHART)
 
-def paired_check_table(paired: dict | None) -> str:
-    if not paired:
-        return "The snapshot of this check is missing."
-    names = {"within_type": "`PlaceBanWithinTypeFilter()`", "place_ban": "`PlaceBanFilter()`",
-             "recent_40": "worst 40% of the actions by their own last score (removed)"}
-    lines = ["| Filter | Actions cut | Search time saved | Accuracy lost, points (95% interval) |",
-             "| --- | ---: | ---: | ---: |"]
+
+def draw_validation_losses(axis, seed: int) -> None:
+    for key, name in LISTS.items():
+        losses = history(key, seed)["validation_loss"]
+        axis.plot(range(1, len(losses) + 1), losses, label=name, color=LIST_COLOR[key], ls=LIST_LINE.get(key, "-"), lw=1.8)
+
+
+def chart_training(seed: int = 1) -> None:
+    """Validation loss and parameters per epoch of every grown run of one seed, drawn like BEFORE_FIX_CHART."""
+    fig, (top, bottom) = plt.subplots(2, 1, figsize=(8.2, 6.4), sharex=True, height_ratios=(3.4, 1.4))
+    draw_validation_losses(top, seed)
+    for key in LISTS:
+        run = history(key, seed)
+        bottom.plot(range(1, len(run["parameters"]) + 1), run["parameters"], drawstyle="steps-mid",
+                    color=LIST_COLOR[key], ls=LIST_LINE.get(key, "-"), lw=1.8)
+    top.set_ylabel("Validation loss (lower is better)")
+    top.set_ylim(2.6, 4.35)
+    bottom.set_ylabel("Parameters")
+    bottom.set_yscale("log")
+    bottom.yaxis.set_major_formatter(StrMethodFormatter("{x:,.0f}"))
+    bottom.set_xlabel(f"Epoch ({EPOCHS_PER_GENERATION} per generation)")
+    mark_generations([top, bottom])
+    top.annotate("Gradual widening", (22, 3.74), fontsize=8, color=INK, va="bottom")
+    top.annotate("the six doubling lists", (19, 3.66), ha="right", fontsize=8, color=INK, va="top")
+    fig.legend(*top.get_legend_handles_labels(), loc="upper center", bbox_to_anchor=(.5, .04), ncol=3, fontsize=8)
+    save(fig, TRAINING_CHART)
+
+
+def chart_late_training(seed: int = 1) -> None:
+    """The validation losses of chart_training from epoch 40 on, at a larger scale."""
+    fig, axis = plt.subplots(figsize=(8.2, 4.2))
+    draw_validation_losses(axis, seed)
+    axis.set_ylabel("Validation loss (lower is better)")
+    axis.set_xlabel(f"Epoch ({EPOCHS_PER_GENERATION} per generation)")
+    mark_generations([axis], first_generation=4)
+    axis.set_ylim(2.62, 3.36)
+    fig.legend(*axis.get_legend_handles_labels(), loc="upper center", bbox_to_anchor=(.5, .01), ncol=3, fontsize=8)
+    save(fig, LATE_TRAINING_CHART)
+
+
+def chart_final_loss(summary: dict, before: dict) -> None:
+    """One row per list, the best grown network first: the validation loss after the last epoch, a filled dot per seed for the grown
+    network and a hollow one for the same network from scratch."""
+    fig, axis = plt.subplots(figsize=(8.2, 3.4))
+    final_losses = {key: mean_loss(runs_of(summary, key)) for key in FROM_SCRATCH}
+    keys = sorted(final_losses, key=final_losses.get)
+    for row, key in enumerate(keys):
+        grown, scratch = runs_of(summary, key), runs_of(before, key, from_scratch=True)
+        for runs, filled in ((grown, True), (scratch, False)):
+            values = [run["final_validation_loss"] for run in runs]
+            axis.scatter(values, [row] * len(values), s=52, color=LIST_COLOR[key] if filled else "white",
+                         edgecolor="white" if filled else LIST_COLOR[key], linewidth=1 if filled else 1.8, zorder=3)
+            axis.annotate(f"{mean_loss(runs):.2f}", (max(values) if filled else min(values), row),
+                          xytext=(8 if filled else -8, 0), textcoords="offset points",
+                          ha="left" if filled else "right", va="center", fontsize=8, color=INK)
+        ends = (mean_loss(scratch), mean_loss(grown))
+        axis.plot((min(run["final_validation_loss"] for run in scratch), max(run["final_validation_loss"] for run in grown)),
+                  (row, row), color=LINE, lw=1.4, zorder=1)
+        axis.annotate(f"{ends[1] - ends[0]:.2f} worse", (sum(ends) / 2, row), xytext=(0, 7),
+                      textcoords="offset points", ha="center", va="bottom", fontsize=8, color=MUTED)
+    axis.set_yticks(range(len(keys)), [f"{LISTS[key]}\n{list_parameters(summary, key)} parameters" for key in keys],
+                    fontsize=8, color=INK)
+    axis.set_ylim(len(keys) - .5, -.6)
+    axis.set_xlim(2.55, 3.02)
+    axis.set_xlabel("Validation loss after the last epoch (lower is better)")
+    axis.grid(True, axis="x", alpha=.5)
+    axis.tick_params(axis="y", length=0)
+    handles = [plt.Line2D([], [], marker="o", ls="", markersize=7, color=MUTED),
+               plt.Line2D([], [], marker="o", ls="", markersize=7, color="white", markeredgecolor=MUTED, markeredgewidth=1.8)]
+    axis.legend(handles, ["grown along the list", "the same network trained from scratch"], loc="upper center",
+                bbox_to_anchor=(.5, -.17), ncol=2, fontsize=8)
+    save(fig, FINAL_CHART)
+
+
+# ---------------------------------------------------------------- tables
+
+def lists_table(summary: dict) -> str:
+    rows = ["| List | Gen. 0 | Gen. 1 | Gen. 2 | Gen. 3 | Gen. 4 | Gen. 5 | Final size |",
+            "| --- | --- | --- | --- | --- | --- | --- | ---: |"]
+    for key, name in LISTS.items():
+        run = runs_of(summary, key)[0]
+        changes = changes_along(run["actions"])
+        cells = " | ".join(changes + ["—"] * (6 - len(changes)))
+        rows.append(f"| **{name}** | {cells} | {thousands(run['parameters'])} |")
+    return "\n".join(rows)
+
+
+def actions_table(changes: dict[str, list[dict]]) -> str:
+    rows = ["| Action | Times applied | Parameters added | Loss right after it | Loss 10 epochs later |",
+            "| --- | ---: | ---: | ---: | ---: |"]
+    for kind, name in ACTION_KINDS.items():
+        applied = changes[kind]
+        added = [one["added"] for one in applied]
+        parameters = " to ".join(dict.fromkeys(thousands(number) for number in (min(added), max(added))))
+        at_once = span([one["at_once"] for one in applied], sign=True)
+        if max(abs(one["at_once"]) for one in applied) < .0005:
+            at_once = "—" if kind == "none" else "no change"
+        rows.append(f"| {name} | {len(applied)} | {parameters} | {at_once} | {span([one['later'] for one in applied], sign=True)} |")
+    return "\n".join(rows)
+
+
+def late_actions_table(summary: dict) -> str:
+    """What the lists that share the first four doublings gain from their last two actions."""
+    rows = ["| Last two actions | Parameters added | Final loss, seed 1 | Final loss, seed 2 |", "| --- | ---: | ---: | ---: |"]
+    shared_size = runs_of(summary, "four_widenings")[0]["parameters"]
+    for key, name in LATE_ACTIONS.items():
+        runs = runs_of(summary, key)
+        losses = " | ".join(f"{run['final_validation_loss']:.3f}" for run in runs)
+        rows.append(f"| {name} | {thousands(runs[0]['parameters'] - shared_size)} | {losses} |")
+    return "\n".join(rows)
+
+
+def before_and_after_table(summary: dict, before: dict) -> str:
+    rows = ["| List | Before the fix | Now | Difference |", "| --- | ---: | ---: | ---: |"]
+    for key, name in LISTS.items():
+        old, new = mean_loss(runs_of(before, key)), mean_loss(runs_of(summary, key))
+        label = f"{name} (never doubles)" if key == GRADUAL else name
+        rows.append(f"| {label} | {old:.3f} | {new:.3f} | {new - old:+.3f} |")
+    return "\n".join(rows)
+
+
+def checks_table(before: dict) -> str:
+    rows = ["| Change to the network | Values in the token vector | Values that really differ | Loss before | 3 epochs after |",
+            "| --- | ---: | ---: | ---: | ---: |"]
+    names = {"x1.5": "widened by half", "x2": "doubled, equal copies",
+             "x2_with_noise": "doubled, then a little random noise on the token embedding"}
     for key, name in names.items():
-        search, accuracy = paired["search"][key], paired["accuracy"][key]["val_acc_last2"]
-        lines.append(f"| {name} | {100 * (1 - search['share_searched']):.0f}% | {100 * search['time_saved']:.0f}% "
-                     f"| {-accuracy['mean']:+.2f} ({-accuracy['high']:+.2f} to {-accuracy['low']:+.2f}) |")
-    return "\n".join(lines)
+        arm = before["widening_check"]["arms"][key]
+        rows.append(f"| {name} | {arm['width_before']} → {arm['width_after']} | {arm['directions_before']} → {arm['directions_after_training']} "
+                    f"| {arm['validation_loss_before'][-1]:.2f} | {arm['validation_loss_after'][-1]:.2f} |")
+    arm = before["copied_step_check"]["arms"]["attention_step"]
+    start, doubled = arm["rows"][:2]
+    rows.append(f"| doubled four times, equal copies | {START_WIDTH} → {arm['width']} | {start['directions']} → {doubled['directions']} "
+                f"| {start['validation_loss'][-1]:.2f} | {doubled['validation_loss'][-1]:.2f} |")
+    return "\n".join(rows)
 
 
-def watching_table(data: dict) -> str:
-    """On the TinyStories searches: each filter with the library's settings and with its setting that cut the most."""
-    table = data.get("watching", {}).get("tinystories") or {}
-    library = set(data["lists"][0]["filters"]) if data.get("lists") else set()
-    lines = ["| Filter | Settings | Actions cut | Lost share | Lost by a cut of the same size that ignores scores |",
-             "| --- | --- | ---: | ---: | ---: |"]
-    for name in FILTERS:
-        rows = {label: row for label, row in table.items() if label.startswith(name + "(")}
-        if not rows:
-            continue
-        most = min(rows, key=lambda label: rows[label]["searched_share"])
-        for label, note in [(l, "library") for l in rows if l in library] + [(most, "cuts the most")]:
-            row = rows[label]
-            lines.append(f"| `{name}` | `{FILTER_LABEL.match(label)['settings']}` ({note}) "
-                         f"| {100 * (1 - row['searched_share']):.0f}% | {row['lost_share']:.3f} "
-                         f"| {row['blind_lost_share']:.3f} |")
-    return "\n".join(lines)
+# ---------------------------------------------------------------- the page
+
+def check_claims(summary: dict, before: dict, changes: dict[str, list[dict]]) -> None:
+    """Statements of the text that are written by hand; an error when the results do not support one."""
+    at_once = {kind: [abs(one["at_once"]) for one in applied] for kind, applied in changes.items()}
+    assert max(at_once["double_early"] + at_once["double_late"]) < .003, "doubling hardly changes the network"
+    assert max(at_once["copy"]) < .0001, "copying a step does not change the network"
+    for key in LISTS:
+        for run in runs_of(summary, key):
+            losses = history(key, run["seed"])["validation_loss"]
+            for index in range(6):
+                if action_kind(run["generations"][index]["action"], index) in ("widen_by_half", "double_attention"):
+                    first_epoch = EPOCHS_PER_GENERATION * (index + 1)  # of the next generation, counted from 0
+                    assert losses[first_epoch] < losses[first_epoch - 1], "one epoch wins a setback back"
+    finals = {key: [run["final_validation_loss"] for run in runs_of(summary, key)] for key in LISTS}
+    scratch = {key: [run["final_validation_loss"] for run in runs_of(before, key, from_scratch=True)] for key in FROM_SCRATCH}
+    for losses in (finals, scratch):  # the same order, in every seed, grown and from scratch
+        copies = losses["then_more_attention_steps"] + losses["then_more_convolution_steps"]
+        assert max(losses[WIDE_ATTENTION]) < min(copies) and max(copies) < min(losses[DOUBLING]) < max(losses[DOUBLING]) < min(losses[GRADUAL])
+    stuck = [key for key in LISTS if key != GRADUAL and "more" not in key]
+    assert all(run["final_validation_loss"] > 4.1 for key in stuck for run in runs_of(before, key)), "four lists were stuck"
+    assert max(finals[DOUBLING]) < min(finals["four_widenings"]), "two more doublings still help"
+    assert max(finals["four_widenings"]) < min(finals["four_widenings_convolution_start"]), "attention helps"
+    for key in FROM_SCRATCH:
+        assert min(finals[key]) > max(scratch[key]), f"{key}: from scratch is better in every seed"
+    early = loss_changes_by_action(before)
+    assert all(abs(one["later"]) < .03 for kind in ("double_early", "double_late") for one in early[kind]), "doubling was flat"
+    assert all(one["later"] < -.1 for one in early["widen_by_half"]), "widening by half dropped clearly"
+    for arm in before["copied_step_check"]["arms"].values():
+        assert [row["directions"] for row in arm["rows"][1:3]] == [4, 8], "a copied step makes some of the equal copies differ"
+    assert before["widening_check"]["arms"]["x2"]["directions_after_training"] == START_WIDTH
 
 
-def real_runs_table(data: dict, dataset: str) -> str:
-    """Every finished run of every filter on *dataset*, next to the run without a filter of the same seed."""
-    unit = "points of validation accuracy" if dataset == "cifar10" else "validation loss"
-    value = "validation_accuracy" if dataset == "cifar10" else "validation_loss"
-    shown = (lambda run: f"{100 * run[value]:.2f}") if dataset == "cifar10" else (lambda run: f"{run[value]:.4f}")
-    digits = 2 if dataset == "cifar10" else 4
-    lines = [f"| Filter | Seed | {unit.capitalize()}: no filter | With the filter | Lost | Parameters: no filter "
-             "| With the filter | Actions searched | Hours: no filter | With the filter |",
-             "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
-    for arm in filter_arms(data, dataset):
-        compared = against_no_filter(data, dataset, arm)
-        if not compared:
-            continue
-        for (run, plain), lost in zip(compared["pairs"], compared["lost"]):
-            lines.append(f"| `{short(arm)}` | {run['seed']} | {shown(plain)} | {shown(run)} | {lost:+.{digits}f} "
-                         f"| {plain['parameters']:,} | {run['parameters']:,} "
-                         f"| {run['actions_searched']:,} of {run['actions_generated']:,} "
-                         f"| {plain['seconds'] / 3600:.1f} | {run['seconds'] / 3600:.1f} |")
-        lines.append(f"| **`{short(arm)}`** | **seeds: {len(compared['pairs'])}** | | | **{compared['mean_lost']:+.{digits}f}** | | "
-                     f"| **{100 * compared['cut']:.0f}% cut** | **{compared['hours_without_filter']:.1f}** "
-                     f"| **{compared['hours']:.1f}** |")
-    return "\n".join(lines) if len(lines) > 2 else ""
+def epochs_to_pass_the_grown_network(summary: dict, before: dict, key: str) -> int:
+    """After how many epochs the network from scratch is better than the grown one at its end: the first
+    generation end at which its loss is lower (means of the seeds)."""
+    end = mean_loss(runs_of(summary, key))
+    scratch = runs_of(before, key, from_scratch=True)
+    return next(EPOCHS_PER_GENERATION * (index + 1) for index in range(GENERATIONS)
+                if mean_loss_after_generation(scratch, index) < end)
 
 
-def where_the_runs_parted(run: dict, plain: dict) -> str:
-    """The first generation after which a filtered run and the run without a filter differ in size by over 10%."""
-    for generation, (with_filter, without) in enumerate(zip(run["by_generation"], plain["by_generation"])):
-        if abs(with_filter["parameters"] - without["parameters"]) > .1 * without["parameters"]:
-            return (f"The two runs parted after generation {generation - 1}: the search without a filter applied "
-                    f"`{plain['chosen_actions'][generation - 1]}` ({without['parameters']:,} parameters), the filtered "
-                    f"search applied `{run['chosen_actions'][generation - 1]}` ({with_filter['parameters']:,} parameters).")
-    return ""
+def gain_of_first_action(summary: dict, keys: list[str]) -> str:
+    """How much the loss fell in the generation after the first action, over both seeds of *keys*."""
+    return span([run["generations"][0]["validation_loss"] - run["generations"][1]["validation_loss"]
+                 for key in keys for run in runs_of(summary, key)], 2)
 
 
-def kinds_of_actions(run: dict) -> str:
-    """How many actions of each type a run applied, the most frequent first."""
-    kinds: dict[str, int] = {}
-    for action in run["chosen_actions"]:
-        kinds[action.split(" ")[0]] = kinds.get(action.split(" ")[0], 0) + 1
-    return ", ".join(f"{count} × `{kind}`" for kind, count in sorted(kinds.items(), key=lambda item: -item[1]))
+def largest_seed_difference(summary: dict, keys) -> float:
+    pairs = [[run["final_validation_loss"] for run in runs_of(summary, key)] for key in keys]
+    return max(abs(one - two) for one, two in pairs)
 
 
-# ---------------------------------------------------------------- the answer
+def report(summary: dict, before: dict, changes: dict[str, list[dict]]) -> str:
+    gradual, short = runs_of(summary, GRADUAL), runs_of(summary, "four_widenings")
+    start_loss = mean_loss_after_generation(runs_of(summary, WIDE_ATTENTION), 0)
+    gaps = {key: mean_loss(runs_of(summary, key)) - mean_loss(runs_of(before, key, True)) for key in FROM_SCRATCH}
+    doubling_gaps = [gap for key, gap in gaps.items() if key != GRADUAL]
+    passed = {key: epochs_to_pass_the_grown_network(summary, before, key) for key in FROM_SCRATCH}
+    rates = [row["learning_rate"] for row in gradual[0]["generations"]]
+    improvements = [mean_loss(runs_of(before, key)) - mean_loss(runs_of(summary, key)) for key in LISTS if key != GRADUAL]
+    attention_setbacks = [one["at_once"] for one in changes["double_attention"]]
+    half_setbacks = [one["at_once"] for one in changes["widen_by_half"]]
+    copies_behind = mean_loss(runs_of(summary, "then_more_attention_steps")) - mean_loss(runs_of(summary, WIDE_ATTENTION))
+    return f"""# Experiment 020: growing along fixed lists of actions
 
-def answer_rows(data: dict, paired: dict | None, limit: float | None) -> list[dict]:
-    """One row per filter that was measured in real searches: how much it cut and what it cost."""
-    rows = []
-    for dataset in DATASETS:
-        for arm in filter_arms(data, dataset):
-            compared = against_no_filter(data, dataset, arm)
-            if not compared:
-                continue
-            seeds = len(compared["pairs"])
-            if dataset == "cifar10":
-                # The experiment's rule: rejected when worse on every seed and by more than 2 points on average.
-                lost = f"{compared['mean_lost']:+.2f} points of validation accuracy"
-                safe = not (all(value > 0 for value in compared["lost"]) and compared["mean_lost"] > CLEAR_POINTS)
-            else:
-                worse = sum(value > (limit or 0) for value in compared["lost"])
-                lost = (f"{compared['mean_lost']:+.4f} validation loss (over the limit on {worse} of {seeds} seeds)"
-                        if limit is not None else f"{compared['mean_lost']:+.4f} validation loss")
-                safe = None if limit is None else compared["mean_lost"] <= limit
-            planned = CIFAR10_SEEDS_PLANNED if dataset == "cifar10" else SEEDS_PLANNED
-            rows.append({"filter": f"`{short(arm)}`", "tested": f"{DATASETS[dataset]}, whole runs, {seeds} of {planned} seeds",
-                         "cut": compared["cut"], "saved": compared["search_time_saved"], "lost": lost, "safe": safe,
-                         "final": seeds >= planned or dataset == "tinystories_larger", "name": short(arm)})
-    names = {"within_type": "PlaceBanWithinType()", "place_ban": "PlaceBan()"}
-    for key, name in names.items() if paired else ():
-        search, accuracy = paired["search"][key], paired["accuracy"][key]["val_acc_last2"]
-        rows.append({"filter": f"`{name}`", "tested": f"CIFAR-10, {search['searches']} paired searches",
-                     "cut": 1 - search["share_searched"], "saved": search["time_saved"],
-                     "lost": f"{-accuracy['mean']:+.2f} points of validation accuracy "
-                             f"({-accuracy['high']:+.2f} to {-accuracy['low']:+.2f})",
-                     "safe": accuracy["high"] >= 0, "final": True, "name": name})
-    return sorted(rows, key=lambda row: -row["cut"])
-
-
-def answer_table(rows: list[dict]) -> str:
-    verdict = {True: "yes", False: "no", None: "not judged"}
-    lines = ["| Filter | Tested on | Actions cut | Search time saved | Quality lost | Quality kept? |",
-             "| --- | --- | ---: | ---: | --- | --- |"]
-    for row in rows:
-        kept = verdict[row["safe"]] + ("" if row["final"] else " (seeds missing)")
-        lines.append(f"| {row['filter']} | {row['tested']} | **{100 * row['cut']:.0f}%** | {100 * row['saved']:.0f}% "
-                     f"| {row['lost']} | {kept} |")
-    return "\n".join(lines)
-
-
-# ---------------------------------------------------------------- report
-
-def percent(share: float) -> str:
-    return f"{100 * share:.0f}%"
-
-
-def cifar10_table(data: dict) -> str:
-    """Every finished CIFAR-10 run: what it reached and which kinds of actions it applied."""
-    order = [NO_FILTER] + filter_arms(data, "cifar10") + [RANDOM]
-    lines = ["| Searched with | Seed | Validation accuracy | Parameters | Actions searched | Hours | Actions it applied |",
-             "| --- | ---: | ---: | ---: | ---: | ---: | --- |"]
-    for run in sorted(runs_of(data, "cifar10"), key=lambda run: (order.index(run["arm"]), run["seed"])):
-        lines.append(f"| {NAMES.get(run['arm'], '`' + short(run['arm']) + '`')} | {run['seed']} "
-                     f"| {100 * run['validation_accuracy']:.1f}% | {run['parameters']:,} "
-                     f"| {run['actions_searched']:,} of {run['actions_generated']:,} "
-                     f"| {run['seconds'] / 3600:.1f} | {kinds_of_actions(run)} |")
-    return "\n".join(lines)
-
-
-def cifar10_answer(data: dict) -> str:
-    """The answer of the CIFAR-10 check, from its finished runs."""
-    full = {run["seed"]: run for run in runs_of(data, "cifar10", NO_FILTER)}
-    random_runs = {run["seed"]: run for run in runs_of(data, "cifar10", RANDOM)}
-    watching = data.get("watching", {}).get("cifar10") or {}
-    channels = lambda run: sum(action.endswith("-> channels") for action in run["chosen_actions"])
-    parts = []
-    for arm in filter_arms(data, "cifar10"):
-        for run in runs_of(data, "cifar10", arm):
-            plain = full.get(run["seed"])
-            if not plain:
-                continue
-            lost = 100 * (plain["validation_accuracy"] - run["validation_accuracy"])
-            parts.append(f"**Answer: no on the one seed that ran, but the evidence is weak.** With the filter the run "
-                         f"ended {lost:.1f} points lower ({100 * run['validation_accuracy']:.1f}% against "
-                         f"{100 * plain['validation_accuracy']:.1f}%), which is over the 2 points the check allows. "
-                         f"The filtered run stayed small: it chose more channels for a layer "
-                         f"{'never' if not channels(run) else str(channels(run)) + ' times'}, the "
-                         f"full search {channels(plain)} times, and it ended with {run['parameters']:,} parameters "
-                         f"against {plain['parameters']:,}.")
-            chance = random_runs.get(run["seed"])
-            if chance and chance["validation_accuracy"] > plain["validation_accuracy"]:
-                parts.append(f"Two things make this weak. It is one seed of the three planned. And on this seed one "
-                             f"random action per generation ended at {100 * chance['validation_accuracy']:.1f}% with "
-                             f"{chance['parameters']:,} parameters, "
-                             f"{100 * (chance['validation_accuracy'] - plain['validation_accuracy']):.1f} points above "
-                             f"the full search: accuracy followed the size of the network, and the full search was not "
-                             f"a good reference here.")
-        if arm in watching:
-            row = watching[arm]
-            parts.append(f"The filter's single choices were not the problem: watching the searches of the run without a "
-                         f"filter, it kept the best action in {row['kept_best_in_cut_searches']} of the "
-                         f"{row['searches_cut']} searches it cut and lost {row['lost_share']:.3f} of the gain. The loss "
-                         f"came from the path the filtered run took after its first different choice.")
-    return " ".join(parts) or "No CIFAR-10 run with a filter has finished."
-
-
-def report(data: dict, charts: dict) -> str:
-    paired, earlier = read_json(PAIRED_CHECK), read_json(EARLIER_RUNS)
-    complete = data["status"] == "complete"
-    stages = data["stages"]
-    worth = search_worth(data)
-    limit = None if worth is None else worth / 10
-    rows = answer_rows(data, paired, limit)
-    partial = "" if complete else (
-        f"\nPartial: {data.get('done', 0)} of {data.get('total', '?')} planned steps of the experiment are finished"
-        + (f", `{data['running']}` is running" if data.get("running") else f", status `{data['status']}`")
-        + f", updated {data.get('updated_at', '—')}. The summary below is the state so far.\n")
-    figure = lambda key, alt, caption: (f"![{alt}](/assets/experiments/{charts[key]})\n\n> [!CAPTION] {caption}\n"
-                                        if charts.get(key) else "")
-    mean = lambda runs, key: statistics.fmean(run[key] for run in runs)
-
-    # The numbers the text quotes.
-    lists = data.get("lists") or []
-    budget_label = next((label for label in (lists[0]["filters"] if lists else {}) if label.startswith("ActionBudget")), "")
-    watched = (data.get("watching", {}).get("tinystories") or {})
-    budget_watched = watched.get(budget_label)
-    ban_rows = [row for label, row in watched.items() if label.startswith("PlaceBan")]
-    most_ban_cut = max((1 - row["searched_share"] for row in ban_rows), default=None)
-    full, random_runs = runs_of(data, "tinystories", NO_FILTER), runs_of(data, "tinystories", RANDOM)
-    budget = against_no_filter(data, "tinystories", budget_label) if budget_label else None
-    within, place = (paired or {}).get("search", {}).get("within_type"), (paired or {}).get("search", {}).get("place_ban")
-    pooled = (earlier or {}).get("mnist48")
-    cifar10_row = next((row for row in rows if row["tested"].startswith("CIFAR-10, whole")), None)
-    time_decision = stages.get("7 what the saved time buys", {}).get("decision") or ""
-    ahead = re.search(r"mean \+?(-?[\d.]+)", time_decision)
-    skipped = [item["run"] for info in stages.values() for item in info["skipped"]]
-
-    note = ""
-    if budget and within and place:
-        note = (f"> [!NOTE] The result: no filter becomes the default. `ActionBudgetFilter` cuts {percent(budget['cut'])} "
-                f"of the actions and kept the quality on TinyStories, but one of its four runs there ended clearly worse, "
-                f"and it failed the one CIFAR-10 run that finished. The two place ban filters cut "
-                f"{percent(1 - within['share_searched'])} and {percent(1 - place['share_searched'])} with no measurable "
-                f"loss. All filters stay off by default.")
-
-    background = ""
-    if pooled:
-        change = pooled["test_acc"]["difference"]
-        background = (f"Why these designs and not simply whole runs with and without a filter: that was tried first, and "
-                      f"whole runs differ too much from seed to seed. Over {pooled['seeds']} MNIST seeds "
-                      f"`PlaceBanWithinTypeFilter` changed test accuracy by {change['mean']:+.1f} points, with a 95% "
-                      f"interval from {change['low']:+.1f} to {change['high']:+.1f}. So the ban filters are judged from "
-                      f"the same saved models, and the whole runs on TinyStories are judged by a limit set before them.")
-
-    lists_answer = "Not counted yet."
-    if lists:
-        lists_answer = (f"**Answer: very long, and only the budget filter stops the growth.** A language model of "
-                        f"{lists[0]['blocks']} blocks allows {lists[0]['actions']:,} actions, one of {lists[-1]['blocks']} "
-                        f"blocks {lists[-1]['actions']:,}. The ban filters leave out a share of the list, so what they "
-                        f"pass on still grows with the network. The budget filter always passes 64.")
-
-    watching_answer = "Not measured yet."
-    if budget_watched and most_ban_cut is not None:
-        watching_answer = (
-            f"**Answer: the budget filter.** With 64 actions it cut {percent(1 - budget_watched['searched_share'])} of the "
-            f"actions and lost {budget_watched['lost_share']:.3f} of the gain, where a cut of the same size that ignores "
-            f"the scores loses {budget_watched['blind_lost_share']:.3f}. The place ban filters lose as little, but no "
-            f"setting of them cut more than {percent(most_ban_cut)}. `ActionTypeBanFilter` lost more than the place "
-            f"filters at the same cut, and it left whole kinds of actions out of a search.\n\n"
-            f"**What goes on:** `ActionBudgetFilter` with 64 actions goes on to whole runs. The place ban filters were "
-            f"not run there, because they could not win on the size of the cut; the judgement of their quality is the "
-            f"paired check above. `ActionTypeBanFilter` is dropped.")
-
-    runs_answer = "No run with a filter has finished yet."
-    if budget and full and random_runs and limit is not None:
-        over = [(run, plain, lost) for (run, plain), lost in zip(budget["pairs"], budget["lost"]) if lost > limit]
-        runs_answer = (
-            f"**Answer: yes on average, but not on every seed.** First the limit. With a full search the runs ended at "
-            f"validation loss {mean(full, 'validation_loss'):.4f}; with one random action per generation in place of "
-            f"the search, at {mean(random_runs, 'validation_loss'):.4f}. So the search is worth {worth:.4f}, and a filter "
-            f"keeps the quality when it loses at most a tenth of that, {limit:.4f}. The budget filter lost "
-            f"{budget['mean_lost']:.4f} on average while searching {percent(1 - budget['cut'])} of the actions, and a run "
-            f"took {budget['hours']:.1f} hours in place of {budget['hours_without_filter']:.1f}."
-            + (f" When a filtered run ended, the run without a filter of the same seed was still {float(ahead[1]):.4f} "
-               f"behind it." if ahead else ""))
-        for run, plain, lost in over:
-            runs_answer += (f"\n\nSeed {run['seed']} is the exception: it lost {lost:.4f}. "
-                            f"{where_the_runs_parted(run, plain)} The filtered run never caught up. The run files do not "
-                            f"show whether the filter left that action out or the search scored it lower. On the other "
-                            f"{len(budget['pairs']) - len(over)} seeds the filter cost nothing.")
-        if stages.get("4 how much the winner cuts", {}).get("skipped"):
-            runs_answer += " Smaller budgets (32 and 16 actions) were planned and not run: the time did not cover them."
-
-    summary = []
-    if budget and cifar10_row:
-        summary.append(f"**No filter becomes the default.** `ActionBudgetFilter` is the only filter that changes what a "
-                       f"search costs: {percent(budget['cut'])} fewer actions and a run of {budget['hours']:.1f} hours in "
-                       f"place of {budget['hours_without_filter']:.1f}. It kept the quality on TinyStories on average, "
-                       f"but its risk is one missed action early in a run, which cost one of four seeds "
-                       f"{max(budget['lost']):.2f} validation loss. It failed the one CIFAR-10 run, where the full search "
-                       f"was itself beaten by random growth, so that failure says little.")
-    if within and place:
-        summary.append(f"The place ban filters are the safe choice for someone who wants a filter today: "
-                       f"{percent(1 - within['share_searched'])} to {percent(1 - place['share_searched'])} fewer actions "
-                       f"with no measurable loss. They were judged by a different test than the budget filter (one "
-                       f"generation after each choice, not a whole run), so the two results do not compare directly.")
-    if skipped:
-        summary.append("Still open, because the time ran out: CIFAR-10 seeds 2 and 3, a larger language model, and "
-                       "smaller budgets.")
-
-    text = f"""# Experiment 020: which action filter cuts the search the most without losing quality
-{partial}
 ## Context
 
-After every generation the search trains every action the network allows, to pick one. The list of actions grows with the network, and the search time grows with it. A **filter** shortens the list before the search, with what earlier searches measured. This experiment checks which of the library's four filters cuts the most actions without making the grown model worse.
+Which actions make a language model better while it grows? In Experiment 018 the search widened a small language model two or three times and then chose only small actions: the grown networks stayed below 30,000 parameters, at a validation loss above 3.3. This experiment does not search. The network grows along lists of actions written by hand, so we can see what each kind of action brings, also far past the size where the search stopped. The final networks are also trained from scratch, to see whether growing them was worth it.
 
-{note}
+> [!NOTE] The first runs learned badly, because doubling a layer did not work: it made two equal copies of every neuron. We found the cause and fixed it, and the same lists now end {min(improvements):.1f} to {max(improvements):.1f} lower in validation loss. With the fix, the best list doubled the width of the network four times and then made its attention step wider: the validation loss fell from {start_loss:.2f} to {list_loss(summary, WIDE_ATTENTION)}. Every grown network still ended a little behind the same network trained from scratch, by {min(gaps.values()):.2f} to {max(gaps.values()):.2f}.
+
+> [!NOTE] **What this does not show yet:** doubling is clearly better with the fix on these lists. How much the fix helps when the search chooses the actions, or on another task, is not tested.
+
+## What was wrong at first, and what did the fix change?
+
+The network describes every token by a few numbers, its **token vector**: 4 at the start. Seven lists of actions make it wider in different ways. Six of them double it, 4 → 8 → 16 and so on. One, Gradual widening, makes it wider by half each time.
+
+**What we saw first: the doubling lists hardly learned.**
+
+![Validation loss and parameters before the fix](/assets/experiments/{BEFORE_FIX_CHART})
+
+> [!CAPTION] Figure 1. Before the fix: the seven lists, seed 1. Top: validation loss after every epoch; the numbers under the Gradual widening line are its widenings of the token vector. Bottom: parameters on a log scale. Each line is one list of actions; Table 3 says what each list does. Gray lines are generation boundaries (10 epochs per generation); an action is applied at the boundary.
+
+Before the fix, Doubling grew to {list_parameters(summary, DOUBLING)} parameters and its loss stayed near 4.2, where it had started. Gradual widening reached {list_loss(before, GRADUAL)} with six times fewer parameters. So the size was not the problem; the doubling was. Every doubling in Figure 1 was followed by a flat line, and every widening by half by a clear drop.
+
+**How a layer gets wider.** The action Add neurons makes a layer wider by ×1.5 or ×2, and it has to keep what the network has learned. With ×1.5 every new neuron is a different mix of two neighbouring old neurons. With ×2 every neuron gets a second copy of itself, and the weights that read both copies are halved, so the network computes the same as before:
+
+![Doubling one neuron in a small example network](/assets/experiments/{DOUBLING_CHART})
+
+> [!CAPTION] Figure 2. Doubling neuron n1 in a small example network with made-up numbers and no activation function. In each circle: the neuron's name and its value for the inputs x1 = 1 and x2 = 0.5. On each line: the weight. Left: the network before. Middle: before the fix, the copy n1' (green) gets exactly the weights of n1 (orange), and both send half of the old weight 1.5 to the output. Right: now, 10% of the weights of the next neuron, n2, is added to n1 and taken from n1'. In all three the output stays 1.3, so doubling does not change what the network computes.
+
+**Why an exact copy is a problem.** In the middle of Figure 2, n1 and n1' have the same weights in and the same weight out, so they compute the same value and training gives them the same correction g in every step. After the step they are still equal: w − η·g = w − η·g. They stay copies for good, and the wider network learns nothing the narrower one could not. Short checks counted how many values of the token vector really differ from each other:
+
+{checks_table(before)}
+
+> [!CAPTION] Table 1. The short checks, made before the fix, one seed: 3 epochs of training before and after each change, at a constant learning rate of 0.01. "Values that really differ": how many values of the token embedding are not a copy or a mix of the others, before the change and 3 epochs after it. The noise is 1% of the embedding's spread.
+
+After four doublings the network had 64 values and still used only 4. With a little noise the copies were no longer equal, and the same doubled network learned. This is also why the two lists that copy a step came partly unstuck at epoch 50: the new step reads only some of the copies, so those begin to differ from the rest.
+
+**The fix: copies that differ a little** (right of Figure 2). growingnn now adds 10% of the next neuron's weights to one copy and takes the same amount from the other. Their values differ (0.83 and 0.77), but their sum and the output stay the same, and from the first step they get different corrections. Nothing else in growingnn changed between the two sets of runs.
+
+![Validation loss and parameters with the fix](/assets/experiments/{TRAINING_CHART})
+
+> [!CAPTION] Figure 3. With the fix: the same seven lists and the same seed, drawn as in Figure 1. The loss axis starts a little lower, at 2.6, because the losses now get that low.
+
+Now the loss falls after every doubling, and the doubling lists are ahead of Gradual widening from the first one on. Only Short doubling, no attention, is caught up again, at about epoch 75.
+
+{before_and_after_table(summary, before)}
+
+> [!CAPTION] Table 2. Validation loss after the last epoch, means of two seeds, before the fix and now. Gradual widening has no doubling, so it shows how little the result moves without the fix.
+
+**Answer: the fix works.** Every list that doubles now ends {min(improvements):.2f} to {max(improvements):.2f} lower, and the one that never doubles stayed where it was. The rest of this report uses the runs with the fix.
 
 ## Setup
 
-The experiment tests four filters in three ways. The two place ban filters are compared with a full search from the same saved CIFAR-10 models. Then all four filters, in 80 settings, watch the searches of runs without a filter and say what they would have kept. Last, the filter that cut the most is switched on in whole runs: four seeds on a small TinyStories language model and one seed on CIFAR-10.
+Every run starts from a very small network: one convolution step, one attention step with learned positions and one feed-forward step. Every step reads the token vector and writes back to it, so its width decides how much the network can say about a token.
 
-| Filter | What it does |
+The lists use four kinds of action:
+
+- **Widen the token vector by half:** 4 values become 6.
+- **Double the token vector:** 4 values become 8.
+- **Double the inside of the attention step:** the attention step itself works with twice as many values, and the token vector stays as it is.
+- **Copy a step:** a second attention or convolution step is added right after the first one.
+
+A list applies one action after each of the first six generations, and then the network only trains for four more. Each list has a name, used in the whole report:
+
+{lists_table(summary)}
+
+> [!CAPTION] Table 3. The seven lists: what changes after each generation. "4 → 6" is the width of the token vector before and after the action; "attention 4 → 8" is the inside of the attention step. "Final size" is the number of parameters. The last two lists are controls that stop after four actions; the last one starts without an attention step.
+
+All lists widen the token vector first, because only that adds many parameters: the embedding, the positions and the output layer get wider with it. Every list grew with two seeds, and the final networks of the first five lists were also trained from scratch with two seeds. Every action is one the search could have chosen at that moment.
+
+| Setting | Value |
 | --- | --- |
-{chr(10).join(f"| `{name}` | {WHAT_A_FILTER_DOES[name]} |" for name in FILTERS)}
+| Data | TinyStories, a 1,024-token tokenizer, windows of 256 tokens |
+| Start | 9,420 parameters; 8,328 without the attention step |
+| Training | 10 generations of 10 epochs, 100,000 new windows an epoch, batch 128, AdamW without weight decay, gradient clipping at 1 |
+| Learning rate | one value for each generation, falling from {rates[0]:.4f} to {rates[-1]:.3f} along a cosine |
+| From scratch | the final network of the list with new random weights: the same 100 epochs and learning rates, no actions |
 
-> [!CAPTION] Table 1. The four filters. A place is one action type at one position in the network.
+> [!CAPTION] Table 4. Settings, the same for every run.
 
-Two numbers describe a filter. **Actions cut** is the share of the allowed actions it did not pass to the search. **Quality lost** is how much worse the grown model ends than with a search of every action, from the same start.
+## Which action brought the most benefit?
 
-{background}
+**What we check: how the validation loss moves along every list, and how much it changes after each kind of action.**
 
-| Setting | Paired check, CIFAR-10 | Whole runs, TinyStories | Whole runs, CIFAR-10 |
-| --- | --- | --- | --- |
-| Start | residual network, saved before each of 9 searches of 3 runs without a filter | language model of 2 blocks at width 8 (17,368 parameters, 279 actions) | the network of the CIFAR-10 growth regression (904 parameters) |
-| Training | one generation of 20 epochs after each chosen action | 8 generations of 10 epochs, AdamW at 0.003 | 10 generations of 20 epochs |
-| Search | Monte Carlo 2, 30 seconds per searched action | trains every action it is given once: 2 epochs on 8,000 windows, scored by validation loss | trains every action it is given once: 5 epochs on 10% of the training images |
-| Compared | no filter, the two place ban filters | no filter, one random action, `ActionBudgetFilter` (64 actions) | no filter, one random action, `ActionBudgetFilter` (16 actions) |
-| Seeds | 27 saved models | 4 | 1 of 3 planned |
+![Validation loss of the grown networks from epoch 40 on](/assets/experiments/{LATE_TRAINING_CHART})
 
-> [!CAPTION] Table 2. The three tests. "One random action" applies an allowed action picked at random after each generation, with no search and no filter. On CIFAR-10 the budget is 16 because its lists are short. Everything ran on a CPU, in 60 hours of training.
+> [!CAPTION] Figure 4. The validation losses of Figure 3 from epoch 40 on, at a larger scale: seed 1, after every epoch. Gray lines are generation boundaries (10 epochs per generation); the last two actions are applied at epochs 50 and 60. The five doubling lists that start with attention have the same actions until epoch 50.
 
-## Do the place ban filters cost accuracy?
+{actions_table(changes)}
 
-**What we check: from the same saved model, does a search with a place ban filter choose an action that trains as well as the choice of a full search?**
+> [!CAPTION] Table 5. Every action of the grown runs, both seeds: the smallest and the largest change of the validation loss from right before the action (below zero is better). "Right after it" is before any training; "10 epochs later" is the end of the next generation. The last row is the two controls after generations 4 and 5, when the other lists got their last two actions.
 
-{paired_check_table(paired)}
+**Answer: doubling the token vector, while it is still narrow. Later, changing a step brings more.** The gains in Table 5 come from different moments of a run, so the fair comparisons are the two moments where different actions start from the same kind of network.
 
-> [!CAPTION] Table 3. CIFAR-10, 27 saved models, one search per filter from each. "Accuracy lost" is the validation accuracy of the full search's choice minus the filter's choice after one generation of training (positive: the filter is worse), with a 95% interval.
+**The first action.** From the same start network, doubling lowered the loss by {gain_of_first_action(summary, [key for key in LISTS if key not in (GRADUAL, "four_widenings_convolution_start")])}, widening by half by {gain_of_first_action(summary, [GRADUAL])}. Doubling also adds twice as many parameters, but it stays ahead at a similar size: after 30 epochs and with 37,644 parameters, Short doubling was at {mean_loss_after_generation(short, 2):.2f}; after 40 epochs and with 44,700 parameters, Gradual widening was at {mean_loss_after_generation(gradual, 3):.2f}.
 
-**Answer: no measurable loss.** Both place ban filters cut more than a third of the actions and of the search time, and their accuracy loss is inside the noise: both intervals contain zero. The interval still leaves room for a loss of up to 0.8 points. A third filter, which cut the actions with the worst last score of their own, lost the most and was removed from the library.
+Doubling also keeps what the network has learned: the loss right after it moves by less than 0.003. Widening by half mixes neighboring values, so the loss first jumps up by {min(half_setbacks):.2f} to {max(half_setbacks):.2f}. One epoch of training wins that back.
 
-## How long do the action lists get?
+**The last two actions.** Five lists make the same four doublings, to 64 values, and then differ:
 
-**What we check: how many actions does a language model allow as it gets deeper, and how many does each filter pass on?**
+{late_actions_table(summary)}
 
-{figure("lists", "Action lists", "Figure 1. Actions passed to the fifth search (log scale) by the depth of the language model, width 8, each filter with the library's settings. Black: all actions, without a filter.")}
-{lists_answer}
+> [!CAPTION] Table 6. The five lists that start with attention and double the token vector four times: what they do after generations 4 and 5, and the validation loss after the last epoch.
 
-## Which filter loses the least for its cut?
+With 64 values in the token vector, the steps are a better place for new parameters. A wider attention step was best and a copied step came close, each with only 2,000 to 3,000 new parameters. Two more doublings added {thousands(runs_of(summary, DOUBLING)[0]['parameters'] - short[0]['parameters'])} parameters and brought less. This order is the same in both seeds, but the lead of the wider attention step over the copies is small: {copies_behind:.2f}, when two seeds of one list differ by up to {largest_seed_difference(summary, LATE_ACTIONS):.2f}. Widening the attention step also has a setback: the loss jumps up by {min(attention_setbacks):.2f} to {max(attention_setbacks):.2f}, and one epoch wins it back.
 
-**What we check: on the same searches, how much of the search's gain does each filter setting lose, and how many actions does it cut?**
+Attention in the start network helps too: the same four doublings ended at {list_loss(summary, 'four_widenings')} with it and at {list_loss(summary, 'four_widenings_convolution_start')} without it. The start with attention also has the learned positions, so its network is 13% larger.
 
-In the TinyStories runs without a filter, 80 settings of the four filters watched all 28 searches. A full search scores every action, so every setting is graded on the same searches. The **lost share** is 0 when the filter kept the best action and 1 when the best action it kept is no better than a typical one.
+## Is a grown network as good as the same network trained from scratch?
 
-{figure("watching", "Watched settings", "Figure 2. TinyStories, 28 searches of 4 runs without a filter: one filled dot per watched setting, colored by filter. X: actions cut. Y: lost share of the search's gain. Hollow dots: what a cut of the same size loses when it ignores the scores. Low and to the right is best.")}
-{watching_table(data)}
+Every final network was trained in two ways. Both end with exactly the same layers and sizes, after the same 100 epochs:
 
-> [!CAPTION] Table 4. The same searches as Figure 2: each filter with the library's settings and with its setting that cut the most.
+- **Grown:** starts with 9,420 parameters, gets its actions one by one, and has its final size only after generation 5.
+- **From scratch:** has the final size from the first epoch, starts with new random weights, and gets no actions.
 
-{watching_answer}
+**What we check: the validation loss after the last epoch.**
 
-## Does the budget filter keep the quality in whole TinyStories runs?
+![Validation loss after the last epoch, grown and from scratch](/assets/experiments/{FINAL_CHART})
 
-**What we check: with the filter switched on, do runs end as well as runs with a full search of the same seed?**
+> [!CAPTION] Figure 5. Validation loss after epoch 100: grown along the list (filled) and the same network trained from scratch (hollow), the best grown network on top. One dot per seed; where two seeds are close they look like one dot. The numbers are means of the two seeds. The two controls were not trained from scratch.
 
-{figure("real-runs", "TinyStories runs", "Figure 3. TinyStories, 4 seeds of each: full search (black), one random action (gray) and the budget filter (blue). Top: next-token loss, training (bold, mean of the seeds) and validation (dotted, every seed). Bottom: parameters of every seed. Gray vertical lines are generation boundaries (10 epochs per generation); a search follows each one.")}
-{real_runs_table(data, "tinystories")}
+**Answer: no, but the doubling lists come close.** They ended {min(doubling_gaps):.2f} to {max(doubling_gaps):.2f} behind, Gradual widening {gaps[GRADUAL]:.2f}. From scratch was better in both seeds of every list, and it got there sooner: after {min(passed.values())} to {max(passed.values())} epochs, depending on the list, it was already better than the grown network after all 100.
 
-> [!CAPTION] Table 5. Every run with the budget filter next to the run without a filter of the same seed. Validation loss is the mean of a run's last 3 epochs; "Lost" is positive when the filtered run ended worse.
+Why grown networks stay behind was not tested. A likely reason is that they have their final size only for the last 40 epochs, when the learning rate has already fallen from {rates[0]:.4f} to {rates[6]:.4f} and lower.
 
-{runs_answer}
-
-## Does it hold on CIFAR-10?
-
-**What we check: does the budget filter also keep the quality on the CIFAR-10 growth run?**
-
-{figure("cifar10", "CIFAR-10 runs", "Figure 4. CIFAR-10, seed 1: full search (black), one random action (gray) and the budget filter with 16 actions (blue). Top: accuracy, training (bold) and validation (dotted). Bottom: parameters (log scale). Gray vertical lines are generation boundaries (20 epochs per generation).")}
-{cifar10_table(data)}
-
-> [!CAPTION] Table 6. The three CIFAR-10 runs. Validation accuracy is the mean of a run's last 3 epochs.
-
-{cifar10_answer(data)}
+Growing did rank the networks correctly. Grown or from scratch, the order is the same: the wide attention step first, then the copied steps, then Doubling with four times as many parameters, then Gradual widening. So for these five, the grown networks already show which structure is worth building. Finding a good network is what growing is for, but this experiment does not test that, because the lists were written by hand.
 
 ## Summary
 
-{figure("summary", "Cut and quality lost of every filter", "Figure 5. One row per filter that was switched on in real searches. Left: the share of the actions it cut. Right: the quality it lost against a full search, in the unit of its test; right of zero the filter is worse. For whole runs, dots are seeds, the colored line is their mean, the dashed line is the limit and the shaded zone is what the test allows. For the place ban filters, the dot is the mean over 27 saved models with its 95% interval.")}
-{answer_table(rows)}
-
-> [!CAPTION] Table 7. Every filter that was switched on in real searches, by how much it cut. On TinyStories the quality is kept when the mean loss is at most {f"{limit:.4f}" if limit is not None else "a tenth of what the search is worth"}; in the paired check, when the 95% interval contains zero; on CIFAR-10, unless the run is more than 2 points worse.
-
-{(chr(10) + chr(10)).join(summary)}
+- **Doubling was broken and now works.** Its two copies of a neuron were equal and stayed equal. Now they differ a little, and the same lists end {min(improvements):.1f} to {max(improvements):.1f} lower. Whether the search grows better networks with the fix is not tested yet.
+- **Best list: double the token vector four times, then make the attention step wider.** The loss fell from {start_loss:.2f} to {list_loss(summary, WIDE_ATTENTION)} at {list_parameters(summary, WIDE_ATTENTION)} parameters. Doubling all six times reached only {list_loss(summary, DOUBLING)} at {list_parameters(summary, DOUBLING)}.
+- **Widening by half works too, but more slowly.** It helped every time and ended at {list_loss(summary, GRADUAL)}, with {list_parameters(summary, GRADUAL)} parameters.
+- **Growing still loses to training from scratch on every list**, by {min(gaps.values()):.2f} to {max(gaps.values()):.2f}. When the final network is already known, training it from scratch is better.
 """
-    return re.sub(r"(?<=[\s(|])-(?=\d)", "−", text)
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("chart", nargs="?", choices=list(CHARTS), help="draw only this chart")
-    args = parser.parse_args()
-    data = experiment()
-    charts = {name: draw(data) for name, draw in CHARTS.items() if args.chart in (None, name)}
-    if args.chart:
-        return
-    REPORT.write_text(report(data, charts), encoding="utf-8")
-    snapshot = {key: value for key, value in data.items() if key != "runs"}
-    snapshot["runs"] = {name: {key: value for key, value in run.items() if key != "history"}
-                        for name, run in data["runs"].items()}
-    SNAPSHOT.parent.mkdir(parents=True, exist_ok=True)
-    SNAPSHOT.write_text(json.dumps(snapshot, indent=1), encoding="utf-8")
+    summary, before = read_json(RUNS / "summary.json"), read_json(BEFORE_FIX)
+    changes = loss_changes_by_action(summary)
+    check_claims(summary, before, changes)
+    chart_doubling_a_neuron()
+    chart_training()
+    chart_late_training()
+    chart_final_loss(summary, before)
+    REPORT.write_text(report(summary, before, changes), encoding="utf-8")
+    runs = {name: {key: value for key, value in run.items() if key != "gpu"} for name, run in summary["runs"].items()}
+    SNAPSHOT.write_text(json.dumps({"script": "experiments/exp024_tinystories_fixed_action_lists.py --grown-only",
+                                    "results": RUNS.relative_to(ROOT).as_posix(),
+                                    "before_the_fix_and_from_scratch": BEFORE_FIX.relative_to(ROOT).as_posix(),
+                                    "status": summary.get("status"), "done": summary.get("done"), "total": summary.get("total"),
+                                    "code_version": read_json(RUNS / "code_version.json")["commit"],
+                                    "list_names": LISTS, "runs": runs}, indent=1), encoding="utf-8")
     print(f"wrote {REPORT.relative_to(ROOT)}")
-    print(f"wrote {SNAPSHOT.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

@@ -1,9 +1,9 @@
 """Build the Experiment 018 report: training settings for growing a TinyStories language model.
 
 The runs come from ``experiments/exp021_tinystories_growth_settings.py``. The generator reads only run
-files (``summary.json`` and each run's board), so it can be rerun while the experiment is training:
-every finished run is shown, the running one is drawn up to its last epoch, and the page says it is
-partial.
+files (``summary.json`` and each run's board). The final run was stopped by hand, so it has no result;
+the report shows its first ``FINAL_SHOWN_EPOCHS`` epochs. ``generate_experiment_018_architectures.py``
+draws the networks.
 
     pipenv run python documentation/website/scripts/generate_experiment_018_report.py
 """
@@ -11,8 +11,11 @@ partial.
 from __future__ import annotations
 
 import json
+import os
 import re
+import statistics
 from collections import Counter
+from datetime import datetime
 from pathlib import Path
 
 import matplotlib
@@ -25,11 +28,14 @@ ROOT = Path(__file__).resolve().parents[3]
 ASSETS = ROOT / "documentation/website/app/public/assets/experiments"
 REPORT = ROOT / "documentation/website/content/experiments/experiment-018-tinystories-growth-settings.md"
 SNAPSHOT = ROOT / "documentation/website/data/experiments/experiment-018-tinystories-growth-settings.json"
-SCRIPT = "experiments/exp021_tinystories_growth_settings.py"
 RUNS_RELATIVE = "experiments/output/llm/runs/exp021_tinystories_growth_settings"
 RUNS = ROOT / RUNS_RELATIVE
 BOARD_FOLDERS = ("board", "board_final_training")  # one for each training of a run
 FINAL_TRAINING_SHARE = 0.2  # of a "constant then cosine" run: its last training, without growth
+COMPARED_EPOCH = 100  # every growth run has at least this many epochs; only the final run has more
+# The final run was stopped by hand before its 550 epochs. The report shows this many of them and says where the
+# loss stood at the last recorded one.
+FINAL_SHOWN_EPOCHS = 300
 
 RUN_NAME = re.compile(r"^(?P<network>.+)_(?P<optimizer>sgd|adamw)_lr(?P<learning_rate>[^_]+)_(?P<epochs>\d+)ep"
                       r"(?:_(?P<schedule>cosine|constant_then_cosine)_weight(?P<weight>[^_]+))?"
@@ -77,16 +83,18 @@ def epochs_of(name: str) -> list[dict]:
 
 
 def run_of(name: str, results: dict) -> dict:
-    """What the report needs of one run: its setting (read from its name, so a running run has it
-    too), its epochs so far and, when it has finished, its result."""
+    """What the report needs of one run: its setting (read from its name, so an unfinished run has it
+    too), its epochs and, when it has finished, its result."""
     setting = RUN_NAME.match(name).groupdict()
     planned = int(setting["stops_after"] or setting["epochs"])
-    epochs = epochs_of(name)
-    growth_epochs = planned
+    recorded = epochs_of(name)
+    shown = FINAL_SHOWN_EPOCHS if planned > COMPARED_EPOCH else planned
+    growth_epochs = shown
     if setting["schedule"] == "constant_then_cosine":
         growth_epochs = planned - round(planned * FINAL_TRAINING_SHARE)
     return {"name": name, **setting, "planned_epochs": planned, "growth_epochs": growth_epochs,
-            "grows": setting["schedule"] is not None, "epochs_data": epochs, "result": results.get(name)}
+            "shown_epochs": shown, "grows": setting["schedule"] is not None, "epochs_data": recorded[:shown],
+            "last_recorded": recorded[-1] if recorded else None, "result": results.get(name)}
 
 
 def experiment() -> dict:
@@ -223,15 +231,11 @@ def chart_growth(runs: list[tuple[str, dict]], name: str) -> bool:
         return False
     fig, (top, bottom) = plt.subplots(2, 1, figsize=(10, 6.4), sharex=True, gridspec_kw={"height_ratios": [2.2, 1]})
     for color, (label, run) in zip(SERIES, runs):
-        done = len(run["epochs_data"])
-        state = "" if run["result"] else f" (still training: {done} of {run['planned_epochs']} epochs)"
-        plot_loss(top, run, color, label + state)
+        plot_loss(top, run, color, label)
         bottom.step([e["epoch"] for e in run["epochs_data"]], [e["paramCount"] for e in run["epochs_data"]],
                     where="post", color=color, lw=1.6)
-    longest = max((run for _, run in runs), key=lambda run: run["planned_epochs"])
-    mark_generations([top, bottom], generation_length(longest), min(run["growth_epochs"] for _, run in runs
-                                                                    if run["planned_epochs"] == longest["planned_epochs"]),
-                     longest["planned_epochs"])
+    mark_generations([top, bottom], generation_length(runs[0][1]), min(run["growth_epochs"] for _, run in runs),
+                     runs[0][1]["shown_epochs"])
     top.set_ylim(top=loss_ceiling([run for _, run in runs], 2))
     top.set_ylabel("Next-token loss")
     top.legend(fontsize=7, loc="upper right", title="bold: training, dotted: validation", title_fontsize=7)
@@ -277,160 +281,346 @@ def table_fixed(stage: str, runs: list[dict]) -> str:
     return "\n".join(rows)
 
 
-def table_growth(stage: str, runs: list[dict]) -> str:
-    rows = ["| Run | Epochs | Parameters | Actions | Tokens it sees | Validation loss | Test loss "
-            "| Test loss per paper token | Hours |", "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
+def table_growth(stage: str, runs: list[dict], widths: dict[str, int]) -> str:
+    """*widths*: the width of each run's token vector after its last search."""
+    rows = ["| Run | Parameters | Width of the token vector | Tokens it sees | Validation loss | Test loss "
+            "| Test loss per paper token | Hours |", "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
     for run in runs:
-        label, result, epochs = LABELS[stage](run), run["result"], run["epochs_data"]
-        if result:
-            actions = sum(generation["action"] is not None for generation in result["generations"])
-            rows.append(f"| {label} | {run['planned_epochs']} | {number(result['starting_parameters'])} → "
-                        f"{number(result['parameters'])} | {actions} | {result['context_tokens']} "
-                        f"| {loss(result['final_validation_loss'])} | {loss(result['final_test_loss'])} "
-                        f"| {loss(result['final_test_loss_per_paper_token'])} | {result['seconds'] / 3600:.1f} |")
-        elif epochs:
-            rows.append(f"| {label} | {len(epochs)} of {run['planned_epochs']}, still training "
-                        f"| {number(epochs[0]['paramCount'])} → {number(epochs[-1]['paramCount'])} | — | — "
-                        f"| {loss(epochs[-1]['valLoss'])} so far | — | — | — |")
-        else:
-            rows.append(f"| {label} | pending | — | — | — | — | — | — | — |")
+        result = run["result"]
+        rows.append(f"| {LABELS[stage](run)} | {number(result['starting_parameters'])} → {number(result['parameters'])} "
+                    f"| {TOKEN_VECTOR_WIDTH[run['network']]} → {widths[run['name']]} | {result['context_tokens']} "
+                    f"| {loss(result['final_validation_loss'])} | {loss(result['final_test_loss'])} "
+                    f"| {loss(result['final_test_loss_per_paper_token'])} | {result['seconds'] / 3600:.1f} |")
     return "\n".join(rows)
 
 
-def chosen_actions(runs: list[dict], stage: str) -> str:
-    """One sentence per finished growth run: how often the search chose each kind of action."""
-    sentences = []
-    for run in runs:
-        if run["result"]:
-            kinds = Counter(generation["action"].split()[0] for generation in run["result"]["generations"]
-                            if generation["action"])
-            if kinds:
-                sentences.append(f"{LABELS[stage](run).capitalize()}: "
-                                 + ", ".join(f"{count} × {kind}" for kind, count in kinds.most_common()) + ".")
-    return "Actions the searches chose. " + " ".join(sentences) if sentences else ""
+# ---------------------------------------------------------------- what the searches recorded
 
-
-# ---------------------------------------------------------------- what the chosen actions added and gained
-
-ACTION_KINDS = {"ResidualBlockAction": "Duplicate a block", "AddResLinearLayer": "Add a residual linear layer",
-                    "AddSeqLinearLayer": "Add a sequential linear layer", "AddNormalization": "Add a normalization"}
+# An earlier run of 300 epochs, stopped by hand at epoch 260: not a run of any stage, but it took the same first
+# steps as the width-4 runs and recorded its searches, so the sections about the searches use it too.
+STOPPED_RUN = "stopped_runs/width4_adamw_lr0.01_300ep_cosine_weight0_seed1"
+TOKEN_VECTOR_WIDTH = {"width4": 4, "width4_attention_positions": 4, "width8": 8}  # of the starting networks
+VOCABULARY = 1024
 WIDEN_TOKEN_VECTOR = "Widen the token vector"
-TOKEN_VECTOR_WRITERS = ("out_proj", "embed")  # in these networks a layer with such a name writes the token vector
-SCHEDULE_NAMES = {"cosine": "cosine", "constant_then_cosine": "constant, then cosine"}
+ACTION_KINDS = {"Add Neurons": "Widen an inner width", "Residual Block": "Duplicate a step",
+                "Add Res Linear Layer": "Add a residual linear layer", "Add Seq Linear Layer": "Add a sequential linear layer",
+                "Widen Conv": "Widen a convolution", "Add Normalization": "Add a normalization"}
+SEARCH_MINUTES = 5  # the limit the experiment sets
+EPOCH_STEPS = 780  # 100,000 windows in batches of 128
+SCORING_STEPS = 80  # 2 epochs on 5,000 windows in batches of 128
 
 
-def action_kind(action: str) -> str:
-    """The kind of a chosen action in the report's words. Adding neurons to a layer that writes the
-    token vector widens every layer that reads or writes it, the embedding and the output layer included."""
-    name, target = action.split()[:2]
-    if name == "AddNeurons":
-        return WIDEN_TOKEN_VECTOR if any(part in target for part in TOKEN_VECTOR_WRITERS) else "Widen an inner width"
-    if name == "WidenConv":
-        return f"Widen a convolution's {action.split()[-1]}"
-    return ACTION_KINDS.get(name, name)
+def widens_token_vector(added: int) -> bool:
+    """One more value in the token vector adds a column to the embedding and to the output layer, so no
+    other action of these small networks adds this much."""
+    return added > 2 * VOCABULARY
 
 
-def applied_actions(result: dict) -> list[dict]:
-    """Each action of a finished growth run with the generation that trained after it: the parameters
-    it added and the change of the validation loss over that generation."""
-    rows = result["generations"]
-    length = rows[0]["epochs"]
-    return [{"kind": action_kind(before["action"]), "generation": index,
-             "added": after["parameters"] - before["parameters"],
-             "loss_change": after["validation_loss"] - before["validation_loss"]}
-            for index, (before, after) in enumerate(zip(rows, rows[1:]))
-            if before["action"] and after["epochs"] - before["epochs"] == length]
+def local_time(utc: str) -> datetime:
+    return datetime.fromisoformat(utc.replace("Z", "+00:00")).astimezone()
 
 
-def finished_growth_runs(stages: dict) -> list[dict]:
-    """Every finished growth run once (stages 4 and 5 list a run of an earlier stage again)."""
-    runs = {run["name"]: run for data in stages.values() for run in data["runs"] if run["grows"] and run["result"]}
-    return list(runs.values())
+def loss_of_score(score: float) -> float:
+    """The search stores 1 / (loss + 1) when the loss is the only term of its score."""
+    return 1 / score - 1
 
 
-def setting_label(run: dict) -> str:
-    parts = [NETWORKS[run["network"]], SCHEDULE_NAMES[run["schedule"]], f"parameter weight {run['weight']}"]
-    return "; ".join(parts + ([] if run["seed"] == "1" else [f"seed {run['seed']}"]))
+def drawing_seconds(generation: int, drawings: dict[int, list[float]]) -> float:
+    """From the first to the last candidate drawing of a search: they are drawn in one go after the scoring."""
+    times = drawings.get(generation, [])
+    return max(times) - min(times) if times else 0.0
+
+
+def candidate_drawings(board: Path) -> dict[int, list[float]]:
+    """When each candidate drawing was written, by generation."""
+    folder, times = board / "graphs/candidates", {}
+    for entry in (os.scandir(folder) if folder.is_dir() else ()):
+        generation = int(re.match(r"gen_(\d+)_cand_", entry.name).group(1))
+        times.setdefault(generation, []).append(entry.stat().st_mtime)
+    return times
+
+
+def searches_of(run: dict) -> list[dict]:
+    """Every search of a growth run that a whole generation of training followed: its candidates and time, the
+    action it chose, what it expected of that action and what the training after it really brought."""
+    board, width = RUNS / run["name"] / "board", TOKEN_VECTOR_WIDTH[run["network"]]
+    epochs = (read_json(board / "metrics/training.json") or {}).get("epochs", [])[:run["shown_epochs"]]
+    length = 1 + max(e["epochInGeneration"] for e in epochs)
+    ends = {e["generation"]: e for e in epochs if e["epochInGeneration"] == length - 1}
+    first_epochs = {e["generation"]: e for e in epochs if e["epochInGeneration"] == 0}
+    drawings = candidate_drawings(board)
+    ready = local_time(read_json(board / "main.json")["experimentStartedOn"])  # the next generation can start training
+    rows = []
+    for generation in sorted(ends):
+        search = read_json(board / f"simulations/simulation_gen_{generation}.json")
+        trained = read_json(board / f"generations/generation_{generation}.json")
+        if not search or not trained or generation + 1 not in ends:
+            break
+        candidates, before = search["candidates"], search["paramCountBefore"]
+        chosen = next(c for c in candidates if c["chosen"])
+        added = chosen["paramCount"] - before
+        ranked = sorted(candidates, key=lambda c: -c["score"])
+        widenings = [place for place, c in enumerate(ranked, 1) if widens_token_vector(c["paramCount"] - before)]
+        finalists = [c for c in candidates if c.get("finalistScores")]
+        row = {"generation": generation, "candidates": len(candidates), "rollouts": search["rollouts"],
+               "depth": search["maxDepth"], "different_results": len({(c["paramCount"], c["score"]) for c in candidates}),
+               "residual_linear": sum(c["name"].startswith("Add Res Linear") for c in candidates),
+               "search_seconds": search["durationSec"],
+               "drawing_seconds": drawing_seconds(generation, drawings),
+               "training_seconds": (local_time(trained["lastUpdate"]) - ready).total_seconds(),
+               "kind": WIDEN_TOKEN_VECTOR if widens_token_vector(added)
+               else next(kind for start, kind in ACTION_KINDS.items() if chosen["name"].startswith(start)),
+               "added": added, "parameters_before": before, "width_before": width,
+               "best_widening_place": widenings[0] if widenings else None,
+               "same_widening_listed": Counter(c["paramCount"] for c in candidates
+                                               if widens_token_vector(c["paramCount"] - before)).most_common(1)[0][1],
+               "loss_before": ends[generation]["valLoss"], "learning_rate": ends[generation]["lr"],
+               "change_after_one_epoch": first_epochs[generation + 1]["valLoss"] - ends[generation]["valLoss"],
+               "real_change": ends[generation + 1]["valLoss"] - ends[generation]["valLoss"]}
+        if float(run["weight"]) == 0 and finalists:
+            checks = {c["action"]: [loss_of_score(score) for score in c["finalistScores"]] for c in finalists}
+            means = {action: statistics.mean(losses) for action, losses in checks.items()}
+            widening = [means[c["action"]] for c in finalists if widens_token_vector(c["paramCount"] - before)]
+            others = [means[c["action"]] for c in finalists if not widens_token_vector(c["paramCount"] - before)]
+            row |= {"expected_change": means[chosen["action"]] - row["loss_before"],
+                    "recheck_noise": statistics.median(abs(a - b) for a, b in checks.values()),
+                    "widening_behind_by": min(widening) - min(others) if widening and others else None}
+        if widens_token_vector(added):
+            width = int(width * float(re.search(r", ([\d.]+)\]", chosen["action"]).group(1)))
+        row["width_after"] = width
+        rows.append(row)
+        ready = local_time(search["lastUpdate"])
+    return rows
+
+
+def growth_runs(stages: dict) -> list[dict]:
+    """Every growth run with its searches, the final run and the stopped one included, each once."""
+    rows = list({run["name"]: run for data in stages.values() for run in data["runs"]
+                 if run["grows"] and run["epochs_data"]}.values())
+    if (RUNS / STOPPED_RUN).is_dir():
+        rows.append({"name": STOPPED_RUN, "network": "width4", "weight": "0", "planned_epochs": 300, "shown_epochs": 300,
+                     "result": None, "epochs_data": epochs_of(STOPPED_RUN)})
+    for run in rows:
+        run["searches"] = searches_of(run)
+    return rows
+
+
+def final_run(runs: list[dict]) -> dict:
+    """The run of the final stage."""
+    return next(run for run in runs if run["planned_epochs"] > COMPARED_EPOCH and run["name"] != STOPPED_RUN)
+
+
+def width_at(run: dict, epoch: int) -> int:
+    """Width of the token vector at that epoch, counted from the widenings applied before it."""
+    length = 10
+    width = TOKEN_VECTOR_WIDTH[run["network"]]
+    for search in run["searches"]:
+        if (search["generation"] + 1) * length < epoch:
+            width = search["width_after"]
+    return width
 
 
 def span(values: list[float], form: str) -> str:
     low, high = min(values), max(values)
-    return format(low, form) if low == high else f"{format(low, form)} to {format(high, form)}"
+    return format(low, form) if format(low, form) == format(high, form) else f"{format(low, form)} to {format(high, form)}"
 
 
-def actions_section(stages: dict, first_table: int) -> str:
-    """Two tables over every finished growth run: where each run's parameters came from, and what
-    followed each kind of action."""
-    runs = finished_growth_runs(stages)
-    actions = {run["name"]: applied_actions(run["result"]) for run in runs}
-    everything = [action for run in runs for action in actions[run["name"]]]
-    if not everything:
-        return ""
-    widenings = [action for action in everything if action["kind"] == WIDEN_TOKEN_VECTOR]
-    lines = ["## What the chosen actions added and gained", "",
-             f"Every finished growth run of the stages above, {len(runs)} so far. An action is applied after a "
-             "generation; the 10 epochs that follow show what it added and how the loss moved.", ""]
-    if widenings:
-        added, total = sum(a["added"] for a in widenings), sum(a["added"] for a in everything)
-        lines += [f"Widening the token vector was chosen {len(widenings)} times, always in the first "
-                  f"{1 + max(a['generation'] for a in widenings)} generations of a run. It added {added:,} of the "
-                  f"{total:,} parameters that all actions added ({100 * added / total:.0f}%).", ""]
-    lines += ["| Run | Epochs | Widenings of the token vector | Parameters they added | Parameters the other actions added "
-              "| Parameters at the end | Validation loss |", "| --- | ---: | ---: | ---: | ---: | ---: | ---: |"]
-    for run in sorted(runs, key=lambda run: run["result"]["final_validation_loss"]):
-        wide = [a["added"] for a in actions[run["name"]] if a["kind"] == WIDEN_TOKEN_VECTOR]
-        other = [a["added"] for a in actions[run["name"]] if a["kind"] != WIDEN_TOKEN_VECTOR]
-        lines.append(f"| {setting_label(run)} | {run['planned_epochs']} | {len(wide)} | {sum(wide):,} | {sum(other):,} "
-                     f"| {number(run['result']['parameters'])} | {loss(run['result']['final_validation_loss'])} |")
-    lines += ["", f"> [!CAPTION] Table {first_table}. Where the parameters of each finished growth run came from, "
-                  "lowest validation loss first. \"Widening the token vector\" is adding neurons to a layer that writes "
-                  "the token vector (a step's `out_proj`); it widens every layer on that vector, the embedding and the "
-                  "output layer included.", "",
-              "| Kind of action | Times chosen | Parameters added | Change of the validation loss over the next generation |",
-              "| --- | ---: | ---: | ---: |"]
-    kinds = sorted({a["kind"] for a in everything},
-                   key=lambda kind: min(a["loss_change"] for a in everything if a["kind"] == kind))
-    for kind in kinds:
-        of_kind = [a for a in everything if a["kind"] == kind]
-        lines.append(f"| {kind} | {len(of_kind)} | {span([a['added'] for a in of_kind], ',')} "
-                     f"| {span([a['loss_change'] for a in of_kind], '+.3f')} |")
-    lines += ["", f"> [!CAPTION] Table {first_table + 1}. What followed each kind of action, over the same runs. The change "
-                  "of the validation loss is from the end of the generation before the action to the end of the generation "
-                  "after it, so it includes 10 epochs of training. It is not a clean comparison of the kinds: the "
-                  "actions chosen early in a run train at a higher learning rate and from a higher loss.", ""]
-    start = next((run for run in runs if stages["3 starting network"]["decision"] == f"start from {run['network']}"
-                  and run in stages["3 starting network"]["runs"]), None)
-    reference = next((run for run in stages["3 starting network"]["runs"] if run["network"] == "width8" and run["result"]), None)
-    if start and reference:
-        difference = reference["result"]["final_validation_loss"] - start["result"]["final_validation_loss"]
-        lines += [f"The width-8 start of stage 2.2 is a reference by the rules fixed before the runs, so the later stages do "
-                  f"not use it. It ended at a validation loss of {loss(reference['result']['final_validation_loss'])}, "
-                  f"{abs(difference):.3f} {'below' if difference < 0 else 'above'} the chosen start "
-                  f"({loss(start['result']['final_validation_loss'])}).", ""]
-    return "\n".join(lines)
+# ---------------------------------------------------------------- what decided the loss of the growth runs
+
+WIDTH_COLORS = {6: SERIES[3], 9: SERIES[0], 12: SERIES[2], 13: SERIES[1]}
 
 
-def findings(stages: dict) -> str:
-    """Conclusions computed from the finished runs, beyond the decisions of the stages."""
-    runs = finished_growth_runs(stages)
-    everything = [action for run in runs for action in applied_actions(run["result"])]
-    widenings = [a["loss_change"] for a in everything if a["kind"] == WIDEN_TOKEN_VECTOR]
-    others = [a["loss_change"] for a in everything if a["kind"] != WIDEN_TOKEN_VECTOR]
-    lines = []
-    if widenings and others:
-        lines.append(f"- In the {len(runs)} finished growth runs, the generation after a widening of the token vector "
-                     f"lowered the validation loss by {-max(widenings):.3f} to {-min(widenings):.3f}. The generation after "
-                     f"any other action lowered it by at most {-min(others):.3f}.")
-    fixed = [run["result"] for run in stages.get("2 context", {"runs": []})["runs"] if run["result"]]
-    if runs and fixed:
-        best = min(runs, key=lambda run: run["result"]["final_validation_loss"])
-        lines.append(f"- The best growth run so far ended at a validation loss of "
-                     f"{loss(best['result']['final_validation_loss'])} with {number(best['result']['parameters'])} "
-                     f"parameters after {best['planned_epochs']} epochs. The fixed networks of stage 2.1, with about "
-                     f"{round(fixed[0]['parameters'], -4):,} parameters, reached "
-                     f"{span(sorted(r['final_validation_loss'] for r in fixed), '.3f')} in 30 epochs. "
-                     f"The size goal allows 500,000 parameters.")
-    return "\n".join(lines)
+def chart_loss_by_width(runs: list[dict], name: str) -> None:
+    """Validation loss of every growth run over its first epochs, colored by the width its token vector ended with."""
+    fig, axis = plt.subplots(figsize=(10, 4.6))
+    at_end: dict[int, list[float]] = {}
+    for run in runs:
+        epochs = run["epochs_data"][:COMPARED_EPOCH]
+        width = width_at(run, COMPARED_EPOCH)
+        at_end.setdefault(width, []).append(epochs[-1]["valLoss"])
+        axis.plot([e["epoch"] for e in epochs], [e["valLoss"] for e in epochs], color=WIDTH_COLORS[width], lw=1.6)
+    mark_generations([axis], 10, COMPARED_EPOCH, COMPARED_EPOCH)
+    offsets = {12: -7, 13: 5}  # the two lowest lines end close together
+    for width, losses in at_end.items():
+        count = f"{len(losses)} runs" if len(losses) > 1 else "1 run"
+        axis.annotate(f"width {width}: {count}", (COMPARED_EPOCH, statistics.mean(losses)), xytext=(8, offsets.get(width, 0)),
+                      textcoords="offset points", va="center", fontsize=8, color=INK, annotation_clip=False)
+        axis.plot([COMPARED_EPOCH], [statistics.mean(losses)], "o", color=WIDTH_COLORS[width], ms=5, clip_on=False)
+    axis.set_ylim(top=4.3)
+    axis.set_ylabel("Validation loss")
+    axis.set_xlabel("Epoch")
+    save(fig, name)
+
+
+def actions_table(runs: list[dict]) -> str:
+    """Every kind of action the searches chose and what followed it."""
+    groups: dict[str, list[dict]] = {}
+    for run in runs:
+        for search in run["searches"]:
+            groups.setdefault(search["kind"], []).append(search)
+    rows = ["| Action | Times chosen | Parameters added | Change of the validation loss in the next 10 epochs |",
+            "| --- | ---: | ---: | ---: |"]
+    for kind, chosen in sorted(groups.items(), key=lambda group: statistics.median(s["real_change"] for s in group[1])):
+        mark = "**" if kind == WIDEN_TOKEN_VECTOR else ""
+        rows.append(f"| {mark}{kind}{mark} | {len(chosen)} | {span([s['added'] for s in chosen], ',')} "
+                    f"| {mark}{span([s['real_change'] for s in chosen], '+.3f')}{mark} |")
+    return "\n".join(rows)
+
+
+def best_action_section(runs: list[dict], figure: int, table: int, chart: str) -> str:
+    by_width: dict[int, list[float]] = {}
+    for run in runs:
+        by_width.setdefault(width_at(run, COMPARED_EPOCH), []).append(run["epochs_data"][COMPARED_EPOCH - 1]["valLoss"])
+    common = max(by_width, key=lambda width: len(by_width[width]))
+    small = [s for s in final_run(runs)["searches"] if s["kind"] != WIDEN_TOKEN_VECTOR]
+    return f"""### What was the best action?
+
+**Widening the token vector.** The token vector is the list of values that describes one token; every step of the network reads it and writes back to it. A run starts with 4 values (8 in the width-8 start), and each widening makes the list 1.5 times as long: 4 → 6 → 9 → 13.
+
+![Validation loss of every growth run, by the width of its token vector](/assets/experiments/{chart})
+
+> [!CAPTION] Figure {figure}. Validation loss of all {len(runs)} growth runs over their first {COMPARED_EPOCH} epochs: the runs of stages 2.2 to 5, and an earlier run of the chosen setting that was stopped by hand. The color is the width of the token vector at epoch {COMPARED_EPOCH}. Gray lines are generation boundaries (10 epochs); an action is applied at each one.
+
+Every large drop in Figure {figure} is a widening. The {len(by_width[common])} runs that stopped at width {common} did not all have the same settings, and still ended within {max(by_width[common]) - min(by_width[common]):.3f} of each other. The run that widened once more ended at {min(by_width[13]):.3f}, and the run that stopped at width 6 at {max(by_width[6]):.3f}.
+
+{actions_table(runs)}
+
+> [!CAPTION] Table {table}. Every action chosen in these runs. The change of the loss includes the 10 epochs of training after the action. A step is one half of a block: the mixing step or the feed-forward step.
+
+A widening also adds many more parameters than the other actions, so this is not the gain per parameter. But the small actions do not add up to it: the last {len(small)} actions of the final run, none of them a widening, lowered the loss by {-sum(s['real_change'] for s in small):.3f} together. The one widening from 9 to 13 lowered it by {-third_widening(runs)['real_change']:.3f}.
+
+**What this means for stages 2.2 to 4:** the attention start, the constant learning rate and the parameter weight 0.1 all stopped at width {common}. The chosen setting ended at the same loss in the runs where it stopped there too. So these stages did not show that the three are worse, only that their runs widened one time less.
+"""
+
+
+# ---------------------------------------------------------------- why the networks stopped widening
+
+def third_widening(runs: list[dict]) -> dict:
+    """The only search that widened a token vector of 9 values."""
+    return next(s for run in runs for s in run["searches"] if s["kind"] == WIDEN_TOKEN_VECTOR and s["width_before"] == 9)
+
+
+def scoring_table(runs: list[dict], instead: list[dict]) -> str:
+    """What the search expected of a widening, and what the training after it brought after 1 and 10 epochs."""
+    widenings: dict[str, list[dict]] = {}
+    for search in sorted((s for run in runs for s in run["searches"] if s["kind"] == WIDEN_TOKEN_VECTOR),
+                         key=lambda s: s["width_before"]):
+        widenings.setdefault(f"Widen the token vector, {search['width_before']} → {search['width_after']}", []).append(search)
+    rows = [f"| Action | Times | Expected by the search, {SCORING_STEPS} steps | Real, after 1 epoch ({EPOCH_STEPS} steps) "
+            f"| Real, after 10 epochs ({10 * EPOCH_STEPS:,} steps) |", "| --- | ---: | ---: | ---: | ---: |"]
+    for name, searches in {**widenings, "Duplicate a step, in place of 9 → 13": instead}.items():
+        expected = [s["expected_change"] for s in searches if "expected_change" in s]
+        rows.append(f"| {name} | {len(searches)} | {span(expected, '+.3f')} "
+                    f"| {span([s['change_after_one_epoch'] for s in searches], '+.3f')} "
+                    f"| {span([s['real_change'] for s in searches], '+.3f')} |")
+    return "\n".join(rows)
+
+
+def stopped_widening_section(runs: list[dict], table: int, time_figure: int) -> str:
+    widened = third_widening(runs)
+    # The other runs that came to their third search with the same network, scored by the loss alone.
+    instead = [s for run in runs for s in run["searches"] if s["generation"] == 2 and s is not widened
+               and s["parameters_before"] == widened["parameters_before"] and "expected_change" in s]
+    same_point = [widened, *instead]
+    assert all(s["best_widening_place"] == 1 for s in same_point) and all(s["kind"] == "Duplicate a step" for s in instead)
+    lead = min(s["change_after_one_epoch"] for s in instead) - widened["change_after_one_epoch"]
+    noise = statistics.median(s["recheck_noise"] for run in runs for s in run["searches"] if "recheck_noise" in s)
+    last = final_run(runs)["searches"][-1]
+    seconds = statistics.mean(s["training_seconds"] for s in same_point) / 10
+    return f"""### Why did the networks stop widening?
+
+**Because the simulation is too short to see the gain.** It trains every candidate for about {SCORING_STEPS} steps (2 epochs on 5,000 windows). The training after the action has about {EPOCH_STEPS} steps in every epoch.
+
+{scoring_table(runs, instead)}
+
+> [!CAPTION] Table {table}. Change of the validation loss from just before the search: what the search expected of the action it chose, and what the training after it brought. The expected change is known only for the runs scored by the loss alone. Last row: {len(instead)} runs that came to the widening from 9 to 13 with the same network and chose another action.
+
+The wider the network already is, the less the search expects from a widening, until it expects nothing. {len(same_point)} runs came to the widening from 9 to 13 with the same network. In all of them the search first put the widening on top, but when it measured the 4 best candidates again, a duplicated step won in {len(instead)} of them, by at most {max(s['widening_behind_by'] for s in instead):.3f}. Two measurements of the same candidate already differ by about {noise:.3f}.
+
+**How long should the simulation be? Our estimate: about {EPOCH_STEPS} steps, one full epoch, 10 times more than now.** After {SCORING_STEPS} steps the search saw no clear difference between the widening and the duplicated step. After {EPOCH_STEPS} steps the widening was ahead by {lead:.2f}. This is the shortest training for which we can show the gain; nothing was measured between {SCORING_STEPS} and {EPOCH_STEPS} steps, so less may be enough. About 310 steps were probably not: the width-8 run of Experiment 017 used that many, with another optimizer, and also widened the token vector only twice.
+
+In the settings of the simulation, {EPOCH_STEPS} steps are 20 scoring epochs on 5,000 windows, or 5 on 20,000 windows. One candidate then takes about {seconds:.0f} seconds, so a search over {widened['candidates']} candidates takes about {widened['candidates'] * seconds / 60:.0f} minutes. With {number(last['candidates'])} candidates, as in the last search of Figure {time_figure}, it would take about {last['candidates'] * last['training_seconds'] / 10 / 3600:.0f} hours, because the network is slower to train by then. So the number of candidates has to go down first.
+
+The learning rate is probably a second reason; this was not tested. Every candidate trains at the starting rate of 0.01, while the final run was already at {last['learning_rate']:.4f} at the last search of Figure {time_figure}. That search expected even the action it chose to raise the loss, by {last['expected_change']:.3f}.
+"""
+
+
+# ---------------------------------------------------------------- why the final run was so slow
+
+def chart_time(run: dict, name: str) -> None:
+    """Where the time of every generation went, and how many candidates its search had."""
+    searches = run["searches"]
+    x = [s["generation"] for s in searches]
+    training = [s["training_seconds"] / 60 for s in searches]
+    drawing = [s["drawing_seconds"] / 60 for s in searches]
+    scoring = [(s["search_seconds"] - s["drawing_seconds"]) / 60 for s in searches]
+    fig, (top, bottom) = plt.subplots(2, 1, figsize=(10, 6), sharex=True, gridspec_kw={"height_ratios": [2, 1]})
+    bars = {"width": .8, "edgecolor": "white", "linewidth": .6}
+    top.bar(x, training, color=SERIES[2], label="training the network (10 epochs)", **bars)
+    top.bar(x, scoring, bottom=training, color=SERIES[0], label="search: scoring the candidates", **bars)
+    top.bar(x, drawing, bottom=[a + b for a, b in zip(training, scoring)], color=SERIES[1],
+            label="search: drawing a PDF of every candidate", **bars)
+    top.axhline(SEARCH_MINUTES, color=INK, lw=1, ls="--", label=f"search time set in the experiment ({SEARCH_MINUTES} minutes)")
+    top.set_ylabel("Minutes")
+    top.legend(fontsize=8, loc="upper left")
+    bottom.bar(x, [s["candidates"] for s in searches], color=MUTED, **bars)
+    bottom.yaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:,.0f}"))
+    bottom.set_ylabel("Candidates")
+    bottom.set_xlabel("Generation")
+    bottom.xaxis.set_major_locator(MultipleLocator(5))
+    for axis in (top, bottom):
+        axis.grid(True, axis="y", alpha=.5)
+        axis.set_axisbelow(True)
+    save(fig, name)
+
+
+def slow_section(final: dict, figure: int, chart: str) -> str:
+    searches = final["searches"]
+    first, last = searches[0], searches[-1]
+    training, search, drawing = (sum(s[key] for s in searches) / 3600
+                                 for key in ("training_seconds", "search_seconds", "drawing_seconds"))
+    copies = min(searches, key=lambda s: s["different_results"] / s["candidates"])
+    return f"""### Why was the final run so slow?
+
+**Because of the search, not the training.** In the {len(searches)} generations of Figure {figure} the network trained for {training:.1f} hours and the search took {search:.1f} hours. Every search was set to {SEARCH_MINUTES} minutes; the last one took {last['search_seconds'] / 60:.0f}.
+
+![Time and candidates of every generation of the final run](/assets/experiments/{chart})
+
+> [!CAPTION] Figure {figure}. The final run. Top: minutes of every generation; the drawing time is from the first to the last candidate file of a search. Bottom: the number of candidate actions in its search.
+
+- **The number of candidates keeps growing**, from {number(first['candidates'])} to {number(last['candidates'])}, and the {SEARCH_MINUTES} minutes do not stop a search: Monte Carlo 2 goes on until it has scored every candidate once. {100 * last['residual_linear'] / last['candidates']:.0f}% of the candidates of the last search add a small linear layer between two layers, and every layer added that way gives the next search more pairs to connect.
+- **Drawing PDFs took {drawing:.1f} hours, {100 * drawing / search:.0f}% of the search time.** The run drew every candidate, {number(sum(s['candidates'] for s in searches))} in all, and the training uses none of the drawings.
+- **Many candidates are copies of the same change.** In the last search one widening of the token vector was listed {last['same_widening_listed']} times, once for every layer that writes the token vector. In the search after generation {copies['generation']}, {number(copies['candidates'])} candidates gave only {number(copies['different_results'])} different results.
+"""
+
+
+def summary(stages: dict, runs: list[dict]) -> str:
+    """The short conclusion; the sections after it explain its points about the search."""
+    searches = final_run(runs)["searches"]
+    search, training, drawing = (sum(s[key] for s in searches)
+                                 for key in ("search_seconds", "training_seconds", "drawing_seconds"))
+    grown = min(runs, key=lambda run: run["epochs_data"][-1]["valLoss"])["epochs_data"][-1]
+    blocks = {run["network"]: run["result"] for run in stages["2 context"]["runs"]}
+    fixed = blocks["six_blocks_attention_positions"]
+    convolution = min(blocks[name]["final_validation_loss"] for name in ("six_blocks_kernel3", "six_blocks_kernel7"))
+    # The attention start against the convolution starts whose token vector ended at the same width.
+    attention = next(run for run in runs if run["network"] == "width4_attention_positions")
+    same_width = [run["epochs_data"][COMPARED_EPOCH - 1]["valLoss"] for run in runs if run["network"] == "width4"
+                  and width_at(run, COMPARED_EPOCH) == width_at(attention, COMPARED_EPOCH)]
+    return f"""The stages chose AdamW at learning rate 0.01, the width-4 start, one cosine over the run and parameter weight 0. Growing did not give a good language model: the best growth run ended at a validation loss of {loss(grown['valLoss'])} with {number(grown['paramCount'])} parameters, while a fixed network of {number(fixed['parameters'])} parameters reached {loss(fixed['final_validation_loss'])} in {fixed['seconds'] / 60:.0f} minutes.
+
+**For future experiments: use attention blocks with learned positions.** In stage 2.1 they were the best block: with attention in the last two of its six blocks, the network reached a validation loss of {loss(fixed['final_validation_loss'])}, against {loss(convolution)} for the best network of only convolutions and about the same size.
+
+**Stage 2.2 was a mistake, and its result is misleading.** It should have taken the block that won stage 2.1 and grown it in different configurations. Instead it compared one small attention start with convolution starts and chose a convolution start, so stages 3 to 5 did not use what stage 2.1 had found. The comparison does not show that attention is worse: its run only widened the token vector one time less. Convolution runs that stopped at the same width ended at the same loss ({loss(attention['epochs_data'][COMPARED_EPOCH - 1]['valLoss'])} with attention, {span(same_width, '.3f')} without).
+
+The searches show why the networks stayed small:
+
+- **The best action was to widen the token vector.** Every widening was followed by a large drop of the loss, and no other action was.
+- **The search stopped choosing it**, because it trains a candidate too briefly to see the gain: about {SCORING_STEPS} steps, where we estimate that it needs about {EPOCH_STEPS}.
+- **The search took {100 * search / (search + training):.0f}% of the final run's time**, and {100 * drawing / search:.0f}% of that went into drawing PDFs.
+
+Every setting ran on one seed.
+"""
 
 
 # ---------------------------------------------------------------- report
@@ -442,112 +632,108 @@ STAGE_TEXT = {
         "learning rates 0.1, 0.3 and 1.0, and AdamW at 0.001, 0.003 and 0.01. The one with the lowest validation "
         "loss wins and is used by every later stage.",
     "2 context":
-        "Four fixed networks of about 380,000 parameters (width 64, six blocks, built as in stage 1), each trained "
-        "for 30 epochs with the winner of stage 1; nothing grows here. Every block has two steps: a mixing step, the "
-        "only part that reads earlier tokens, and a feed-forward step that works on each position alone. The four "
-        "networks differ only in the mixing steps, and so in how many earlier tokens they see. Figure 2a shows the "
-        "three kinds of block they are made of:\n\n"
-        "1. **Convolutions, kernel 3.** Each of the six convolutions reads the current token and 2 tokens back, so "
-        "the whole network sees 13 tokens. This is the network of stage 1, and the kind of block Experiment 017 "
-        "grew.\n"
-        "2. **Convolutions, kernel 7.** Each convolution reads 6 tokens back, so the network sees 37 tokens.\n"
-        "3. **Attention in the last two blocks.** Blocks 5 and 6 use causal attention in place of the convolution: "
-        "every position reads all earlier positions, so the network sees the whole window of 256 tokens.\n"
-        "4. **Attention in the last two blocks, with learned positions.** The same, and a learned vector for each "
-        "position of the window is added to the token embedding, so attention can tell how far back a token is.\n\n"
-        "What goes on to stage 2.2, by rules fixed before the runs: a start with one attention step runs there only "
-        "when attention is better here than the best convolution-only network by 0.03 or more, and it gets learned "
-        "positions only when they lower the validation loss by 0.02 or more. The kernel does not go on: every start "
-        "keeps kernel 3, because the search can widen a kernel itself.\n\n"
-        "The whole networks, drawn the same way: "
-        + ", ".join(f"[{NETWORKS[network]}](/assets/experiments/018-stage2-network-{network}.png)"
-                    for network in ("six_blocks_kernel3", "six_blocks_kernel7", "six_blocks_attention",
-                                    "six_blocks_attention_positions")) + ".",
+        "Which kind of block learns TinyStories best? Four fixed networks of about 380,000 parameters (width 64, six "
+        "blocks) train for 30 epochs with the winner of stage 1. They differ only in the mixing step, the part of a "
+        "block that reads earlier tokens:\n\n"
+        "1. **Convolutions, kernel 3.** The network of stage 1. It sees 13 tokens.\n"
+        "2. **Convolutions, kernel 7.** It sees 37 tokens.\n"
+        "3. **Attention in the last two blocks.** It sees the whole window of 256 tokens.\n"
+        "4. **Attention in the last two blocks, with learned positions.** The same, and it can also tell how far back "
+        "a token is.\n\n"
+        "Attention goes on to stage 2.2 only when it beats the best convolution network by 0.03 or more, and learned "
+        "positions only when they lower the loss by another 0.02. The kernel does not go on, because the search can "
+        "widen a kernel itself.",
     "3 starting network":
-        "Stage 2.1 let attention with learned positions through, so this stage grows two small starting networks "
-        "for 100 epochs each (generations of 10 epochs, a 5-minute search after each): a width-4 start with one "
-        "convolution block (8,328 parameters), and the same with one attention step and learned positions. The "
-        "width-8 start of Experiment 017 runs as a reference. The attention start replaces the plain one only when its "
-        "validation loss is lower by 0.02 or more. The width-8 start is not a candidate: the later stages start "
-        "from width 4 whatever it reaches.",
+        "Stage 2.1 let attention with learned positions through, so this stage checks whether attention also helps a "
+        "small network that grows. It grows three starting networks (Figure 3a) for 100 epochs each, with a search "
+        "after every 10 epochs:\n\n"
+        "1. **Width 4, convolution** (8,328 parameters). One convolution block, the smallest start.\n"
+        "2. **Width 4, with attention** (9,420 parameters). The same network with one attention step and learned "
+        "positions added. It wins only when its validation loss is lower by 0.02 or more.\n"
+        "3. **Width 8, convolution** (16,880 parameters). The start of Experiment 017, twice as wide. It is only a "
+        "reference and cannot win, because this experiment is about growing from 8,328 parameters.",
     "4 learning rate over the run":
-        "The start chosen in stage 2.2 again, with a constant learning rate while the network grows and then one "
-        "final training on a cosine without growth (the last fifth of the epochs), against the one cosine over all "
-        "epochs of stage 2.2. The new schedule wins only when its validation loss is lower by 0.02 or more.",
+        "Should the learning rate fall during the whole run, or stay constant while the network grows? The width-4 "
+        "start grows again, now at a constant rate for 80 epochs, and then trains for 20 epochs on a cosine without "
+        "growing. It is compared with the run of stage 2.2, which has one cosine over all 100 epochs, and wins only when "
+        "its validation loss is lower by 0.02 or more.",
     "5 parameter weight in the search score":
-        "The weight of the parameter count in the search's score: 0 (the earlier stages), 0.1 and 0.5. The winner is "
-        "the smallest network within 0.02 of the best validation loss, among the runs that end with at most 500,000 "
-        "parameters. A run starts only when the time left covers it and both final runs.",
+        "Should the search prefer small networks? Its score can also count the parameters, here with a weight of 0 (as "
+        "in the earlier stages), 0.1 or 0.5. All three runs start from the width-4 network, the one chosen in stage 2.2; "
+        "the width-8 network was only a reference there. The winner is the smallest network within 0.02 of the best "
+        "validation loss.",
     "6 final":
-        "The chosen setting for 550 epochs on seeds 1 and 2 (100 epochs when the time left does not cover that).",
+        "All chosen settings together, planned for 550 epochs on two seeds. The run was stopped by hand because it was "
+        f"too slow, and seed 2 did not run. Figure 6 shows the first {FINAL_SHOWN_EPOCHS} epochs of seed 1.\n\n"
+        "**What we check: does a longer run grow a better network?**",
 }
 
+
+# Under every drawing of a network: the documentation page that explains its boxes.
+HOW_TO_READ = "[[How to read network graphs|How to read this graph]]."
 
 # A drawing of what a stage compares, shown before its results: stage -> (image, caption).
 DIAGRAMS = {
     "1 optimizer and learning rate": (
         "018-stage1-fixed-network-block.png",
-        "The fixed network of stage 1, drawn by growingnn's graph drawer with one of its six blocks (the input at "
-        "the top). The real network repeats the part from `norms.0` to the second `add` six times between `embed` "
-        "and `final_norm`; the [whole network](/assets/experiments/018-stage2-network-six_blocks_kernel3.png) is a "
-        "very tall image. Blue: the layers of the convolution step. The boxes are explained in the legend under "
-        "Figure 2a."),
-    "2 context": ("018-stage2-architectures.png",
-                  "The three kinds of block the four architectures are made of, drawn by growingnn's graph drawer "
-                  "from the networks of the experiment script, each as a network with that one block (the input at "
-                  "the top). Colored: the layers of the mixing step, blue for a convolution with kernel 3, orange "
-                  "for kernel 7, green for causal attention; yellow is the learned position. White: the "
-                  "feed-forward step, norms, embedding and output layer, the same in all four. Architectures 1 and 2 "
-                  "have six blocks of their kind; 3 and 4 have four blocks of the first kind and then two attention "
-                  "blocks; only 4 has the learned positions. Drawn by "
-                  "`documentation/website/scripts/generate_experiment_018_architectures.py`."),
-}
-
-# How to read a stage's drawing, shown right under it.
-LEGENDS = {
-    "2 context": """**How to read Figure 2a.** In the image-classifier graphs of the earlier experiments a box was a convolution or a dense layer. Here most boxes are still dense layers: every name that ends in `_proj` is a linear layer without bias, and `weight (128, 64)` means it maps 64 values to 128. The new part is how they are grouped. The network is a chain of steps, numbered through: `steps.0` is the mixing step of block 1, `steps.1` its feed-forward step, `steps.2` the mixing step of block 2, and so on. A "module" box is a layer with weights, a "function" box is an operation without weights.
-
-| Box | What it is |
-| --- | --- |
-| `embed` | Token embedding: turns each of the 1,024 tokens into a vector of 64 values. |
-| `position_embed` (yellow) | Learned positions: one vector for each of the 256 places in the window, added to the token's vector. Only architecture 4 has it. |
-| `norms.N`, `final_norm` | A norm (RMSNorm) before step N and before the output layer. |
-| `add` | Residual sum: the step's result is added to what went into the step. The long arrow around each step is that input. |
-| `lm_head` | Output layer: turns the 64 values into a score for each of the 1,024 tokens. |
-| **Convolution mixing step** (blue, orange) | The gated short convolution of LFM2: `out_proj(c_proj(x) × conv(b_proj(x) × h_proj(x)))`. |
-| `b_proj`, `h_proj` | Two linear layers of the input; their results are multiplied (`mul.Tensor`), which is a gate on what goes into the convolution. |
-| `conv` | The convolution over the token sequence. `weight (64, 1, 3)`: 64 channels, each with its own kernel of 3, so it reads the current token and 2 before it (kernel 7: 6 before it). This is the only box of the step that reads earlier tokens. |
-| `c_proj` | A third linear layer of the input; it is multiplied with the convolution's result, a gate on what comes out. |
-| `out_proj` | The linear layer that writes the step's result back. |
-| `transpose`, `slice.Tensor`, `sym_size.int` | Bookkeeping without weights: `transpose` turns the data the way the convolution expects and back; `slice` cuts off the extra outputs so no token reads a later token; `sym_size` gives `slice` the window length. |
-| **Attention mixing step** (green) | Causal self-attention with one head. |
-| `q_proj`, `k_proj`, `v_proj` | Query, key and value: three linear layers of the input. |
-| `scaled_dot_product_attention` | Every position reads all earlier positions of the window, weighted by how well its query matches their keys. |
-| **Feed-forward step** (white, `steps.1`) | SwiGLU: `out_proj(silu(gate_proj(x)) × up_proj(x))`. It works on each position alone. |
-| `gate_proj`, `up_proj` | Two linear layers from 64 to 128 values; `silu` is the activation on the gate, `mul.Tensor` multiplies the two. |
-
-> [!CAPTION] Legend of Figure 2a.""",
-}
-
-# What a stage's decision changes in the stages after it, where the decision line does not say it.
-USED_NEXT = {
-    "2 context":
-        "Attention with learned positions passed the rule, so stage 2.2 grows a start with one attention step and "
-        "learned positions next to the plain convolution start. These fixed networks are not trained again; their "
-        "losses are the reference for what a fixed network of about the goal size reaches in 30 epochs.",
-    "3 starting network":
-        "The attention start did not beat the plain convolution start, so every later stage grows the convolution "
-        "start, without attention.",
+        "The fixed network of stage 1 with one of its six blocks (the input at the top). The "
+        "[whole network](/assets/experiments/018-stage2-network-six_blocks_kernel3.png) repeats the part from `norms.0` "
+        "to the second `add` six times. Blue: the layers of the convolution step. " + HOW_TO_READ),
+    "2 context": (
+        "018-stage2-architectures.png",
+        "The three kinds of block, each drawn as a network with one block (the input at the top). Colored: the mixing "
+        "step; yellow: the learned positions. Networks 1 and 2 have six blocks of their kind. Networks 3 and 4 have four "
+        "blocks of the first kind and then two attention blocks, and only 4 has the learned positions. The whole "
+        "networks: " + ", ".join(
+            f"[{index}](/assets/experiments/018-stage2-network-{network}.png)" for index, network in enumerate(
+                ("six_blocks_kernel3", "six_blocks_kernel7", "six_blocks_attention", "six_blocks_attention_positions"), 1))
+        + ". " + HOW_TO_READ),
+    "3 starting network": (
+        "018-stage3-starting-networks.png",
+        "The three starting networks, drawn whole (the input at the top). Blue: the convolution step, green: the "
+        "attention step, yellow: the learned positions. " + HOW_TO_READ),
 }
 
 
-# Stages whose loss chart comes before their drawing, with no table: the chart and a short answer say it all.
+def decision_text(stage: str, data: dict) -> str:
+    """The run's decision in the words of the report."""
+    decision = data["decision"]
+    if stage == "1 optimizer and learning rate":
+        return decision.replace("adamw", "AdamW").replace("sgd", "SGD")
+    if stage == "3 starting network":
+        chosen = next(run for run in data["runs"] if decision == f"start from {run['network']}")
+        return (f"start from width {TOKEN_VECTOR_WIDTH[chosen['network']]} "
+                f"({number(chosen['result']['starting_parameters'])} parameters)")
+    if stage == "4 learning rate over the run":
+        losses = {run["schedule"]: loss(run["result"]["final_validation_loss"]) for run in data["runs"]}
+        other = next(schedule for schedule in losses if schedule != decision)
+        return f"{SCHEDULES[decision]} (validation loss {losses[decision]} against {losses[other]})"
+    if stage == "5 parameter weight in the search score":
+        return f"parameter {decision.split(':')[0]}"
+    return renumbered(decision)
+
+
+def final_answer(stages: dict, run: dict) -> str:
+    """Under the chart of the final stage: where the run stands against the 100-epoch run of the same setting."""
+    chosen = next(r for r in stages["3 starting network"]["runs"] if r["network"] == "width4")
+    shown, last = run["epochs_data"][-1], run["last_recorded"]
+    return (f"**Answer: no.** After {len(run['epochs_data'])} epochs the validation loss was {loss(shown['valLoss'])} with "
+            f"{number(shown['paramCount'])} parameters. The same setting reached "
+            f"{loss(chosen['result']['final_validation_loss'])} in 100 epochs in stage 2.2. The epochs that are not shown "
+            f"change nothing: at epoch {last['epoch']}, the last one recorded, the loss was {loss(last['valLoss'])}.")
+
+
+# The stage whose loss chart comes before its drawing.
 CHART_FIRST = {"1 optimizer and learning rate"}
+# Stages whose chart and decision say it all.
+NO_TABLE = {"1 optimizer and learning rate", "4 learning rate over the run", "6 final"}
+
+WIDTH_CHART, TIME_CHART = "018-loss-by-width.png", "018-search-time.png"
 
 # Stages 2.1 and 2.2 are parts of one stage, under this heading.
 STARTING_NETWORK = """## Stage 2: starting network
 
-The search can widen a convolution's kernel, but it has no action that adds attention: a grown network has attention only when its starting network has it. So the starting network is chosen in two steps. Stage 2.1 compares the kinds of building block on large fixed networks, to choose the direction for stage 2.2: attention goes on only when it clearly helps there. Stage 2.2 then grows the small starting networks that stage 2.1 lets through and picks the one every later stage uses.
+The search has no action that adds attention, so a grown network has attention only when it starts with it. The starting network is therefore chosen in two steps: stage 2.1 checks on large fixed networks which kind of block is worth starting with, and stage 2.2 grows small networks made of those blocks.
 """
 
 
@@ -560,53 +746,50 @@ def stage_one_answer(stage_one: dict) -> str:
     others = sorted(run["result"]["final_validation_loss"] for run in finished if run is not best)
     return (f"**{OPTIMIZERS[best['optimizer']]} at learning rate {best['learning_rate']} reached the lowest validation "
             f"loss, {loss(best['result']['final_validation_loss'])}**; the other settings ended between "
-            f"{loss(others[0])} and {loss(others[-1])}.{edge_of_grid(stage_one)}")
+            f"{loss(others[0])} and {loss(others[-1])}.{edge_of_grid(stage_one)}{rate_floor(finished)}")
 
 
-def stage_section(number_in_report: int, stage: str, data: dict, chart: str | None, caption: str) -> str:
+def rate_floor(runs: list[dict]) -> str:
+    """The library never trains below a learning rate of 0.001, which cut the cosine of the small rates."""
+    ends = [run["epochs_data"][-1]["lr"] for run in runs if run["optimizer"] == "adamw"]
+    if not ends or min(ends) < 0.001:
+        return ""
+    return (" The AdamW runs were not compared on the planned schedule: growingnn never trains below a learning rate of "
+            "0.001, so AdamW at 0.001 trained at a constant rate and the other two stopped falling at 0.001.")
+
+
+def stage_section(figure: int, table: int | None, stage: str, stages: dict, chart: str, caption: str,
+                  widths: dict[str, int]) -> str:
+    data, part = stages[stage], "." in stage_number(stage)
     runs = data["runs"]
-    part = "." in stage_number(stage)
     lines = ([STARTING_NETWORK] if stage_number(stage) == "2.1" else []) + [
         f"{'###' if part else '##'} {stage_name(stage)}", "", STAGE_TEXT[stage], ""]
-    if not any(run["epochs_data"] or run["result"] for run in runs) and not data["skipped"]:
-        return "\n".join(lines + ["Pending: no run of this stage has started yet.", ""])
-    done = sum(bool(run["result"]) for run in runs)
-    if data["decision"] is None:
-        lines += [f"Partial: {done} of {len(runs)} started runs of this stage have finished; "
-                  f"the stage has no decision yet.", ""]
     diagram = DIAGRAMS.get(stage)
-    chart_first = stage in CHART_FIRST
-    parts = ([("chart", chart)] if chart else []) + ([("drawing", diagram)] if diagram else [])
-    if not chart_first:
+    parts = [("chart", chart)] + ([("drawing", diagram)] if diagram else [])
+    if stage not in CHART_FIRST:
         parts.reverse()
     for index, (kind, item) in enumerate(parts):
         letter = "ab"[index] if len(parts) == 2 else ""
         if kind == "drawing":
-            lines += [f"![Architectures of stage {stage}](/assets/experiments/{item[0]})", "",
-                      f"> [!CAPTION] Figure {number_in_report}{letter}. {item[1]}", ""]
-            if stage in LEGENDS:
-                lines += [LEGENDS[stage], ""]
+            lines += [f"![Networks of {stage_name(stage).lower()}](/assets/experiments/{item[0]})", "",
+                      f"> [!CAPTION] Figure {figure}{letter}. {item[1]}", ""]
         else:
-            lines += [f"![Stage {stage}](/assets/experiments/{item})", "",
-                      f"> [!CAPTION] Figure {number_in_report}{letter}. {caption}", ""]
-            if chart_first and stage_one_answer(data):
+            lines += [f"![{stage_name(stage)}](/assets/experiments/{item})", "",
+                      f"> [!CAPTION] Figure {figure}{letter}. {caption}", ""]
+            if stage in CHART_FIRST:
                 lines += [stage_one_answer(data), "", "The network trained in this stage is an example structure "
                           "based on the LFM2 model, with six convolution blocks at width 64; it does not come from "
                           "another experiment.", ""]
-    grows = any(run["grows"] for run in runs)
-    if not chart_first:
-        lines += [(table_growth if grows else table_fixed)(stage, runs), "",
-                  f"> [!CAPTION] Table {number_in_report}. {stage_name(stage)}, seed 1 unless a seed is named. "
+    if table:
+        grows = any(run["grows"] for run in runs)
+        lines += [table_growth(stage, runs, widths) if grows else table_fixed(stage, runs), "",
+                  f"> [!CAPTION] Table {table}. {stage_name(stage)}, seed 1. "
                   + ("" if grows else "Bold: the lowest validation loss. ")
                   + "\"Per paper token\" is the test loss times 1.322, comparable with the TinyStories paper.", ""]
-    if grows and chosen_actions(runs, stage):
-        lines += [chosen_actions(runs, stage), ""]
-    for skipped in data["skipped"]:
-        lines += [f"Skipped: `{skipped['run']}` ({skipped['reason']}).", ""]
     if data["decision"]:
-        lines += [f"**Decision:** {renumbered(data['decision'])}.", ""]
-        if stage in USED_NEXT:
-            lines += [f"**What it means for the next stages:** {USED_NEXT[stage]}", ""]
+        lines += [f"**Decision:** {decision_text(stage, data)}.", ""]
+    if stage == "6 final":
+        lines += [final_answer(stages, runs[0]), ""]
     return "\n".join(lines)
 
 
@@ -624,15 +807,8 @@ def edge_of_grid(stage_one: dict) -> str:
             f"{'higher' if side == 'highest' else 'lower'} rate may be better still.")
 
 
-def report(data: dict, charts: dict[str, str | None]) -> str:
+def report(data: dict, charts: dict[str, str], runs: list[dict]) -> str:
     stages = data["stages"]
-    complete = data["status"] == "complete"
-    running_stage = next((stage for stage, s in stages.items() if s["decision"] is None), None)
-    partial = "" if complete else (
-        f"\nPartial: {data.get('done', 0)} of {data.get('total', '?')} runs finished, stage "
-        f"{stage_number(running_stage) if running_stage else '?'} of {stage_number(list(stages)[-1])} is running "
-        f"(`{data.get('running')}`), updated {data.get('updated_at', '—')}. "
-        f"{data.get('budget_hours_left', '—')} of the 72 training hours are left.\n")
     captions = {
         "1 optimizer and learning rate": "Next-token loss of the fixed network for each optimizer and learning rate; "
                                          "training (bold) and validation (dotted). One training of 30 epochs, no growth, "
@@ -650,31 +826,23 @@ def report(data: dict, charts: dict[str, str | None]) -> str:
                                                   "score. Top: next-token loss, training (bold) and validation "
                                                   "(dotted). Bottom: parameters on a log scale. Gray lines are "
                                                   "generation boundaries (10 epochs per generation).",
-        "6 final": "The final setting on each seed. Top: next-token loss, training (bold) and validation (dotted). "
+        "6 final": "The final setting, seed 1. Top: next-token loss, training (bold) and validation (dotted). "
                    "Bottom: parameters on a log scale. Gray lines are generation boundaries (10 epochs per generation).",
     }
-    sections = "\n".join(stage_section(index, stage, stages[stage], charts.get(stage), captions[stage])
-                         for index, stage in enumerate(stages, start=1))
-    decided = "\n".join(f"- {stage_name(stage)} → {renumbered(s['decision'])}."
-                        for stage, s in stages.items() if s["decision"])
-    if complete and data.get("mean_final_test_loss") is not None:
-        spread = (f" (standard deviation {data['stdev_final_test_loss']:.3f})"
-                  if data.get("stdev_final_test_loss") is not None else "")
-        decided += (f"\n- The final setting ends at a mean test loss of {data['mean_final_test_loss']:.3f}{spread}, "
-                    f"{data['mean_final_test_loss'] * 1.322:.3f} per paper token; the goal of at most 500,000 parameters "
-                    f"is {'met' if data.get('final_within_parameter_goal') else 'missed'}. Experiment 017's grown models "
-                    f"ended at 2.51 and 2.77.")
-    summary = "\n".join(part for part in (decided or "- No stage has a decision yet.", findings(stages)) if part)
-    running = "" if complete else " The experiment is still running: these are the decisions so far, not final conclusions."
+    widths = {run["name"]: run["searches"][-1]["width_after"] for run in runs}
+    tables = {stage: index for index, stage in enumerate((s for s in stages if s not in NO_TABLE), start=2)}
+    sections = "\n".join(stage_section(figure, tables.get(stage), stage, stages, charts[stage], captions[stage], widths)
+                         for figure, stage in enumerate(stages, start=1))
+    figures, last_table = len(stages), 1 + len(tables)
     return f"""# Experiment 018: training settings for growing a TinyStories language model
-{partial}
+
 ## Context
 
 In Experiment 017 the grown language models stayed at a test loss of 2.51 and 2.77. This experiment looks for the training settings around the algorithm that let growingnn grow a TinyStories language model from 8,328 parameters into a good one of at most 500,000 parameters.
 
 ## Setup
 
-The experiment tests the settings one at a time, in five stages: the optimizer and learning rate (stage 1), the starting network (stage 2, in two parts), the learning rate over the run (stage 3), the weight of the parameter count in the search's score (stage 4), and the final setting on two seeds (stage 5). Each stage's winner is used by every later stage; the rules for choosing a winner were fixed before any run. Stage 1 and stage 2.1 train fixed networks that do not grow; from stage 2.2 on the networks grow.
+The experiment tests the settings one at a time, in five stages: the optimizer and learning rate (stage 1), the starting network (stage 2, in two parts), the learning rate over the run (stage 3), the weight of the parameter count in the search's score (stage 4), and all chosen settings together in a longer run (stage 5). Each stage's winner is used by every later stage; the rules for choosing a winner were fixed before any run. Stage 1 and stage 2.1 train fixed networks that do not grow; from stage 2.2 on the networks grow.
 
 | Fixed in every run | Value |
 | --- | --- |
@@ -682,26 +850,25 @@ The experiment tests the settings one at a time, in five stages: the optimizer a
 | Tokenizer | byte-level BPE, 1,024 tokens; 1.322 of our tokens for one token of the TinyStories paper |
 | Training | windows of 256 tokens, 100,000 new windows per epoch, batch 128, gradient clipping at 1, no weight decay |
 | Growth | generations of 10 epochs; growth actions only (no shrinking, no dropout) |
-| Search | Monte Carlo, 5 minutes, each candidate scored by its next-token validation loss after 2 epochs on 5,000 training windows |
+| Search | Monte Carlo 2, 5 minutes, or longer until every candidate is scored once. A candidate is scored by its next-token validation loss after 2 epochs on 5,000 training windows. The 4 best are then measured 2 more times on the whole validation set, and the best of them is applied |
 | Size goal | at most 500,000 parameters, checked at the end; nothing limits the search to it |
 | Time | 72 hours of training for the whole experiment |
 
 > [!CAPTION] Table 1. Settings that no stage changes.
 
 {sections}
-{actions_section(stages, len(stages) + 1)}
 ## Summary
 
-{summary}
-
-Stages 1 to 4 ran one seed each, so a difference near the 0.02 that the rules ask for can be seed noise, and stage 1 and stage 2.1 chose their winners on a fixed network of about 380,000 parameters, not on a growing one.{running}
-"""
+{summary(stages, runs)}
+{best_action_section(runs, figures + 1, last_table + 1, WIDTH_CHART)}
+{stopped_widening_section(runs, last_table + 2, figures + 2)}
+{slow_section(final_run(runs), figures + 2, TIME_CHART)}"""
 
 
 def main() -> None:
     data = experiment()
     stages = data["stages"]
-    charts: dict[str, str | None] = {}
+    charts: dict[str, str] = {}
 
     def labeled(stage: str, runs: list[dict] | None = None) -> list[tuple[str, dict]]:
         return [(LABELS[stage](run), run) for run in (stages[stage]["runs"] if runs is None else runs)]
@@ -724,13 +891,18 @@ def main() -> None:
         if stage in stages and chart_growth(labeled(stage), name):
             charts[stage] = name
 
-    REPORT.write_text(report(data, charts), encoding="utf-8")
+    runs = growth_runs(stages)
+    chart_loss_by_width(runs, WIDTH_CHART)
+    chart_time(final_run(runs), TIME_CHART)
+
+    REPORT.write_text(report(data, charts, runs), encoding="utf-8")
     snapshot = {key: value for key, value in data.items() if key not in ("stages", "runs")}
     snapshot["stages"] = {stage: {"decision": s["decision"], "skipped": s["skipped"],
                                   "runs": [{"name": run["name"], "epochs_trained": len(run["epochs_data"]),
                                             "result": {k: v for k, v in (run["result"] or {}).items() if k != "generations"}
                                             or None} for run in s["runs"]]}
                           for stage, s in stages.items()}
+    snapshot["searches"] = {run["name"]: run["searches"] for run in runs}
     SNAPSHOT.parent.mkdir(parents=True, exist_ok=True)
     SNAPSHOT.write_text(json.dumps(snapshot, indent=1), encoding="utf-8")
     print(f"wrote {REPORT.relative_to(ROOT)}")

@@ -193,7 +193,7 @@ prescore (about 0.10) in every rollout.
 | --- | --- |
 | Rank inside the search, as `ActionBudgetFilter` uses | Needs many measured actions before it means anything: the first measured child is always "the middle". It also forgets how far ahead the best action is. The relative score is the same idea with the distances kept. |
 | Smallest to largest mapped to 0–1 (MuZero does this in its tree) | One failed action stretches the range and pushes all normal actions together. |
-| Share of the gain, `(score − median) / (best − median)`, the unit of the Experiment 020 report | The best action is always exactly 1, so the tree cannot see whether it is far ahead or barely ahead. It is kept as the lower limit of the spread. |
+| Share of the gain, `(score − median) / (best − median)`, the unit of the Experiment 021 report | The best action is always exactly 1, so the tree cannot see whether it is far ahead or barely ahead. It is kept as the lower limit of the spread. |
 | Advantage over "no action": score the unchanged network once per search and subtract it | The level is known before any action is measured and does not depend on which actions were picked. It costs one training per search, and we do not know whether typical actions lie near it. Open question 3. |
 
 ## Open questions

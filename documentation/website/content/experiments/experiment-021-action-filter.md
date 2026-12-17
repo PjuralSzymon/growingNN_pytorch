@@ -1,4 +1,4 @@
-# Experiment 020: which action filter cuts the search the most without losing quality
+# Experiment 021: which action filter cuts the search the most without losing quality
 
 ## Context
 
@@ -51,7 +51,7 @@ Why these designs and not simply whole runs with and without a filter: that was 
 
 **What we check: how many actions does a language model allow as it gets deeper, and how many does each filter pass on?**
 
-![Action lists](/assets/experiments/020-lists.png)
+![Action lists](/assets/experiments/021-lists.png)
 
 > [!CAPTION] Figure 1. Actions passed to the fifth search (log scale) by the depth of the language model, width 8, each filter with the library's settings. Black: all actions, without a filter.
 
@@ -63,7 +63,7 @@ Why these designs and not simply whole runs with and without a filter: that was 
 
 In the TinyStories runs without a filter, 80 settings of the four filters watched all 28 searches. A full search scores every action, so every setting is graded on the same searches. The **lost share** is 0 when the filter kept the best action and 1 when the best action it kept is no better than a typical one.
 
-![Watched settings](/assets/experiments/020-watching.png)
+![Watched settings](/assets/experiments/021-watching.png)
 
 > [!CAPTION] Figure 2. TinyStories, 28 searches of 4 runs without a filter: one filled dot per watched setting, colored by filter. X: actions cut. Y: lost share of the search's gain. Hollow dots: what a cut of the same size loses when it ignores the scores. Low and to the right is best.
 
@@ -88,7 +88,7 @@ In the TinyStories runs without a filter, 80 settings of the four filters watche
 
 **What we check: with the filter switched on, do runs end as well as runs with a full search of the same seed?**
 
-![TinyStories runs](/assets/experiments/020-real-runs.png)
+![TinyStories runs](/assets/experiments/021-real-runs.png)
 
 > [!CAPTION] Figure 3. TinyStories, 4 seeds of each: full search (black), one random action (gray) and the budget filter (blue). Top: next-token loss, training (bold, mean of the seeds) and validation (dotted, every seed). Bottom: parameters of every seed. Gray vertical lines are generation boundaries (10 epochs per generation); a search follows each one.
 
@@ -110,7 +110,7 @@ Seed 1 is the exception: it lost 0.2016. The two runs parted after generation 1:
 
 **What we check: does the budget filter also keep the quality on the CIFAR-10 growth run?**
 
-![CIFAR-10 runs](/assets/experiments/020-cifar10-runs.png)
+![CIFAR-10 runs](/assets/experiments/021-cifar10-runs.png)
 
 > [!CAPTION] Figure 4. CIFAR-10, seed 1: full search (black), one random action (gray) and the budget filter with 16 actions (blue). Top: accuracy, training (bold) and validation (dotted). Bottom: parameters (log scale). Gray vertical lines are generation boundaries (20 epochs per generation).
 
@@ -126,7 +126,7 @@ Seed 1 is the exception: it lost 0.2016. The two runs parted after generation 1:
 
 ## Summary
 
-![Cut and quality lost of every filter](/assets/experiments/020-summary.png)
+![Cut and quality lost of every filter](/assets/experiments/021-summary.png)
 
 > [!CAPTION] Figure 5. One row per filter that was switched on in real searches. Left: the share of the actions it cut. Right: the quality it lost against a full search, in the unit of its test; right of zero the filter is worse. For whole runs, dots are seeds, the colored line is their mean, the dashed line is the limit and the shaded zone is what the test allows. For the place ban filters, the dot is the mean over 27 saved models with its 95% interval.
 
