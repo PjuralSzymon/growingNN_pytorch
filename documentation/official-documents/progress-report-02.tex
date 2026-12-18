@@ -1,0 +1,263 @@
+% Part 2 report. Build: documentation/official-documents/build-report.bat 2
+% Charts: python documentation/website/scripts/generate_official_report_02_charts.py (from the repository root)
+\documentclass{llncs}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage{cite}
+\usepackage{caption}
+\usepackage{tikz}
+\usetikzlibrary{positioning}
+\captionsetup{font=small,skip=4pt}
+\setlength{\intextsep}{5pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{7pt plus 2pt minus 2pt}
+\setlength{\floatsep}{7pt plus 2pt minus 2pt}
+
+\tikzset{every node/.append style={transform shape},
+  layer/.style={draw, rounded corners=1pt, minimum height=5mm, inner xsep=2.5pt, font=\scriptsize},
+  block/.style={layer, fill=blue!12},
+  copied/.style={layer, fill=green!18},
+  added/.style={layer, fill=orange!25},
+  sum/.style={draw, circle, inner sep=.8pt, font=\scriptsize},
+  flow/.style={->, >=stealth}}
+
+\begin{document}
+
+\title{Development of GrowingNN Architecture Search Algorithms in PyTorch\\
+Results Report, Part 2 (01.12.2026 -- 31.12.2026)\thanks{This work was carried out under agreement no.~UMO-2024/53/B/ST6/00021 with the National Science Centre, Poland (Narodowe Centrum Nauki).}}
+\titlerunning{GrowingNN Architecture Search, Part 2}
+\author{Szymon Świderski}
+\authorrunning{S. Świderski}
+\institute{}
+\maketitle
+
+\begin{abstract}
+GrowingNN trains a network in generations and, between them, a search algorithm chooses one change to its architecture. Part 1 of this report showed that the grown networks keep learning. This part is about the search itself and whether it recognizes a change that really helps. We tuned the Monte Carlo tree search, compared five ways of choosing the simulation set and settled on one, and added an action that duplicates a whole residual block. The block action helped when applied by hand, but the search almost never chose it, which showed that the scoring of candidates was too noisy. We therefore rebuilt the scoring. The new version, Monte Carlo 2, finds a known good action in all three repeated tests. With it, a network of 904 parameters, which reaches only 53\% on CIFAR-10 by itself, grew into networks with about 80\% to 83\%. These networks are still small: one with 123 thousand parameters came within 4~pp of a network 44 times larger. The same method also grows networks on the harder CIFAR-100 and Tiny ImageNet.
+\keywords{dynamic neural networks \and neural architecture search \and Monte Carlo tree search \and simulation set}
+\end{abstract}
+
+\section{Introduction}
+
+GrowingNN~\cite{growingnn_original} starts from a small network and grows it during training. After each generation, which is a fixed number of training epochs, a search algorithm may apply one action to the network, for example add a convolution or widen an existing one. To choose the action, the search runs a simulation: it applies each candidate action to a copy of the network, trains the copy briefly on a small part of the data, called the simulation set, and gives it a score, which is its validation accuracy. The implementation is open source~\cite{growingnn_repo}.
+
+Part 1 ended with four open questions: how each action is scored, what the score function should be, how the simulation set is generated, and what the final form of the simulation algorithm should be. This part describes six experiments that work on them. Each one starts from what the previous one left open. As in Part 1, training accuracy is measured on the images used to update the weights, validation accuracy on held-out images that the search may use, and test accuracy on separate images that the search never sees. Differences between accuracies are given in percentage points (pp).
+
+\section{Tuning the Monte Carlo Search}
+
+The search used so far is Monte Carlo tree search~\cite{kocsis2006}. It builds a tree of possible changes and decides with the UCB1 rule which branch to test next. We first compared it with two new variants, but neither was better: on CIFAR-10 the existing search reached 59.3\% mean test accuracy and the variants 55.5\% and 55.9\% (two seeds each). We kept it and tuned its settings instead.
+
+Nine settings were tuned in two passes (Fig.~\ref{fig:settings}). In the first pass we started from the default values and changed one setting at a time, kept its best value and moved on to the next setting. The second pass went through all nine settings again, now starting from the winners of the first, to check whether the choices still held. Every value was tested by growing a network of 296 parameters on CIFAR-10 for 10 generations of 20 epochs, with two seeds.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/010-tuned-settings.png}
+\caption{Final validation accuracy on CIFAR-10 for every tested value of the nine settings. Points are means of two seeds, vertical lines join the two seeds. The star is the value we chose, the best one of the second pass.}
+\label{fig:settings}
+\end{figure}
+
+One setting mattered far more than the others, the size of the simulation set. The old default of 128 images, 0.3\% of the training data, was the worst value in both passes, 12 to 25~pp below the best one. Larger sets also make every search slower, so we looked for the smallest set that still gives a good result. This is 10\% of the training data, which also won the second pass. The other settings gave a less clear picture. For six of the nine the best value changed between the passes, so their values are a practical choice and not a proven optimum.
+
+\section{Which Images the Simulation Uses}
+
+A larger simulation set helped, so the next question was which images it should contain. Until now they were drawn at random. We compared this with four other methods, all with 10\% of the training data and the same number of images from each class. EL2N~\cite{paul2021} keeps the hardest images, CCS~\cite{zheng2023} covers the range from easy to hard without the very hardest, and Moderate~\cite{xia2023} keeps the middle of every class. Moderate coverage, our variant, also avoids similar images.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/011-selectors.png}
+\caption{Final test accuracy of the grown network for each way of choosing the simulation set. Bars are means, dots are seeds, orange marks the best method. CIFAR-100 was run later, with the improved search and the three methods that were kept. On MNIST, Moderate has one seed and Moderate coverage was not run.}
+\label{fig:selectors}
+\end{figure}
+
+On the first two datasets there was no single winner (Fig.~\ref{fig:selectors}): Moderate was best on CIFAR-10 and CCS on MNIST. To decide, we repeated the comparison on the harder CIFAR-100 with the improved search of Section~\ref{sec:mc2} and three seeds. Moderate was best again, with 55.3\% against 52.4\% for CCS and 48.8\% for EL2N, so it is our final choice and now the default in the library. Its lead is smaller than the differences between seeds, 5 to 6~pp, so it is the best supported choice and not a proven winner. The other long runs in this report were made before this decision. They use CCS, and random images on Tiny ImageNet.
+
+Moderate is also simple. It trains nothing and only compares the pixel values of the images (Fig.~\ref{fig:moderate}):
+
+\begin{center}
+\small
+\begin{tabular}{@{}r@{~~}l@{~~=~~}l@{}}
+\toprule
+\multicolumn{3}{@{}l}{For each class separately:}\\
+1. & center & the mean of all training images of the class\\
+2. & distance & for each image, how far it is from the center\\
+3. & median & the median of these distances\\
+4. & order & the images sorted by how close their distance is to the median\\
+5. & kept & the first images in this order, 10\% of the class\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/015-moderate.png}
+\caption{How Moderate chooses 45 of the 432 training images of the CIFAR-100 class apple. Top: the mean image, every image at its distance from it, and the number of images at each distance. Bottom: examples. The closest images are grayish, the farthest have extreme backgrounds, and Moderate keeps the ordinary ones in between.}
+\label{fig:moderate}
+\end{figure}
+
+\section{A New Action: Duplicating a Residual Block}
+
+Until now every action changed a single layer. Residual networks~\cite{he2016} are built from whole blocks, whose input is added back to their output, so we added actions that duplicate or remove such a block (Fig.~\ref{fig:block}). The action finds the blocks by itself in the graph of the network.
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}[node distance=3.2mm, scale=.94]
+\node[layer] (in) {input};
+\node[block, right=5mm of in] (c1) {Conv};
+\node[block, right=of c1] (b1) {BatchNorm};
+\node[sum, right=of b1] (s1) {+};
+\node[layer, right=of s1] (r1) {ReLU};
+\node[copied, right=5mm of r1] (c2) {Conv};
+\node[copied, right=of c2] (b2) {BatchNorm};
+\node[sum, right=of b2] (s2) {+};
+\node[copied, right=of s2] (r2) {ReLU};
+\node[layer, right=of r2] (out) {output};
+\foreach \a/\b in {in/c1, c1/b1, b1/s1, s1/r1, r1/c2, c2/b2, b2/s2, s2/r2, r2/out} \draw[flow] (\a) -- (\b);
+\draw[flow] (in.north) -- ++(0,3.2mm) -| (s1.north);
+\draw[flow] (r1.north) -- ++(0,3.2mm) -| (s2.north);
+\end{tikzpicture}
+\caption{The final version of the action. Blue: a residual block of the network. Green: its copy, inserted after the ReLU of the block. The copy starts close to passing its input through unchanged.}
+\label{fig:block}
+\end{figure}
+
+To see whether the action is useful, we applied it by hand to a trained CIFAR-10 network, trained it for one more generation, and compared it with the same network without any change. The first version gained 1.9~pp. Placing the copy after the ReLU raised the gain to 4.2~pp, and this became the final version (Fig.~\ref{fig:duplicate}, left). Removing a block cost 13~pp.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.74\textwidth]{figures/012-duplicate.png}
+\caption{Three versions of the block duplicate, each including the changes of the one before. Left: gain in validation accuracy over the unchanged network after one generation (bars are means, dots are two seeds). Right: in how many of 58 searches, still with 128 simulation images, the duplicate was offered, in the top five, and chosen.}
+\label{fig:duplicate}
+\end{figure}
+
+When the same action was left to the search, it was almost never used: the final version was offered in 33 of 58 searches and chosen in none (Fig.~\ref{fig:duplicate}, right). The reason is in the scores. Shortly after it is applied, the duplicate is only about 2~pp better than no change, while candidates that change almost nothing, such as added dropout, already differ in score by about 12~pp (one standard deviation). A useful action is lost in this noise. This result moved our attention from the actions to the scoring itself.
+
+\section{Monte Carlo 2: a Search That Can Trust Its Scores}\label{sec:mc2}
+
+\subsection{What was wrong and what changed}
+
+In the old search, which we now call Monte Carlo 1, a candidate was scored only after one or two random further actions, and only once (Fig.~\ref{fig:steps}). The score therefore described the candidate mixed with random changes, and a candidate could win because it had rarely been tested. Monte Carlo 2 corrects this:
+\begin{itemize}
+\item It scores the candidate itself, at least once for every candidate, and repeats the measurement when time allows.
+\item It trains all candidates of one search with the same random seeds and restarts the learning rate for each, so that differences come from the architecture.
+\item It averages the measurements and applies the best candidate on average.
+\end{itemize}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/013-scoring-steps.png}
+\caption{A simplified sketch, a kind of pseudocode in blocks, of how one candidate gets its score in the old and in the new search. It shows only the main idea. The real algorithms do more, for example they build a search tree and decide which candidate to test next.}
+\label{fig:steps}
+\end{figure}
+
+\subsection{Does it find an action that is known to be good?}
+
+We saved one network at a moment when a very good action was available. Training every option for a full generation showed how large the difference is: adding a convolution with BatchNorm gained 18.6~pp over no change, and the next best action only 3.7~pp (Fig.~\ref{fig:known}, left). We then repeated the search on this saved network after each correction. Scoring for more epochs did not help. Repeating the measurements made the search choose the good action with all three seeds, and the final version also increased its lead, from 3.5 to 6.1~pp on average (Fig.~\ref{fig:known}, right).
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.84\textwidth]{figures/013-known-good-action.png}
+\caption{One saved decision on CIFAR-10. Left: validation accuracy after each action when the network is really trained (one seed). Right: how far the score of the good action is above the next best one in the simulation, for four versions of Monte Carlo 2. Bars are means, dots are three seeds.}
+\label{fig:known}
+\end{figure}
+
+\subsection{A better starting network and longer runs}
+
+Better scoring alone did not give better networks: eight complete runs from the 296-parameter network all ended between 59\% and 64\% validation accuracy. We therefore gave the starting network BatchNorm and one residual block, which the search could not add by itself. With the same search, validation accuracy after 100 epochs rose from 53.8\% to 63.2\% (one seed each). This network has only 904 parameters and is used in all further CIFAR-10 runs.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\textwidth]{figures/013-version-comparison.png}
+\caption{Monte Carlo 1 (blue) and Monte Carlo 2 (orange) on CIFAR-10 from the same starting network, first 300 epochs. Gray lines separate generations of 30 epochs. Red crosses mark two runs stopped by a graphics card error.}
+\label{fig:versions}
+\end{figure}
+
+In a direct comparison, Monte Carlo 2 reached 80.0\% test accuracy after 300 epochs and Monte Carlo 1 reached 67.6\% (Fig.~\ref{fig:versions}). Only one run of each survived to this point, so this shows a direction and not a final result. Almost the whole final network is the work of the search (Fig.~\ref{fig:grown}).
+
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}[node distance=3mm]
+\node[block] (a1) {Conv 8};
+\node[block, right=6mm of a1] (a2) {Conv 8};
+\node[sum, right=of a2] (as) {+};
+\node[layer, right=of as] (ap) {pooling};
+\node[layer, right=of ap] (al) {Linear};
+\foreach \a/\b in {a1/a2, a2/as, as/ap, ap/al} \draw[flow] (\a) -- (\b);
+\draw[flow] (a1.north) -- ++(0,2.6mm) -| (as.north);
+\node[block, below=6mm of a1] (b1) {Conv 64};
+\node[added, right=6mm of b1] (b2) {Conv 256};
+\node[added, right=of b2] (b3) {Conv 64};
+\node[block, right=of b3] (b4) {Conv 64};
+\node[sum, right=of b4] (bs) {+};
+\node[added, right=of bs] (b5) {Conv 256};
+\node[layer, right=of b5] (bp) {pooling};
+\node[layer, right=of bp] (bl) {Linear};
+\foreach \a/\b in {b1/b2, b2/b3, b3/b4, b4/bs, bs/b5, b5/bp, bp/bl} \draw[flow] (\a) -- (\b);
+\draw[flow] (b1.north) -- ++(0,2.6mm) -| (bs.north);
+\end{tikzpicture}
+\caption{The starting network (top, 904 parameters) and the network that Monte Carlo 2 grew from it in nine generations (bottom, 485{,}504 parameters). Numbers are channels, orange layers were added by the search, blue ones were widened. BatchNorm and ReLU after the convolutions are not drawn.}
+\label{fig:grown}
+\end{figure}
+
+A second test compared the search with random growth and with no growth, also for 300 epochs. Without growth the network stays at 53\% test accuracy, and with Monte Carlo 2 it reached 82.3\% with 122{,}624 parameters. One random run ended at 72.6\% with 11{,}852 parameters, the other at 85.7\%, but with 5{,}388{,}544, 44 times more than the search used. The best result of Part 1, 91.2\%, is still higher, but it started from 187{,}008 parameters designed by hand.
+
+\section{Bigger Datasets}
+
+The next experiment checked whether Monte Carlo 2 also works on CIFAR-100 (100 classes) and Tiny ImageNet (200 classes, larger images), with one seed for every run. Accuracy rose through the generations on all three datasets, most after the first widening (Fig.~\ref{fig:datasets}). CIFAR-10 reached 82.7\% test accuracy, CIFAR-100 57.9\% and Tiny ImageNet 30.7\%. On CIFAR-100 the network overfitted at the end, and on Tiny ImageNet it was too small.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\textwidth]{figures/014-three-datasets.png}
+\caption{Growth with Monte Carlo 2 on three datasets, one seed each. Top: accuracy during training. Bottom: size of the network. Gray lines separate generations.}
+\label{fig:datasets}
+\end{figure}
+
+We then repeated the runs with a longer search and a wider starting network for Tiny ImageNet, and grew a second network next to each by random actions. Monte Carlo 2 ended above random growth on every dataset: 79.8\% against 71.9\% on CIFAR-10, 47.9\% against 28.0\% on CIFAR-100 and 42.6\% against 39.9\% on Tiny ImageNet. Much of this lead comes from size, since on CIFAR the random networks stayed about ten times smaller. On CIFAR the longer search did not help and the first runs were better.
+
+\section{What Still Limits the Search}
+
+The search works well when one action is clearly better than the others, as in Fig.~\ref{fig:known}. Most decisions are not that clear, and they become harder as the network grows. A bigger network offers many more possible actions, up to 72 in one search against 14 at the start (Fig.~\ref{fig:limits}, left), and each of them takes longer to train. In the last searches on CIFAR there was time to measure almost every candidate only once. The best scores are then nearly equal: in 25 of 27 searches the first candidate led the second by less than 1~pp (Fig.~\ref{fig:limits}, right). When we really trained all 16 growing candidates of one ordinary search, the one chosen by the simulation was only ninth.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.84\textwidth]{figures/014-search-limits.png}
+\caption{Every search of the runs in Fig.~\ref{fig:datasets}. Left: number of candidate actions. Right: how far the best score was above the second best; the dashed line marks 1~pp.}
+\label{fig:limits}
+\end{figure}
+
+The simulation therefore still needs work. We will continue to study how its scores relate to real training and look for a better way to search among many actions.
+
+\section{Summary}
+
+This part turned the search from an algorithm that was easily misled by noise into one that recognizes a clearly good action. The main steps were a much larger simulation set, 10\% of the training data in place of 128 images, a better way of choosing its images, a working action for whole residual blocks, and Monte Carlo 2, which scores every candidate itself and averages its measurements. With it, a network of 904 parameters grew into networks with about 80\% to 83\% test accuracy on CIFAR-10, and growth also worked on harder datasets.
+
+Not everything is solved yet. When several candidates are similarly good, their scores are almost equal and the search cannot tell them apart, most of all in bigger networks with many possible actions. It has also not been shown to beat random growth at the same network size, and many long runs have only one seed. The next part will look at the score function, at a search that spends its time on fewer and better chosen candidates, and at other kinds of networks.
+
+\subsubsection*{Acknowledgments.} The results presented in this report were obtained under agreement no.~UMO-2024/53/B/ST6/00021 with the National Science Centre, Poland (Narodowe Centrum Nauki, NCN).
+
+\begin{thebibliography}{7}
+\bibitem{growingnn_original}
+Świderski, S., Jastrzębska, A.: Dynamic Growing and Shrinking of Neural Networks with Monte Carlo Tree Search. In: Computational Science, ICCS 2024. LNCS, vol. 14832. Springer (2024). \url{https://doi.org/10.1007/978-3-031-63749-0_25}
+
+\bibitem{growingnn_repo}
+Świderski, S.: growingNN\_pytorch: PyTorch implementation of GrowingNN. GitHub repository (2026). \url{https://github.com/PjuralSzymon/growingNN_pytorch}
+
+\bibitem{kocsis2006}
+Kocsis, L., Szepesvári, C.: Bandit based Monte-Carlo planning. In: ECML 2006. LNCS, vol. 4212, pp. 282--293. Springer (2006).
+
+\bibitem{paul2021}
+Paul, M., Ganguli, S., Dziugaite, G.K.: Deep learning on a data diet: finding important examples early in training. In: NeurIPS 2021.
+
+\bibitem{zheng2023}
+Zheng, H., Liu, R., Lai, F., Prakash, A.: Coverage-centric coreset selection for high pruning rates. In: ICLR 2023.
+
+\bibitem{xia2023}
+Xia, X., Liu, J., Yu, J., Shen, X., Han, B., Liu, T.: Moderate coreset: a universal method of data selection for real-world data-efficient deep learning. In: ICLR 2023.
+
+\bibitem{he2016}
+He, K., Zhang, X., Ren, S., Sun, J.: Deep residual learning for image recognition. In: CVPR 2016, pp. 770--778.
+\end{thebibliography}
+
+\end{document}
