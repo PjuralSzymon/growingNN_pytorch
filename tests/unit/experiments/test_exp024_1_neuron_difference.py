@@ -56,10 +56,10 @@ def test_doubling_gives_the_chosen_difference_and_keeps_the_function_when_it_is_
                                torch.tensor(DIFFERENCES, dtype=torch.float64).view(-1, 1).expand(-1, experiment.NEURONS))
 
 
-def test_changed_outgoing_weights_make_the_copies_learn_differently_and_forget_nothing(case, network):
+def test_a_changed_next_layer_makes_the_copies_learn_differently_and_forgets_nothing(case, network):
     data = case.data(0)
     direction = experiment.random_direction(network[2], torch.Generator().manual_seed(1), dimension=1)
-    doubled = experiment.doubled(network, direction, DIFFERENCES, "outgoing")
+    doubled = experiment.doubled(network, direction, DIFFERENCES, "next_layer")
 
     first, second = doubled[2].chunk(2, dim=2)
     difference = (first - second).norm(dim=1) / network[2].norm(dim=1)
@@ -123,7 +123,6 @@ def test_classes_are_compared_by_cross_entropy_and_tokens_are_read_as_one_hot():
     (experiment.FORGETTING_FORMULAS, "power", (0.5, 3.0), True),
     (experiment.FORGETTING_FORMULAS, "exponential", (0.01, 0.2), True),
     (experiment.LEARNING_FORMULAS, "logarithm", (0.3, 1e-3), False),
-    (experiment.LEARNING_FORMULAS, "s_curve", (2.0, 1e-4, 0.5), False),
 ])
 def test_the_formula_that_made_the_points_is_found_again(formulas, true_formula, parameters, relative):
     x = np.geomspace(1e-6, 1, 13) if not relative else np.geomspace(1e-3, 1, 10)
@@ -145,9 +144,9 @@ def test_learning_is_the_improvement_since_the_doubling_and_waiting_ends_at_half
     loss = [[2.0] * len(differences), [2.0] + [1.5] * (len(differences) - 1), [1.9] + [1.0] * (len(differences) - 1)]
     way = {"steps": steps, "loss": loss, "distance": [[0.0] * len(differences)] * 3,
            "answer_distance": [[0.0] * len(differences)], "loss_rise": [[0.0] * len(differences)]}
-    runs = [{"differences": differences, "loss_before": 2.0, "ways": {"outgoing": way}}] * 2
+    runs = [{"differences": differences, "loss_before": 2.0, "ways": {"next_layer": way}}] * 2
 
-    result = experiment.analyse_way(runs, "outgoing")
+    result = experiment.analyse_way(runs, "next_layer")
 
     assert result["loss_before"] == 2.0
     assert result["improvement"][-1] == pytest.approx([0.1] + [1.0] * (len(differences) - 1))
@@ -185,14 +184,14 @@ def test_a_finished_seed_that_lacks_a_way_gets_only_that_way(small_experiment):
     experiment.main()
     path = small_experiment / "runs" / "synthetic-seed00.json"
     complete = json.loads(path.read_text(encoding="utf-8"))
-    without_outgoing = {way: complete["ways"][way] | {"mark": "earlier"} for way in experiment.WAYS_THAT_FORGET}
-    path.write_text(json.dumps(complete | {"ways": without_outgoing}), encoding="utf-8")
+    without_next_layer = {way: complete["ways"][way] | {"mark": "earlier"} for way in experiment.WAYS_THAT_FORGET}
+    path.write_text(json.dumps(complete | {"ways": without_next_layer}), encoding="utf-8")
 
     experiment.main()
 
     ways = json.loads(path.read_text(encoding="utf-8"))["ways"]
     assert all(ways[way]["mark"] == "earlier" for way in experiment.WAYS_THAT_FORGET)
-    assert ways["outgoing"] == complete["ways"]["outgoing"]
+    assert ways["next_layer"] == complete["ways"]["next_layer"]
 
 
 def test_the_fixed_stage_ends_every_training_with_an_evaluation_and_uses_new_small_networks():
@@ -204,7 +203,7 @@ def test_the_fixed_stage_ends_every_training_with_an_evaluation_and_uses_new_sma
 
 def test_the_formulas_of_learning_and_forgetting_are_found_and_joined_after_fixed_steps():
     differences = np.array(experiment.STAGES["fixed"].differences)
-    extra = np.where(differences <= 0.5, experiment.s_curve(np.maximum(differences, 1e-30), 0.2, 0.05, 1.5), 0.1)
+    extra = np.where(differences <= 0.5, experiment.logarithm(differences, 0.05, 0.01), 0.1)
     way = {"steps": [0, 10], "loss": [[2.0] * len(differences), (1.9 - extra).tolist()],
            "answer_distance": [(3.0 * differences**4).tolist()]}
     runs = [{"differences": differences.tolist(), "loss_before": 2.0, "ways": {"opposite": way}}] * 2
@@ -214,8 +213,7 @@ def test_the_formulas_of_learning_and_forgetting_are_found_and_joined_after_fixe
     assert result["improvement"][0] == pytest.approx(0.1)  # of the equal copies
     assert result["extra_improvement"] == pytest.approx(extra.tolist())
     assert result["best_difference"] == 0.5
-    assert result["difference_for_a_share_of_the_best"]["0.5"] == pytest.approx(0.048, abs=0.002)
-    assert result["best_learning_formula"] == "s_curve"
-    assert result["learning_formulas"]["s_curve"]["parameters"] == pytest.approx([0.2, 0.05, 1.5], rel=0.01)
+    assert result["difference_for_a_share_of_the_best"]["0.5"] == pytest.approx(0.061, abs=0.002)
+    assert result["learning_formulas"]["logarithm"]["parameters"] == pytest.approx([0.05, 0.01], rel=0.01)
     assert (result["relation"]["C"], result["relation"]["p"]) == pytest.approx((3.0, 4.0), rel=0.01)
     assert result["relation"]["typical_error_as_share_of_the_best"] < 0.01

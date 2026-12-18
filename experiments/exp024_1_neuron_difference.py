@@ -11,14 +11,16 @@ and measures three things, each as a function of that difference:
               any training: the distance of its answers from the old answers, and the rise of the loss
     thesis 3  relation:   the formula that links the two
 
-The difference d of a neuron with incoming weights w is the size of the change of each copy divided by
-the size of w; the direction v of the change is random and as long as w. The outgoing weights are
-halved, so with d = 0 the network computes exactly what it did. There are three ways to make the change:
+The difference d of a neuron with weights w is the size of the change of each copy divided by the size of w;
+the direction v of the change is random and as long as w. Report 021 calls d the copy gap. The next layer has
+one weight for every neuron it reads; it now reads each neuron twice, so these weights are halved, and with
+d = 0 the network computes exactly what it did. There are three ways to make the change:
 
     opposite    the copies become w + d v and w - d v
     one_sided   the copies become w + 2 d v and w: the same distance apart, but their mean moves
-    outgoing    both copies stay w, and their halved outgoing weights o / 2 become (o + d u) / 2 and
-                (o - d u) / 2, with u random and as long as o. The sum stays o, so nothing is forgotten
+    next_layer  both copies stay w. The weights o / 2 with which the next layer reads them become
+                (o + d u) / 2 and (o - d u) / 2, with u random and as long as o. The sum stays o, so nothing
+                is forgotten
 
 What theory says, written down before the run:
 
@@ -52,9 +54,9 @@ What was already known (papers read after that run), and what it changed here:
     the waiting law: Biehl, Riegler, Woehler 1996 found that hidden neurons that start almost alike leave
         that state after  rate^-1 (constant - log(size of the start weights)), as quoted in equation 12 of
         Worschech and Rosenow 2024 (arXiv 2410.09005)
-    copies can be told apart without forgetting, through unequal outgoing weights: Wang et al. 2023,
-        "LEMON". This is why ``outgoing`` was added as the third way. Expected before its run: the same
-        waiting law, with no forgetting, so the relation holds only when the incoming weights are changed
+    copies can be told apart without forgetting, when the next layer reads them with unequal weights: Wang
+        et al. 2023, "LEMON". This is why ``next_layer`` was added as the third way. Expected before its run:
+        the same waiting law, with no forgetting, so the relation holds only when the copies themselves change
 
 There are two stages. The first one (``long``) trains for a long time after the doubling, with 20 differences.
 It showed that the difference decides how early the improvement starts, and hardly how large it gets in the
@@ -68,18 +70,17 @@ networks are new ones, so they did not take part in that choice. There are 20 fo
 images, because their networks differed most from each other in the first stage. Questions of this stage:
 
     learning    which formula describes the rise of the improvement, from d = 0 up to the best difference?
-                The candidates are LEARNING_FORMULAS, compared by how well they predict left-out differences.
-                The first stage, with few points in the rise, suggests an S-curve for the synthetic and the
-                language task, and a much wider rise for the images, where every neuron rises on its own
+                The candidates are LEARNING_FORMULAS, compared by how well they predict left-out differences
     forgetting  the same as above, for the same differences
     relation    the improvement calculated from the forgetting: forgetting = C d^p gives d, and d is put into
-                the best learning formula, with nothing fitted again
+                the logarithm, with nothing fitted again
 
 What the fixed stage of 16 December 2026 showed: the improvement rises, is best around d = 0.3 and falls again
-on every task. The rise is an S-curve for the synthetic and the language task (0.3% and 0.6% error on left-out
-differences). The images rise at once and over a wide range; there the S-curve and the logarithm are 1% to 4%
-off. The improvement calculated from the forgetting with the S-curve is 1% to 3% off. Changed outgoing weights
-forget nothing and improve more on the images and the language task, not clearly on the synthetic one.
+on every task. The logarithm is the only simple formula that is close on all four tasks (2% to 4% error on
+left-out differences). A fifth candidate, an S-curve with one parameter more, was closer on three of them (0.3%,
+3.6%, 1.2% and 0.6%); it was taken out afterwards, to work with one simple formula for every task. The way
+``next_layer`` forgets nothing and improves more on the images and the language task, not clearly on the
+synthetic one.
 
 A small network with one hidden layer (4 neurons) is trained first, then doubled to 8 with every
 difference, and every result is trained on with the same batches. So within one seed the networks
@@ -115,7 +116,6 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 from scipy.optimize import least_squares
-from scipy.special import expit
 
 DATA = Path(__file__).parent / "data"
 OUTPUT = Path(__file__).parent / "output" / "exp024_1_neuron_difference"
@@ -126,7 +126,7 @@ SMALL_DIFFERENCES = [10.0**power for power in range(-10, -2)]
 LARGE_DIFFERENCES = [10.0 ** (power / 4) for power in range(-8, 3)]  # 0.01 to 3.2, four for each factor of 10
 DIFFERENCES = [0.0, *SMALL_DIFFERENCES, *LARGE_DIFFERENCES]
 WAYS_THAT_FORGET = ("opposite", "one_sided")
-WAYS = (*WAYS_THAT_FORGET, "outgoing")
+WAYS = (*WAYS_THAT_FORGET, "next_layer")
 FIXED_STAGE_DIFFERENCES = [
     0.0, 1e-6, *(float(f"{digit}e{power}") for power in (-5, -4, -3, -2) for digit in range(1, 10)),
     *(hundredths / 100 for hundredths in range(10, 50, 2)), 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0]
@@ -134,7 +134,7 @@ NEURONS = 4  # before the doubling
 VOCABULARY = 1024
 EVALUATIONS = 120  # of the validation loss, spread evenly over the training after the doubling
 
-Weights = list[torch.Tensor]  # incoming weights, hidden bias, outgoing weights, output bias; one network per row
+Weights = list[torch.Tensor]  # weights and bias of the layer, weights and bias of the next layer; one network per row
 
 
 # ---------------------------------------------------------------- data
@@ -154,10 +154,10 @@ def standard_normal(generator: torch.Generator, *shape: int) -> torch.Tensor:
 def synthetic_data(seed: int) -> Data:
     """The outputs of a random network with 12 neurons, which 4 or 8 neurons can only approximate."""
     generator = torch.Generator(DEVICE).manual_seed(seed)
-    incoming, outgoing = standard_normal(generator, 12, 8), standard_normal(generator, 4, 12)
+    layer, next_layer = standard_normal(generator, 12, 8), standard_normal(generator, 4, 12)
     inputs, validation_inputs = standard_normal(generator, 60_000, 8), standard_normal(generator, 8_000, 8)
-    return Data(inputs, torch.tanh(inputs @ incoming.T) @ outgoing.T,
-                validation_inputs, torch.tanh(validation_inputs @ incoming.T) @ outgoing.T)
+    return Data(inputs, torch.tanh(inputs @ layer.T) @ next_layer.T,
+                validation_inputs, torch.tanh(validation_inputs @ layer.T) @ next_layer.T)
 
 
 def image_data(seed: int) -> Data:
@@ -229,19 +229,19 @@ STAGES = {
 
 def new_network(case: Case, seed: int) -> Weights:
     generator = torch.Generator(DEVICE).manual_seed(seed)
-    incoming = standard_normal(generator, 1, NEURONS, case.input_size) / math.sqrt(case.input_size)
-    outgoing = standard_normal(generator, 1, case.output_size, NEURONS) / math.sqrt(NEURONS)
-    return [incoming, torch.zeros_like(incoming[:, :, :1]), outgoing, torch.zeros_like(outgoing[:, :, :1])]
+    layer = standard_normal(generator, 1, NEURONS, case.input_size) / math.sqrt(case.input_size)
+    next_layer = standard_normal(generator, 1, case.output_size, NEURONS) / math.sqrt(NEURONS)
+    return [layer, torch.zeros_like(layer[:, :, :1]), next_layer, torch.zeros_like(next_layer[:, :, :1])]
 
 
 def network_outputs(weights: Weights, inputs: torch.Tensor, activation: str) -> torch.Tensor:
     """The outputs of every network: (networks, examples, output size). Tokens are read as one-hot rows."""
-    incoming, hidden_bias, outgoing, output_bias = weights
+    layer, layer_bias, next_layer, next_layer_bias = weights
     if not inputs.is_floating_point():
-        one_hot = torch.zeros(len(inputs), incoming.shape[2], device=inputs.device, dtype=incoming.dtype)
+        one_hot = torch.zeros(len(inputs), layer.shape[2], device=inputs.device, dtype=layer.dtype)
         inputs = one_hot.scatter_(1, inputs, 1.0)
-    hidden = ACTIVATIONS[activation](incoming @ inputs.T + hidden_bias)
-    return (outgoing @ hidden + output_bias).transpose(1, 2)
+    neurons = ACTIVATIONS[activation](layer @ inputs.T + layer_bias)
+    return (next_layer @ neurons + next_layer_bias).transpose(1, 2)
 
 
 def losses(outputs: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
@@ -270,34 +270,34 @@ def validation_losses(weights: Weights, data: Data, activation: str) -> torch.Te
 
 
 def random_direction(weight: torch.Tensor, generator: torch.Generator, dimension: int = 2) -> torch.Tensor:
-    """A random change for every neuron, as long as the neuron's own weights, which lie along *dimension*:
-    2 for the incoming and 1 for the outgoing weights."""
+    """A random change for every neuron, as long as its weights, which lie along *dimension*: 2 in the layer
+    itself (a row), and 1 in the next layer, where a column holds the weights that read the neuron."""
     direction = torch.randn(weight.shape, generator=generator, device=weight.device, dtype=weight.dtype)
     return direction / direction.norm(dim=dimension, keepdim=True) * weight.norm(dim=dimension, keepdim=True)
 
 
 def doubled(weights: Weights, direction: torch.Tensor, differences: list[float], way: str) -> Weights:
     """One network with twice the neurons for every difference; neuron i and neuron i + NEURONS are the copies.
-    *direction* is a change of the outgoing weights for the way ``outgoing``, otherwise of the incoming ones."""
+    *direction* is a change of the next layer for the way ``next_layer``, otherwise of the layer itself."""
     networks = len(differences)
-    incoming, hidden_bias, outgoing, output_bias = (weight.expand(networks, -1, -1) for weight in weights)
-    change = torch.tensor(differences, device=incoming.device, dtype=incoming.dtype).view(-1, 1, 1) * direction
-    first = second = incoming
-    first_outgoing = second_outgoing = outgoing / 2
+    layer, layer_bias, next_layer, next_layer_bias = (weight.expand(networks, -1, -1) for weight in weights)
+    change = torch.tensor(differences, device=layer.device, dtype=layer.dtype).view(-1, 1, 1) * direction
+    first = second = layer
+    reads_first = reads_second = next_layer / 2
     if way == "opposite":
-        first, second = incoming + change, incoming - change
+        first, second = layer + change, layer - change
     elif way == "one_sided":
-        first = incoming + 2 * change
+        first = layer + 2 * change
     else:
-        first_outgoing, second_outgoing = (outgoing + change) / 2, (outgoing - change) / 2
-    return [torch.cat((first, second), 1), hidden_bias.repeat(1, 2, 1),
-            torch.cat((first_outgoing, second_outgoing), 2), output_bias.clone()]
+        reads_first, reads_second = (next_layer + change) / 2, (next_layer - change) / 2
+    return [torch.cat((first, second), 1), layer_bias.repeat(1, 2, 1),
+            torch.cat((reads_first, reads_second), 2), next_layer_bias.clone()]
 
 
-def distance_between_copies(incoming: torch.Tensor) -> torch.Tensor:
+def distance_between_copies(layer: torch.Tensor) -> torch.Tensor:
     """For every network the mean over its pairs of |first - second| / |first + second|: d when just doubled
-    by a change of the incoming weights."""
-    first, second = incoming.chunk(2, dim=1)
+    by opposite changes."""
+    first, second = layer.chunk(2, dim=1)
     return ((first - second).norm(dim=2) / (first + second).norm(dim=2)).mean(1)
 
 
@@ -344,14 +344,14 @@ def run_seed(case: Case, seed: int, differences: list[float], direction_count: i
     data = case.data(seed)
     network, _ = train(new_network(case, seed), data, case, batch_seed=seed)
     generator = torch.Generator(DEVICE).manual_seed(1_000 + seed)
-    incoming_directions = [random_direction(network[0], generator) for _ in range(direction_count)]
+    layer_directions = [random_direction(network[0], generator) for _ in range(direction_count)]
     generator = torch.Generator(DEVICE).manual_seed(3_000 + seed)
-    outgoing_directions = [random_direction(network[2], generator, dimension=1) for _ in range(direction_count)]
+    next_layer_directions = [random_direction(network[2], generator, dimension=1) for _ in range(direction_count)]
     result = {"seed": seed, "differences": differences,
               "loss_before": validation_losses(network, data, case.activation).item(), "ways": {}}
     case_after = replace(case, steps=steps_after or case.steps)
     for way in ways:
-        directions = outgoing_directions if way == "outgoing" else incoming_directions
+        directions = next_layer_directions if way == "next_layer" else layer_directions
         measured = [forgetting(network, doubled(network, direction, differences, way), data, case.activation)
                     for direction in directions]
         # the training after the doubling uses the first direction
@@ -398,10 +398,6 @@ def saturating_exponential(d, a, b):
     return -a * np.expm1(-d / b)
 
 
-def s_curve(d, a, b, p):
-    return a * expit(p * np.log(d / b))
-
-
 FORGETTING_FORMULAS = {
     "linear": Formula("a d", linear, 1),
     "square": Formula("a d^2", square, 1),
@@ -414,7 +410,6 @@ LEARNING_FORMULAS = {
     "power": Formula("a d^p", power, 2),
     "logarithm": Formula("a log(1 + d/b)", logarithm, 2),
     "saturating_exponential": Formula("a (1 - exp(-d/b))", saturating_exponential, 2),
-    "s_curve": Formula("a / (1 + (b/d)^p)", s_curve, 3),
 }
 
 
@@ -433,7 +428,7 @@ def fitted_parameters(formula: Formula, x: np.ndarray, y: np.ndarray, relative: 
         starts = [np.clip(np.log(start), -59, 59)]
     else:
         size = math.log(np.abs(y).max())
-        starts = [np.array([size, second, 0.0][:formula.parameters]) for second in np.log([1e-6, 1e-4, 1e-2, 0.1, 1.0])]
+        starts = [np.array([size, second][:formula.parameters]) for second in np.log([1e-6, 1e-4, 1e-2, 0.1, 1.0])]
     fits = [least_squares(fitting_errors, one, bounds=(-60, 60), args=(formula, x, y, relative)) for one in starts]
     best = min(fits, key=lambda fit: fit.cost)
     return np.exp(best.x)
@@ -609,16 +604,13 @@ def analyse_way_after_fixed_steps(runs: list[dict], way: str) -> dict:
     if learned[best] <= 0 or len(rising) < 4:
         return summary
     formulas = compare_formulas(LEARNING_FORMULAS, differences[rising], learned[rising], relative=False)
-    best_formula = min(formulas, key=lambda name: formulas[name]["error_on_left_out_points"])
-    summary |= {"learning_formulas": formulas, "best_learning_formula": best_formula}
+    summary["learning_formulas"] = formulas
     if way in WAYS_THAT_FORGET:
-        measured = (differences >= 0.001) & (differences <= 1)
+        both = rising[differences[rising] >= 0.001]  # below it the forgetting is close to the rounding error
         summary["forgetting_formulas"] = compare_formulas(
-            FORGETTING_FORMULAS, differences[measured], forgetting[measured], relative=True)
+            FORGETTING_FORMULAS, differences[both], forgetting[both], relative=True)
         scale, power = summary["forgetting_formulas"]["power"]["parameters"]
-        both = rising[differences[rising] >= 0.001]
-        calculated = LEARNING_FORMULAS[best_formula].function(
-            (forgetting[both] / scale) ** (1 / power), *formulas[best_formula]["parameters"])
+        calculated = logarithm((forgetting[both] / scale) ** (1 / power), *formulas["logarithm"]["parameters"])
         summary["relation"] = {
             "C": scale, "p": power, "differences": differences[both].tolist(), "calculated": calculated.tolist(),
             "typical_error_as_share_of_the_best": float(np.sqrt(np.mean((calculated - learned[both]) ** 2)) / learned[best])}
@@ -645,8 +637,8 @@ def draw_charts(summary: dict, folder: Path) -> None:
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    colors = {"opposite": "#2a78d6", "one_sided": "#eb6834", "outgoing": "#1baf7a"}
-    labels = {"opposite": "opposite changes", "one_sided": "only one copy changed", "outgoing": "outgoing weights changed"}
+    colors = {"opposite": "#2a78d6", "one_sided": "#eb6834", "next_layer": "#1baf7a"}
+    labels = {"opposite": "opposite changes", "one_sided": "only one copy changed", "next_layer": "next layer changed"}
     names = [name for name in CASES if name in summary["cases"]]
     plt.rcParams.update({"font.size": 9, "axes.spines.top": False, "axes.spines.right": False, "axes.grid": True,
                          "grid.color": "#e6e6e6", "axes.axisbelow": True, "legend.frameon": False})
@@ -749,10 +741,17 @@ def draw_fixed_steps_chart(summary: dict, folder: Path) -> None:
 # ---------------------------------------------------------------- running and saving
 
 def write_json(path: Path, value: object) -> None:
-    """Through a temporary file, so a reader never sees half of it."""
+    """Through a temporary file, so a reader never sees half of it. Windows does not replace a file that another
+    program is reading, so this waits for the reader, up to 30 seconds."""
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(".tmp")
     temporary.write_text(json.dumps(value), encoding="utf-8")
+    for _ in range(300):
+        try:
+            os.replace(temporary, path)
+            return
+        except PermissionError:
+            time.sleep(0.1)
     os.replace(temporary, path)
 
 

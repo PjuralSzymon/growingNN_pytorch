@@ -23,7 +23,7 @@ import { CONTENT_PAGES, ContentPage } from './generated/content';
       <main class="doc-layout">
         <article class="doc-article" #article>
           <div class="breadcrumb"><a routerLink="/">GrowingNN</a><span>/</span><span>{{ current.section }}</span></div>
-          <div class="article-content" [innerHTML]="current.html"></div>
+          <div class="article-content" [innerHTML]="current.html" (click)="jumpToHeading($event)"></div>
           <nav class="page-nav">
             @if (previous(); as previousPage) {
               <a [routerLink]="'/' + previousPage.slug + '/'"><small>Previous</small><span>← {{ previousPage.title }}</span></a>
@@ -71,6 +71,30 @@ export class DocumentPageComponent implements AfterViewChecked {
     const blocks = this.host.nativeElement.querySelectorAll('pre:not([data-copy-ready])') as NodeListOf<HTMLPreElement>;
     blocks.forEach((block) => this.initializeCopyButton(block));
     this.restoreHeadingAnchors();
+    this.renderFormulas();
+  }
+
+  /** Follow a link to a heading of the same page, like [Proof 1](#proof-1). With <base href="/"> the browser would open the home page. */
+  protected jumpToHeading(event: Event): void {
+    const address = (event.target as HTMLElement).closest('a')?.getAttribute('href');
+    if (!address?.startsWith('#')) return;
+    event.preventDefault();
+    void this.router.navigate([], { fragment: address.slice(1) });
+  }
+
+  /** Turn the LaTeX text of every formula into mathematics. KaTeX loads only on pages that have formulas. */
+  private renderFormulas(): void {
+    const formulas = this.host.nativeElement.querySelectorAll('.formula:not([data-formula-ready])') as NodeListOf<HTMLElement>;
+    if (!formulas.length) return;
+    formulas.forEach((formula) => (formula.dataset['formulaReady'] = 'true'));
+    void import('katex').then(({ default: katex }) => formulas.forEach((formula) => this.renderFormula(katex, formula)));
+  }
+
+  private renderFormula(katex: typeof import('katex').default, formula: HTMLElement): void {
+    katex.render(formula.textContent ?? '', formula, {
+      displayMode: formula.classList.contains('formula-block'),
+      throwOnError: false,
+    });
   }
 
   /** [innerHTML] drops the headings' id attributes; set them again so "On this page" links can scroll to them. */

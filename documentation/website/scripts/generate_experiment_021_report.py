@@ -1,9 +1,10 @@
 """Build the Experiment 021 report: how changing copied neurons affects learning and forgetting.
 
-Script exp024_1 doubled a layer of small networks with many sizes of difference between the copies, made in
-three ways, on four tasks. Its long stage gives the number of training steps for every task. Its fixed stage
-trains that long with 69 differences, and gives the relations between the difference, the improvement of the
-loss and the forgetting.
+Script exp024_1 added neurons to a layer of small networks, a copy of every neuron, with many sizes of difference between the copies (the copy
+gap) on four tasks. Its long stage gives the number of training steps for every task. Its fixed stage trains that
+long with 69 copy gaps, and gives the relations between the copy gap, the improvement of the loss and the
+forgetting. The report is about opposite changes, the way growingnn adds neurons to a layer; the results of the two other
+ways are in the snapshot.
 
     python documentation/website/scripts/generate_experiment_021_report.py
 """
@@ -24,33 +25,33 @@ ASSETS = ROOT / "documentation/website/app/public/assets/experiments"
 REPORT = ROOT / "documentation/website/content/experiments/experiment-021-difference-between-copied-neurons.md"
 SNAPSHOT = ROOT / "documentation/website/data/experiments/experiment-021-difference-between-copied-neurons.json"
 RUNS = ROOT / "experiments/output/exp024_1_neuron_difference"
-TRAINING_CHART = "021-improvement-during-training.png"
-LEARNING_CHART = "021-improvement-for-every-difference.png"
-RISE_CHART = "021-rise-of-the-improvement.png"
-FORGETTING_CHART = "021-forgetting.png"
+COPY_CHART = "021-copying-a-neuron.png"
+SWITCH_CHART = "021-learning-forgetting-switch.png"
 BOTH_CHART = "021-learning-and-forgetting.png"
-WAYS_CHART = "021-three-ways.png"
+LEARNING_CHART = "021-learning.png"
+FORGETTING_CHART = "021-forgetting.png"
 
 TASKS = {"synthetic": "Made-up data", "images": "Images, Adam", "images_sgd": "Images, SGD", "language": "Text"}
 ACTIVATIONS = {"synthetic": "tanh", "images": "ReLU", "images_sgd": "ReLU", "language": "GELU"}
-WAYS = {"opposite": "Opposite changes", "one_sided": "One copy changed", "outgoing": "Outgoing weights changed"}
-WAYS_THAT_FORGET = ("opposite", "one_sided")
+WAYS = ("opposite", "one_sided", "next_layer")  # the report is about the first one
 FORMULA_NAMES = {
-    "s_curve": "**S-curve:** starts slowly, then grows fast, then flat",
-    "saturating_exponential": "**Ceiling:** grows fast from the start, then flat",
-    "logarithm": "**Logarithm:** fast at first, then slower and slower, but never flat",
+    "logarithm": "**Logarithm:** fast at first, then slower and slower",
+    "saturating_exponential": "**Ceiling:** fast at first, then flat",
     "power": "**Power:** like a square root",
-    "linear": "**Straight line:** twice the difference, twice the learning"}
-FORMULA = "s_curve"  # the one the text explains
-EXAMPLE = 0.1  # the difference used in examples and tables
-SHOWN_RISE, CLOSE_LOOK = 0.3, 0.01  # where the chart of the rise and its close look end
+    "linear": "**Straight line:** twice the copy gap, twice the learning"}
+EXAMPLE = 0.1  # the copy gap used in examples and tables
 STEEP_TASKS = ("images", "images_sgd")
 
 # Same palette as the other reports (checked with the dataviz validator); the numbers are also in tables.
 SERIES = ("#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#6a4ce2")
 INK, MUTED, GRID = "#0b0b0b", "#6b6a66", "#e4e3df"
-WAY_COLOR = dict(zip(WAYS, SERIES))
-LEARNING_COLOR, FORGETTING_COLOR = SERIES[0], SERIES[1]
+LEARNING_COLOR, FORGETTING_COLOR, FORMULA_COLOR = SERIES[0], SERIES[1], INK
+# The made-up network of Figure 1: the inputs, and for every neuron its weights from the inputs and to the output.
+EXAMPLE_INPUTS = {"x1": 1.0, "x2": 0.5}
+EXAMPLE_NEURONS = {"n1": ((0.6, 0.4), 1.5), "n2": ((-0.1, 0.8), 2.0), "n3": ((0.3, 0.4), -1.0)}
+COPIED_COLOR, COPY_COLOR = "#d03b3b", SERIES[2]
+NEURON_FILLS = {COPIED_COLOR: "#fbe4e2", COPY_COLOR: "#dcf3ea", MUTED: "#f1f0ec"}
+NEURON_RADIUS = 0.22
 SHOWN_DIFFERENCES = {0.0: (MUTED, "0 (exact copies)"), 1e-6: ("#9cc4f2", "0.000001"), 1e-3: ("#2a78d6", "0.001"),
                      0.1: ("#0d366b", "0.1"), 10**0.5: (SERIES[1], "3.2")}
 plt.rcParams.update({
@@ -79,31 +80,33 @@ def final_improvement(result: dict) -> np.ndarray:
     return np.array(result["improvement"])[-1]
 
 
-def formula_function(name: str, parameters: list[float], differences: np.ndarray) -> np.ndarray:
-    """The extra improvement a formula gives; the same formulas as in the experiment."""
-    if name == "s_curve":
-        most, half, steepness = parameters
-        return most / (1 + (half / differences) ** steepness)
-    raise ValueError(name)
+def logarithm_letters(result: dict) -> tuple[float, float, float]:
+    """E, G and s of  learning = E + G log10(1 + d / s). The experiment fits a log(1 + d / b), so G = a log(10)."""
+    size, start = result["learning_formulas"]["logarithm"]["parameters"]
+    return result["improvement"][0], size * np.log(10), start
 
 
-def times_less_forgotten(result: dict) -> float:
-    """How many times less is forgotten with d = 0.001 than with d = 0.01."""
-    forgetting = result["forgetting"]
-    return forgetting[position_of(result, 1e-2)] / forgetting[position_of(result, 1e-3)]
+def learning_formula(result: dict, gaps: np.ndarray) -> np.ndarray:
+    exact_copies, growth, start = logarithm_letters(result)
+    return exact_copies + growth * np.log10(1 + gaps / start)
 
 
-def rise_on_one_network(result: dict) -> str:
-    """Where single networks reach half of their best extra improvement: the middle 80% of them."""
-    low, high = np.nanpercentile(result["difference_for_half_per_seed"], [10, 90])
-    return f"{plain(low)} to {plain(high)}"
+def gaps_up_to_the_best(result: dict) -> np.ndarray:
+    """Which of the tested copy gaps the formulas were fitted to: up to the LFS, the copy gap with the most learning."""
+    return (differences_of(result) >= 0.001) & (differences_of(result) <= result["best_difference"])
 
 
-def networks_where_outgoing_is_better(case: dict) -> int:
-    """In how many networks changed outgoing weights learned more than opposite changes, each at its best difference."""
-    outgoing, opposite = (np.array(case[way]["improvement_per_seed"])[:, position_of(case[way], case[way]["best_difference"])]
-                          for way in ("outgoing", "opposite"))
-    return int((outgoing > opposite).sum())
+def largest_miss_of_the_logarithm(result: dict) -> float:
+    """The largest distance between the logarithm and a mean, as a share of the best extra improvement."""
+    used = gaps_up_to_the_best(result)
+    missed = learning_formula(result, differences_of(result)[used]) - np.array(result["improvement"])[used]
+    return float(np.abs(missed).max() / max(result["extra_improvement"]))
+
+
+def share_at_example(result: dict, measure: str) -> float:
+    """The learning or the forgetting at the example gap, in % of its value at the LFS."""
+    values = result[measure]
+    return 100 * values[position_of(result, EXAMPLE)] / values[position_of(result, result["best_difference"])]
 
 
 def networks_that_learn_before_they_forget(result: dict) -> int:
@@ -116,14 +119,19 @@ def networks_that_learn_before_they_forget(result: dict) -> int:
     return int((learned[:, example] / learned[:, best] > forgotten[:, example] / forgotten[:, best]).sum())
 
 
+def forgetting_after_the_switch(result: dict, gap: float) -> float:
+    """The forgetting at *gap* as a multiple of its value at the LFS."""
+    return result["forgetting"][position_of(result, gap)] / result["forgetting"][position_of(result, result["best_difference"])]
+
+
 def error_of_learning_from_forgetting(result: dict) -> float:
-    """The typical error of the linking formula from d = 0.001 to the best difference, as a share of the best
-    extra improvement: the forgetting gives d, and the S-curve gives the learning. Nothing is fitted again."""
-    differences, extra = differences_of(result), np.array(result["extra_improvement"])
-    used = (differences >= 0.001) & (differences <= result["best_difference"])
-    calculated_difference = (np.array(result["forgetting"])[used] / result["relation"]["C"]) ** (1 / result["relation"]["p"])
-    calculated = formula_function(FORMULA, result["learning_formulas"][FORMULA]["parameters"], calculated_difference)
-    return float(np.sqrt(np.mean((calculated - extra[used]) ** 2)) / extra.max())
+    """The typical error of the linking formula up to the LFS, as a share of the best extra
+    improvement: the forgetting gives the gap, and the logarithm gives the learning. Nothing is fitted again."""
+    used = gaps_up_to_the_best(result)
+    scale, power = result["forgetting_formulas"]["power"]["parameters"]
+    calculated = learning_formula(result, (np.array(result["forgetting"])[used] / scale) ** (1 / power))
+    missed = calculated - np.array(result["improvement"])[used]
+    return float(np.sqrt(np.mean(missed**2)) / max(result["extra_improvement"]))
 
 
 def half_difference_after(result: dict, evaluation: int) -> float:
@@ -146,13 +154,6 @@ def plain(value: float) -> str:
 
 # ---------------------------------------------------------------- charts, all on plain scales
 
-def save_chart(figure, name: str) -> None:
-    ASSETS.mkdir(parents=True, exist_ok=True)
-    figure.tight_layout()
-    figure.savefig(ASSETS / name, dpi=170, facecolor="white")
-    plt.close(figure)
-
-
 def save_chart_with_legend_on_top(figure, axis, name: str, title: str | None = None) -> None:
     """One legend for all panels, taken from *axis*, above them."""
     ASSETS.mkdir(parents=True, exist_ok=True)
@@ -167,69 +168,130 @@ def four_panels(rows: int = 1, height: float = 3.2):
     for axis, name in zip(axes[0], TASKS.values()):
         axis.set_title(name, fontsize=10)
     for axis in axes[-1]:
-        axis.set_xlabel("difference d")
+        axis.set_xlabel("copy gap d")
     return figure, axes
 
 
-def chart_improvement_during_training(long: dict, fixed: dict) -> None:
-    figure, axes = plt.subplots(2, 2, figsize=(9, 6.2))
-    for axis, (task, name) in zip(axes.flat, TASKS.items()):
-        result, steps = long["cases"][task]["opposite"], fixed["cases"][task]["opposite"]["steps"][-1]
-        improvement, best = np.array(result["improvement"]), final_improvement(result).max()
-        axis.axvline(steps, lw=1.2, ls="--", color=INK)
-        axis.text(steps + 0.012 * result["steps"][-1], 1.12 * best, f"{steps} steps", fontsize=8, color=INK, va="center")
-        for difference, (color, label) in SHOWN_DIFFERENCES.items():
-            axis.plot(result["steps"], improvement[:, position_of(result, difference)], lw=2, color=color, label=label)
-        axis.set_title(name, fontsize=10)
-        axis.set_xlim(0, result["steps"][-1])
-        axis.set_ylim(-0.1 * best, 1.2 * best)
-    for axis in axes[1]:
-        axis.set_xlabel("training steps after the doubling")
-    for axis in axes[:, 0]:
-        axis.set_ylabel("learning\n(improvement of the loss)")
-    save_chart_with_legend_on_top(figure, axes[0, 0], TRAINING_CHART, title="difference d")
+def draw_neuron(axis, center: tuple, name: str, value: float, color: str) -> None:
+    axis.add_patch(plt.Circle(center, NEURON_RADIUS, facecolor=NEURON_FILLS[color], edgecolor=color, lw=1.4, zorder=3))
+    axis.text(center[0], center[1] + 0.07, name, ha="center", va="center", fontsize=8, color=INK, zorder=4)
+    axis.text(center[0], center[1] - 0.08, f"{value:g}", ha="center", va="center", fontsize=9, fontweight="bold", color=INK, zorder=4)
 
 
-def chart_improvement_for_every_difference(fixed: dict) -> None:
+def draw_connection(axis, start: tuple, end: tuple, weight: float, color: str, place: float) -> None:
+    """A line from *start* to *end* with its weight written at *place*, a part of the way."""
+    axis.plot([start[0], end[0]], [start[1], end[1]], lw=1.3, color=color, zorder=1)
+    middle = (start[0] + place * (end[0] - start[0]), start[1] + place * (end[1] - start[1]))
+    axis.text(*middle, f"{weight:g}", ha="center", va="center", fontsize=8, zorder=2,
+              color=INK if color == MUTED else color, fontweight="normal" if color == MUTED else "bold",
+              bbox={"boxstyle": "round,pad=0.15", "facecolor": "white", "edgecolor": "none"})
+
+
+def draw_small_network(axis, neurons: list[tuple], title: str) -> float:
+    """Inputs, one hidden layer and one output. *neurons* are (name, weights from the inputs, weight to the output,
+    color) from the top down. Each neuron gives the weighted sum of its inputs. Returns the output."""
+    input_places, output_place = [(0, 2.5), (0, 1.5)], (3.2, 2.0)
+    top, output, terms = 2.0 + (len(neurons) - 1) / 2, 0.0, []
+    for row, (name, weights, weight_to_output, color) in enumerate(neurons):
+        place = (1.6, top - row)
+        value = round(sum(weight * value for weight, value in zip(weights, EXAMPLE_INPUTS.values())), 6)
+        for weight, input_place in zip(weights, input_places):
+            draw_connection(axis, input_place, place, weight, color, 0.75)
+        draw_connection(axis, place, output_place, weight_to_output, color, 0.5)
+        draw_neuron(axis, place, name, value, color)
+        output += weight_to_output * value
+        terms.append(("− " if weight_to_output < 0 else "+ ") + f"{abs(weight_to_output):g}×{value:g}")
+    for (name, value), place in zip(EXAMPLE_INPUTS.items(), input_places):
+        draw_neuron(axis, place, name, value, MUTED)
+    output = round(output, 6)
+    draw_neuron(axis, output_place, "out", output, MUTED)
+    axis.text(1.6, -0.2, "out = " + " ".join(terms)[2:] + f" = {output:g}", ha="center", fontsize=8.5, color=INK)
+    axis.set_title(title, fontsize=10)
+    axis.set_xlim(-0.4, 3.6)
+    axis.set_ylim(-0.45, 3.85)
+    axis.set_aspect("equal")
+    axis.axis("off")
+    return output
+
+
+def chart_copying_a_neuron() -> None:
+    """The made-up network before and after neuron n1 gets an exact copy n1'."""
+    (n1_in, n1_out), (n2_in, n2_out), (n3_in, n3_out) = EXAMPLE_NEURONS.values()
+    others = [("n2", n2_in, n2_out, MUTED), ("n3", n3_in, n3_out, MUTED)]
+    figure, (before, after) = plt.subplots(1, 2, figsize=(10, 4.6))
+    old = draw_small_network(before, [("n1", n1_in, n1_out, COPIED_COLOR), *others], "Before adding neurons")
+    new = draw_small_network(after, [("n1'", n1_in, n1_out / 2, COPY_COLOR), ("n1", n1_in, n1_out / 2, COPIED_COLOR), *others],
+                             "After n1 gets an exact copy n1'")
+    assert old == new, "the copy does not change the output"
+    ASSETS.mkdir(parents=True, exist_ok=True)
+    figure.tight_layout()
+    figure.savefig(ASSETS / COPY_CHART, dpi=170, facecolor="white", bbox_inches="tight")
+    plt.close(figure)
+
+
+def mark_switch(axis, result: dict, label_on_the_left: bool = False) -> None:
+    """The LFS as a dashed line, with its value at the bottom of the panel, right of the line or left of it."""
+    switch = result["best_difference"]
+    axis.axvline(switch, lw=1.2, ls="--", color=MUTED)
+    if label_on_the_left:
+        axis.text(switch - 0.01, 0.04, f"LFS = {switch:g}", fontsize=8, color=INK, ha="right",
+                  transform=axis.get_xaxis_transform())
+    else:
+        axis.text(switch + 0.02, 0.04, f"LFS = {switch:g}", fontsize=8, color=INK, transform=axis.get_xaxis_transform())
+
+
+def chart_switch(fixed: dict) -> None:
+    """Learning and forgetting for copy gaps up to 1, both in % of their value at the LFS."""
     figure, axes = four_panels()
     for axis, task in zip(axes[0], TASKS):
         result = fixed["cases"][task]["opposite"]
-        shown = differences_of(result) <= 1
-        improvement = np.array(result["improvement"])[shown]
-        axis.plot(differences_of(result)[shown], improvement, "o-", ms=3, lw=1.2, color=LEARNING_COLOR)
-        axis.axhline(improvement[0], lw=1.2, ls=":", color=INK)
-        axis.axvline(result["best_difference"], lw=1.2, ls="--", color=MUTED)
-        axis.text(result["best_difference"] + 0.02, improvement[0] + 0.06 * np.ptp(improvement),
-                  f"best: d = {result['best_difference']:g}", fontsize=8, color=INK)
-    axes[0, 0].set_ylabel("learning\n(improvement of the loss)")
-    save_chart(figure, LEARNING_CHART)
+        differences, switch = differences_of(result), position_of(result, result["best_difference"])
+        shown = differences <= 1
+        lowest = 0.0
+        for values, color, label in ((result["extra_improvement"], LEARNING_COLOR, "learning"),
+                                     (result["forgetting"], FORGETTING_COLOR, "forgetting")):
+            share = 100 * np.array(values)[shown] / values[switch]
+            axis.plot(differences[shown], share, "o-", ms=3, lw=1.2, color=color, label=label)
+            lowest = min(lowest, share.min())
+        mark_switch(axis, result)
+        axis.set_xlim(-0.02, 1.02)
+        axis.set_ylim(min(-5, 1.1 * lowest), 160)
+    axes[0, 0].set_ylabel("mean, in % of the value\nat the LFS")
+    save_chart_with_legend_on_top(figure, axes[0, 0], SWITCH_CHART)
 
 
-def draw_rise(axis, result: dict, end: float, size: float) -> None:
-    """The measured learning and the formula from d = 0 to *end*."""
-    differences, improvement = differences_of(result), np.array(result["improvement"])
-    shown = differences <= end
-    line = np.linspace(end / 2_000, min(end, result["best_difference"]), 2_000)
-    formula = formula_function(FORMULA, result["learning_formulas"][FORMULA]["parameters"], line)
-    axis.plot(differences[shown], improvement[shown], "o", ms=size, color=LEARNING_COLOR, label="measured")
-    axis.plot(line, improvement[0] + formula, lw=1.5, color=SERIES[1], label="S-curve formula")
-    axis.set_xlim(-0.02 * end, 1.02 * end)
-    axis.set_xticks(np.linspace(0, end, 3), [f"{tick:g}" for tick in np.linspace(0, end, 3)])
-
-
-def chart_rise(fixed: dict) -> None:
-    figure, axes = four_panels(height=3.6)
+def chart_learning_in_loss_units(fixed: dict) -> None:
+    """The measured learning up to the LFS in the units of the loss, with the learning formula and E marked."""
+    figure, axes = four_panels()
     for axis, task in zip(axes[0], TASKS):
         result = fixed["cases"][task]["opposite"]
-        draw_rise(axis, result, SHOWN_RISE, 3.5)
-        if task in STEEP_TASKS:  # their rise is so close to 0 that it looks like a vertical line
-            close_look = axis.inset_axes([0.4, 0.14, 0.56, 0.42])
-            draw_rise(close_look, result, CLOSE_LOOK, 2.5)
-            close_look.set_yticks([])
-            close_look.tick_params(labelsize=7)
-            close_look.set_title(f"close look: d up to {CLOSE_LOOK:g}", fontsize=8)
-    axes[0, 0].set_ylabel("learning\n(improvement of the loss)")
-    save_chart_with_legend_on_top(figure, axes[0, 0], RISE_CHART)
+        differences, best = differences_of(result), position_of(result, result["best_difference"])
+        line = np.linspace(0, differences[best], 400)
+        axis.axhline(0, lw=0.8, color=MUTED)
+        axis.plot(differences[:best + 1], np.array(result["improvement"])[:best + 1], "o", ms=3.5, color=LEARNING_COLOR,
+                  label="measured learning (mean)")
+        axis.plot(line, learning_formula(result, line), lw=1.4, color=FORMULA_COLOR, label="formula E + G × log10(1 + d / s)")
+        axis.annotate("E", (0, result["improvement"][0]), xytext=(8, -12), textcoords="offset points", fontsize=9,
+                      color=INK, arrowprops={"arrowstyle": "-", "color": INK, "lw": 0.8})
+        mark_switch(axis, result, label_on_the_left=True)
+    axes[0, 0].set_ylabel("learning = loss before adding\nminus loss after the training")
+    save_chart_with_legend_on_top(figure, axes[0, 0], LEARNING_CHART)
+
+
+def chart_forgetting_in_its_units(fixed: dict) -> None:
+    """The measured forgetting up to the LFS in its own units, with the forgetting formula."""
+    figure, axes = four_panels()
+    for axis, task in zip(axes[0], TASKS):
+        result = fixed["cases"][task]["opposite"]
+        differences, best = differences_of(result), position_of(result, result["best_difference"])
+        scale, power = result["forgetting_formulas"]["power"]["parameters"]
+        line = np.linspace(0, differences[best], 400)
+        axis.plot(differences[:best + 1], np.array(result["forgetting"])[:best + 1], "o", ms=3.5, color=FORGETTING_COLOR,
+                  label="measured forgetting (mean)")
+        axis.plot(line, scale * line**power, lw=1.4, color=FORMULA_COLOR, label="formula C × d^p")
+        mark_switch(axis, result, label_on_the_left=True)
+    axes[0, 0].set_ylabel("forgetting = distance from\nthe old answers")
+    save_chart_with_legend_on_top(figure, axes[0, 0], FORGETTING_CHART)
 
 
 def chart_both(fixed: dict) -> None:
@@ -241,34 +303,20 @@ def chart_both(fixed: dict) -> None:
                                      (result["forgetting"], FORGETTING_COLOR, "forgetting")):
             axis.plot(differences[:best + 1], 100 * np.array(values)[:best + 1] / values[best], "o-", ms=3, lw=1.2,
                       color=color, label=label)
-    axes[0, 0].set_ylabel("% of the value\nat the best difference")
+    axes[0, 0].set_ylabel("mean, in % of the value\nat the LFS")
     save_chart_with_legend_on_top(figure, axes[0, 0], BOTH_CHART)
-
-
-def chart_ways(fixed: dict, measure: str, label: str, name: str) -> None:
-    """*measure* against the difference, up to d = 1, for the three ways of changing the copies."""
-    figure, axes = four_panels()
-    for axis, task in zip(axes[0], TASKS):
-        for way, way_label in WAYS.items():
-            result = fixed["cases"][task][way]
-            shown = differences_of(result) <= 1
-            axis.plot(differences_of(result)[shown], np.array(result[measure])[shown], "o-", ms=3, lw=1.2,
-                      color=WAY_COLOR[way], label=way_label.lower())
-        if measure == "improvement":
-            axis.set_ylim(bottom=max(axis.get_ylim()[0], -0.6 * max(fixed["cases"][task]["opposite"]["improvement"])))
-    axes[0, 0].set_ylabel(label)
-    save_chart_with_legend_on_top(figure, axes[0, 0], name)
 
 
 # ---------------------------------------------------------------- tables
 
 def steps_table(long: dict, fixed: dict) -> str:
-    rows = ["| Task | Training steps from now on | Learning by then | Learning after the long training |",
-            "| --- | ---: | ---: | ---: |"]
+    rows = ["| Task | Training steps from now on | Most learning by then | Most learning in the end | Exact copies in the end |",
+            "| --- | ---: | ---: | ---: | ---: |"]
     for task, name in TASKS.items():
         result, steps = long["cases"][task]["opposite"], fixed["cases"][task]["opposite"]["steps"][-1]
         best_over_time = np.array(result["improvement"]).max(1)
-        rows.append(f"| {name} | **{steps}** | {np.interp(steps, result['steps'], best_over_time):.2f} | {best_over_time[-1]:.2f} |")
+        rows.append(f"| {name} | **{steps}** | {np.interp(steps, result['steps'], best_over_time):.2f} | {best_over_time[-1]:.2f} | "
+                    f"{final_improvement(result)[0]:.2f} |")
     return "\n".join(rows)
 
 
@@ -284,22 +332,27 @@ def errors_table(fixed: dict) -> str:
 
 
 def learning_table(fixed: dict) -> str:
-    rows = ["| Task | E | M | h | s | h on single networks |", "| --- | ---: | ---: | ---: | ---: | ---: |"]
+    rows = ["| Task | E | G | s |", "| --- | ---: | ---: | ---: |"]
     for task, name in TASKS.items():
-        result = fixed["cases"][task]["opposite"]
-        most, half, steepness = result["learning_formulas"][FORMULA]["parameters"]
-        rows.append(f"| {name} | {result['improvement'][0]:.3f} | {most:.3f} | {plain(half)} | {steepness:.1f} | "
-                    f"{rise_on_one_network(result)} |")
+        exact_copies, growth, start = logarithm_letters(fixed["cases"][task]["opposite"])
+        rows.append(f"| {name} | {exact_copies:.3f} | {growth:.3f} | {plain(start)} |")
     return "\n".join(rows)
 
 
-def ways_table(fixed: dict) -> str:
-    ways = ("one_sided", "opposite", "outgoing")
-    rows = ["| Task | " + " | ".join(WAYS[way] for way in ways) + " |", "| --- | ---: | ---: | ---: |"]
+def forgetting_table(fixed: dict) -> str:
+    rows = ["| Task | Activation | C | p | Typical error |", "| --- | --- | ---: | ---: | ---: |"]
     for task, name in TASKS.items():
-        results = [fixed["cases"][task][way] for way in ways]
-        rows.append(f"| {name} | " + " | ".join(f"{max(result['improvement']):.3f}, at d = {result['best_difference']:g}"
-                                                for result in results) + " |")
+        fit = fixed["cases"][task]["opposite"]["forgetting_formulas"]["power"]
+        scale, power = fit["parameters"]
+        rows.append(f"| {name} | {ACTIVATIONS[task]} | {plain(scale)} | {power:.1f} | {fit['error_on_left_out_points']:.0%} |")
+    return "\n".join(rows)
+
+
+def example_table(fixed: dict) -> str:
+    rows = [f"| Task | Learning at copy gap {EXAMPLE:g} | Forgetting at copy gap {EXAMPLE:g} |", "| --- | ---: | ---: |"]
+    for task, name in TASKS.items():
+        result = fixed["cases"][task]["opposite"]
+        rows.append(f"| {name} | {share_at_example(result, 'extra_improvement'):.0f}% | {share_at_example(result, 'forgetting'):.0f}% |")
     return "\n".join(rows)
 
 
@@ -312,93 +365,72 @@ def check_claims(long: dict, fixed: dict) -> None:
         result = long["cases"][task]["opposite"]
         assert result["distance_of_equal_copies_at_the_end"] == 0, "exact copies stay exact copies"
         assert final_improvement(result)[0] < 0.15 * final_improvement(result).max(), "exact copies hardly improve"
-        results = {way: fixed["cases"][task][way] for way in WAYS}
-        for way, result in results.items():
-            extra = np.array(result["extra_improvement"])
-            assert 0.1 < result["best_difference"] < 1, "the improvement rises and then falls"
-            assert extra[position_of(result, 3)] < 0.8 * extra.max(), "a very big difference is worse in every way"
-        opposite = results["opposite"]
-        extra, forgetting = np.array(opposite["extra_improvement"]), np.array(opposite["forgetting"])
-        best = position_of(opposite, opposite["best_difference"])
-        assert extra[position_of(opposite, 0.1)] > 0.55 * extra[best], "d = 0.1 has most of the learning"
-        assert forgetting[position_of(opposite, 0.1)] < 0.06 * forgetting[best], "and little of the forgetting"
-        assert 0.2 < opposite["best_difference"] < 0.4 and extra[position_of(opposite, 0.3)] > 0.9 * extra.max(), \
-            "the best difference is around 0.3, on a flat top"
-        learning_errors = {name: fit["error_on_left_out_points"] for name, fit in opposite["learning_formulas"].items()}
-        assert max(learning_errors, key=learning_errors.get) == "linear", "the straight line is the worst formula"
-        assert abs(opposite["improvement"][0]) < 0.15 * extra.max(), "exact copies bring almost nothing"
-        assert networks_that_learn_before_they_forget(opposite) == opposite["seeds"], "true for every single network"
-        assert max(np.abs(results["outgoing"]["forgetting"])) < 1e-12, "changed outgoing weights forget nothing"
-        assert task == "synthetic" or networks_where_outgoing_is_better(results) >= 0.8 * opposite["seeds"], "clearly better"
-        for way in WAYS_THAT_FORGET:
-            errors = {name: fit["error_on_left_out_points"] for name, fit in results[way]["forgetting_formulas"].items()}
-            assert min(errors, key=errors.get) in ("square", "fourth_power", "power"), "a power fits best"
-            assert errors["exponential"] > 5 * errors["power"], "an exponential does not fit"
-    for task in ("synthetic", "language"):
         result = fixed["cases"][task]["opposite"]
-        assert result["best_learning_formula"] == "s_curve", "the S-curve fits best"
-        assert result["extra_improvement"][position_of(result, 0.01)] < 0.15 * max(result["extra_improvement"])
-    assert [fixed["cases"][task]["opposite"]["best_learning_formula"] for task in TASKS].count("s_curve") == 3
-    assert fixed["cases"]["images"]["opposite"]["best_learning_formula"] == "logarithm"
-    assert fixed["cases"]["language"]["opposite"]["improvement"][0] < 0, "exact copies end a little worse on text"
-    for task in ("images", "images_sgd"):
-        result = fixed["cases"][task]["opposite"]
+        learned, best = np.array(result["extra_improvement"]), result["best_difference"]
+        assert learned[position_of(result, 3)] < learned[position_of(result, 1)] < 0.95 * learned.max(), "learning falls again"
+        assert 0.2 < best < 0.4 and learned[position_of(result, 0.3)] > 0.9 * learned.max(), "best around 0.3, flat top"
+        assert abs(result["improvement"][0]) < 0.15 * learned.max(), "exact copies bring almost nothing"
+        assert share_at_example(result, "extra_improvement") > 60 and share_at_example(result, "forgetting") < 6
+        assert networks_that_learn_before_they_forget(result) == result["seeds"], "true for every single network"
         errors = {name: fit["error_on_left_out_points"] for name, fit in result["learning_formulas"].items()}
-        assert sorted(errors, key=errors.get)[:2] in (["logarithm", "s_curve"], ["s_curve", "logarithm"]), "these two fit best"
-        assert result["extra_improvement"][position_of(result, 0.01)] > 0.5 * max(result["extra_improvement"])
+        assert errors["logarithm"] < 0.04, "the logarithm is close on every task"
+        assert max(errors, key=errors.get) == "linear", "the straight line is the worst formula"
+        assert min(errors, key=errors.get) == ("logarithm" if task in STEEP_TASKS else "saturating_exponential")
+        assert task not in STEEP_TASKS or errors["saturating_exponential"] > 0.12, "the ceiling fails on images"
+        errors = {name: fit["error_on_left_out_points"] for name, fit in result["forgetting_formulas"].items()}
+        assert min(errors, key=errors.get) == "power" and errors["exponential"] > 5, "a power, not an exponential"
+        power = result["forgetting_formulas"]["power"]["parameters"][1]
+        assert abs(power - (3 if ACTIVATIONS[task] == "ReLU" else 4)) < 0.15, "close to 3 for ReLU, to 4 for the others"
+        others = [fixed["cases"][task][way] for way in ("one_sided", "next_layer")]
+        assert others[0]["forgetting"][position_of(others[0], EXAMPLE)] > 50 * result["forgetting"][position_of(result, EXAMPLE)]
+        assert max(np.abs(others[1]["forgetting"])) < 1e-12, "the other two ways are linked differently"
+    assert fixed["cases"]["language"]["opposite"]["improvement"][0] < 0, "exact copies end a little worse on text"
 
 
 def report(long: dict, fixed: dict) -> str:
     first = {task: long["cases"][task]["opposite"] for task in TASKS}
     second = {task: fixed["cases"][task]["opposite"] for task in TASKS}
     first_networks, networks = (sum(result["seeds"] for result in part.values()) for part in (first, second))
-    differences, text = len(second["language"]["differences"]), second["language"]
+    gaps, text = len(second["language"]["differences"]), second["language"]
     wide = [(final_improvement(result)[position_of(result, 1e-6):position_of(result, 0.56) + 1]
              / final_improvement(result).max()).min() for result in first.values()]
-    shares = {task: np.array(result["extra_improvement"]) / max(result["extra_improvement"]) for task, result in second.items()}
-    at_a_hundredth = {task: 100 * shares[task][position_of(second[task], 0.01)] for task in TASKS}
-    errors = {task: {name: 100 * fit["error_on_left_out_points"] for name, fit in result["learning_formulas"].items()}
-              for task, result in second.items()}
-    most, half, steepness = text["learning_formulas"][FORMULA]["parameters"]
-    scale, power = text["relation"]["C"], text["relation"]["p"]
+    errors = {name: [100 * result["learning_formulas"][name]["error_on_left_out_points"] for result in second.values()]
+              for name in FORMULA_NAMES}
+    misses = [100 * largest_miss_of_the_logarithm(result) for result in second.values()]
+    exact_copies, growth, start = logarithm_letters(text)
+    scale, power = text["forgetting_formulas"]["power"]["parameters"]
+    exponential_errors = [1 + result["forgetting_formulas"]["exponential"]["error_on_left_out_points"] for result in second.values()]
     middle = len(text["steps"]) // 2
-    at_example = [position_of(text, EXAMPLE), position_of(text, text["best_difference"])]
-    cheaper = [fixed["cases"][task]["one_sided"]["forgetting"][at_example[0]] / second[task]["forgetting"][at_example[0]]
-               for task in TASKS]
-    one_copy = [times_less_forgotten(fixed["cases"][task]["one_sided"]) for task in TASKS]
-    smooth = [times_less_forgotten(second[task]) for task in ("synthetic", "language")]
-    relu = [times_less_forgotten(second[task]) for task in ("images", "images_sgd")]
-    learned_at_example = [100 * shares[task][position_of(second[task], EXAMPLE)] for task in TASKS]
-    forgotten_at_example = [100 * result["forgetting"][position_of(result, EXAMPLE)]
-                            / result["forgetting"][position_of(result, result["best_difference"])] for result in second.values()]
-    power_to_measured = scale * differences_of(text) ** power / np.maximum(text["forgetting"], 1e-300)
-    trusted = (differences_of(text) >= 0.01) & (differences_of(text) <= text["best_difference"])
-    power_error = np.abs(power_to_measured[trusted] - 1).max()
-    assert power_error < 0.3 and power_to_measured[position_of(text, 1)] > 2, "the power holds up to the best difference only"
-    forgetting_limits = (f"From d = 0.01 to the best difference it is at most {power_error:.0%} off. After that the real curve "
-                         f"bends, and at d = 1 the formula gives more than twice the measured forgetting.")
-    better_networks = {task: networks_where_outgoing_is_better(fixed["cases"][task]) for task in TASKS}
+    learned = [share_at_example(result, "extra_improvement") for result in second.values()]
+    forgotten = [share_at_example(result, "forgetting") for result in second.values()]
     relation_errors = [100 * error_of_learning_from_forgetting(result) for result in second.values()]
+    after_switch = [forgetting_after_the_switch(result, 1) for result in second.values()]
     return f"""# Experiment 021: how changing copied neurons affects learning and forgetting
 
 ## Context
 
-Doubling a layer makes two copies of every neuron. Experiment 020 showed that exact copies learn nothing new: they get the same correction in every training step, so they stay the same forever. With a small difference between the copies, the same doubling did help. This is where we start: how does the size of that difference affect what the network learns, and how does it affect what it forgets?
+Adding neurons to a layer makes copies of its neurons: when a layer gets as many new neurons as it has, every neuron gets one copy. Experiment 020 showed that exact copies learn nothing new: they get the same correction in every training step, so they stay the same forever. With a small difference between the copies, adding the same neurons did help. We call the size of this difference the **copy gap**. How does the copy gap affect what the network learns, and what it forgets?
 
-> [!NOTE] In short: with no difference the network learns almost nothing from the doubling. When the difference grows, the learning first grows with it, reaches its best at a difference of about 0.3, and then falls. Forgetting also grows, but much later. So there is a good range in between (Figure 5 shows it in one picture): a difference of 0.1 already gives {span(learned_at_example)}% of the best learning with very little forgetting.
+> [!NOTE] In short: up to about 0.3, a bigger copy gap makes the network learn more after adding the neurons, but also forget more. The two do not grow together: **learning comes first, forgetting comes later.** With a copy gap of {EXAMPLE:g} the network already gets {span(learned)}% of its highest learning, and only {span(forgotten)}% of the forgetting. Figure 5 shows this in one picture.
 
 ## Setup
 
-In every run the same thing happens: a small network with one hidden layer of 4 neurons is trained, the layer is doubled to 8 neurons, and the network trains again. There are no other actions. The only thing that changes between the runs is the **difference d**: how much the copies are changed, as a part of the neuron's own size. With d = 0.1 the change is 10% of the neuron. There are three ways to make it:
+In every run the same thing happens: a small network with one hidden layer of 4 neurons is trained, 4 neurons are added to this layer, so it has 8, and the network trains again. There are no other actions.
 
-- **Opposite changes:** a random change is added to one copy and taken away from the other. Growingnn does it this way, so all results are about this way unless the text says otherwise.
-- **One copy changed:** one copy stays as it was, and the other gets the whole change.
-- **Outgoing weights changed:** both copies stay exactly as the neuron was. What changes is how strongly the next layer listens to them: a bit more to one copy, and as much less to the other.
+Each added neuron is a copy of one neuron of the layer. A copy gets the same weights from the layer before, so it gives the same value as its original. The weight to the next layer is split in half between the original and its copy, so the next layer gets the same sum as before, and the network gives exactly the same answers.
+
+![One neuron and its exact copy, with a number on every connection](/assets/experiments/{COPY_CHART})
+
+> [!CAPTION] Figure 1. How one neuron is copied, with made-up numbers on every connection. Left: before. Right: neuron n1 (red) gets an exact copy n1' (green). Both get 0.6 and 0.4 from the inputs, so both give 0.8. The weight 1.5 to the output is split into 0.75 and 0.75, so together they still send 0.6 + 0.6 = 1.2, and the output stays 1.3. Here each neuron gives the weighted sum of its inputs; with ReLU it is the same, because every sum is positive. Adding 4 neurons to the layer of 4 copies every neuron in this way.
+
+Only one thing changes between the runs:
+
+- **Copy gap (d):** how much each copy is changed, as a part of the neuron's own size. With d = 0 the copies are exact. With d = 0.1 the change is 10% of the neuron: it is added to one copy and taken away from the other, as growingnn does it.
 
 Two things are measured:
 
-- **Learning:** how much the loss improved since the doubling, which is the loss right before the doubling minus the loss now. 0 means that the doubling brought nothing.
-- **Forgetting:** how far the answers of the network are from its old answers, right after the doubling and before any training. 0 means exactly the same answers.
+- **Learning:** how much the loss improved since adding the neurons, which is the loss right before adding them minus the loss now. 0 means that adding the neurons brought nothing.
+- **Forgetting:** how far the answers of the network are from its old answers, right after adding the neurons and before any training. 0 means exactly the same answers.
 
 There are four tasks:
 
@@ -406,135 +438,136 @@ There are four tasks:
 - **Images, Adam** and **Images, SGD:** say which of 10 kinds of clothes is in a Fashion-MNIST picture (ReLU). The same data, trained with two different optimizers.
 - **Text:** guess the next token of a TinyStories text from the two tokens before it (GELU, trained with Adam).
 
-The experiment has two parts:
+**Every dot and every result in this report is a mean value** over many small networks of the same size. Each network starts from other random weights.
 
-| | Part 1 | Part 2 |
+| | Long training | Main training |
 | --- | --- | --- |
-| Question | How long should the network train after the doubling? | How does the difference affect learning and forgetting? |
-| Small networks | {first['synthetic']['seeds']} for each task, {first['language']['seeds']} for text: {first_networks} in total | {second['images']['seeds']} for each image task, {text['seeds']} for the others: {networks} in total |
-| Differences | {len(first['language']['differences'])}, from 0 to 3.2 | {differences}, from 0 to 3, most of them below 0.1 |
-| Training after the doubling | 3,000 to 9,000 steps | {min(fixed_steps_of(second))} to {max(fixed_steps_of(second))} steps |
+| Used in | Table 2 | Figures 2 to 5 |
+| Small networks | {first['synthetic']['seeds']} for each task, {first['language']['seeds']} for text | {second['images']['seeds']} for each image task, {text['seeds']} for the others |
+| Copy gaps | {len(first['language']['differences'])}, from 0 to 3.2 | {gaps}, from 0 to 3, most of them below 0.1 |
+| Training after adding the neurons | 3,000 to 9,000 steps | {min(fixed_steps_of(second))} to {max(fixed_steps_of(second))} steps |
 
-> [!CAPTION] Table 1. The two parts. The networks have the same size in both. Each one starts from other random weights, and every number in this report is a mean over the networks of a task.
-
-## How long should the network train after the doubling?
-
-**Background.** In part 1 we took each of the {first_networks} small networks and doubled it {len(first['language']['differences'])} times, every time with another difference. Then all of them trained for a long time, and we kept measuring how much the loss had improved since the doubling.
-
-![The improvement of the loss during the training after the doubling](/assets/experiments/{TRAINING_CHART})
-
-> [!CAPTION] Figure 1. How the loss improves after the doubling. Each line is one difference, averaged over the {first['synthetic']['seeds']} networks of the task ({first['language']['seeds']} for text). Only 5 of the {len(first['language']['differences'])} tested differences are drawn. Higher is better. The dashed line is the amount of training we use in the rest of the report. With d = 3.2 the loss first gets much worse than before the doubling; that part of the orange line is below the picture.
-
-**Answer: short enough to still see the differences.** After a long training almost every difference ends at the same place: from d = 0.000001 to 0.56, every one reached at least {100 * min(wide):.0f}% of the best improvement. A bigger difference does not make the network better in the end, it makes the improvement start earlier. Only exact copies (gray) never start. So the difference matters when the training after an action is limited, as it always is in growingnn.
-
-From now on every task therefore trains for one fixed number of steps. We take the moment when the best difference has brought a third of the improvement it brings in the end, rounded to 50 steps.
-
-{steps_table(long, fixed)}
-
-> [!CAPTION] Table 2. The training after the doubling that is used from here on, and the learning with the best difference at that moment and at the end of the long training.
-
-## How does the difference affect learning?
-
-**Background.** In part 2 we trained {networks} other small networks of the same size, doubled each of them with {differences} differences, and trained every one for the number of steps in Table 2. This gives {networks * differences:,} trainings. After each one we measured the learning: how much the loss had improved since the doubling. Most of the differences are close to 0, because that is where the learning starts.
-
-![The improvement of the loss for every difference](/assets/experiments/{LEARNING_CHART})
-
-> [!CAPTION] Figure 2. Learning for every difference up to d = 1, where the change is as big as the neuron itself. Each dot is one difference, averaged over the networks of the task: {second['images']['seeds']} for images, {text['seeds']} for the others. The dotted line is what exact copies reach (d = 0). The dashed line is the best difference.
-
-**Answer: learning first grows with the difference, and then falls.** With d = 0 the doubling brings almost nothing; on text the loss was even a little worse than before it. The best difference is around 0.3 on every task. The top is flat, so a bit more or less changes little. With a much bigger change the network learns less, and for d above 1 it falls further.
-
-Now the first part, where learning grows:
-
-![The rising part of the improvement](/assets/experiments/{RISE_CHART})
-
-> [!CAPTION] Figure 3. The rising part of Figure 2, with the S-curve formula that is explained below. Each dot is again the mean of all networks for one difference. For images most of the rise is so close to 0 that it looks like a vertical line, so the small picture inside stretches the part up to d = {CLOSE_LOOK:g}.
-
-There are two kinds of rise:
-
-- **Made-up data and text** follow a smooth S-curve: almost nothing happens at first, then the learning grows quickly, then it slows down. At d = 0.01 they have only {span([at_a_hundredth[task] for task in ('synthetic', 'language')])}% of the best learning.
-- **Images** start much earlier. At d = 0.01 they already have {span([at_a_hundredth[task] for task in ('images', 'images_sgd')])}% of the best learning, and then grow slowly. Single image networks start to learn at very different differences (last column of Table 5), so their average is a wide, slow rise.
-
-Which formula describes this rise? We tried five. Each one was fitted to all differences but one, and then had to predict the one left out.
-
-{errors_table(fixed)}
-
-> [!CAPTION] Table 3. How far each formula is from a difference it has not seen, as a part of the best learning. Smaller is better; the best one for each task is bold.
-
-**The S-curve is the best formula on three of the four tasks.** For made-up data and text it is almost exact, with an error of only {span([errors[task]['s_curve'] for task in ('synthetic', 'language')], '.1f')}%. For images with Adam the logarithm, which was our first guess, is a bit better ({errors['images']['logarithm']:.1f}% against {errors['images']['s_curve']:.1f}%). The straight line is the worst one on every task, so learning does not simply grow in step with the difference. This is the S-curve:
-
-- `learning = E + M / (1 + (h / d)^s)`
-
-| Letter | What it means |
-| --- | --- |
-| d | the difference between the copies, chosen by us |
-| E | the learning of exact copies |
-| M | the most that a difference can add to it |
-| h | the difference that gives half of M |
-| s | how sudden the rise is: above 1 it starts slowly, like an S; below 1, as for images, it starts at once and then slows down |
-
-> [!CAPTION] Table 4. The letters of the learning formula.
-
-{learning_table(fixed)}
-
-> [!CAPTION] Table 5. The measured letters for every task. The last column shows how much single networks differ: 80% of them reach half of their learning in this range.
-
-For text this gives `learning = {text['improvement'][0]:.3f} + {most:.3f} / (1 + ({plain(half)} / d)^{steepness:.1f})`.
-
-**The shape holds, but its place depends on the training.** With more training a smaller difference is enough. For text, the difference needed for half of the best learning was {half_difference_after(text, middle) / half_difference_after(text, -1):.0f} times smaller after {text['steps'][-1]} steps than after {text['steps'][middle]}.
-
-## How does the difference affect forgetting?
-
-**Background.** We took the same {networks} small networks and the same {differences} differences, and measured right after the doubling, before any training. Each difference was tried with 16 random changes, in all three ways. We compared the answers on validation data with the answers of the small network.
-
-![Forgetting for every difference](/assets/experiments/{FORGETTING_CHART})
-
-> [!CAPTION] Figure 4. Forgetting right after the doubling. Each dot is one difference, averaged over the networks of the task and 16 random changes. 0 means that the network still gives its old answers. The panels have different vertical scales, because the tasks measure the distance between answers differently.
-
-**Answer: forgetting starts very slowly and then grows faster and faster.** It looks like an exponential, but it is a power of the difference:
-
-- `forgetting = C × d^p`
-
-C sets the height of the curve, and p says how fast it grows. For text, with opposite changes, this gives `forgetting = {scale:.1f} × d^{power:.1f}`. {forgetting_limits}
-
-How do we know that it is a power? An exponential would forget about 10 times less with a 10 times smaller change. But from d = 0.01 to d = 0.001 we measured:
-
-- about {span([round(value, -1) for value in one_copy])} times less when one copy is changed, which is d²;
-- about {span([round(value, -3) for value in smooth], ',.0f')} times less with opposite changes for tanh and GELU, which is d⁴;
-- about {span([round(value, -2) for value in relu], ',.0f')} times less with opposite changes for ReLU, which is close to d³.
-
-Opposite changes forget much less than changing one copy, because the two errors mostly cancel: {span(cheaper)} times less at d = 0.1.
+> [!CAPTION] Table 1. The two sets of trainings.
 
 ## How are learning and forgetting related?
 
-**Background.** We now have learning and forgetting for the same networks and the same differences. No new trainings were needed. To put both in one picture, each is shown as a part of its value at the best difference.
+This is the main question. We answer it in three steps: prepare the meta parameters, find a formula for learning and one for forgetting, and then link the two.
 
-![Learning and forgetting in one picture](/assets/experiments/{BOTH_CHART})
+### 1. Preparing the meta parameters
 
-> [!CAPTION] Figure 5. Learning and forgetting from d = 0 to the best difference of each task. Each dot is a mean for one difference: over {second['images']['seeds']} networks for images and {text['seeds']} for the others, and for forgetting also over 16 random changes. The lines only connect the dots. 100% is the mean at the best difference, where the learning is highest. For learning, 0% is what exact copies reach.
+Two values must be known before we can compare anything: how long the network trains after adding the neurons, and which copy gaps are worth looking at.
 
-**Answer: learning comes first and forgetting comes later.** At d = 0.1 the network already has {span(learned_at_example)}% of the best learning, and only {span(forgotten_at_example)}% of the forgetting. Going from 0.1 to the best difference adds only the last {span([100 - share for share in reversed(learned_at_example)])}% of the learning, but almost all of the forgetting. This is true for single networks too, not only for the means: at d = 0.1 every one of the {networks} networks had a bigger part of its learning than of its forgetting.
+#### How long should the network train?
 
-Both formulas contain d, so learning can be calculated from forgetting alone. This is the formula that links them, with the same letters as above:
+We added neurons to every network with {len(first['language']['differences'])} different copy gaps, trained all of them for 3,000 to 9,000 steps, and kept measuring the learning.
 
-- `learning = E + M / (1 + (C × h^p / forgetting)^(s / p))`
+**Answer: short enough to still see a difference between the copy gaps.** After a long training almost every copy gap ends at the same place: from 0.000001 to 0.56, every one reached at least {100 * min(wide):.0f}% of the most learning. A bigger copy gap only makes the learning start earlier. Exact copies never start.
 
-For text this gives `learning = {text['improvement'][0]:.3f} + {most:.3f} / (1 + ({plain(scale * half**power)} / forgetting)^{steepness / power:.2f})`. On the four tasks the calculated learning was typically {span(relation_errors)}% of the best learning away from the measured one. This works up to the best difference, and only for changes that make the network forget.
+So every task gets one fixed number of steps: the moment when the copy gap that learns the most has brought a third of what it brings in the end, rounded to 50.
 
-## Does it matter how the copies are changed?
+{steps_table(long, fixed)}
 
-**Background.** The same networks were also doubled in the other two ways, with the same differences and the same training. This is {networks * differences * 3:,} trainings in all.
+> [!CAPTION] Table 2. The chosen training. "Most learning" is the mean learning of the copy gap that learned the most, at the chosen moment and at the end of the long training. "Exact copies" is the mean learning of exact copies at the end. Each value is the mean of {first['synthetic']['seeds']} networks ({first['language']['seeds']} for text).
 
-![Learning for the three ways of changing the copies](/assets/experiments/{WAYS_CHART})
+#### Where do learning and forgetting meet?
 
-> [!CAPTION] Figure 6. Learning for the three ways of changing the copies. Each dot is one difference, averaged over the networks of the task. Where a line leaves the picture at the bottom, the loss is much worse than before the doubling.
+Now neurons are added to every network with {gaps} copy gaps, and it trains only for the steps in Table 2. Every dot in Figure 2 below is measured like this:
 
-{ways_table(fixed)}
+- **One dot** is the mean value of {second['images']['seeds']} networks for each image task and {text['seeds']} for made-up data and text, all with the same copy gap. Each network starts from other random weights.
+- **Learning** is the loss right before adding the neurons minus the loss after the training of Table 2: {second['synthetic']['steps'][-1]} steps on made-up data, {second['images']['steps'][-1]} and {second['images_sgd']['steps'][-1]} on images with Adam and SGD, and {text['steps'][-1]} on text. Both losses are measured on validation data, which the network does not train on.
+- **Forgetting** is how far the answers of the network are from its old answers, right after adding the neurons and before any training, also on validation data. For made-up data it is the squared difference of the numbers, and for images and text how different the predicted probabilities are (the Kullback–Leibler divergence). For every network it is the mean of 16 random changes of the same size.
 
-> [!CAPTION] Table 6. The best learning of each way, and the difference that gave it.
+![Learning and forgetting for copy gaps up to 1](/assets/experiments/{SWITCH_CHART})
 
-**Answer: yes. Changing the outgoing weights is the best way.** It forgets nothing, because the sum of the outgoing weights stays the same, and on images and text it also learned clearly more: when each way used its best difference, it was better than opposite changes in {better_networks['images']} and {better_networks['images_sgd']} of the {second['images']['seeds']} image networks, and in {better_networks['language']} of the {text['seeds']} text networks. On made-up data the two learned about the same ({better_networks['synthetic']} of {second['synthetic']['seeds']}). The two copies still get different corrections from the first step, because the next layer listens to them differently.
+> [!CAPTION] Figure 2. Learning and forgetting for copy gaps up to 1, where the change is as big as the neuron itself. Each dot is the mean of {second['images']['seeds']} networks for images and {text['seeds']} for the others; for forgetting also of 16 random changes. Both are in % of their value at the LFS (dashed line), so both lines pass through 100% there. For learning, 0% is what exact copies reach. Forgetting soon leaves the picture: at d = 1 it is {span(after_switch)} times its value at the LFS.
 
-It also answers why a big difference is bad. This way forgets nothing, and its learning still falls when the difference gets too big. So forgetting is only one part of the reason. We did not test what the other part is.
+**Answer: at about 0.3 on every task.** Up to there, learning grows with the copy gap. Above it, learning falls, while forgetting grows faster and faster. We call this copy gap the **LFS**, the learning–forgetting switch. The top of the learning is flat, so a bit more or less changes little. Exact copies bring almost nothing; on text the loss was even a little worse than before.
+
+Above the LFS the network learns less and forgets more, so there is nothing to gain there. **From here on we look only at the range from 0 to the LFS.**
+
+### 2. How does the copy gap affect learning and forgetting?
+
+These are the same trainings as in Figure 2, from no copy gap to the LFS. First learning and forgetting are shown each on its own, in its own units, and then the two together.
+
+**Learning.** The y axis of Figure 3 is the learning of one network, as a mean of {text['seeds']} networks ({second['images']['seeds']} for images): the validation loss right before adding the neurons minus the validation loss after the training of Table 2. Above 0 the loss went down, below 0 it went up. The loss is the mean squared error on made-up data and the cross-entropy on images and text, so the numbers can only be compared within one task.
+
+![Learning in the units of the loss, from no copy gap to the LFS](/assets/experiments/{LEARNING_CHART})
+
+> [!CAPTION] Figure 3. Learning from no copy gap to the LFS (dashed line), in the units of the loss. Each dot is the mean of {second['images']['seeds']} networks for images and {text['seeds']} for the others. The black line is the learning formula below, with the letters of Table 3. E is the dot at d = 0: the learning of exact copies.
+
+**Forgetting.** The y axis of Figure 4 is how far the answers of the network are from its old answers, right after adding the neurons and before any training, measured on validation data. 0 means the network answers exactly as before. On made-up data it is the mean squared difference between the new and the old output numbers. On images and text it is the Kullback–Leibler divergence between the new and the old predicted probabilities. Each network is the mean of 16 random changes of the same size.
+
+![Forgetting in its own units, from no copy gap to the LFS](/assets/experiments/{FORGETTING_CHART})
+
+> [!CAPTION] Figure 4. Forgetting from no copy gap to the LFS (dashed line). Each dot is the mean of {second['images']['seeds']} networks for images and {text['seeds']} for the others, each one also of 16 random changes. The black line is the forgetting formula below, with the letters of Table 5.
+
+Learning and forgetting are measured in different units. To put them in one picture, Figure 5 shows each one as a part of its value at the LFS.
+
+![Learning and forgetting from no copy gap to the LFS](/assets/experiments/{BOTH_CHART})
+
+> [!CAPTION] Figure 5. Learning and forgetting from no copy gap to the LFS. Each dot is the mean of {second['images']['seeds']} networks for images and {text['seeds']} for the others; for forgetting also of 16 random changes. The lines only connect the dots. 100% is the mean at the LFS. For learning, 0% is what exact copies reach.
+
+- `learning = E + G × log10(1 + d / s)`
+- `forgetting = C × d^p`
+
+Where each letter comes from: **d is chosen by us, E is measured, and G, s, C and p are fitted**, which means they are the numbers that bring the formula closest to the measured dots. The examples are from text.
+
+- **d, the copy gap:** chosen by us. It is how much each copy is changed: d = 0.1 means a change of 10% of the neuron's weights, added to one copy and taken away from the other.
+- **E, the learning of exact copies:** measured, and it is the dot at d = 0 in Figure 3. We add exact copies (d = 0), train for the steps of Table 2, and measure the learning: the loss right before adding the neurons minus the loss after the training. E is the mean of {text['seeds']} networks ({second['images']['seeds']} for images), so it is simply the learning at d = 0. On text E = {exact_copies:.3f}: after {text['steps'][-1]} steps of training the loss was {-exact_copies:.3f} higher than right before the neurons were added. Exact copies stay exact copies, so they bring nothing new, and the training after adding them even made the loss a little worse.
+- **s, the start:** fitted, and it is a copy gap. It is where a bigger copy gap starts to help: much smaller copy gaps learn about as much as exact copies, and at d = s the formula gives E + 0.3 × G. On text s = {start:.4f}.
+- **G, the growth:** fitted, and it is an amount of learning, in the units of the loss like E. It is what a 10 times bigger copy gap adds: at d = 9 × s the formula gives E + G, and at d = 99 × s it gives E + 2 × G. On text, at d = 9 × {start:.4f} = {9 * start:.3f} the formula gives {exact_copies:.3f} + {growth:.3f} = {exact_copies + growth:.3f}.
+- **p, the power:** fitted. It says how fast the forgetting speeds up: a 2 times bigger copy gap forgets 2^p times more, so 8 times more for p = 3 and 16 times more for p = 4. On text p = {power:.2f}.
+- **C, the size of the forgetting:** fitted. It is the forgetting the formula gives at d = 1, where the change is as big as the neuron itself. Each task measures forgetting in its own units, so C can only be compared within one task. On text C = {scale:.2f}, so at d = 0.1 the forgetting is only {scale:.2f} × 0.1^{power:.2f} = {plain(scale * 0.1**power)}, and at d = 0.3 it is already {3**power:.0f} times more.
+
+How G and s are fitted: from the smallest copy gap up to the LFS, we take the measured learning minus E, and look for the G and s that make the squared distances between `G × log10(1 + d / s)` and these values as small as possible. C and p are fitted in the same way to the measured forgetting from d = 0.001 up to the LFS, but there each 10 times bigger forgetting counts the same, so the small values close to 0 count as much as the big ones.
+
+**Answer: learning comes first, and forgetting comes later.** Learning grows like a logarithm: fast at first, then slower and slower. Forgetting does the opposite: almost nothing at first, then faster and faster.
+
+#### Learning
+
+The letters of every task:
+
+{learning_table(fixed)}
+
+> [!CAPTION] Table 3. The measured letters for every task. On text, for example: `learning = {exact_copies:.3f} + {growth:.3f} × log10(1 + d / {plain(start)})`.
+
+We compared four simple formulas. Each one had to predict copy gaps it had not seen:
+
+{errors_table(fixed)}
+
+> [!CAPTION] Table 4. How far each formula is from a mean it has not seen, as a part of the highest learning. Smaller is better; the best one for each task is bold.
+
+The logarithm is the only one that is close on all four tasks, with a typical error of at most {max(errors['logarithm']):.1f}%. The ceiling is closer on made-up data and text, but it fails on images. The logarithm is not exact either: it keeps growing close to the LFS, where the measured learning on made-up data and text is already flat. There it misses by up to {max(misses):.0f}% of the highest learning.
+
+The start s also depends on the training: the longer the network trains, the smaller the copy gap it needs. On text, half of the highest learning needed a {half_difference_after(text, middle) / half_difference_after(text, -1):.0f} times smaller copy gap after {text['steps'][-1]} steps than after {text['steps'][middle]}.
+
+#### Forgetting
+
+The forgetting is measured on the same networks right after adding the neurons, before any training. The letters of every task:
+
+{forgetting_table(fixed)}
+
+> [!CAPTION] Table 5. The measured letters for every task, up to the LFS. The typical error is for copy gaps the formula has not seen. On text, for example: `forgetting = {scale:.1f} × d^{power:.1f}`.
+
+**The power seems to come from the activation:** it is close to 3 for ReLU and close to 4 for tanh and GELU. Each task used only one activation, so this still has to be checked. An exponential looks similar, but it does not fit: it was typically {span(exponential_errors)} times off.
+
+### 3. Learning and forgetting together
+
+Between the two lines of Figure 5 there is a range where the network learns a lot and forgets very little. A copy gap of {EXAMPLE:g} is inside this range on every task:
+
+{example_table(fixed)}
+
+> [!CAPTION] Table 6. Learning and forgetting at a copy gap of {EXAMPLE:g}, as a part of their values at the LFS.
+
+This is not only true for the means: at {EXAMPLE:g}, every one of the {networks} networks had a bigger part of its learning than of its forgetting.
+
+**One formula links the two.** The forgetting tells us how big the copy gap was, and the copy gap tells us how much was learned:
+
+- `learning = E + G × log10(1 + (forgetting / C)^(1/p) / s)`
+
+The letters are the same as in step 2, and nothing was fitted again. The learning calculated this way was typically {span(relation_errors)}% of the highest learning away from the measured one.
+
+The numbers hold for opposite changes of the two copies. We also tried two other ways of making the copies differ, and there learning and forgetting are linked differently, so they are not part of this report.
 
 ## What was already known
 
@@ -543,18 +576,16 @@ We compared the results with the papers we found.
 - **Identical copies stay identical** in any training with SGD ([Chen et al., 2023](https://arxiv.org/abs/2306.04251)).
 - **Opposite changes** are the best small way to split a neuron in two ([Liu et al., 2019](https://arxiv.org/abs/1910.02366)).
 - **A smaller difference delays the learning.** The delay grows like a logarithm, which was found in 1996 for networks whose neurons start almost alike (Biehl, Riegler and Wöhler, quoted by [Worschech and Rosenow, 2024](https://arxiv.org/abs/2410.09005)).
-- **Changing the outgoing weights** comes from LEMON, a method for growing networks without losing anything ([Wang et al., 2023](https://arxiv.org/abs/2310.07999)).
 
 In these papers we did not find how learning after a fixed training, or forgetting, depends on the size of the difference, or a formula that links the two.
 
 ## Summary
 
-- **No difference, no learning.** Exact copies brought almost nothing on any task.
-- **Learning grows with the difference, is best around 0.3, and then falls.** The rise follows an S-curve almost exactly for made-up data and text. For images it starts much earlier and is wider, and the formulas are less exact.
-- **Forgetting grows as a power of the difference.** It stays close to 0 for a long time and then grows quickly.
-- **In between there is a good range.** A difference of 0.1, which is about what growingnn uses, gives {span(learned_at_example)}% of the best learning with little forgetting.
-- **Changing the outgoing weights is better still:** it forgot nothing, and learned more on images and text. Growingnn does not do this yet.
-- **Only small networks with one hidden layer were tested.** Bigger networks are the next step.
+- **Learning comes first, forgetting comes later.** A copy gap of {EXAMPLE:g}, which is about what growingnn uses, gives {span(learned)}% of the highest learning with {span(forgotten)}% of the forgetting.
+- **Learning** grows like a logarithm of the copy gap, up to the LFS at about 0.3. Above it, learning falls and forgetting grows faster and faster. Without a copy gap there is no learning.
+- **Forgetting** grows like a power of the copy gap: about the 3rd power on the tasks with ReLU, and the 4th on those with tanh and GELU.
+- **One formula links them,** and it was {span(relation_errors)}% off on the four tasks.
+- **So far this is shown only for one small layer.** The letters were measured on each task, not predicted.
 """
 
 
@@ -569,12 +600,11 @@ def without_single_networks(result: dict) -> dict:
 def main() -> None:
     long, fixed = read_json(RUNS / "summary.json"), read_json(RUNS / "summary_fixed_steps.json")
     check_claims(long, fixed)
-    chart_improvement_during_training(long, fixed)
-    chart_improvement_for_every_difference(fixed)
-    chart_rise(fixed)
-    chart_ways(fixed, "forgetting", "forgetting", FORGETTING_CHART)
+    chart_copying_a_neuron()
+    chart_switch(fixed)
+    chart_learning_in_loss_units(fixed)
+    chart_forgetting_in_its_units(fixed)
     chart_both(fixed)
-    chart_ways(fixed, "improvement", "learning\n(improvement of the loss)", WAYS_CHART)
     REPORT.write_text(report(long, fixed), encoding="utf-8")
     during_training = {task: {label: np.array(case["opposite"]["improvement"])[:, position_of(case["opposite"], difference)].tolist()
                               for difference, (_, label) in SHOWN_DIFFERENCES.items()} | {"steps": case["opposite"]["steps"]}
