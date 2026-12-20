@@ -58,6 +58,25 @@ MCTS_ROLLOUT_LR = ActionLearningRateScheduler(ScheduleMode.CONSTANT, alpha=0.000
 MCTS_UCB1_USE_SQRT = False  # False: legacy sum + log(N)/n; True: mean + sqrt(log(N)/n)
 MCTS_PROPAGATE_ROLLOUT_VALUE = False  # montecarlo_alg only (False: return node.value; True: latest rollout); montecarlo_alg_2 always propagates the rollout
 
+# Boltzmann search (BS, growingnn/simulation/simulation_algorithms/boltzmann_search_alg.py), the default search.
+# The temperature and the explore weight chose the best actions on measured actions of real CIFAR-10 networks
+# (Experiment 029).
+# A rollout measures one action. A search does BS_ROLLOUTS_PER_ACTION times as many as there are possible
+# actions, at most BS_MAX_ROLLOUTS.
+BS_MAX_ROLLOUTS = 100
+BS_ROLLOUTS_PER_ACTION = 1.0
+# A measured action keeps its full chance for BS_VISIT_PATIENCE measurements; every further one multiplies its
+# chance by BS_VISIT_DECAY. So the search moves on to other actions, but a good one can always be measured again.
+BS_VISIT_PATIENCE = 3
+BS_VISIT_DECAY = 0.5
+# How strongly a better action is preferred: the lower, the more strongly. It has to be well below the score
+# differences of the task; the accuracies of CIFAR-10 candidates differ by 0.02 to 0.03.
+BS_TEMPERATURE = 0.005
+# All actions that are not measured yet count together like this many measured ones of average score.
+BS_EXPLORE_WEIGHT = 30.0
+# How much the ranks of an action's type and layers in the previous search count; about the temperature.
+BS_PRESCORE_WEIGHT = 0.004
+
 # Boltzmann tree search (BTS, growingnn/simulation/simulation_algorithms/boltzmann_tree_search_alg.py).
 # Start values from documentation/notes/Designs/BTS; no experiment has tuned them yet.
 # One rollout trains and scores one candidate. A search does at most BTS_MAX_ROLLOUTS of them, and for a
@@ -66,8 +85,12 @@ BTS_MAX_ROLLOUTS = 100
 BTS_ROLLOUTS_PER_ROOT_ACTION = 1.0
 # How strongly a better candidate is preferred; it has the size of the score differences of the task.
 BTS_TEMPERATURE = 0.045
-# How much a score below an action changes the action's score (0: not at all, 1: it replaces it).
-BTS_CHILD_SCORE_WEIGHT = 0.5
+# How much one child (a further action after an action) counts in the score of the action, whose own
+# score counts 1. 0: children are ignored.
+BTS_CHILD_SCORE_WEIGHT = 0.25
+# How far below a normal child one bad child counts at most, in typical differences of the search.
+# Good children have no limit.
+BTS_BAD_CHILD_LIMIT = 3.0
 # A scored candidate keeps its full chance for BTS_VISIT_PATIENCE visits; every further visit
 # multiplies its chance by BTS_VISIT_DECAY.
 BTS_VISIT_PATIENCE = 3

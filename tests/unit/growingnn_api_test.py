@@ -10,7 +10,7 @@ from torch.utils.data import DataLoader, TensorDataset
 
 import growingnn as gnn
 import growingnn.core.config as project_config
-from growingnn.simulation.simulation_algorithms import boltzmann_tree_search_alg, montecarlo_alg_2
+from growingnn.simulation.simulation_algorithms import boltzmann_search_alg, boltzmann_tree_search_alg, montecarlo_alg_2
 
 
 def _loaders(examples=32):
@@ -133,6 +133,38 @@ def test_a_short_run_trains_and_scores_candidates_with_the_sent_optimizer(monkey
     assert {optimizer.param_groups[0]["lr"] for optimizer in optimizers} == {0.002}
 
 
+def test_boltzmann_search_is_the_default_and_every_run_gets_its_own_search(received):
+    train, val = _loaders()
+    searches = []
+    for _ in range(2):
+        gnn.train_generations(_Small(), train, val, generations=1, epochs=1, device="cpu")
+        searches.append(received["config"].simulation_alg)
+
+    first, second = searches
+    assert isinstance(first, boltzmann_search_alg.BoltzmannSearchAlgorithm)
+    assert (first.temperature, first.visit_patience, first.visit_decay) == (
+        project_config.BS_TEMPERATURE, project_config.BS_VISIT_PATIENCE, project_config.BS_VISIT_DECAY)
+    assert first.previous_search_scores is not second.previous_search_scores  # no memory of another run
+
+
+def test_boltzmann_search_settings_reach_the_trainers_config(received):
+    train, val = _loaders()
+
+    gnn.train_generations(
+        _Small(), train, val, generations=1, epochs=1, device="cpu",
+        search=gnn.BoltzmannSearch(max_rollouts=40, rollouts_per_action=1.5, visit_patience=2, visit_decay=0.7,
+                                   scoring_epochs=5, score=gnn.Score(accuracy=1.0, parameters=0.0), temperature=0.01,
+                                   explore_weight=20.0, prescore_weight=0.02))
+
+    config = received["config"]
+    search = config.simulation_alg
+    assert (search.max_rollouts, search.rollouts_per_action) == (40, 1.5)
+    assert (search.visit_patience, search.visit_decay) == (2, 0.7)
+    assert (search.temperature, search.explore_weight, search.prescore_weight) == (0.01, 20.0, 0.02)
+    assert config.simulation_scheduler.simulation_epochs == 5
+    assert config.simulation_score.weights["weight_countW"] == 0.0
+
+
 def test_defaults_keep_the_librarys_settings(received):
     train, val = _loaders()
 
@@ -157,7 +189,8 @@ def test_boltzmann_tree_search_settings_reach_the_trainers_config(received):
             max_rollouts=40, rollouts_per_action=1.5, scoring_epochs=3, temperature=0.034,
             score=gnn.Score(accuracy=1.0, parameters=0.0),
             prescore=gnn.Prescore(action_type=0.02, layer=0.03, random=0.0, parameters=0.04),
-            explore_weight=2.0, visit_patience=4, visit_decay=0.25, level_influence=0.0, child_score_weight=0.3),
+            explore_weight=2.0, visit_patience=4, visit_decay=0.25, level_influence=0.0, child_score_weight=0.3,
+            bad_child_limit=2.0),
     )
 
     config = received["config"]
@@ -165,7 +198,7 @@ def test_boltzmann_tree_search_settings_reach_the_trainers_config(received):
     assert isinstance(search, boltzmann_tree_search_alg.BoltzmannTreeSearchAlgorithm)
     assert (search.max_rollouts, search.rollouts_per_root_action, search.temperature) == (40, 1.5, 0.034)
     assert (search.explore_weight, search.visit_patience, search.visit_decay) == (2.0, 4, 0.25)
-    assert (search.level_influence, search.child_score_weight) == (0.0, 0.3)
+    assert (search.level_influence, search.child_score_weight, search.bad_child_limit) == (0.0, 0.3, 2.0)
     assert (search.prescore_action_type, search.prescore_layer, search.prescore_random,
             search.prescore_parameters) == (0.02, 0.03, 0.0, 0.04)
     assert config.simulation_scheduler.simulation_epochs == 3
@@ -185,6 +218,7 @@ def test_boltzmann_tree_search_defaults_come_from_the_library_and_every_run_gets
     assert (first.max_rollouts, first.temperature, first.visit_patience) == (
         project_config.BTS_MAX_ROLLOUTS, project_config.BTS_TEMPERATURE, project_config.BTS_VISIT_PATIENCE)
     assert first.prescore_layer == project_config.BTS_PRESCORE_LAYER
+    assert first.bad_child_limit == project_config.BTS_BAD_CHILD_LIMIT
     # a reused setting starts every run with an empty memory of the previous search
     assert first is not second
     assert first.previous_search_scores is not second.previous_search_scores

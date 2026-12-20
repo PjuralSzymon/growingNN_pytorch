@@ -20,14 +20,14 @@ This cycle lets learned weights survive between architecture changes. It avoids 
 
 The model is represented by a directed acyclic graph with `torch.fx`. Layers are nodes. Tensor flow is represented by directed edges. Both sequential and residual connections can be inspected and changed.
 
-Monte Carlo Tree Search explores legal architecture actions. A rollout applies a short sequence of actions and training steps. A scoring function measures the result. UCB1 balances actions with good known scores against actions with little evidence.
+The Boltzmann search explores legal architecture actions. A rollout applies one action to a copy of the model, trains it shortly, and a scoring function measures the result. Actions are drawn at random: the better an action scored, the more often it is measured again.
 
-The current search has two important rules.
+The search has two important rules.
 
-1. Every legal action at the root is tested at least once.
-2. Only one first-level action is returned and applied to the real model.
+1. An action is judged by the mean of its measurements, because one short training can be lucky.
+2. Only one action is returned and applied to the real model.
 
-Read [[MCTS]] for the search details and [[Actions]] for the available graph changes.
+Read [[Boltzmann Search]] for the search details, [[MCTS]] for the Monte Carlo tree search and [[Actions]] for the available graph changes.
 
 ## Safe graph mutations
 

@@ -8,8 +8,8 @@
 Every setting after ``epochs`` is optional. Settings that belong together are one small object:
 
 - ``Cosine``: a learning rate that falls from ``start`` to ``end`` along a cosine;
-- ``MonteCarlo`` with ``Score``: how the search picks the growth action after each generation;
-- ``BoltzmannTreeSearch`` with ``Prescore``: another search, which scores only a part of the actions;
+- ``BoltzmannSearch`` with ``Score``: how the search picks the growth action after each generation;
+- ``BoltzmannTreeSearch`` with ``Prescore`` and ``MonteCarlo``: other searches, which also look further ahead;
 - ``SimulationSet``: the small part of the data the search trains candidates on;
 - ``Actions``: which kinds of actions the search may use;
 - ``Board``: the live experiment board, written to a folder.
@@ -38,11 +38,16 @@ from torch.utils.data import DataLoader
 from growingnn.actions.action import Action
 from growingnn.actions.registry import generate_all_actions
 from growingnn.board.experiment_board import ExperimentBoard
+import growingnn.core.config as project_config
 from growingnn.core.config import SIMULATION_SET_SIZE, RunningConfig, default_training_device
 from growingnn.core.traced_model import TracedModel
 from growingnn.simulation.score_functions.simulation_score import SimulationScore
 from growingnn.simulation.simulation_action_filters import SimulationActionFilter
-from growingnn.simulation.simulation_algorithms import boltzmann_tree_search_alg, montecarlo_alg_2
+from growingnn.simulation.simulation_algorithms import (
+    boltzmann_search_alg,
+    boltzmann_tree_search_alg,
+    montecarlo_alg_2,
+)
 from growingnn.simulation.simulation_schedulers import AlwaysSimulationScheduler
 from growingnn.simulation.simulation_set import DEFAULT_SIMULATION_SET, sample_loaders
 from growingnn.training import trainer
@@ -121,6 +126,53 @@ class MonteCarlo:
 
 
 @dataclass(frozen=True)
+class BoltzmannSearch:
+    """The default search: it measures a part of the possible actions, the good ones several times, and picks the
+    best one.
+
+    Measuring an action means: apply it to a copy of the network, train that for *scoring_epochs* on the simulation
+    set and score it with *score*. The same action gets another score with another training seed, so one high score
+    can be luck. That is why the search returns to good actions and compares the means. It measures
+    *rollouts_per_action* times as often as there are possible actions, at most *max_rollouts* times.
+
+    An action keeps its full chance for *visit_patience* measurements, and every further one multiplies it by
+    *visit_decay*. So the search moves on to other actions, but a good one can always be measured again.
+
+    *temperature* says how strongly a better action is preferred: the lower, the more strongly. Set it well below
+    the score differences between the actions of your task; the default fits accuracies that differ by 0.02 to 0.03.
+    *explore_weight* says how often a new action is tried instead of a measured one. *prescore_weight* says how
+    strongly the action types and layers that did well in the previous search are tried first; 0 switches it off.
+    """
+
+    max_rollouts: int = project_config.BS_MAX_ROLLOUTS
+    rollouts_per_action: float = project_config.BS_ROLLOUTS_PER_ACTION
+    visit_patience: int = project_config.BS_VISIT_PATIENCE
+    visit_decay: float = project_config.BS_VISIT_DECAY
+    scoring_epochs: int = 20
+    score: Score = field(default_factory=Score)
+    temperature: float = project_config.BS_TEMPERATURE
+    explore_weight: float = project_config.BS_EXPLORE_WEIGHT
+    prescore_weight: float = project_config.BS_PRESCORE_WEIGHT
+
+    def running_config_settings(self) -> dict[str, Any]:
+        """What this search sets in the run's configuration; a new search object for every run."""
+        return {
+            "simulation_alg": boltzmann_search_alg.BoltzmannSearchAlgorithm(
+                max_rollouts=self.max_rollouts,
+                rollouts_per_action=self.rollouts_per_action,
+                visit_patience=self.visit_patience,
+                visit_decay=self.visit_decay,
+                temperature=self.temperature,
+                explore_weight=self.explore_weight,
+                prescore_weight=self.prescore_weight,
+            ),
+            # The search counts rollouts and does not read the time.
+            "simulation_scheduler": AlwaysSimulationScheduler(0.0, self.scoring_epochs),
+            "simulation_score": self.score.simulation_score(),
+        }
+
+
+@dataclass(frozen=True)
 class Prescore:
     """How strongly the previous search steers which new candidates ``BoltzmannTreeSearch`` tries.
 
@@ -151,8 +203,11 @@ class BoltzmannTreeSearch:
 
     Which candidates it trains: it remembers how action types and layers scored in the previous
     search and tries those first (*prescore*). It also returns to candidates it has scored and
-    tries a further action after them; *child_score_weight* says how much that score changes the
-    score of the action before it (0: not at all, 1: it replaces it).
+    tries a further action after them, a child. A child that scores better than a normal child of
+    the search raises the action before it, a worse one lowers it. *child_score_weight* says how much
+    one child counts (0: not at all, 1: as much as the action's own score). *bad_child_limit* keeps
+    one bad child from ruining a good action: it counts at most as this many typical differences
+    between children (0: bad children never lower an action). Good children have no limit.
 
     *temperature* says how strongly a better candidate is preferred. Set it to the size of the
     score differences between the candidates of your task; a start value is the best score of a
@@ -177,6 +232,7 @@ class BoltzmannTreeSearch:
     visit_decay: float | None = None
     level_influence: float | None = None
     child_score_weight: float | None = None
+    bad_child_limit: float | None = None
 
     def running_config_settings(self) -> dict[str, Any]:
         """What this search sets in the run's configuration; a new search object for every run."""
@@ -186,6 +242,7 @@ class BoltzmannTreeSearch:
                 rollouts_per_root_action=self.rollouts_per_action,
                 temperature=self.temperature,
                 child_score_weight=self.child_score_weight,
+                bad_child_limit=self.bad_child_limit,
                 visit_patience=self.visit_patience,
                 visit_decay=self.visit_decay,
                 explore_weight=self.explore_weight,
@@ -271,7 +328,7 @@ def train_generations(
     optimizer: torch.optim.Optimizer | None = None,
     max_grad_norm: float | None = None,
     learning_rate: float | Cosine | None = None,
-    search: MonteCarlo | BoltzmannTreeSearch = MonteCarlo(),
+    search: BoltzmannSearch | BoltzmannTreeSearch | MonteCarlo = BoltzmannSearch(),
     simulation_set: SimulationSet = SimulationSet(),
     actions: Actions = Actions(),
     stop: BaseStopper | None = None,
@@ -293,8 +350,7 @@ def train_generations(
     replaces the optimizer's own learning rate.
     *criterion* is the loss (cross-entropy when None). *stop* ends training early (for example
     ``AccuracyStopper(0.99)``).
-    *search* is ``MonteCarlo`` (the default), which scores every action the network allows, or
-    ``BoltzmannTreeSearch``, which scores only a part of them.
+    *search* is ``BoltzmannSearch`` (the default), ``BoltzmannTreeSearch`` or ``MonteCarlo``.
     """
     task = task or ClassificationTask()
     device = device or default_training_device()

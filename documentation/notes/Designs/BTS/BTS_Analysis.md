@@ -40,7 +40,7 @@ Our BTS shares the softmax choice with the 2023 algorithm, but differs from it:
 
 | | Published Boltzmann Tree Search | Our BTS |
 | --- | --- | --- |
-| Score of a parent | best child | running blend with every new score below it |
+| Score of a parent | best child | its own score, changed by how much better or worse than a normal child its children are |
 | Visit counts | yes, to average the scores | only to make a much visited candidate less likely; every candidate is measured once |
 | Choice | one softmax, mixed with a small uniform share | two softmaxes: prescores for new candidates, scores for scored ones |
 | Starting value of a candidate | an initial value | prescore from the previous search |
@@ -61,7 +61,7 @@ Decided on 2026-12-15.
 | 5 | Repeated measurements | None. A scored candidate is never scored again; its score changes only through the scores below it. |
 | 6 | Final choice | The scored root action with the highest score. No finalists. |
 | 7 | Budget | Counted in rollouts only: a multiple of the number of root actions, capped at 50 or 100. Time is not used. |
-| 8 | Backup | The depth-weighted blend stays (`child_score_weight`). |
+| 8 | Backup | Changed on 2026-12-18 (report 024): children are compared with a normal child, a bad one counts only up to a limit (`child_score_weight`, `bad_child_limit`). Before: a depth-weighted blend. |
 | 9 | Exploration | No uniform share. `explore_weight` and the visits set the balance between exploring and exploiting (decision 12); the temperature sets how strongly the better candidate is preferred. |
 | 10 | Memory | Only the results of the previous search are stored. The logic lives inside the BTS class. |
 | 11 | Experiment | At the end, after the implementation. |
@@ -89,7 +89,8 @@ Input:  root (current model),
         memory = scores of the root actions measured in the previous search,
         rollouts,                           # the budget, see "Amount of rollouts"
         temperature                   # high: almost uniform choice, low: almost always the better candidate
-        child_score_weight    = 0.5   # 0: scores below an action are ignored, 1: they replace its score
+        child_score_weight    = 0.25  # what one child counts; the action's own score counts 1
+        bad_child_limit       = 3     # one bad child counts at most this many typical differences
         visit_patience        = 3     # visits a scored candidate gets at its full chance
         visit_decay           = 0.5   # every visit past visit_patience multiplies its chance by this
         explore_weight        = 3     # all not scored candidates together count like this many scored ones
@@ -131,9 +132,9 @@ Main:
 8:              S(c) <- ScoreCandidate(c);  visits(c) <- 1
 9:              leave this loop
 10:         add c to path;  node <- c
-11:     for each action a in path do          # every action above the new one; k = depth of a
-12:         w <- child_score_weight ^ (d - k)
-13:         S(a) <- (1 - w) * S(a) + w * S(c);  visits(a) <- visits(a) + 1
+11:     for each action a in path do  visits(a) <- visits(a) + 1
+12:     normal, limit <- what a child of this search scores above its parent, how far below that counts
+13:     calculate S of all scored candidates again from their children, the deepest first (see below)
 14: memory <- (action type, layers, S) of every scored root action
 15: return the scored root action with the highest S
 ```
@@ -151,8 +152,8 @@ Notes on the pseudocode, each following from a decision:
   not continue from its parent's scoring training (decision 15).
 - **`S` holds only measured scores.** The prescore is used only to choose among the candidates that are
   not scored yet. The final choice (line 15) and the memory (line 14) do not contain it (decision 6).
-- **Lines 11 to 13:** a new score updates every action above it. One level above it counts with
-  `child_score_weight`, two levels above with `child_score_weight²`.
+- **Lines 11 to 13:** a new score changes its parent, the parent's new score its own parent, and so on.
+  Scores in other branches can change too, because the new child is one more example of a normal child.
 - **Line 14:** the memory is written at the end of the search (decision 10).
 - **`measured_score_weight` is gone.** A prescore and a score are never compared any more, so nothing
   has to be mixed.
@@ -220,14 +221,23 @@ About these numbers:
 
 ## What the backup does
 
-It is a running average that weights the newest score most, not a plain mean (decision 8). With
-`child_score_weight = 0.5` and three children scored one after another:
+```text
+difference(c) = own score of c - own score of its parent        # for every scored child of the search
+normal        = median of all differences                       # mostly a little below 0
+limit         = bad_child_limit * median of |difference - normal|
+surprise(c)   = S(c) - own score of its parent - normal,  but not below -limit
+S(a)          = own score of a + w * (sum of the surprises of its children) / (1 + w * number of children)
+                                                                # w = child_score_weight
+```
 
-| | Own score | 1st child | 2nd child | 3rd child |
-| --- | ---: | ---: | ---: | ---: |
-| Share in `S` of the root action | 12.5% | 12.5% | 25% | 50% |
+- **A normal child changes nothing.** Most children score a little lower than their parent.
+- **A good child counts fully:** it shows that the action leads to something good.
+- **One bad child counts only up to the limit;** many bad children still lower the action.
+- **The order of the children does not matter,** and the own score always counts 1.
+- **With fewer than 3 children in the whole search** nobody can say what is typical, and bad children do not count yet.
 
-So the result depends on the order in which the children were drawn.
+The rule before was a running average that weighted the newest score most. After three children the own score
+counted 12.5%, and one terrible child could ruin a good action (report 024).
 
 
 # Prescoring

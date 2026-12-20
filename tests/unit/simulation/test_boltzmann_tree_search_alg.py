@@ -187,25 +187,111 @@ def test_a_child_is_scored_as_the_root_model_with_both_actions_and_nothing_train
     assert root_model.gm == []
 
 
-def test_a_new_score_changes_the_candidates_above_it_by_the_child_score_weight(monkeypatch):
+def _candidate_scored_below(parent, score):
+    candidate = search.Candidate(parent, "action")
+    candidate.score = candidate.own_score = score
+    candidate.visits = 1
+    parent.scored_candidates.append(candidate)
+    return candidate
+
+
+def _action_after_its_children(scores_of_children, own_score=0.60, **settings):
+    """A root action whose children were scored one after another."""
+    algorithm = _search(**settings)
+    action = _candidate_scored_below(search.Candidate(None, None), own_score)
+    for score in scores_of_children:
+        _candidate_scored_below(action, score)
+        algorithm._update_scores_above([action])
+    return action
+
+
+def test_normal_children_do_not_change_the_score_of_an_action():
+    # Every child scores 0.02 lower than the action, so that is what a normal child does here.
+    action = _action_after_its_children([0.58, 0.58, 0.58, 0.58])
+
+    assert action.score == pytest.approx(0.60)
+    assert (action.own_score, action.visits) == (0.60, 5)
+
+
+def test_one_terrible_child_lowers_an_action_by_no_more_than_the_limit():
+    # Differences to the action: -0.01, 0, -0.02, -0.30. Normal is -0.015, the typical distance from it 0.01.
+    action = _action_after_its_children([0.59, 0.60, 0.58, 0.30], child_score_weight=0.25, bad_child_limit=3.0)
+
+    surprises = 0.005 + 0.015 - 0.005 - 3 * 0.01  # the last one is really -0.285
+    assert action.score == pytest.approx(0.60 + 0.25 * surprises / (1 + 4 * 0.25))
+
+
+def test_a_very_good_child_counts_fully():
+    action = _action_after_its_children([0.59, 0.60, 0.58, 0.90], child_score_weight=0.25, bad_child_limit=3.0)
+
+    # Normal is -0.005 now, and 0.90 is 0.305 better than that.
+    surprises = -0.005 + 0.005 - 0.015 + 0.305
+    assert action.score == pytest.approx(0.60 + 0.25 * surprises / (1 + 4 * 0.25))
+
+
+def test_many_bad_children_lower_an_action_more_than_one():
+    normal_action = [0.59, 0.60, 0.58, 0.59, 0.60, 0.58, 0.59]
+
+    with_one = _action_after_its_children([*normal_action, 0.30])
+    with_three = _action_after_its_children([*normal_action, 0.30, 0.30, 0.30])
+
+    assert with_three.score < with_one.score < 0.60
+
+
+def test_the_child_settings_say_how_much_children_count():
+    children = [0.59, 0.60, 0.58, 0.30]
+
+    assert _action_after_its_children(children, child_score_weight=0.0).score == 0.60
+    assert _action_after_its_children(children, bad_child_limit=0.0).score > 0.60  # only the good ones count
+    assert (_action_after_its_children(children, bad_child_limit=20.0).score
+            < _action_after_its_children(children, bad_child_limit=3.0).score)
+    assert (_action_after_its_children(children, child_score_weight=1.0).score
+            < _action_after_its_children(children, child_score_weight=0.25).score)
+
+
+def test_the_order_of_the_children_does_not_matter():
+    children = [0.59, 0.30, 0.62, 0.58, 0.60]
+
+    assert (_action_after_its_children(children).score
+            == pytest.approx(_action_after_its_children(children[::-1]).score))
+
+
+def test_a_child_whose_training_failed_is_only_a_bad_child():
+    action = _action_after_its_children([0.59, 0.60, 0.58, float("nan")])
+
+    assert 0.59 < action.score < 0.60
+
+
+def test_a_score_goes_up_the_tree_from_parent_to_parent():
+    algorithm = _search(child_score_weight=0.5)
+    root = search.Candidate(None, None)
+    action = _candidate_scored_below(root, 0.60)
+    child = _candidate_scored_below(action, 0.60)
+    for _ in range(3):  # normal here: a child scores what its parent scores
+        _candidate_scored_below(child, 0.60)
+    grandchild = _candidate_scored_below(child, 0.90)
+
+    algorithm._update_scores_above([action, child])
+
+    assert child.score == pytest.approx(0.60 + 0.5 * 0.30 / (1 + 4 * 0.5))
+    assert action.score == pytest.approx(0.60 + 0.5 * (child.score - 0.60) / (1 + 0.5))  # only through the child
+    assert (action.visits, child.visits, grandchild.visits) == (2, 2, 1)
+    assert (action.own_score, child.own_score) == (0.60, 0.60)
+
+
+def test_a_child_scored_by_the_search_changes_the_action_above_it(monkeypatch):
     monkeypatch.setattr(search, "generate_all_actions", _actions_named(["a"]))
     random.seed(0)
-    scores = {1: 0.2, 2: 0.6, 3: 1.0}
-    algorithm = _search(max_rollouts=3, child_score_weight=0.5)
+    scores = {1: 0.6, 2: 0.6, 3: 0.6, 4: 0.6, 5: 0.9}
+    algorithm = _search(child_score_weight=0.5)
     root = search.Candidate(None, None)
     algorithm._root_model, algorithm._running_config = Model(), _config(FakeScore(lambda gm: scores[len(gm)]))
     algorithm._search_seed = 0
 
-    root_action = algorithm._run_one_rollout(root)
-    child = algorithm._run_one_rollout(root)
-    after_child = root_action.score
-    grandchild = algorithm._run_one_rollout(root)
+    action, *_below = [algorithm._run_one_rollout(root) for _ in range(5)]
 
-    assert after_child == pytest.approx(0.5 * 0.2 + 0.5 * 0.6)
-    assert child.score == pytest.approx(0.5 * 0.6 + 0.5 * 1.0)  # one level above the grandchild
-    assert root_action.score == pytest.approx(0.75 * after_child + 0.25 * 1.0)  # two levels above it
-    assert (root_action.visits, child.visits, grandchild.visits) == (3, 2, 1)
-    assert (root_action.own_score, child.own_score, grandchild.own_score) == (0.2, 0.6, 1.0)
+    assert action.visits == 5
+    assert action.score > action.own_score == 0.6
 
 
 def test_a_candidate_without_actions_is_closed_and_the_rollout_starts_again(monkeypatch):
@@ -272,7 +358,8 @@ def test_all_scorings_of_one_search_set_the_same_seed(monkeypatch):
 
 def test_settings_that_are_not_allowed_are_refused_with_a_reason():
     for settings in ({"temperature": 0.0}, {"visit_decay": 0.0}, {"visit_decay": 1.5}, {"max_rollouts": 0},
-                     {"explore_weight": 0.0}, {"child_score_weight": 2.0}, {"prescore_layer": -0.1}):
+                     {"explore_weight": 0.0}, {"child_score_weight": 2.0}, {"bad_child_limit": -1.0},
+                     {"prescore_layer": -0.1}):
         with pytest.raises(ValueError):
             _search(**settings)
 

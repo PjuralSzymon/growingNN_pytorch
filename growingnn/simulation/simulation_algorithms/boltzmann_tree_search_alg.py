@@ -9,7 +9,8 @@ Words used in this module:
 - visits: 1 when a candidate is scored, plus 1 for every later rollout that goes through it;
 - closed: nothing below the candidate can be scored any more;
 - opened: the candidate's own possible actions are listed and have their prescores;
-- prescore: what the previous search says about an action that is not scored yet.
+- prescore: what the previous search says about an action that is not scored yet;
+- child: a scored candidate one level below another one; its score changes the score of its parent.
 
 The other searches of this folder are modules with a ``get_action`` function. This one has to
 remember the previous search, so it is a class: ``RunningConfig.simulation_alg`` holds one object of
@@ -160,7 +161,7 @@ class Candidate:
         self.action = action
         self.depth = 0 if parent is None else parent.depth + 1
         self.prescore = prescore
-        self.score: float | None = None  # changed later by the scores below it
+        self.score: float | None = None  # its own score, changed later by its children
         self.own_score: float | None = None  # the measured score, never changed
         self.visits = 0
         self.is_closed = False
@@ -210,6 +211,7 @@ class BoltzmannTreeSearchAlgorithm:
         rollouts_per_root_action: float | None = None,
         temperature: float | None = None,
         child_score_weight: float | None = None,
+        bad_child_limit: float | None = None,
         visit_patience: int | None = None,
         visit_decay: float | None = None,
         explore_weight: float | None = None,
@@ -225,6 +227,7 @@ class BoltzmannTreeSearchAlgorithm:
             _setting_or_default(rollouts_per_root_action, defaults.BTS_ROLLOUTS_PER_ROOT_ACTION))
         self.temperature = float(_setting_or_default(temperature, defaults.BTS_TEMPERATURE))
         self.child_score_weight = float(_setting_or_default(child_score_weight, defaults.BTS_CHILD_SCORE_WEIGHT))
+        self.bad_child_limit = float(_setting_or_default(bad_child_limit, defaults.BTS_BAD_CHILD_LIMIT))
         self.visit_patience = int(_setting_or_default(visit_patience, defaults.BTS_VISIT_PATIENCE))
         self.visit_decay = float(_setting_or_default(visit_decay, defaults.BTS_VISIT_DECAY))
         self.explore_weight = float(_setting_or_default(explore_weight, defaults.BTS_EXPLORE_WEIGHT))
@@ -252,8 +255,10 @@ class BoltzmannTreeSearchAlgorithm:
         if self.temperature <= 0:
             raise ValueError("temperature must be above 0: the score differences are divided by it.")
         if not 0 <= self.child_score_weight <= 1:
-            raise ValueError("child_score_weight must be between 0 (scores below an action are ignored) "
-                             "and 1 (they replace its score).")
+            raise ValueError("child_score_weight must be between 0 (the children of an action are ignored) "
+                             "and 1 (every child counts as much as the action's own score).")
+        if not 0 <= self.bad_child_limit < math.inf:
+            raise ValueError("bad_child_limit must be 0 (bad children never lower an action) or a higher number.")
         if self.visit_patience < 0:
             raise ValueError("visit_patience must be 0 or more: it is a number of visits.")
         if not 0 < self.visit_decay <= 1:
@@ -336,7 +341,7 @@ class BoltzmannTreeSearchAlgorithm:
                     break
                 if chosen.score is None:
                     self._score_candidate(chosen)
-                    self._update_scores_above(chosen, candidates_above)
+                    self._update_scores_above(candidates_above)
                     return chosen
                 candidates_above.append(chosen)
                 node = chosen
@@ -479,13 +484,53 @@ class BoltzmannTreeSearchAlgorithm:
             candidate.metrics_for_board = dict(board.simulation_metrics)
         candidate.parent.scored_candidates.append(candidate)
 
-    def _update_scores_above(self, newly_scored: Candidate, candidates_above: list[Candidate]) -> None:
-        """Blend the new score into every candidate above it: one level above it counts with
-        `child_score_weight`, two levels above with its square, and so on. Each gets one more visit."""
+    def _update_scores_above(self, candidates_above: list[Candidate]) -> None:
+        """Add one visit to every candidate above a new one, and let the new score count.
+
+        The scores of the whole tree are calculated again, because a new child can also change what a
+        normal child of this search is.
+        """
+        if not candidates_above:  # the new candidate is a root action: no score above it can change
+            return
         for candidate in candidates_above:
-            weight = self.child_score_weight ** (newly_scored.depth - candidate.depth)
-            candidate.score = (1.0 - weight) * candidate.score + weight * newly_scored.score
             candidate.visits += 1
+        root = candidates_above[0].parent
+        normal_difference, largest_bad_surprise = self._normal_difference_and_largest_bad_surprise(root)
+        for root_action in root.scored_candidates:
+            self._calculate_score_from_children(root_action, normal_difference, largest_bad_surprise)
+
+    def _normal_difference_and_largest_bad_surprise(self, root: Candidate) -> tuple[float, float]:
+        """What a child of this search normally scores above its parent (mostly a little below 0), and how
+        far under that one child counts at most: `bad_child_limit` times the typical distance from it."""
+        differences = []
+        candidates_to_visit = list(root.scored_candidates)
+        while candidates_to_visit:
+            candidate = candidates_to_visit.pop()
+            candidates_to_visit.extend(candidate.scored_candidates)
+            differences.extend(child.own_score - candidate.own_score for child in candidate.scored_candidates)
+        differences = [difference for difference in differences if math.isfinite(difference)]
+        normal_difference = statistics.median(differences) if differences else 0.0
+        if len(differences) < 3:  # too few children to say what is typical: bad ones do not count yet
+            return normal_difference, 0.0
+        typical_distance = statistics.median(abs(difference - normal_difference) for difference in differences)
+        return normal_difference, self.bad_child_limit * typical_distance
+
+    def _calculate_score_from_children(self, candidate: Candidate, normal_difference: float,
+                                       largest_bad_surprise: float) -> None:
+        """The candidate's own score, changed by how much better or worse than a normal child its children are.
+
+        The own score counts 1 and every child `child_score_weight`. A good child counts fully, a bad one
+        at most `largest_bad_surprise`. The children are calculated first, so a score goes up the tree from
+        parent to parent.
+        """
+        summed_surprise = 0.0
+        for child in candidate.scored_candidates:
+            self._calculate_score_from_children(child, normal_difference, largest_bad_surprise)
+            surprise = child.score - candidate.own_score - normal_difference
+            summed_surprise += max(-largest_bad_surprise, surprise)
+        weight = self.child_score_weight
+        candidate.score = candidate.own_score + (
+            weight * summed_surprise / (1.0 + weight * len(candidate.scored_candidates)))
 
     def _close(self, node: Candidate) -> None:
         """Mark *node* as closed, and every candidate above it that has nothing left to choose either."""

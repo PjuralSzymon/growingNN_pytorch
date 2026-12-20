@@ -4,8 +4,9 @@ How to implement the search described in [BTS_Analysis.md](BTS_Analysis.md). The
 search does and why (decisions 1 to 15). This document says where the code goes, how it is split, and in
 which order to write it.
 
-Monte Carlo 2 stays the default search. BTS is used only when the user asks for it, until the experiment
-shows that it is better.
+BTS is used only when the user asks for it. The default search is the Boltzmann search since 19 December 2026: it
+chooses in the same way, but measures good actions again and tries no children
+(`growingnn/simulation/simulation_algorithms/boltzmann_search_alg.py`, [[Boltzmann Search]] in the vault).
 
 
 # 1. Files
@@ -54,7 +55,8 @@ A frozen dataclass next to `MonteCarlo` in `growingnn/api.py`. `None` keeps the 
 | `visit_patience` | `None` (3) | Visits a scored candidate gets at its full chance. |
 | `visit_decay` | `None` (0.5) | Every visit past `visit_patience` multiplies the candidate's chance by this. |
 | `level_influence` | `None` (2) | Higher: fewer new candidates when scores are high. Use 0 when the score is not an accuracy alone. |
-| `child_score_weight` | `None` (0.5) | How much a score below an action changes the action's score. |
+| `child_score_weight` | `None` (0.25) | How much one child counts in the action's score; the own score counts 1. |
+| `bad_child_limit` | `None` (3) | One bad child counts at most as this many typical differences between children. |
 
 There is no `seconds` and no `action_filter`: the budget is counted in rollouts, and the search does the
 job of a filter itself.
@@ -187,7 +189,7 @@ them. A wrong value raises an error that says what is allowed.
 | `_prescore(action, ...)` | `Prescore` |
 | `_build_model(candidate)` | the first line of `ScoreCandidate` |
 | `_score_candidate(candidate)` | `ScoreCandidate` |
-| `_update_scores_above(candidate)` | lines 11 to 13 |
+| `_update_scores_above(candidates_above)` | lines 11 to 13 |
 | `_close(node)` | lines 5 and 6 |
 | `_report_to_board(...)` | the board, as in the other searches |
 
@@ -291,10 +293,11 @@ with torch.random.fork_rng(devices=range(torch.cuda.device_count())):
 For the new candidate at depth `d` and every candidate `a` on the path at depth `k`:
 
 ```text
-w        = child_score_weight ^ (d - k)
-score(a) = (1 - w) * score(a) + w * score(new candidate)
 visits(a) = visits(a) + 1
 ```
+
+Then the scores of all scored candidates are calculated again from their children, the deepest first, with the
+formula in BTS_Analysis.md, "What the backup does".
 
 ## 3.7 Closed candidates
 
@@ -341,7 +344,8 @@ A block `# Boltzmann tree search (BTS)` after the Monte Carlo block.
 | `BTS_MAX_ROLLOUTS` | 100 | analysis, "Amount of rollouts" |
 | `BTS_ROLLOUTS_PER_ROOT_ACTION` | 1.0 | analysis, "Amount of rollouts" |
 | `BTS_TEMPERATURE` | 0.045 | the CIFAR-10 example of the analysis; a placeholder until the experiment |
-| `BTS_CHILD_SCORE_WEIGHT` | 0.5 | decision 8 |
+| `BTS_CHILD_SCORE_WEIGHT` | 0.25 | decision 8, report 024 |
+| `BTS_BAD_CHILD_LIMIT` | 3.0 | decision 8, report 024 |
 | `BTS_VISIT_PATIENCE` | 3 | decision 12 |
 | `BTS_VISIT_DECAY` | 0.5 | decision 12 |
 | `BTS_EXPLORE_WEIGHT` | 3.0 | decision 12 |
@@ -399,8 +403,8 @@ The search:
 8. Every rollout scores exactly one candidate.
 9. A child's model is the root model with both actions applied, built without any trained copy.
 10. Building the same candidate twice gives the same layers and the same weights.
-11. A new score at depth 2 changes the root action by `child_score_weight`, at depth 3 by its square, and
-    adds one visit to every candidate on the path.
+11. A new score changes the actions above it from parent to parent: a good child fully, a bad one up to the
+    limit. It adds one visit to every candidate on the path.
 12. A scored candidate without actions is closed, the rollout starts again, and the budget is not used.
 13. A closed root action can still be chosen; a closed root ends the search.
 14. The result is the scored root action with the highest score.

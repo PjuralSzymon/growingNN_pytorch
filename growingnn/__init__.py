@@ -10,6 +10,7 @@ See ``growingnn.api`` for the settings.
 from growingnn.api import (
     Actions,
     Board,
+    BoltzmannSearch,
     BoltzmannTreeSearch,
     Cosine,
     MonteCarlo,
@@ -39,6 +40,7 @@ __all__ = [
     "ActionTypeBanFilter",
     "Actions",
     "Board",
+    "BoltzmannSearch",
     "BoltzmannTreeSearch",
     "ClassificationTask",
     "Cosine",
