@@ -208,27 +208,6 @@ def test_a_new_score_changes_the_candidates_above_it_by_the_child_score_weight(m
     assert (root_action.own_score, child.own_score, grandchild.own_score) == (0.2, 0.6, 1.0)
 
 
-def test_with_the_rule_best_only_a_higher_score_below_raises_the_candidates_above_it(monkeypatch):
-    monkeypatch.setattr(search, "generate_all_actions", _actions_named(["a"]))
-    random.seed(0)
-    scores = {1: 0.6, 2: 0.2, 3: 1.0}
-    algorithm = _search(max_rollouts=3, child_score_weight=0.5, child_score_rule="best")
-    root = search.Candidate(None, None)
-    algorithm._root_model, algorithm._running_config = Model(), _config(FakeScore(lambda gm: scores[len(gm)]))
-    algorithm._search_seed = 0
-
-    root_action = algorithm._run_one_rollout(root)
-    child = algorithm._run_one_rollout(root)
-    after_child = root_action.score
-    grandchild = algorithm._run_one_rollout(root)
-
-    assert after_child == 0.6  # the lower score below changes nothing
-    assert child.score == pytest.approx(0.2 + 0.5 * (1.0 - 0.2))  # one level above the grandchild
-    assert root_action.score == pytest.approx(0.6 + 0.25 * (1.0 - 0.6))  # two levels above it
-    assert (root_action.visits, child.visits, grandchild.visits) == (3, 2, 1)
-    assert (root_action.own_score, child.own_score, grandchild.own_score) == (0.6, 0.2, 1.0)
-
-
 def test_a_candidate_without_actions_is_closed_and_the_rollout_starts_again(monkeypatch):
     # The root allows two actions; no model after an action allows a further one.
     monkeypatch.setattr(search, "generate_all_actions",
@@ -293,8 +272,7 @@ def test_all_scorings_of_one_search_set_the_same_seed(monkeypatch):
 
 def test_settings_that_are_not_allowed_are_refused_with_a_reason():
     for settings in ({"temperature": 0.0}, {"visit_decay": 0.0}, {"visit_decay": 1.5}, {"max_rollouts": 0},
-                     {"explore_weight": 0.0}, {"child_score_weight": 2.0}, {"prescore_layer": -0.1},
-                     {"child_score_rule": "largest"}):
+                     {"explore_weight": 0.0}, {"child_score_weight": 2.0}, {"prescore_layer": -0.1}):
         with pytest.raises(ValueError):
             _search(**settings)
 

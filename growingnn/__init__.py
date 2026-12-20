@@ -17,7 +17,6 @@ from growingnn.api import (
     Score,
     SimulationSet,
     capture_model,
-    choose_action,
     list_candidate_actions,
     train_generations,
 )
@@ -52,7 +51,6 @@ __all__ = [
     "SimulationActionFilter",
     "SimulationSet",
     "capture_model",
-    "choose_action",
     "list_candidate_actions",
     "seed_all",
     "train_generations",

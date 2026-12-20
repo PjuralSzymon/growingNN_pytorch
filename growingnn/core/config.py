@@ -68,9 +68,6 @@ BTS_ROLLOUTS_PER_ROOT_ACTION = 1.0
 BTS_TEMPERATURE = 0.045
 # How much a score below an action changes the action's score (0: not at all, 1: it replaces it).
 BTS_CHILD_SCORE_WEIGHT = 0.5
-# Which scores below an action change it: "newest" (every new score below moves the action towards it,
-# up or down) or "best" (only a score below that is higher than the action's own score raises it).
-BTS_CHILD_SCORE_RULE = "newest"
 # A scored candidate keeps its full chance for BTS_VISIT_PATIENCE visits; every further visit
 # multiplies its chance by BTS_VISIT_DECAY.
 BTS_VISIT_PATIENCE = 3

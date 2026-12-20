@@ -157,8 +157,7 @@ def test_boltzmann_tree_search_settings_reach_the_trainers_config(received):
             max_rollouts=40, rollouts_per_action=1.5, scoring_epochs=3, temperature=0.034,
             score=gnn.Score(accuracy=1.0, parameters=0.0),
             prescore=gnn.Prescore(action_type=0.02, layer=0.03, random=0.0, parameters=0.04),
-            explore_weight=2.0, visit_patience=4, visit_decay=0.25, level_influence=0.0, child_score_weight=0.3,
-            child_score_rule="best"),
+            explore_weight=2.0, visit_patience=4, visit_decay=0.25, level_influence=0.0, child_score_weight=0.3),
     )
 
     config = received["config"]
@@ -166,7 +165,7 @@ def test_boltzmann_tree_search_settings_reach_the_trainers_config(received):
     assert isinstance(search, boltzmann_tree_search_alg.BoltzmannTreeSearchAlgorithm)
     assert (search.max_rollouts, search.rollouts_per_root_action, search.temperature) == (40, 1.5, 0.034)
     assert (search.explore_weight, search.visit_patience, search.visit_decay) == (2.0, 4, 0.25)
-    assert (search.level_influence, search.child_score_weight, search.child_score_rule) == (0.0, 0.3, "best")
+    assert (search.level_influence, search.child_score_weight) == (0.0, 0.3)
     assert (search.prescore_action_type, search.prescore_layer, search.prescore_random,
             search.prescore_parameters) == (0.02, 0.03, 0.0, 0.04)
     assert config.simulation_scheduler.simulation_epochs == 3
@@ -186,7 +185,6 @@ def test_boltzmann_tree_search_defaults_come_from_the_library_and_every_run_gets
     assert (first.max_rollouts, first.temperature, first.visit_patience) == (
         project_config.BTS_MAX_ROLLOUTS, project_config.BTS_TEMPERATURE, project_config.BTS_VISIT_PATIENCE)
     assert first.prescore_layer == project_config.BTS_PRESCORE_LAYER
-    assert first.child_score_rule == project_config.BTS_CHILD_SCORE_RULE
     # a reused setting starts every run with an empty memory of the previous search
     assert first is not second
     assert first.previous_search_scores is not second.previous_search_scores
@@ -262,43 +260,3 @@ def test_a_candidate_action_changes_a_copy_and_keeps_the_output_shape():
     parameters = lambda model: sum(p.numel() for p in model.gm.parameters())  # noqa: E731
     assert parameters(copy_of_captured) > parameters(captured)
     assert copy_of_captured.gm(torch.randn(3, 4)).shape == (3, 2)
-
-
-def _small_search():
-    return gnn.BoltzmannTreeSearch(max_rollouts=3, scoring_epochs=1, score=gnn.Score(accuracy=1.0, parameters=0.0))
-
-
-def test_choose_action_runs_one_search_and_leaves_the_model_as_it_is():
-    train, val = _loaders()
-    model = _ThreeLayers()
-    weights_before = copy.deepcopy(model.state_dict())
-    kinds_the_model_allows = {type(action).__name__ for action in gnn.list_candidate_actions(gnn.capture_model(model, (1, 4)))}
-
-    gnn.seed_all(0)
-    action = gnn.choose_action(model, train, val, search=_small_search(), device="cpu",
-                               optimizer=torch.optim.SGD(model.parameters(), lr=0.01), learning_rate=0.01)
-
-    assert type(action).__name__ in kinds_the_model_allows
-    assert all(torch.equal(weights_before[name], weight) for name, weight in model.state_dict().items())
-    captured = gnn.capture_model(model, (1, 4))
-    action.execute(captured)
-    assert captured.gm(torch.randn(3, 4)).shape == (3, 2)
-
-
-def test_choose_action_gives_the_same_action_after_the_same_seed():
-    train, val = _loaders()
-    chosen = []
-    for _ in range(2):
-        gnn.seed_all(3)
-        model = _ThreeLayers()
-        chosen.append(str(gnn.choose_action(model, train, val, search=_small_search(), device="cpu", learning_rate=0.01)))
-
-    assert chosen[0] == chosen[1]
-
-
-def test_choose_action_refuses_a_cosine_without_its_length():
-    train, val = _loaders()
-
-    with pytest.raises(ValueError, match="epochs"):
-        gnn.choose_action(_Small(), train, val, search=_small_search(), device="cpu",
-                          learning_rate=gnn.Cosine(start=0.1))
