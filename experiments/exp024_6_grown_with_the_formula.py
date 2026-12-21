@@ -1,17 +1,22 @@
 """Experiment 024.6: new networks that grow with the calculated difference itself
 
-Report 027 calculates the best difference d of copied neurons from the network as it is before it grows:
+Report 021 calculates the best difference d of copied neurons from the network as it is before it grows:
 
-    Change = |A - B| / max(|A|, |B|)           how much the answers change in a small test: A are the answers of the network,
-                                               B its answers with the new neurons at TEST_DIFFERENCE, |.| is the Frobenius norm
-    F = size * Change^2 / TEST_DIFFERENCE^p    the strength of forgetting, p = 4 for tanh and GELU and 3 for ReLU
-    L = share * n / N * loss                   the strength of learning, N neurons get n new ones
-    d_best = (L / (p F))^(1/p)
+    Change = 100 |A - B| / max(|A|, |B|)       how much the answers change in a small test, in %: A are the answers of the
+                                               network, B its answers with the new neurons at TEST_DIFFERENCE, |.| is the
+                                               Frobenius norm
+    learning(d)   = L ln(d / d0)               L = n loss / (LEARNING_CONSTANT N), N neurons get n new ones
+    forgetting(d) = Change^2 d^4
+    d_best = (n loss / (4 LEARNING_CONSTANT N Change^2))^(1/4)
 
-A and B have one row for every example. For numbers they hold the outputs, and the size is the mean of all squared outputs,
-so size * Change^2 is the mean squared distance. For classes and words they hold the square roots of the probabilities, and
-the size is 2: for a small change this is the Kullback-Leibler divergence. There is one share for numbers and one for classes
-and words.
+A and B have one row for every example. For numbers they hold the outputs, for classes and words the square roots of the
+probabilities.
+
+This short formula replaced a longer one, which the first two rounds judged. It has a power p of 4 for tanh and GELU and 3 for
+ReLU, one share for numbers and one for classes and words, and the size of the answers: the mean of all squared outputs for
+numbers, and 2 for classes and words. With the Change as a part, not in %:
+
+    F = size * Change^2 / TEST_DIFFERENCE^p    L = share * n / N * loss    d_best = (L / (p F))^(1/p)
 
 So far the formula was judged by trainings with other, fixed differences. This experiment uses it as a growing network would:
 train a small network, measure its loss, make the small test with one random change, calculate d_best, and grow with exactly
@@ -25,16 +30,19 @@ three questions:
                     with NOISE that nobody can learn, made-up classes that are drawn by chance, and the same classes without
                     chance.
 
-It has two rounds (ROUNDS), each with its own new networks:
+It has three rounds (ROUNDS), each with its own new networks:
 
     first           The shares come from the 140 layers of Experiment 024.2. There the share of numbers is 0.02, but all networks
                     with numbers have tanh neurons. This round showed that 0.02 is too much for ReLU and GELU neurons, so the
                     share became 0.01. It also answers the question about the share.
-    final           Judges the formula with the final shares, and compares the matrices and the norms.
+    final           Judges the long formula with the final shares, and compares the matrices and the norms.
+    short           Judges the short formula. LEARNING_CONSTANT was chosen on the networks of all earlier experiments. The same
+                    networks also grow with the long formula, to see what the short one loses. Forgetting is measured as the
+                    squared Change of the answers at every difference.
 
-Rules for the final round, fixed before its first network was trained:
+Rules for the final and the short round, fixed before their first networks were trained:
 
-- No number of the formula may change because of it.
+- No number of the formula may change because of the round.
 - The score of a difference is its learning minus its forgetting, in % of the highest value that a fixed difference reaches in
   this layer, the mean of EVALUATIONS moments of the training. Below 0 counts as 0.
 - The formula holds when its mean score over the layers of TASKS_OF_THE_TEST is higher than that of every fixed difference.
@@ -42,7 +50,8 @@ Rules for the final round, fixed before its first network was trained:
 Everything runs on the CPU, and no new network starts while little memory is free:
 
     python -u -m experiments.exp024_6_grown_with_the_formula --round first
-    python -u -m experiments.exp024_6_grown_with_the_formula
+    python -u -m experiments.exp024_6_grown_with_the_formula --round final
+    python -u -m experiments.exp024_6_grown_with_the_formula --round short
     python -u -m experiments.exp024_6_grown_with_the_formula --only-summary
 
 Every finished layer is one JSON file in the folder of its round and is not trained again. ``summary.json`` and
@@ -101,6 +110,7 @@ NORMS = {
     "sum_of_singular_values": functools.partial(torch.linalg.matrix_norm, ord="nuc"),
 }
 
+LEARNING_CONSTANT = 150
 FIXED = [0.0, 0.01, 0.02, 0.04, 0.07, 0.1, 0.15, 0.2, 0.3, 0.45, 0.7]
 GROWTHS = {4: (2.0,), 16: (1.5, 2.0, 3.0), 64: (2.0,)}  # the growth factors of every small network
 WORKERS, THREADS_OF_A_WORKER = 3, 2
@@ -157,6 +167,8 @@ NETWORKS = {task: 40 if task in MADE_UP else 6 if task == "language" else 10 for
 
 @dataclass(frozen=True)
 class Round:
+    """Its networks grow with every fixed difference and with the one that each of the formulas calculates."""
+    formulas: tuple[str, ...]
     first_network: int
     networks: int  # for every layer, also at most
     shares: dict[str, float]  # of the loss
@@ -164,8 +176,9 @@ class Round:
     output: Path
 
 
-ROUNDS = {"first": Round(700, 20, {"numbers": 0.02, "classes": 0.003}, tuple(TASKS), OUTPUT / "first_round"),
-          "final": Round(800, 40, SHARES, TASKS_OF_THE_TEST, OUTPUT)}
+ROUNDS = {"first": Round(("long",), 700, 20, {"numbers": 0.02, "classes": 0.003}, tuple(TASKS), OUTPUT / "first_round"),
+          "final": Round(("long",), 800, 40, SHARES, TASKS_OF_THE_TEST, OUTPUT),
+          "short": Round(("long", "short"), 900, 40, SHARES, TASKS_OF_THE_TEST, OUTPUT / "short_formula")}
 
 
 # ---------------------------------------------------------------- the formula
@@ -186,12 +199,21 @@ def size_of_the_answers(answers: torch.Tensor, data: Data) -> float:
     return float(answers.square().mean()) if data.validation_targets.is_floating_point() else 2.0
 
 
-def calculated_difference(network: Weights, changes: torch.Tensor, copies: list[int], data: Data, activation: str, loss: float,
-                          shares: dict[str, float]) -> dict[str, float]:
+def change_of_the_answers(network: Weights, changes: torch.Tensor, copies: list[int], data: Data, activation: str, difference: float) -> float:
+    """How much the answers change when the network grows with this difference, as a part of their size."""
+    return change_of_a_matrix(*(answers_as_a_matrix(weights, data, activation) for weights in (network, grown_networks(network, changes, [difference], copies))))
+
+
+def short_formula(growth: float, loss: float, change: float) -> float:
+    """The best difference with *growth* new neurons for every old one, when the answers change by this part in the small test."""
+    return (growth * loss / (4 * LEARNING_CONSTANT * (100 * change) ** 2)) ** (1 / 4)
+
+
+def long_formula(network: Weights, changes: torch.Tensor, copies: list[int], data: Data, activation: str, loss: float,
+                 shares: dict[str, float]) -> dict[str, float]:
     """The small test and the formula, with everything that goes into it. Nothing here is known only after a training."""
-    old, new = (answers_as_a_matrix(weights, data, activation)
-                for weights in (network, grown_networks(network, changes, [TEST_DIFFERENCE], copies)))
-    power, change, size = POWERS[activation], change_of_a_matrix(old, new), size_of_the_answers(old, data)
+    change = change_of_the_answers(network, changes, copies, data, activation, TEST_DIFFERENCE)
+    power, size = POWERS[activation], size_of_the_answers(answers_as_a_matrix(network, data, activation), data)
     strength_of_forgetting = size * change**2 / TEST_DIFFERENCE**power
     share = shares["numbers" if data.validation_targets.is_floating_point() else "classes"]
     strength_of_learning = share * (sum(copies) - len(copies)) / len(copies) * loss
@@ -228,19 +250,21 @@ def trained_small_network(case: Case, data: Data, neurons: int, seed: int) -> We
     return train(new_network(case, neurons, seed, DEVICE), data, case, case.steps, batch_seed=seed)[0]
 
 
-def measure_growth(task: str, growth: Growth, seed: int, network: Weights, shares: dict[str, float]) -> dict:
-    """Grow the trained network with every fixed difference and with the calculated one, which is the last, and train them all."""
+def measure_growth(task: str, growth: Growth, seed: int, network: Weights, formulas: tuple[str, ...], shares: dict[str, float]) -> dict:
+    """Grow the trained network with every fixed difference and then with the calculated ones, and train them all."""
     case, data, copies = TASKS[task], data_of(task, seed), copies_of_every_neuron(growth)
     changes = changes_that_cancel_out(network[0][0], copies, torch.Generator(DEVICE).manual_seed(1_000 + seed))
     loss = mean_losses(network, data.validation_inputs, data.validation_targets, case.activation)[0]
-    calculation = calculated_difference(network, changes, copies, data, case.activation, loss, shares)
-    differences = [*FIXED, calculation["best_difference"]]
+    calculation = long_formula(network, changes, copies, data, case.activation, loss, shares)
+    calculated = {"long": calculation["best_difference"], "short": short_formula(sum(copies) / len(copies) - 1, loss, calculation["change"])}
+    differences = [*FIXED, *(calculated[formula] for formula in formulas)]
     grown = grown_networks(network, changes, differences, copies)
     test = forgetting(network, grown_networks(network, changes, [TEST_DIFFERENCE], copies), data, case.activation)["answers"][0]
     _, history = train(grown, data, case, STEPS_AFTER[task], 2_000 + seed, EVALUATIONS)
     return {"seed": seed, "loss_before": loss, "loss_that_nobody_can_avoid": loss_that_nobody_can_avoid(task, seed), "calculation": calculation,
             "matrices": changes_of_the_matrices(network, changes, copies, data, case.activation), "forgetting_in_the_test": test,
-            "differences": differences, "forgetting": forgetting(network, grown, data, case.activation)["answers"], **history}
+            "differences": differences, "forgetting": forgetting(network, grown, data, case.activation)["answers"],
+            "changes": [change_of_the_answers(network, changes, copies, data, case.activation, difference) for difference in differences], **history}
 
 
 # ---------------------------------------------------------------- files and the summary
@@ -249,9 +273,10 @@ def unit_path(output: Path, task: str, growth: Growth, seed: int) -> Path:
     return output / "runs" / task / str(growth) / f"network{seed:03d}.json"
 
 
-def unit_settings(task: str, shares: dict[str, float]) -> dict:
+def unit_settings(task: str, formulas: tuple[str, ...], shares: dict[str, float]) -> dict:
     """What a saved network must have been made with to be used again."""
-    return case_settings(TASKS[task]) | {"steps_after": STEPS_AFTER[task], "fixed": FIXED, "test_difference": TEST_DIFFERENCE, "shares": shares}
+    settings = case_settings(TASKS[task]) | {"steps_after": STEPS_AFTER[task], "fixed": FIXED, "test_difference": TEST_DIFFERENCE, "shares": shares}
+    return settings | {"learning_constant": LEARNING_CONSTANT} if "short" in formulas else settings
 
 
 def is_finished(path: Path, settings: dict) -> bool:
@@ -259,15 +284,17 @@ def is_finished(path: Path, settings: dict) -> bool:
 
 
 def mean_scores(runs: list[dict]) -> list[float]:
-    """The score of every fixed difference and, as the last one, of the calculated difference, in one layer. A moment of the
-    training at which no difference was better than exact copies does not count."""
-    loss, forgotten = (np.mean([run[name] for run in runs], 0) for name in ("loss", "forgetting"))
+    """The score of every fixed difference and then of the calculated ones, in one layer. A moment of the training at which no
+    difference was better than exact copies does not count. Forgetting is the squared Change of the answers. The first two rounds
+    saved only the mean squared distance or the Kullback-Leibler divergence."""
+    loss = np.mean([run["loss"] for run in runs], 0)
+    forgotten = np.mean([np.square(run["changes"]) if "changes" in run else run["forgetting"] for run in runs], 0)
     net_gains = loss[1:, :1] - loss[1:] - forgotten
-    highest = net_gains[:, :-1].max(1)
+    highest = net_gains[:, :len(FIXED)].max(1)
     return (100 * np.maximum(net_gains, 0)[highest > 0] / highest[highest > 0, None]).mean(0).tolist()
 
 
-def write_summary(output: Path, status: str, done: int, total: int) -> None:
+def write_summary(output: Path, formulas: tuple[str, ...], status: str, done: int, total: int) -> None:
     layers = {}
     for folder in sorted((output / "runs").glob("*/*")):
         runs = [json.loads(path.read_text(encoding="utf-8")) for path in sorted(folder.glob("network*.json"))]
@@ -275,14 +302,14 @@ def write_summary(output: Path, status: str, done: int, total: int) -> None:
     tested = [layer["scores"] for name, layer in layers.items() if name.split("/")[0] in TASKS_OF_THE_TEST]
     write_json(output / "summary.json", {
         "status": status, "done": done, "total": total, "updated_at": datetime.now().isoformat(timespec="seconds"), "tasks_of_the_test": TASKS_OF_THE_TEST,
-        "mean_scores": dict(zip([*map(str, FIXED), "formula"], np.mean(tested, 0).tolist())) if tested else {}, "layers": layers})
+        "mean_scores": dict(zip([*map(str, FIXED), *(f"{formula} formula" for formula in formulas)], np.mean(tested, 0).tolist())) if tested else {}, "layers": layers})
 
 
 # ---------------------------------------------------------------- running
 
-def run_unit(output: Path, shares: dict[str, float], task: str, neurons: int, seed: int) -> None:
+def run_unit(output: Path, formulas: tuple[str, ...], shares: dict[str, float], task: str, neurons: int, seed: int) -> None:
     """Train one small network, then grow it by every factor and save each result, when its file is not there already."""
-    settings = unit_settings(task, shares)
+    settings = unit_settings(task, formulas, shares)
     missing = [growth for growth in (Growth(neurons, factor) for factor in GROWTHS[neurons]) if not is_finished(unit_path(output, task, growth, seed), settings)]
     if not missing:
         return
@@ -290,14 +317,14 @@ def run_unit(output: Path, shares: dict[str, float], task: str, neurons: int, se
     started = time.time()
     network = trained_small_network(TASKS[task], data_of(task, seed), neurons, seed)
     for growth in missing:
-        result = measure_growth(task, growth, seed, network, shares)
+        result = measure_growth(task, growth, seed, network, formulas, shares)
         write_json(unit_path(output, task, growth, seed), {"settings": settings, **result})
-        print(f"DONE {task} {growth} network {seed} after {time.time() - started:.0f}s: calculated difference {result['differences'][-1]:.3f}", flush=True)
+        print(f"DONE {task} {growth} network {seed} after {time.time() - started:.0f}s: calculated {', '.join(f'{difference:.3f}' for difference in result['differences'][len(FIXED):])}", flush=True)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--round", choices=list(ROUNDS), default="final")
+    parser.add_argument("--round", choices=list(ROUNDS), default="short")
     parser.add_argument("--output", type=Path, help="another folder than that of the round")
     parser.add_argument("--tasks", nargs="+", choices=list(TASKS), help="only these tasks of the round")
     parser.add_argument("--networks", type=int, help="at most this many for every layer, instead of those of the round")
@@ -310,15 +337,15 @@ def main() -> None:
     units = [(task, neurons, this_round.first_network + number) for number in range(arguments.networks or this_round.networks)
              for task in arguments.tasks or this_round.tasks if number < NETWORKS[task] for neurons in GROWTHS]
     if arguments.only_summary:
-        write_summary(output, "from the saved networks", 0, len(units))
+        write_summary(output, this_round.formulas, "from the saved networks", 0, len(units))
         return
     started, written = time.time(), 0.0
     with ProcessPoolExecutor(arguments.workers, initializer=torch.set_num_threads, initargs=(THREADS_OF_A_WORKER,)) as pool:
-        for done, finished in enumerate(as_completed([pool.submit(run_unit, output, this_round.shares, *unit) for unit in units]), 1):
+        for done, finished in enumerate(as_completed([pool.submit(run_unit, output, this_round.formulas, this_round.shares, *unit) for unit in units]), 1):
             finished.result()
             if time.time() - written > SECONDS_BETWEEN_SUMMARIES or done == len(units):
                 status = "complete" if done == len(units) else "running"
-                write_summary(output, status, done, len(units))
+                write_summary(output, this_round.formulas, status, done, len(units))
                 new_layers.write_progress(output, status, done, len(units), started)
                 written = time.time()
 

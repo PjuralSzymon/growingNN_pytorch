@@ -1,6 +1,6 @@
 """Experiment 024.5: does the formula for the best difference hold on layers that had no part in finding it?
 
-Report 027 describes what a layer learns and forgets with two functions of the difference d, and derives the difference
+Report 021 describes what a layer learns and forgets with two functions of the difference d, and derives the difference
 where learning minus forgetting is largest:
 
     learning(d) = L ln(d / d0)        forgetting(d) = F d^p        d_best = (L / (p F))^(1/p)
@@ -25,12 +25,12 @@ This experiment trains layers that are new in every way that matters:
 Rules, fixed before the first of these networks was trained (RULES, written to ``rules.json`` when the run starts):
 
 - A rule gives one difference for a layer before its training, so it is the same for all four lengths.
-- It is judged by its score, as in report 027: the measured learning minus the measured forgetting at its difference, in
+- It is judged by its score, as in report 021: the measured learning minus the measured forgetting at its difference, in
   % of the highest value of the layer. The mean of all layers and lengths, below 0 counts as 0.
 - The formula holds when its score is higher than that of every fixed number in FIXED_NUMBERS.
 - Nothing is chosen from these layers: no number of the formula may change because of them. Every finished layer counts.
 
-Network 500 of 38 layers was trained before these rules were written, and report 027 shows it. The run starts with the
+Network 500 of 38 layers was trained before these rules were written, and report 021 shows it. The run starts with the
 networks after it and does not count it.
 
 How a network is trained, grown and measured is that of Experiment 024.2. Everything runs on the CPU, and no new network
