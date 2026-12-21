@@ -14,7 +14,6 @@ from growingnn.actions.utils.layer_output_resize import (
     SizeAttributeFinder,
     new_entries_for_role,
     reproject_axis,
-    tell_copies_apart,
 )
 from growingnn.utils.quaziIdentity import get_reshsper
 from growingnn.core import config
@@ -109,18 +108,6 @@ def test_growing_rescales_weights_with_the_quasi_identity():
     assert torch.allclose(traced.gm.get_submodule("2").weight, old_columns @ reshaper)
     assert torch.allclose(traced.gm.get_submodule("1").running_var, torch.ones(9))
     assert traced.gm(torch.randn(2, 4)).shape == (2, 3)
-
-
-@pytest.mark.parametrize("axis", [0, 1])
-def test_copies_told_apart_differ_and_still_sum_to_the_old_feature(axis):
-    torch.manual_seed(0)
-    doubled = reproject_axis(torch.randn(5, 5), axis, 10)
-
-    different = tell_copies_apart(doubled, axis)
-
-    first, second = different.movedim(axis, 0)[::2], different.movedim(axis, 0)[1::2]
-    torch.testing.assert_close(first + second, doubled.movedim(axis, 0)[::2] * 2)
-    assert (first - second).abs().amax(dim=1).min() > 0  # every pair differs
 
 
 def test_new_entries_for_role_follow_the_role():

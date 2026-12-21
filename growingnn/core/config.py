@@ -34,7 +34,13 @@ MAX_ADD_SEQ_LAYER_WEIGHT_MATRIX_SIZE = 1_000_000
 WIDEN_CONV_MAX_KERNEL_SIZE = 7  # the largest kernel side WidenConv grows a kernel to
 DEFAULT_NEURONS_SHRINK_RATIO = 0.5
 DEFAULT_NEURONS_GROW_RATIO = 1.5
-DOUBLED_NEURONS_DIFFERENCE = 0.1  # how much of the next neuron the two copies of a doubled neuron differ by
+# AddNeurons copies neurons and gives every copy a random change. The difference is the length of this change as a part
+# of the neuron. It is calculated for every layer from a small test on validation data (actions/utils/best_difference.py).
+ADD_NEURONS_TEST_DIFFERENCE = 0.1  # the difference of the small test
+ADD_NEURONS_TEST_ANSWERS = 2_000  # how many answers of the network the small test compares, at least
+ADD_NEURONS_LEARNING_CONSTANT = 150  # how much new neurons learn: the loss x new neurons / old neurons, divided by this
+ADD_NEURONS_LARGEST_DIFFERENCE = 1.0  # a change is never longer than the neuron itself
+ADD_NEURONS_DIFFERENCE_WITHOUT_DATA = 0.1  # for an action made without validation data
 DEFAULT_DROPOUT_RATE = 0.2
 
 TIME_EFFICIENCY_WEIGHT = 1.0
@@ -165,6 +171,8 @@ class RunningConfig:
         self.ACTIONS_ENABLE_ADD_NORMALIZATION = True
 
         self.finalist_val_loader: DataLoader | None = None  # None: finalists use the simulation validation set
+        # Calculates how different the copies of a neuron should be; None: ADD_NEURONS_DIFFERENCE_WITHOUT_DATA.
+        self.best_difference_calculator: Any | None = None
 
     def optimizer_built_for(self, model: nn.Module) -> torch.optim.Optimizer | None:
         """The optimizer the user sent, built again for *model*: the same class with the same settings.

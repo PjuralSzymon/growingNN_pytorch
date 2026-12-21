@@ -238,7 +238,10 @@ def capture_model(model: nn.Module, input_shape: tuple[int, ...],
 def list_candidate_actions(captured: TracedModel, actions: Actions = Actions()) -> list[Action]:
     """Every action the search could choose for *captured* now, with the same kinds and limits as
     ``train_generations``. ``action.execute(captured)`` applies one; apply it to a copy to keep the
-    original."""
+    original.
+
+    ``train_generations`` also measures on the validation data how different new neurons should be from
+    the old ones they are copied from. Without this data they all get the same difference here."""
     config = RunningConfig(generations=1, epochs=1)  # only its action settings are read
     actions.apply(config)
     return generate_all_actions(captured, config)

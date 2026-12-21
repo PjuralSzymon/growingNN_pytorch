@@ -1,12 +1,14 @@
+import random
 from typing import List
 
+from growingnn.actions.utils.best_difference import BestDifferenceCalculator
 from growingnn.actions.utils.layer_output_resize import (
     can_resize_layer_output,
     fits_linear_matrix_size_limit,
     layer_output_with_its_readers,
-    resize_layer_output,
     size_scaled_by_ratio,
 )
+from growingnn.actions.utils.neuron_copies import NeuronCopies
 from growingnn.core import config
 from growingnn.core.traced_model import TracedModel
 from growingnn.utils.fx.dry_run import raise_if_network_output_shapes_changed
@@ -15,36 +17,48 @@ from .action import Action
 
 
 class AddNeurons(Action):
-    """params: [layer, ratio]. Grow a linear layer's output, and every layer that reads it.
+    """params: [layer, ratio, difference, seed]. Grow a linear layer's output, and every layer that reads it.
 
     *layer* is any layer whose weight is a matrix (``nn.Linear``, GPT-2's ``Conv1D``, a home-made
-    dense layer). Every layer that reads the output grows with it. The weights are rescaled with
-    the quasi-identity (see ``layer_output_resize.reproject_axis``), so the network computes almost
-    what it did before. Ratio 2.0 makes two copies of every neuron, told apart by a small difference
-    so that both can learn (see ``layer_output_resize.tell_copies_apart``).
+    dense layer). Every layer that reads the output grows with it. The new neurons are copies of old
+    ones, read with an equal part of the old weight, so exact copies change nothing (see
+    ``neuron_copies``). Every copy then gets a random change,
+    *difference* times as long as its neuron, so that the copies can learn different things. The
+    changes of the copies of one neuron cancel out, so the network computes almost what it did before.
+
+    The difference is calculated for the network as it is now (see ``best_difference``). *seed* draws
+    the random changes; a fixed one makes replaying the same action reproduce the same weights.
     """
 
     def _execute(self, traced: TracedModel):
         layer_id = self.params[0]
         ratio = self.params[1] if len(self.params) > 1 else config.DEFAULT_NEURONS_GROW_RATIO
+        difference = self.params[2] if len(self.params) > 2 else config.ADD_NEURONS_DIFFERENCE_WITHOUT_DATA
+        seed = self.params[3] if len(self.params) > 3 else None
         layer_output = layer_output_with_its_readers(traced, layer_id)
         new_size = size_scaled_by_ratio(layer_output.size, ratio)
-        resize_layer_output(traced.gm, layer_output, new_size)
+        NeuronCopies.add_to(traced.gm, layer_output, new_size, seed).make_different(difference)
         raise_if_network_output_shapes_changed(traced)
 
     @staticmethod
     def generate_all_actions(
         traced: TracedModel,
         ratio: float = config.DEFAULT_NEURONS_GROW_RATIO,
+        calculator: BestDifferenceCalculator | None = None,
     ) -> List[Action]:
-        """One action per hidden linear layer whose output can be resized."""
+        """One action per hidden linear layer whose output can be resized. *calculator* gives each the
+        best difference for its layer; without it they get ADD_NEURONS_DIFFERENCE_WITHOUT_DATA."""
         hidden = set(traced.hidden_layers())
         actions: List[Action] = []
         for layer_id, layer_output, weight in traced.resizable_layer_weights():
             new_size = size_scaled_by_ratio(layer_output.size, ratio)
-            if (layer_id in hidden and acts_as_dense_layer(weight) and can_resize_layer_output(layer_output, new_size)
+            if not (layer_id in hidden and acts_as_dense_layer(weight) and can_resize_layer_output(layer_output, new_size)
                     and fits_linear_matrix_size_limit(layer_output.size, weight.numel(), new_size)):
-                actions.append(AddNeurons([layer_id, ratio]))
+                continue
+            seed, difference = random.randrange(2**32), config.ADD_NEURONS_DIFFERENCE_WITHOUT_DATA
+            if calculator is not None:
+                difference = round(calculator.best_difference(traced.gm, layer_output, new_size, seed), 4)
+            actions.append(AddNeurons([layer_id, ratio, difference, seed]))
         return actions
 
     def __str__(self):

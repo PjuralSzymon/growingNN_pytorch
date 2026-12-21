@@ -89,8 +89,8 @@ def test_sampled_actions_of_every_type_keep_the_network_running(kind):
 
 @pytest.mark.parametrize("kind", CONFIGS)
 def test_widths_that_no_norm_reads_grow_without_changing_the_output(kind):
-    """Growing a width keeps the output exactly unless a norm averages over that width (the
-    residual stream through RMSNorm), see the function-preserving-actions skill."""
+    """Growing a width by exact copies (difference 0) keeps the output unless a norm averages over that
+    width (the residual stream through RMSNorm), see the function-preserving-actions skill."""
     traced = TracedModel.create(_model(kind), (1, 8), torch.long)
     traced.gm.eval()
     with torch.no_grad():
@@ -100,7 +100,7 @@ def test_widths_that_no_norm_reads_grow_without_changing_the_output(kind):
     assert plain
     for layer in plain:
         candidate = copy.deepcopy(traced)
-        AddNeurons([layer, 1.5]).execute(candidate)
+        AddNeurons([layer, 1.5, 0.0]).execute(candidate)
         with torch.no_grad():
             torch.testing.assert_close(candidate.gm(_tokens()), before, rtol=0, atol=1e-5)
 
