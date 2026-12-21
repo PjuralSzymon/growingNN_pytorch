@@ -127,7 +127,7 @@ While the network trains, the two copies move apart, and in equal times their di
 
 While the copies wait, they bring nothing, and after that they all learn about equally fast. So as long as the loss still falls steadily, the same amount of learning is missing every time we make d 10 times smaller. This is exactly what a logarithm does.
 
-This explains the logarithm only for small differences. In 107 of our 140 layers the best difference is so big that the copies hardly have to wait. There the logarithm is simply a curve that fits the dots well ([Table 6](#are-our-choices-right)).
+This explains the logarithm only for small differences. In 107 of our 140 layers the best difference is so big that the copies hardly have to wait. There the logarithm is simply a curve that fits the dots well ([Table 5](#are-our-choices-right)).
 
 ### Why is forgetting a power?
 
@@ -165,13 +165,7 @@ $$\textcolor{#2a78d6}{L} = \frac{n \cdot \text{loss}}{150 \cdot N}$$
 - **n** is the number of new neurons, and **N** is the number of old ones. Twice as many new neurons learn about twice as much (less when there are many). And the more neurons a layer already has, the less one more brings.
 - **150** is a fixed number, the same for every network and every task. We found it once, as the number that gives the best differences in trained networks ([see how](#are-our-choices-right)). It is the only number in our formulas that we had to find in experiments.
 
-![The measured strength of learning over n times the loss divided by N, with our formula](/assets/experiments/021-calculated-learning.png)
-
-> [!CAPTION] Figure 6. Is the calculated L right? Each mark is a layer with its measured L, here one L for all five moments of the training together. Blue dots: the 140 layers. Open circles: 30 layers of [new networks](#networks-that-grow-with-the-formula). For made-up data some of these have GELU or ReLU neurons. Black line: our formula.
-
-**Answer: only roughly.** So $\textcolor{#eb6834}{F}$ is measured before the training, but $\textcolor{#2a78d6}{L}$ is only estimated. With made-up data and text the measured $\textcolor{#2a78d6}{L}$ grows with ${n \cdot \text{loss} \,/\, N}$, as the formula says. With images the dots are spread more widely. And one number for all tasks is a compromise: in the middle layer the measured $\textcolor{#2a78d6}{L}$ is 4.1 times the calculated one with made-up data, 0.9 times with text, and 0.5 (Adam) and 0.3 times (SGD) with images. There is a reason for this. In our made-up data the whole loss can be learned. But a picture can look like a shirt and like a coat, and after the same three words different words can follow. Even a perfect network keeps this part of its loss.
-
-This is good enough, because the best difference depends only on the fourth root of $\textcolor{#2a78d6}{L}$. When $\textcolor{#2a78d6}{L}$ is 4 times too small, the difference is only 1.4 times too small (Step 3).
+$\textcolor{#2a78d6}{L}$ is only an estimate. In single layers the $\textcolor{#2a78d6}{L}$ that we read from the trainings is several times bigger or smaller, for example because a part of the loss of pictures and texts can never be learned. This is good enough, because the best difference depends only on the fourth root of $\textcolor{#2a78d6}{L}$ ([see below](#what-the-formula-says)).
 
 ### F and L of one layer
 
@@ -230,9 +224,9 @@ d_{\text{best}} &= \left(\frac{\textcolor{#2a78d6}{L}}{4 \cdot \textcolor{#eb683
 
 ![The two functions and their net gain, with the best difference at the same place in both](/assets/experiments/021-derivation.png)
 
-> [!CAPTION] Figure 7. The steps 1 and 2 for the text layer of Figure 3, with its measured L. Top: the two functions. The arrow is the net gain at the best difference (dashed line). Bottom: the net gain for every d. It is highest at the dashed line.
+> [!CAPTION] Figure 6. The steps 1 and 2 for the text layer of Figure 3, with its measured L. Top: the two functions. The arrow is the net gain at the best difference (dashed line). Bottom: the net gain for every d. It is highest at the dashed line.
 
-> [!NOTE] **Why not learning(d) = forgetting(d)?** This is the place on the right in Figure 7, where the two curves meet. There the network forgets as much as it learns, so the net gain is zero. We look for the place where the learning is as high above the forgetting as possible. There the two derivatives are equal, not the two functions.
+> [!NOTE] **Why not learning(d) = forgetting(d)?** This is the place on the right in Figure 6, where the two curves meet. There the network forgets as much as it learns, so the net gain is zero. We look for the place where the learning is as high above the forgetting as possible. There the two derivatives are equal, not the two functions.
 
 **Is it really the highest point?** Yes, and it is the only one. Above $d_0$ the learning gets flatter all the time, and the forgetting gets steeper all the time. So their derivatives can be equal at one place only. Before this place the net gain rises, and after it the net gain falls.
 
@@ -244,7 +238,7 @@ For our text layer, the $\textcolor{#eb6834}{F}$ and $\textcolor{#2a78d6}{L}$ of
 
 $$d_{\text{best}} = \left(\frac{0.022}{4 \cdot 0.572}\right)^{1/4} = 0.31$$
 
-With the measured $\textcolor{#2a78d6}{L}$ it would be 0.33, as in Figure 7.
+With the measured $\textcolor{#2a78d6}{L}$ it would be 0.33, as in Figure 6.
 
 We can also put in what $\textcolor{#2a78d6}{L}$ and $\textcolor{#eb6834}{F}$ are. Then we see everything that the best difference depends on:
 
@@ -292,7 +286,7 @@ What counts is the net gain, so we judge every rule by its **score**: the net ga
 
 ![Measured learning and forgetting in 12 layers, with the best difference from the measurements and from our formula](/assets/experiments/021-best-place-in-12-layers.png)
 
-> [!CAPTION] Figure 8. Layers of 4, 16 and 64 neurons (rows) that get as many new ones as they have, for all four tasks (columns), at the end of the training. Learning and forgetting are in % of the highest learning of the layer. Green line: the best difference from these measurements, where the net gain (learning minus forgetting) is largest. Black line: our formula, which knows only the loss before and one small test. The numbers above each picture are the places of the two lines.
+> [!CAPTION] Figure 7. Layers of 4, 16 and 64 neurons (rows) that get as many new ones as they have, for all four tasks (columns), at the end of the training. Learning and forgetting are in % of the highest learning of the layer. Green line: the best difference from these measurements, where the net gain (learning minus forgetting) is largest. Black line: our formula, which knows only the loss before and one small test. The numbers above each picture are the places of the two lines.
 
 | How the difference is chosen | 140 layers | 36 other networks | 38 layers of new sizes |
 | --- | --- | --- | --- |
@@ -302,44 +296,23 @@ What counts is the net gain, so we judge every rule by its **score**: the net ga
 | our formula with the measured $\textcolor{#2a78d6}{L}$ | 93.9 | 91.6 | 84.9 |
 | the place where learning(d) = forgetting(d), with the measured $\textcolor{#2a78d6}{L}$ and $d_0$ | 67.7 | – | – |
 
-> [!CAPTION] Table 4. The mean score in %, over the whole training. Careful: the 150 in our formula was chosen on these three sets and 96 more layers, so its scores here are a little too good. The clean test is [Table 5](#networks-that-grow-with-the-formula). The last two rows need many trainings. The last one is not 0, because the real forgetting is smaller than our function.
+> [!CAPTION] Table 4. The mean score in %, over the whole training. Careful: the 150 in our formula was chosen on these three sets and 96 more layers, so its scores here are a little too good. The clean test comes [below](#networks-that-grow-with-the-formula). The last two rows need many trainings. The last one is not 0, because the real forgetting is smaller than our function.
 
 **Answer: our formula is good on all three sets.** In the 140 layers it has a score of **94%**, and the best fixed number, 0.28, has 89%. In the 36 other networks our formula has 90%. There the same fixed number has only 57%, and the one that is best there, 0.07, has 85%. With the measured $\textcolor{#2a78d6}{L}$ the score of the 140 layers would be 94%, so calculating $\textcolor{#2a78d6}{L}$ before the training costs nothing there. In the four tasks alone our formula has 91, 95, 97 and 95%.
 
 The other two sets are single networks, so their measurements are noisy. Even the measured $\textcolor{#2a78d6}{L}$ reaches only 92 and 85% there.
 
-A fixed number would have to be 0.28 for the 140 layers and 0.07 for the other networks. The formula finds the right size by itself:
-
-![The best difference for layers of 2 to 96 neurons and for different numbers of new neurons, measured and from our formula](/assets/experiments/021-what-changes-the-best-difference.png)
-
-> [!CAPTION] Figure 9. What changes the best difference. Above: layers of 2 to 96 neurons that get as many new ones as they have. Below: layers that get half to four times as many new neurons as they have, the mean of layers with 4, 8, 16 and 32 neurons. Green: from the measurements at the end of the training. Black: our formula.
-
-Big layers need a smaller difference, and more new neurons need a bigger one. The formula follows both. (In the image tasks the measurements are noisy, so the green dots jump.) In very small layers it is the other way round: there the best difference first rises with the size of the layer. The formula shows this well for text, only a little for images, and not at all for made-up data. And when a text layer gets many new neurons, its difference is too big.
-
 ### Networks that grow with the formula
 
-Two things are still missing. No network was really grown with the calculated difference, we only looked up how good it would be between the measured ones. And the networks of Table 4 also helped us to choose the 150 ([see how](#are-our-choices-right)). So we fixed the formula and then made a last test with new networks: 30 layers of small networks, and 36 deeper and other networks of the same kinds as before. Each of them did what a growing network would do: measure the loss, make one small test, calculate the best difference, and grow with it. For comparison the same network also grew with exact copies and with ten fixed differences.
+Two things are still missing. No network was really grown with the calculated difference, we only looked up how good it would be between the measured ones. And the networks of Table 4 also helped us to choose the 150 ([see how](#are-our-choices-right)). So we fixed the formula and then made a last test with new networks: 30 layers of small networks, and 36 deeper and other networks of the same kinds as before. Each of them did what a growing network would do: measure the loss, make one small test, calculate the best difference, and grow with it. For comparison the same network also grew with exact copies and with ten fixed differences. Here 100% is the best of these ten in each layer.
 
-| New networks | Networks for each layer | Calculated differences | Our formula | Best fixed number of this row | Always 0.2 | Always 0.07 |
-| --- | --- | --- | --- | --- | --- | --- |
-| Made-up data | 40 | 0.08 to 0.38 | 91 | 81 (0.2) | 81 | 45 |
-| Images, Adam | 10 | 0.15 to 0.38 | 100 | 89 (0.2) | 89 | 72 |
-| Images, SGD | 10 | 0.19 to 0.34 | 91 | 88 (0.3) | 87 | 59 |
-| Text | 6 | 0.29 to 0.43 | 96 | 94 (0.3) | 83 | 23 |
-| Made-up data, ReLU | 40 | 0.10 to 0.36 | 89 | 76 (0.2) | 76 | 36 |
-| Made-up data, GELU | 40 | 0.13 to 0.49 | 82 | 67 (0.2) | 67 | 27 |
-| **all 30 layers of small networks** | 6 to 40 | 0.08 to 0.49 | **92** | 81 (0.2) | 81 | 44 |
-| **36 deeper and other networks** | 1 to 2 | 0.04 to 0.69 | **92** | 88 (0.07) | 67 | 88 |
-
-> [!CAPTION] Table 5. The score of networks that were grown with exactly the calculated difference. Here 100% is the best of the ten fixed differences in this layer, so a score can also be above 100%. The first six rows are each the mean of five layers: 4, 16 and 64 neurons that were doubled, and 16 neurons that got 8 or 32 new ones. The best fixed number of a row was chosen after seeing the results and stands in brackets. The last two columns are the fixed numbers that are best for all small networks and for all deeper networks.
-
-**Answer: yes, it also works in networks that really grow with it.** In the small networks the formula has a score of **92%**, and the best fixed number, 0.2, has 81%. The formula is better in all six tasks, even when every task gets its own best fixed number. In the worst of the 30 layers it still reaches 75%, and the fixed number only 31%.
+**Answer: yes, it also works in networks that really grow with it.** In the small networks the formula has a score of **92%**, and the best fixed number, 0.2, has 81%. The formula is better in all six kinds of small networks (made-up data with tanh, GELU and ReLU, images with Adam and with SGD, and text), even when every kind gets its own best fixed number. In the worst of the 30 layers it still reaches 75%, and the fixed number only 31%.
 
 In the deeper networks the formula has **92%**. The fixed number that is best there, 0.07, has 88%. This is too close to say which one is better. But always 0.07 is bad in the small networks (44%), and always 0.2 is bad in the deeper ones (67%). So a fixed number is only good when somebody knows before which one is right. One fixed number for both groups together reaches at most 76%. The formula reaches 92%, and it does not need this choice.
 
 The lowest scores of the 36 kinds of deeper networks are 41 and 58%. There the learning jumps up and down from one difference to the next, because the new neurons bring almost nothing or the training is very noisy. So no difference is clearly good there.
 
-One of the 72 deeper networks is not in the table. It has 8 layers, and after its first training it gave the same answer for every picture. Such a network is called dead. Its Change is exactly 0, so our formula would divide by zero. Then we take the largest difference we allow, 1, because nothing can be forgotten. This was right here: with all fixed differences below 0.3 the network stayed dead (a loss of 2.3), and with a difference of 1 it learned again (a loss of 0.49).
+One of the 72 deeper networks could not be judged. It has 8 layers, and after its first training it gave the same answer for every picture. Such a network is called dead. Its Change is exactly 0, so our formula would divide by zero. Then we take the largest difference we allow, 1, because nothing can be forgotten. This was right here: with all fixed differences below 0.3 the network stayed dead (a loss of 2.3), and with a difference of 1 it learned again (a loss of 0.49).
 
 ## How many neurons should be added?
 
@@ -347,7 +320,7 @@ With the best difference for each case we can ask what every single new neuron b
 
 ![The net gain of every new neuron for different numbers of new neurons](/assets/experiments/021-how-many-neurons.png)
 
-> [!CAPTION] Figure 10. The highest net gain divided by the number of new neurons, in % of what it is when the layer is doubled (dashed line). Mean of layers with 4, 8, 16 and 32 neurons, at the end of the training.
+> [!CAPTION] Figure 8. The highest net gain divided by the number of new neurons, in % of what it is when the layer is doubled (dashed line). Mean of layers with 4, 8, 16 and 32 neurons, at the end of the training.
 
 **Answer: doubling the layer is a reasonable limit.** Up to this point every new neuron brings about the same. With twice as many, each one brings 68 to 97% of it, depending on the task, and with four times as many only 45 to 82%. More neurons still bring more in total, but each one is less worth it. We did not test if two small steps are better than one big one.
 
@@ -365,19 +338,19 @@ Some parts of the formula were our choice. We checked each of them.
 | Exponential | ${a \cdot (1 - e^{-d / b})}$ | 4.3% | 93.4% |
 | Square root | ${a \cdot \sqrt{d}}$ | 10.3% | 90.6% |
 
-> [!CAPTION] Table 6. Five shapes for the learning. Each was fitted to every layer at all five moments. The distance is in % of the highest learning of the layer. For the last column each shape took the place of the logarithm in Step 3. Both are means of all layers and moments.
+> [!CAPTION] Table 5. Five shapes for the learning. Each was fitted to every layer at all five moments. The distance is in % of the highest learning of the layer. For the last column each shape took the place of the logarithm in Step 3. Both are means of all layers and moments.
 
 All shapes with two numbers lead to almost the same best difference. We take the logarithm because for small differences we know where it comes from, and because it gives the simplest formula.
 
 **The other choices:**
 
-- **The matrix of the answers.** We could also take the Change of another matrix: the weights of the layer, or what the layer sends to the next one. Each of the three got the number instead of 150 that is best for it in the small networks of [Table 5](#networks-that-grow-with-the-formula). There the two other matrices are almost as good. But in the deeper networks both fall behind, the weights most of all, because the numbers that fit the small networks do not fit there. For the answers the best number in the small networks is 136, almost our 150, and it also fits the deeper ones.
+- **The matrix of the answers.** We could also take the Change of another matrix: the weights of the layer, or what the layer sends to the next one. Each of the three got the number instead of 150 that is best for it in the new small networks ([see above](#networks-that-grow-with-the-formula)). There the two other matrices are almost as good. But in the deeper networks both fall behind, the weights most of all, because the numbers that fit the small networks do not fit there. For the answers the best number in the small networks is 136, almost our 150, and it also fits the deeper ones.
 - **The four things in the formula.** We let a fit choose the powers of n, loss, N and the Change freely, so that it comes as close as possible to the measured best differences of all 310 layers that we had measured by then. (These are the three sets of Table 4 and 96 layers of more networks.) It found ${n^{0.32} \cdot \text{loss}^{0.28} \,/\, (N^{0.27} \cdot (\text{Change}^{\,2})^{0.32})}$. Our formula says 0.25 for all four. The fitted powers are not better: their mean score is 88.5%, and that of our formula is 89.1%.
-- **The number 150.** We chose it on the same 310 layers, in six sets that count the same. The best number is 139, and every number from 95 to 237 is at most one point worse, so we took the round 150. When we choose it without one of the sets, we always get 134 to 147, and the score of the set that was left out is at most 2 points below its own best one. The networks of Table 5 were trained after this choice.
+- **The number 150.** We chose it on the same 310 layers, in six sets that count the same. The best number is 139, and every number from 95 to 237 is at most one point worse, so we took the round 150. When we choose it without one of the sets, we always get 134 to 147, and the score of the set that was left out is at most 2 points below its own best one. The new networks were trained after this choice.
 - **The power 4 for ReLU.** There the real power is 3 for a small d. With 3 for ReLU and 4 for the others, and with the best number instead of 150, the mean score of the six sets is 88.8%. With our formula it is 89.1%. So the second power brings nothing.
 - **How forgetting is counted.** We count the squared Change. We could also count what the loss would rise if the old answers were the right ones ([Proof 2](#proof-2-the-squared-change-is-a-loss)). This is 2 times as much for classes and words, and up to 8 times for our numbers. Then the same formula needs 490 instead of 139, its differences are 1.4 times smaller, and its score is 89.5%. So the form of the formula stays, only the number changes.
-- **A longer formula.** We also tried a formula with more parts: the power 3 for ReLU, two numbers instead of the 150 (one for networks that give numbers, one for classes and words), and a factor that turns the Change into the rise of the loss. It was made for counting this rise, and then its score on the 310 layers is 89.5%. The short formula has 89.5% there. So the extra parts bring nothing. The new small networks of Table 5 also grew with both formulas. There each one is better with the way to count for which its numbers were chosen: ours and the longer one have 92 and 86% when we count the squared Change, and 73 and 89% when we count the rise of the loss.
-- **The norm.** We also compared the two matrices of answers with four other norms, and again each of them got the number that suits it best in the small networks of Table 5. The largest singular value leads to a score of 86%, the sum of all singular values to 90%, the largest number to 83%, the sum of all numbers to 88%, and our Frobenius norm to 89%. (Singular values say how much a matrix can stretch a list of numbers.) So no other norm is clearly better.
+- **A longer formula.** We also tried a formula with more parts: the power 3 for ReLU, two numbers instead of the 150 (one for networks that give numbers, one for classes and words), and a factor that turns the Change into the rise of the loss. It was made for counting this rise, and then its score on the 310 layers is 89.5%. The short formula has 89.5% there. So the extra parts bring nothing. The new small networks also grew with both formulas. There each one is better with the way to count for which its numbers were chosen: ours and the longer one have 92 and 86% when we count the squared Change, and 73 and 89% when we count the rise of the loss.
+- **The norm.** We also compared the two matrices of answers with four other norms, and again each of them got the number that suits it best in the new small networks. The largest singular value leads to a score of 86%, the sum of all singular values to 90%, the largest number to 83%, the sum of all numbers to 88%, and our Frobenius norm to 89%. (Singular values say how much a matrix can stretch a list of numbers.) So no other norm is clearly better.
 - **The small test.** Our forgetting is the mean of 8 random changes. With only one of them the scores of the two other sets are almost the same: 88.5% instead of 89.8% and 81.8% instead of 82.3%. So one test is enough. Its size is not very important either. (With another test difference, $\textcolor{#eb6834}{F}$ is the squared Change, as a part, divided by the fourth power of this difference.) With a test at d = 0.05 or 0.2 the score of the 140 layers is 92 and 95%. The best difference then moves by at most 10% with tanh and GELU and 20% with ReLU. But a much smaller test is bad for ReLU, because there the real forgetting does not grow like $d^4$: with d = 0.01 the score is only 77%.
 - **The few measured differences.** The 36 other networks were measured only at 0.01, 0.03, 0.1, 0.32 and 1. Between them we draw the learning as a straight line over ln d, and the forgetting as a power. With only so few differences the score of the 140 layers would be 91.4% instead of 94.4%. So the scores of the other networks can be off by a few points.
 
@@ -453,22 +426,3 @@ $$\sum_j \left(\sqrt{q_j + \varepsilon_j} - \sqrt{q_j}\right)^2 = \frac{1}{4} \s
 This is half of the divergence, so the divergence is 2 times the squared distance. (Up to a constant factor, the distance between the roots of probabilities is known as the Hellinger distance.) The probabilities of one example add up to 1, so every row has the length 1. Therefore $\lVert A \rVert^2 = \lVert B \rVert^2$ is the number of examples, and the mean divergence is ${2 \cdot \text{Change}^{\,2}}$. So the squared Change is half of this rise of the loss.
 
 In the small tests of our new networks, the rise of the loss was 1.00 times what these two formulas say for numbers, and 0.96 to 1.03 times for classes and words.
-
-## All values
-
-| Task | $N$ | $n$ | Loss | Change | $\textcolor{#eb6834}{F}$ | $\textcolor{#2a78d6}{L}$ | $d_{\text{best}}$ | Green line | Score | Learning |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Made-up data | 4 | 4 | 1.52 | 0.463% | 0.214 | 0.0101 | 0.33 | 0.37 | 100 | 97 |
-| Made-up data | 16 | 16 | 0.86 | 1.26% | 1.59 | 0.00573 | 0.17 | 0.25 | 95 | 89 |
-| Made-up data | 64 | 64 | 0.212 | 2.25% | 5.06 | 0.00141 | 0.09 | 0.16 | 81 | 68 |
-| Images, Adam | 4 | 4 | 0.543 | 0.433% | 0.187 | 0.00362 | 0.26 | 0.40 | 97 | 92 |
-| Images, Adam | 16 | 16 | 0.401 | 0.608% | 0.37 | 0.00267 | 0.21 | 0.26 | 98 | 56 |
-| Images, Adam | 64 | 64 | 0.394 | 0.839% | 0.704 | 0.00263 | 0.17 | 0.14 | 97 | 26 |
-| Images, SGD | 4 | 4 | 0.561 | 0.456% | 0.208 | 0.00374 | 0.26 | 0.29 | 100 | 99 |
-| Images, SGD | 16 | 16 | 0.398 | 0.471% | 0.222 | 0.00265 | 0.23 | 0.25 | 98 | 58 |
-| Images, SGD | 64 | 64 | 0.347 | 0.509% | 0.259 | 0.00231 | 0.22 | 0.24 | 97 | 47 |
-| Text | 4 | 4 | 3.99 | 0.979% | 0.958 | 0.0266 | 0.29 | 0.25 | 99 | 100 |
-| Text | 16 | 16 | 3.31 | 0.756% | 0.572 | 0.0221 | 0.31 | 0.32 | 100 | 92 |
-| Text | 64 | 64 | 2.97 | 0.845% | 0.714 | 0.0198 | 0.29 | 0.27 | 99 | 87 |
-
-> [!CAPTION] Table 7. The 12 layers of Figure 8, to check the formula with a calculator. The last three columns come from the trainings: the green line, the score, and the learning with our difference in % of the highest learning of the layer, both at the end of the training. Everything else is calculated without them.

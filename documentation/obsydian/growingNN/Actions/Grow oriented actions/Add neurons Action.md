@@ -2,7 +2,7 @@
 
 This page is about `growingnn/actions/add_neurons.py` and the class `AddNeurons`.
 
-It gives one hidden dense layer more neurons, together with every layer that reads them. The new neurons are copies of old ones that differ a little from them. How much they differ is calculated for every layer. Uses `NeuronCopies` in `growingnn/actions/utils/neuron_copies.py`, which makes the copies, and `BestDifferenceCalculator` in `growingnn/actions/utils/best_difference.py`, which says how much they differ.
+It gives one hidden dense layer more neurons, together with every layer that reads them. The new neurons are copies of old ones that differ a little from them. How much they differ is calculated for every layer. Uses `NeuronCopies` in `growingnn/actions/utils/neuron_copies.py`, which makes the copies, and `best_difference_for` in `growingnn/actions/utils/best_difference.py`, which says how much they differ.
 
 ---
 
@@ -19,9 +19,9 @@ A layer from `traced.resizable_layer_weights()` is skipped when
 
 ## Generating actions
 
-`AddNeurons.generate_all_actions(traced, ratio, calculator)` emits `AddNeurons([layer_id, ratio, difference, seed])` for every layer that is left. The action holds everything it needs, so executing it again on the same network gives the same weights.
+`AddNeurons.generate_all_actions(traced, ratio, running_config)` emits `AddNeurons([layer_id, ratio, difference, seed])` for every layer that is left. The action holds everything it needs, so executing it again on the same network gives the same weights.
 
-The trainer makes the `calculator` from the first validation batches. Without one (for example in `gnn.list_candidate_actions`) every action gets the same difference, `ADD_NEURONS_DIFFERENCE_WITHOUT_DATA`.
+The trainer puts what the formula needs from the training into the run's configuration: the first validation batches (`small_test_examples`) at the start, and the validation loss of the last epoch (`loss_before_search`) after every generation. Without them (for example in `gnn.list_candidate_actions`) every action gets the same difference, `ADD_NEURONS_DIFFERENCE_WITHOUT_DATA`.
 
 ---
 
@@ -39,8 +39,8 @@ With a bigger difference the network learns more from its new neurons, but it al
 $$d_{\text{best}} = \left(\frac{n \cdot \text{loss}}{600 \cdot N \cdot \text{Change}^{\,2}}\right)^{1/4}$$
 
 - $N$ is the number of neurons that the layer has, and $n$ is the number of new ones.
-- The loss is measured on about 2,000 validation examples before the neurons are added.
-- The Change comes from a small test on a copy of the network: by how many percent do its answers to the same examples change with a difference of 0.1?
+- The loss is the validation loss that the training measured after its last epoch, before the search. Every candidate of a search gets this loss, also one that comes after another action.
+- The Change comes from a small test on a copy of the network: by how many percent do its answers to about 2,000 validation examples change with a difference of 0.1? This is the only part that runs the network.
 - 600 is the same for every network. It is 4 times `ADD_NEURONS_LEARNING_CONSTANT`.
 
 A difference is never bigger than `ADD_NEURONS_LARGEST_DIFFERENCE`. A layer gets this one when the answers do not change at all in the small test. This happens in a layer without an activation, where the changes of two copies cancel out completely, and in a dead network, which gives the same answer for every example.

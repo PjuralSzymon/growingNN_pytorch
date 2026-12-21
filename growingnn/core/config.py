@@ -171,8 +171,10 @@ class RunningConfig:
         self.ACTIONS_ENABLE_ADD_NORMALIZATION = True
 
         self.finalist_val_loader: DataLoader | None = None  # None: finalists use the simulation validation set
-        # Calculates how different the copies of a neuron should be; None: ADD_NEURONS_DIFFERENCE_WITHOUT_DATA.
-        self.best_difference_calculator: Any | None = None
+        # What AddNeurons needs from the training to calculate how different the copies of a neuron should be
+        # (actions/utils/best_difference.py). Without them: ADD_NEURONS_DIFFERENCE_WITHOUT_DATA.
+        self.small_test_examples: list | None = None  # a few validation batches: model inputs and targets
+        self.loss_before_search: float | None = None  # the validation loss after the last epoch of training
 
     def optimizer_built_for(self, model: nn.Module) -> torch.optim.Optimizer | None:
         """The optimizer the user sent, built again for *model*: the same class with the same settings.

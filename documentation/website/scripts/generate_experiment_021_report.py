@@ -836,25 +836,6 @@ def chart_what_comes_from_what() -> None:
     save_chart(figure, "021-what-comes-from-what.png")
 
 
-KINDS_OF_DATA = {"Made-up data": ("synthetic", "synthetic_gelu", "synthetic_relu"), "Images": ("images", "images_sgd"), "Text": ("language",)}
-
-
-def chart_calculated_learning(results: Results) -> None:
-    """The measured strength of learning over n / N times the loss, with our formula."""
-    figure, axes = plt.subplots(1, 3, figsize=(11.5, 3.9))
-    for axis, (title, tasks) in zip(axes, KINDS_OF_DATA.items()):
-        for group, style in ((results.layers, {"color": LEARNING_COLOR, "alpha": 0.8, "label": f"the {len(results.layers)} layers"}),
-                             ([one.layer for one in results.grown], {"color": INK, "markerfacecolor": "none", "label": f"{len(results.grown)} layers of new networks"})):
-            shown = [layer for layer in group if layer.task in tasks]
-            axis.plot([layer.growth * layer.loss_before for layer in shown], [training_fit(layer).strength for layer in shown], "o", ms=5, **style)
-        longest = axis.get_xlim()[1]
-        axis.plot([0, longest], [0, longest / LEARNING_CONSTANT], color=INK, lw=2.2, label="our formula")
-        axis.set(title=title, xlabel=r"$n\, \cdot$ loss $/\, N$", xlim=(0, longest), ylim=(0, None))
-    axes[0].set_ylabel("measured $L$")
-    legend_above(figure, axes[0], 3)
-    save_chart(figure, "021-calculated-learning.png")
-
-
 def chart_best_places(layers: list[Layer]) -> None:
     """Twelve measured layers, everything in % of the highest learning of the layer."""
     figure, axes = plt.subplots(len(SHOWN_SIZES), len(TASKS), figsize=(11.5, 7.6), sharex=True, sharey=True)
@@ -871,23 +852,6 @@ def chart_best_places(layers: list[Layer]) -> None:
         axis.set_xlabel("difference d")
     legend_above(figure, axes[0, 0], 4)
     save_chart(figure, "021-best-place-in-12-layers.png")
-
-
-def chart_what_changes_the_best_difference(layers: list[Layer]) -> None:
-    """The best difference over the size of the layer and over the number of new neurons, measured and calculated."""
-    figure, axes = plt.subplots(2, len(TASKS), figsize=(11.5, 5.4), sharey=True)
-    for (sizes, growths), (task, title) in zip(axes.T, TASKS.items()):
-        same, grown = doubled(layers, task), by_growth(layers, task)
-        for axis, places, groups in ((sizes, range(len(same)), [[layer] for layer in same]), (growths, list(grown), list(grown.values()))):
-            axis.plot(places, [mean_of(group, measured_best) for group in groups], "o", ms=6.5, color=MEASURED_BEST_COLOR, label="best, from the measurements")
-            axis.plot(places, [mean_of(group, difference_before_training) for group in groups], color=INK, lw=1.8, label="our formula")
-        sizes.set_xticks(range(len(same)), [layer.neurons for layer in same], fontsize=7.5)
-        sizes.set(title=title, xlabel="neurons in the layer", ylim=(0, 0.6))
-        growths.set(xlabel="new neurons for every old one", xlim=(0.2, 4.2))
-    axes[0, 0].set_ylabel("best difference d")
-    axes[1, 0].set_ylabel("best difference d")
-    legend_above(figure, axes[0, 0], 2)
-    save_chart(figure, "021-what-changes-the-best-difference.png")
 
 
 def chart_how_many(layers: list[Layer]) -> None:
@@ -911,10 +875,8 @@ def draw_charts(results: Results) -> None:
     chart_two_functions(layers)
     chart_long_training(results.long_training)
     chart_what_comes_from_what()
-    chart_calculated_learning(results)
     chart_derivation(example)
     chart_best_places(layers)
-    chart_what_changes_the_best_difference(layers)
     chart_how_many(layers)
 
 
@@ -1001,31 +963,6 @@ def scores_of_two_formulas(grown: list[GrownLayer], as_a_loss: bool) -> list[flo
 def two_lowest(deeper: list[GrownLayer]) -> list[GrownLayer]:
     """The two kinds of deeper networks in which our formula has the lowest scores."""
     return sorted(deeper, key=lambda one: one.scores()[-1])[:2]
-
-
-def grown_rows(results: Results) -> str:
-    """The scores of our formula, of the fixed number that is best for this row, and of the two that are best for the small networks and for the deeper ones."""
-    by_task, (small, deeper) = grown_scores(results.grown), scores_of_both_groups(results)
-    differences, fixed = results.grown[0].layer.differences, slice(0, FIXED_DIFFERENCES)
-    best_small, best_deeper = int(small[fixed].argmax()), int(deeper[fixed].argmax())
-    groups = [(title, [one for one in results.grown if one.layer.task == task], by_task[task]) for task, title in (TASKS | MORE_TASKS).items()]
-    groups += [(f"**all {len(results.grown)} layers of small networks**", results.grown, small), (f"**{len(results.grown_deeper)} deeper and other networks**", results.grown_deeper, deeper)]
-    rows = []
-    for title, grown, reached in groups:
-        calculated, networks, mark = [difference for one in grown for difference in one.calculated_differences], {one.layer.networks for one in grown}, "**" * title.startswith("**")
-        rows.append((title, span(networks) if len(networks) > 1 else networks.pop(), f"{min(calculated):.2f} to {max(calculated):.2f}", f"{mark}{reached[-1]:.0f}{mark}",
-                     f"{reached[fixed].max():.0f} ({differences[reached[fixed].argmax()]:g})", f"{reached[best_small]:.0f}", f"{reached[best_deeper]:.0f}"))
-    return table(rows)
-
-
-def layer_rows(layers: list[Layer]) -> str:
-    """F and L come from the rounded numbers of the table, like for a reader with a calculator."""
-    rows = []
-    for layer in [named(layers, task, neurons, neurons) for task in TASKS for neurons in SHOWN_SIZES]:
-        loss, change, ours = number(layer.loss_before), number(layer.change_in_percent()), difference_before_training(layer)
-        rows.append((TASKS[layer.task], layer.neurons, layer.added, loss, f"{change}%", number(float(change) ** 2), number(layer.added * float(loss) / (LEARNING_CONSTANT * layer.neurons)),
-                     f"{ours:.2f}", f"{measured_best(layer):.2f}", f"{score(layer, ours, -1):.0f}", f"{part_of_the_highest_learning(layer, ours):.0f}"))
-    return table(rows)
 
 
 def scores_of_a_matrix(grown: list[GrownLayer], name: str, constants: np.ndarray) -> np.ndarray:
@@ -1128,12 +1065,12 @@ def facts(results: Results) -> dict[str, str]:
         "largest_test_change": f"{max(layer.change_in_percent() for layer in [*others, *(one.layer for one in results.grown_deeper)]):.0f}",
         "big_tests": str(sum(layer.change_in_percent() > 10 for layer in others)),
         "doubled_forgetting": span(layer.strength_of_forgetting() for layer in layers if layer.growth == 1),
-        "ours_exact": f"{mean_score(layers, difference_before_training):.1f}", **{f"read_{task}": f"{read_against_calculated(of_task(layers, task))[1]:.1f}" for task in TASKS},
+        "ours_exact": f"{mean_score(layers, difference_before_training):.1f}",
         **{f"best_{when}{name}": f"{np.mean([measured_best(layer, moment) for layer in group]):.2f}" for name, group in (("", layers), ("_other", others)) for when, moment in (("early", 0), ("late", -1))},
         "moments_other": span(np.round(np.nanmean(scores(others, difference_before_training), axis=0))),
         "above_the_start": str(sum(measured_best(layer) > training_fit(layer).first_start for layer in layers)),
         "score_rows": score_rows(results), "task_scores": listed(f"{mean_score(of_task(layers, task), difference_before_training):.0f}" for task in TASKS),
-        "grown_rows": grown_rows(results), "deeper_count": str(len(results.grown_deeper)), "deeper_networks": str(sum(one.layer.networks for one in results.grown_deeper) + 1),
+        "deeper_count": str(len(results.grown_deeper)), "deeper_networks": str(sum(one.layer.networks for one in results.grown_deeper) + 1),
         "dead_loss": f"{results.dead_network['loss_before']:.1f}", "revived_loss": f"{results.dead_network['loss'][-1][-1]:.2f}",
         "grown_number": f"{fixed_in_the_new[best_small]:g}", "grown_ours": f"{small[-1]:.0f}", "grown_best_number": f"{small[best_small]:.0f}",
         "lowest_ours": f"{each_layer[:, -1].min():.0f}", "lowest_fixed": f"{each_layer[:, best_small].min():.0f}",
@@ -1148,7 +1085,7 @@ def facts(results: Results) -> dict[str, str]:
                                    for group in (others, new)),
         "derived_other": f"{mean_score(others, derived_difference):.0f}", "derived_new": f"{mean_score(new, derived_difference):.0f}",
         **{name: f"{with_mistakes[times]:.0f}" for name, times in (("half_wrong", 1 / 2), ("twice_wrong", 2), ("tenth", 1 / 10), ("ten_times", 10))},
-        "layer_rows": layer_rows(layers),
+
         **{f"said_{kind}": " to ".join(dict.fromkeys(f"{limit:.2f}" for limit in (min(parts), max(parts)))) for kind, parts in said.items()},
         "range_best": span(map(difference_before_training, layers)), "range_learning": span(map(strength_before_training, layers)),
         "range_forgetting": span(layer.strength_of_forgetting() for layer in layers), "range_loss": span(layer.loss_before for layer in layers),
@@ -1193,15 +1130,6 @@ def check_claims(results: Results) -> None:
     assert all(np.allclose([difference for difference in layer.differences if difference >= 0.01], [0.01, 10**-1.5, 0.1, 10**-0.5, 1]) for layer in others)
     assert all(len(layer.differences) == len(FEW_DIFFERENCES) for layer in with_few_differences(layers))
     assert abs(mean_score(with_few_differences(layers), difference_before_training) - mean_score(layers, difference_before_training)) < 4
-    for task in TASKS:
-        for rule in (measured_best, difference_before_training):  # bigger layers need a smaller difference, more new neurons a bigger one
-            big, middle = ([layer for layer in doubled(layers, task) if layer.neurons in sizes] for sizes in ((48, 64, 96), (6, 8, 12, 16)))
-            assert mean_of(big, rule) < mean_of(middle, rule) and mean_of(by_growth(layers, task)[1], rule) < mean_of(by_growth(layers, task)[4], rule)
-        measured, ours = ({layer.neurons: rule(layer) for layer in doubled(layers, task)} for rule in (measured_best, difference_before_training))
-        assert measured[2] < measured[4] and (ours[2] > ours[4]) == (task == "synthetic")  # in very small layers the best difference rises with the size, in the formula too, but not for made-up data
-    measured, ours = ({layer.neurons: rule(layer) for layer in doubled(layers, "language")} for rule in (measured_best, difference_before_training))
-    assert measured[4] < measured[12] > measured[32] > measured[96] and ours[4] < ours[12] > ours[32] > ours[96]
-    assert mean_of(by_growth(layers, "language")[4], difference_before_training) > 1.3 * mean_of(by_growth(layers, "language")[4], measured_best)  # too big for text with many new neurons
     assert all(90 < gain < 110 for gain in gains_of_a_new_neuron(layers, 0.5)) and max(gains_of_a_new_neuron(layers, 2)) < 100
 
 
@@ -1210,10 +1138,8 @@ def check_claims_about_the_strengths(results: Results) -> None:
     for one in results.grown:  # what the formula says about the weights is what their matrices say
         assert abs(one.matrices["weights"] - change_of_the_weights(one.layer)) < 0.02
     assert f"{100 * math.sqrt(1 / 2):.0f}" == "71"
-    middle = {task: read_against_calculated(of_task(layers, task))[1] for task in TASKS}
-    assert middle["synthetic"] > 2 * middle["language"] > middle["images"] > middle["images_sgd"]
-    follows = {task: np.corrcoef(*np.log([[layer.growth * layer.loss_before, training_fit(layer).strength] for layer in of_task(layers, task)]).T)[0, 1] for task in TASKS}
-    assert min(follows["synthetic"], follows["language"]) > 0.85 and max(follows["images"], follows["images_sgd"]) < 0.8  # L follows the formula with made-up data and text
+    middle = [read_against_calculated(of_task(layers, task))[1] for task in TASKS]  # the read L is several times bigger or smaller
+    assert min(middle) < 0.5 and max(middle) > 2
     early, late = (np.mean([measured_best(layer, moment) for layer in layers]) for moment in (0, -1))
     assert PARTS_OF_THE_LONG_TRAININGS[0] == 0.1 and len(PARTS_OF_THE_LONG_TRAININGS) == 4
     assert abs(late / early - 1) < 0.1 and np.mean([measured_best(layer) for layer in others]) < 0.7 * np.mean([measured_best(layer, 0) for layer in others])  # only a long training changes the best difference

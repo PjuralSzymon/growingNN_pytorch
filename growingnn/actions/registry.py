@@ -61,11 +61,11 @@ def generate_all_actions(traced: TracedModel, config: RunningConfig) -> list[Act
     if config.ACTIONS_ENABLE_ADD_SEQ_DROPOUT_05:
         actions.extend(AddSeqDropoutLayer.generate_all_actions(traced, p=0.5))
     if config.ACTIONS_ENABLE_ADD_NEURONS_11:
-        actions.extend(AddNeurons.generate_all_actions(traced, ratio=1.1, calculator=config.best_difference_calculator))
+        actions.extend(AddNeurons.generate_all_actions(traced, ratio=1.1, running_config=config))
     if config.ACTIONS_ENABLE_ADD_NEURONS_15:
-        actions.extend(AddNeurons.generate_all_actions(traced, ratio=1.5, calculator=config.best_difference_calculator))
+        actions.extend(AddNeurons.generate_all_actions(traced, ratio=1.5, running_config=config))
     if config.ACTIONS_ENABLE_ADD_NEURONS_20:
-        actions.extend(AddNeurons.generate_all_actions(traced, ratio=2.0, calculator=config.best_difference_calculator))
+        actions.extend(AddNeurons.generate_all_actions(traced, ratio=2.0, running_config=config))
     if config.ACTIONS_ENABLE_DEL_LAYER:
         actions.extend(DelLayer.generate_all_actions(traced))
     if config.ACTIONS_ENABLE_DEL_NEURONS_01:

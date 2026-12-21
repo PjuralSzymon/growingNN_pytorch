@@ -13,8 +13,10 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+import growingnn.actions.add_neurons as add_neurons_module
 from growingnn.actions.add_neurons import AddNeurons
 from growingnn.core import config
+from growingnn.core.config import RunningConfig
 from growingnn.core.traced_model import TracedModel
 from tests.model_factory import ModelFactory
 
@@ -214,15 +216,16 @@ def test_the_same_seed_gives_the_same_network():
     assert not torch.equal(action.gm.l2.weight, other.gm.l2.weight)
 
 
-def test_every_candidate_gets_the_difference_that_is_calculated_for_its_layer():
-    """Executing the candidate later needs no data: its difference and seed are in its parameters."""
-    class CalculatorStub:
-        def best_difference(self, gm, layer_output, new_size, seed):
-            return new_size / 1000
+def _difference_from_the_new_size(gm, layer_output, new_size, seed, running_config):
+    return new_size / 1000 if running_config is not None else 0.1
 
+
+def test_every_candidate_gets_the_difference_that_is_calculated_for_its_layer(monkeypatch):
+    """Executing the candidate later needs no data: its difference and seed are in its parameters."""
+    monkeypatch.setattr(add_neurons_module, "best_difference_for", _difference_from_the_new_size)
     traced = TracedModel.create(ModelFactory.simple_chain_3(neurons=10), (1, 4))
 
-    with_data = AddNeurons.generate_all_actions(traced, ratio=1.5, calculator=CalculatorStub())
+    with_data = AddNeurons.generate_all_actions(traced, ratio=1.5, running_config=RunningConfig(generations=1, epochs=1))
     without_data = AddNeurons.generate_all_actions(traced, ratio=1.5)
 
     assert [action.params[:3] for action in with_data] == [["l2", 1.5, 0.015]]

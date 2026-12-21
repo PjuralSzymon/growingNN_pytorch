@@ -12,6 +12,10 @@ N old neurons get n new ones, and the Change says by how many percent the answer
 in a small test, in which the copies differ by 0.1. Learning minus forgetting is largest at
 
     d = (L / (4 F)) ^ (1 / 4) = (n loss / (600 N Change^2)) ^ (1 / 4)
+
+``best_difference`` is this formula. The loss is the one the training measured last, before the search
+started: every candidate of a search starts from that network. Only the Change is measured here, for
+every candidate, because it depends on the copies of that candidate (``best_difference_for``).
 """
 
 from __future__ import annotations
@@ -22,80 +26,81 @@ from collections.abc import Iterable
 
 import torch
 import torch.fx as fx
-import torch.nn.functional as F
 from torch.func import functional_call
 
 from growingnn.actions.utils.neuron_copies import NeuronCopies
 from growingnn.core import config
-from growingnn.training.task import Task
+from growingnn.core.config import RunningConfig
+from growingnn.training.task import ClassificationTask, Task
 from growingnn.utils.fx.dry_run import evaluation_mode
 from growingnn.utils.fx.width_groups import WidthGroup
 
 
-class BestDifferenceCalculator:
-    """Calculates the best difference for a network as it is now, from its answers to a few validation
-    examples: *batches* of (model inputs, targets) on the network's device."""
+def best_difference(new_neurons: int, old_neurons: int, loss: float, change: float) -> float:
+    """The formula of report 021, at most ADD_NEURONS_LARGEST_DIFFERENCE. *change* is a part of the size of the
+    answers (0.01 for 1%), measured with copies that differ by ADD_NEURONS_TEST_DIFFERENCE. When the answers do
+    not change at all, nothing can be forgotten and the largest difference is taken. A *loss* that is not a
+    number, after a training that failed, gives ADD_NEURONS_DIFFERENCE_WITHOUT_DATA."""
+    if not math.isfinite(loss):
+        return config.ADD_NEURONS_DIFFERENCE_WITHOUT_DATA
+    strength_of_learning = new_neurons * loss / (config.ADD_NEURONS_LEARNING_CONSTANT * old_neurons)
+    # The function goes through the small test: F d^4 = change^2. With d = 0.1 this is the squared Change in percent.
+    strength_of_forgetting = change ** 2 / config.ADD_NEURONS_TEST_DIFFERENCE ** 4
+    largest = config.ADD_NEURONS_LARGEST_DIFFERENCE
+    if strength_of_learning >= 4 * strength_of_forgetting * largest ** 4:
+        return largest
+    return (strength_of_learning / (4 * strength_of_forgetting)) ** (1 / 4)
 
-    def __init__(self, batches: list[tuple[torch.Tensor, torch.Tensor]], task: Task):
-        self.batches = batches
-        self.task = task
-        self.answers_are_numbers = batches[0][1].is_floating_point()  # otherwise classes or words
 
-    @classmethod
-    def from_validation_data(cls, loader: Iterable, task: Task, device: str | torch.device) -> BestDifferenceCalculator:
-        """Keeps the first batches of *loader* that have ADD_NEURONS_TEST_ANSWERS answers together."""
-        batches, answers = [], 0
-        for inputs, targets in loader:
-            batches.append((task.model_inputs(inputs.to(device)), targets.to(device)))
-            answers += task.weight(targets)
-            if answers >= config.ADD_NEURONS_TEST_ANSWERS:
-                break
-        return cls(batches, task)
+def best_difference_for(gm: fx.GraphModule, layer_output: WidthGroup, new_size: int, seed: int,
+                        running_config: RunningConfig | None) -> float:
+    """The best difference when *layer_output* of *gm* grows to *new_size* with the copies and changes that
+    *seed* gives. The loss and the test examples come from the training (``loss_before_search`` and
+    ``small_test_examples`` of *running_config*); without them, ADD_NEURONS_DIFFERENCE_WITHOUT_DATA. *gm*
+    itself stays as it is."""
+    if running_config is None or running_config.loss_before_search is None or not running_config.small_test_examples:
+        return config.ADD_NEURONS_DIFFERENCE_WITHOUT_DATA
+    grown = copy.deepcopy(gm)
+    copies = NeuronCopies.add_to(grown, copy.deepcopy(layer_output), new_size, seed)
+    change = change_of_the_answers(grown, copies.changes, running_config.small_test_examples, running_config.task or ClassificationTask())
+    return best_difference(new_size - layer_output.size, layer_output.size, running_config.loss_before_search, change)
 
-    def best_difference(self, gm: fx.GraphModule, layer_output: WidthGroup, new_size: int, seed: int) -> float:
-        """The best difference when *layer_output* of *gm* grows to *new_size* with the copies and changes
-        that *seed* gives, at most ADD_NEURONS_LARGEST_DIFFERENCE. *gm* itself stays as it is."""
-        new_for_every_old = new_size / layer_output.size - 1
-        grown = copy.deepcopy(gm)
-        copies = NeuronCopies.add_to(grown, copy.deepcopy(layer_output), new_size, seed)
-        loss, change = self._loss_and_change_in_the_small_test(grown, copies.changes)
 
-        strength_of_learning = new_for_every_old * loss / config.ADD_NEURONS_LEARNING_CONSTANT
-        # The function goes through the small test: F d^4 = change^2. With d = 0.1 this is the squared Change in percent.
-        strength_of_forgetting = change ** 2 / config.ADD_NEURONS_TEST_DIFFERENCE ** 4
-        largest = config.ADD_NEURONS_LARGEST_DIFFERENCE
-        if strength_of_learning >= 4 * strength_of_forgetting * largest ** 4:
-            return largest
-        return (strength_of_learning / (4 * strength_of_forgetting)) ** (1 / 4)
+def change_of_the_answers(grown: fx.GraphModule, changes: dict[str, torch.Tensor], examples: list[tuple[torch.Tensor, torch.Tensor]],
+                          task: Task) -> float:
+    """By which part the answers of *grown* to *examples* change when its copies differ by ADD_NEURONS_TEST_DIFFERENCE:
+    ``|A - B| / max(|A|, |B|)``, with the Frobenius norm of the matrices of all answers before (A) and after (B).
+    *grown* has exact copies, so A are the answers of the network before it grew. Only the sums of squares are
+    kept, because a matrix of words can be large."""
+    changed_weights = {name: grown.get_parameter(name) + config.ADD_NEURONS_TEST_DIFFERENCE * change for name, change in changes.items()}
+    squared_distance = squared_size_before = squared_size_after = 0.0
+    with evaluation_mode(grown):
+        for inputs, targets in examples:
+            before = matrix_of_answers(grown(inputs), targets, task)
+            after = matrix_of_answers(functional_call(grown, changed_weights, (inputs,)), targets, task)
+            squared_distance += (after - before).square().sum().item()
+            squared_size_before += before.square().sum().item()
+            squared_size_after += after.square().sum().item()
+    if squared_distance == 0:
+        return 0.0
+    return math.sqrt(squared_distance / max(squared_size_before, squared_size_after))
 
-    def _loss_and_change_in_the_small_test(self, grown: fx.GraphModule, changes: dict[str, torch.Tensor]) -> tuple[float, float]:
-        """The loss of *grown*, whose copies are exact, so it answers as the network did before it grew. And how
-        much its answers change, as a part of their size, when the copies differ by ADD_NEURONS_TEST_DIFFERENCE:
-        ``|A - B| / max(|A|, |B|)`` with the Frobenius norm of the matrices of all answers before and after."""
-        changed_weights = {name: grown.get_parameter(name) + config.ADD_NEURONS_TEST_DIFFERENCE * change for name, change in changes.items()}
-        loss = squared_distance = squared_size_before = squared_size_after = 0.0
-        answers = 0
-        with evaluation_mode(grown):
-            for inputs, targets in self.batches:
-                outputs, wanted = self.task.answers(grown(inputs), targets)
-                changed_outputs, _ = self.task.answers(functional_call(grown, changed_weights, (inputs,)), targets)
-                answers += len(outputs)
-                loss += self._loss(outputs, wanted)
-                before, after = self._matrix_of_answers(outputs), self._matrix_of_answers(changed_outputs)
-                squared_distance += (after - before).square().sum().item()
-                squared_size_before += before.square().sum().item()
-                squared_size_after += after.square().sum().item()
-        if squared_distance == 0:
-            return loss / answers, 0.0
-        return loss / answers, math.sqrt(squared_distance / max(squared_size_before, squared_size_after))
 
-    def _loss(self, outputs: torch.Tensor, targets: torch.Tensor) -> float:
-        """The sum over all answers."""
-        if self.answers_are_numbers:
-            return (outputs - targets).square().mean(1).sum().item()
-        return F.cross_entropy(outputs, targets, reduction="sum").item()
+def matrix_of_answers(outputs: torch.Tensor, targets: torch.Tensor, task: Task) -> torch.Tensor:
+    """One row for every answer; the padded positions of a text are none. Classes and words are the roots of
+    their probabilities: then the squared distance of two answers is half of their Kullback-Leibler divergence,
+    when the change is small."""
+    rows, _ = task.answers(outputs, targets)
+    return rows if targets.is_floating_point() else rows.softmax(1).sqrt()
 
-    def _matrix_of_answers(self, outputs: torch.Tensor) -> torch.Tensor:
-        """One row for every answer. Classes and words are the roots of their probabilities: then the squared
-        distance of two answers is half of their Kullback-Leibler divergence, when the change is small."""
-        return outputs if self.answers_are_numbers else outputs.softmax(1).sqrt()
+
+def small_test_examples(loader: Iterable, task: Task, device: str | torch.device) -> list[tuple[torch.Tensor, torch.Tensor]]:
+    """The first batches of *loader* that have ADD_NEURONS_TEST_ANSWERS answers together, as model inputs and
+    targets on *device*."""
+    batches, answers = [], 0
+    for inputs, targets in loader:
+        batches.append((task.model_inputs(inputs.to(device)), targets.to(device)))
+        answers += task.weight(targets)
+        if answers >= config.ADD_NEURONS_TEST_ANSWERS:
+            break
+    return batches

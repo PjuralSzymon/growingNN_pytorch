@@ -113,14 +113,16 @@ def test_train_generations_records_official_test_accuracy_once_per_generation():
     assert summary["action_generation"] == []
 
 
-def test_the_search_calculates_differences_from_the_validation_data():
-    """The trainer gives the search a calculator with the first examples of val_loader."""
+def test_the_search_calculates_differences_from_the_validation_data_and_the_last_loss():
+    """The trainer gives the search the first examples of val_loader, and the validation loss after the last
+    epoch."""
     x, y = torch.randn(16, 3, 32, 32), torch.randint(0, 2, (16,))
     val_loader = DataLoader(TensorDataset(x[12:], y[12:]), batch_size=4)
     loader = DataLoader(TensorDataset(x[:12], y[:12]), batch_size=4)
     cfg = RunningConfig(generations=1, epochs=1, criterion=nn.CrossEntropyLoss(), quiet=True, device="cpu")
 
-    train_generations(_TinyNet(), loader, val_loader, cfg, sim_train_loader=loader, sim_val_loader=val_loader)
+    _, summary = train_generations(_TinyNet(), loader, val_loader, cfg, sim_train_loader=loader, sim_val_loader=val_loader)
 
-    (inputs, targets), = cfg.best_difference_calculator.batches
+    (inputs, targets), = cfg.small_test_examples
     assert torch.equal(inputs, x[12:]) and torch.equal(targets, y[12:])
+    assert cfg.loss_before_search == summary["val_loss"][-1]
