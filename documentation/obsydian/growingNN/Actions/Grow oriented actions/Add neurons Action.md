@@ -21,7 +21,7 @@ A layer from `traced.resizable_layer_weights()` is skipped when
 
 `AddNeurons.generate_all_actions(traced, ratio, running_config)` emits `AddNeurons([layer_id, ratio, difference, seed])` for every layer that is left. The action holds everything it needs, so executing it again on the same network gives the same weights.
 
-The trainer puts what the formula needs from the training into the run's configuration: the first validation batches (`small_test_examples`) at the start, and the validation loss of the last epoch (`loss_before_search`) after every generation. Without them (for example in `gnn.list_candidate_actions`) every action gets the same difference, `ADD_NEURONS_DIFFERENCE_WITHOUT_DATA`.
+The trainer puts what the formula needs from the training into the run's configuration: the first 100 validation examples (`small_test_examples`) at the start, and the validation loss of the last epoch (`loss_before_search`) after every generation. Without them (for example in `gnn.list_candidate_actions`) every action gets the same difference, `ADD_NEURONS_DIFFERENCE_WITHOUT_DATA`.
 
 ---
 
@@ -40,7 +40,7 @@ $$d_{\text{best}} = \left(\frac{n \cdot \text{loss}}{600 \cdot N \cdot \text{Cha
 
 - $N$ is the number of neurons that the layer has, and $n$ is the number of new ones.
 - The loss is the validation loss that the training measured after its last epoch, before the search. Every candidate of a search gets this loss, also one that comes after another action.
-- The Change comes from a small test on a copy of the network: by how many percent do its answers to about 2,000 validation examples change with a difference of 0.1? This is the only part that runs the network.
+- The Change comes from a small test on a copy of the network: by how many percent do its answers to the first 100 validation examples change with a difference of 0.1? This is the only part that runs the network. (For a text the first examples that give 100 answers.)
 - 600 is the same for every network. It is 4 times `ADD_NEURONS_LEARNING_CONSTANT`.
 
 A difference is never bigger than `ADD_NEURONS_LARGEST_DIFFERENCE`. A layer gets this one when the answers do not change at all in the small test. This happens in a layer without an activation, where the changes of two copies cancel out completely, and in a dead network, which gives the same answer for every example.

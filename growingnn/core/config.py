@@ -37,7 +37,7 @@ DEFAULT_NEURONS_GROW_RATIO = 1.5
 # AddNeurons copies neurons and gives every copy a random change. The difference is the length of this change as a part
 # of the neuron. It is calculated for every layer from a small test on validation data (actions/utils/best_difference.py).
 ADD_NEURONS_TEST_DIFFERENCE = 0.1  # the difference of the small test
-ADD_NEURONS_TEST_ANSWERS = 2_000  # how many answers of the network the small test compares, at least
+ADD_NEURONS_TEST_ANSWERS = 100  # the small test compares the answers to the first examples of the first validation batch, this many at least
 ADD_NEURONS_LEARNING_CONSTANT = 150  # how much new neurons learn: the loss x new neurons / old neurons, divided by this
 ADD_NEURONS_LARGEST_DIFFERENCE = 1.0  # a change is never longer than the neuron itself
 ADD_NEURONS_DIFFERENCE_WITHOUT_DATA = 0.1  # for an action made without validation data
@@ -173,7 +173,7 @@ class RunningConfig:
         self.finalist_val_loader: DataLoader | None = None  # None: finalists use the simulation validation set
         # What AddNeurons needs from the training to calculate how different the copies of a neuron should be
         # (actions/utils/best_difference.py). Without them: ADD_NEURONS_DIFFERENCE_WITHOUT_DATA.
-        self.small_test_examples: list | None = None  # a few validation batches: model inputs and targets
+        self.small_test_examples: tuple | None = None  # model inputs and targets of the first validation examples
         self.loss_before_search: float | None = None  # the validation loss after the last epoch of training
 
     def optimizer_built_for(self, model: nn.Module) -> torch.optim.Optimizer | None:

@@ -123,6 +123,6 @@ def test_the_search_calculates_differences_from_the_validation_data_and_the_last
 
     _, summary = train_generations(_TinyNet(), loader, val_loader, cfg, sim_train_loader=loader, sim_val_loader=val_loader)
 
-    (inputs, targets), = cfg.small_test_examples
+    inputs, targets = cfg.small_test_examples  # the whole first batch, which has fewer than 100 examples
     assert torch.equal(inputs, x[12:]) and torch.equal(targets, y[12:])
     assert cfg.loss_before_search == summary["val_loss"][-1]

@@ -125,10 +125,20 @@ def test_a_network_that_forgets_nothing_gets_the_largest_difference():
     assert difference == config.ADD_NEURONS_LARGEST_DIFFERENCE
 
 
-def test_only_as_many_batches_are_kept_as_the_test_needs(monkeypatch):
-    monkeypatch.setattr(config, "ADD_NEURONS_TEST_ANSWERS", 700)
+def test_the_small_test_keeps_the_first_examples_of_the_first_batch():
+    inputs, targets = _trained(CLASSES).small_test_examples
 
-    assert len(_trained(CLASSES).small_test_examples) == 2
+    assert len(inputs) == config.ADD_NEURONS_TEST_ANSWERS == 100
+    assert torch.equal(inputs, INPUTS[:100]) and torch.equal(targets, CLASSES[:100])
+
+
+def test_a_text_has_many_answers_so_fewer_texts_are_kept():
+    tokens, targets = torch.randint(0, 9, (64, 10)), torch.randint(0, 9, (64, 10))
+    targets[:, 8:] = NEXT_TOKEN_IGNORE_INDEX  # 8 answers in every text
+
+    inputs, kept_targets = small_test_examples([(tokens, targets)], NextTokenTask(), "cpu")
+
+    assert len(inputs) == len(kept_targets) == 13  # 13 texts have 104 answers, 12 only 96
 
 
 def test_padded_positions_of_a_text_are_no_answers():

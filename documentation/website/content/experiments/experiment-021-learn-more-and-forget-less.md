@@ -155,6 +155,8 @@ So when the answers change by 3% in the test, $\textcolor{#eb6834}{F}$ is 9. Her
 
 When the network really grows, it uses the same random change as in this test, only longer or shorter. (In our 140 layers F is the mean of 8 tests with 8 random changes. One is enough, as we checked [at the end](#are-our-choices-right).)
 
+**How many examples?** In the trainings of this report the matrices had 2,000 examples. growingnn makes the test for every candidate of a search, so it takes only the first 100 validation examples (of a text, the first texts that give 100 answers). We checked this on 40 trained networks with one hidden layer, each doubled with the same random change. With the first 100 examples the best difference is 0.92 to 1.1 times the one with 2,000 for made-up numbers, and 0.89 to 1 times for text. Pictures vary more: 0.82 to 1.3 times in 8 of 10 networks, and 0.68 to 1.9 times at the most. Random inputs instead of real examples do not work: for pictures they make the difference too small, 0.45 to 0.77 times the right one, because noise reaches the corners of ReLU in another way than real pictures.
+
 **Why the answers and not the weights?** We change the weights of the layer, so we could also compare them. For this the old matrix gets a row of zeros for every new neuron, so that both matrices have the same size. But then the Change is always the same: about 71% in every layer that is doubled, because half of its rows are new. (For other numbers of new neurons it is about ${\sqrt{n / (N + n)}}$.) The strength of forgetting is not the same at all: in the doubled layers it goes from 0.13 to 6.4. How much a network forgets depends on what it does with the changed neurons, and this is visible only in its answers. We also [tested this](#are-our-choices-right).
 
 ### The strength of learning L
@@ -261,7 +263,7 @@ For our text layer this is ${(16 \cdot 3.305 \,/\, (600 \cdot 16 \cdot 0.756^2))
 | $N$ | the number of old neurons in the layer, or in all layers together when several grow at once | known | 2 to 96 |
 | $n$ | the number of new neurons, counted in the same way | we choose it | 2 to 128 |
 | loss | how wrong the answers are before the neurons are added | measured on some examples | 0.07 to 4.5 |
-| Change | how much the answers change in the small test with d = 0.1, in percent | measured on some examples, without training | 0.22 to 2.5% |
+| Change | how much the answers change in the small test with d = 0.1, in percent | measured on 100 validation examples (2,000 in our trainings), without training | 0.22 to 2.5% |
 | 600 | 4 times 150. The 4 comes from the power of the forgetting | the 150 was found once, as the number that gives the best differences in trained networks | the same in all |
 | $\textcolor{#eb6834}{F}$ | the strength of forgetting | calculated: ${\text{Change}^{\,2}}$ | 0.05 to 6.4 |
 | $\textcolor{#2a78d6}{L}$ | the strength of learning | calculated: ${n \cdot \text{loss} \,/\, (150 \cdot N)}$ | 0.00047 to 0.11 |

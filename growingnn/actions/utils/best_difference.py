@@ -58,7 +58,7 @@ def best_difference_for(gm: fx.GraphModule, layer_output: WidthGroup, new_size: 
     *seed* gives. The loss and the test examples come from the training (``loss_before_search`` and
     ``small_test_examples`` of *running_config*); without them, ADD_NEURONS_DIFFERENCE_WITHOUT_DATA. *gm*
     itself stays as it is."""
-    if running_config is None or running_config.loss_before_search is None or not running_config.small_test_examples:
+    if running_config is None or running_config.loss_before_search is None or running_config.small_test_examples is None:
         return config.ADD_NEURONS_DIFFERENCE_WITHOUT_DATA
     grown = copy.deepcopy(gm)
     copies = NeuronCopies.add_to(grown, copy.deepcopy(layer_output), new_size, seed)
@@ -66,24 +66,18 @@ def best_difference_for(gm: fx.GraphModule, layer_output: WidthGroup, new_size: 
     return best_difference(new_size - layer_output.size, layer_output.size, running_config.loss_before_search, change)
 
 
-def change_of_the_answers(grown: fx.GraphModule, changes: dict[str, torch.Tensor], examples: list[tuple[torch.Tensor, torch.Tensor]],
+def change_of_the_answers(grown: fx.GraphModule, changes: dict[str, torch.Tensor], examples: tuple[torch.Tensor, torch.Tensor],
                           task: Task) -> float:
-    """By which part the answers of *grown* to *examples* change when its copies differ by ADD_NEURONS_TEST_DIFFERENCE:
-    ``|A - B| / max(|A|, |B|)``, with the Frobenius norm of the matrices of all answers before (A) and after (B).
-    *grown* has exact copies, so A are the answers of the network before it grew. Only the sums of squares are
-    kept, because a matrix of words can be large."""
+    """By which part the answers of *grown* to *examples* (model inputs and targets) change when its copies differ by
+    ADD_NEURONS_TEST_DIFFERENCE: ``|A - B| / max(|A|, |B|)``, with the Frobenius norm of the matrices of all answers
+    before (A) and after (B). *grown* has exact copies, so A are the answers of the network before it grew."""
+    inputs, targets = examples
     changed_weights = {name: grown.get_parameter(name) + config.ADD_NEURONS_TEST_DIFFERENCE * change for name, change in changes.items()}
-    squared_distance = squared_size_before = squared_size_after = 0.0
     with evaluation_mode(grown):
-        for inputs, targets in examples:
-            before = matrix_of_answers(grown(inputs), targets, task)
-            after = matrix_of_answers(functional_call(grown, changed_weights, (inputs,)), targets, task)
-            squared_distance += (after - before).square().sum().item()
-            squared_size_before += before.square().sum().item()
-            squared_size_after += after.square().sum().item()
-    if squared_distance == 0:
-        return 0.0
-    return math.sqrt(squared_distance / max(squared_size_before, squared_size_after))
+        before = matrix_of_answers(grown(inputs), targets, task)
+        after = matrix_of_answers(functional_call(grown, changed_weights, (inputs,)), targets, task)
+    size = max(before.norm(), after.norm()).item()
+    return (after - before).norm().item() / size if size > 0 else 0.0
 
 
 def matrix_of_answers(outputs: torch.Tensor, targets: torch.Tensor, task: Task) -> torch.Tensor:
@@ -94,13 +88,10 @@ def matrix_of_answers(outputs: torch.Tensor, targets: torch.Tensor, task: Task) 
     return rows if targets.is_floating_point() else rows.softmax(1).sqrt()
 
 
-def small_test_examples(loader: Iterable, task: Task, device: str | torch.device) -> list[tuple[torch.Tensor, torch.Tensor]]:
-    """The first batches of *loader* that have ADD_NEURONS_TEST_ANSWERS answers together, as model inputs and
-    targets on *device*."""
-    batches, answers = [], 0
-    for inputs, targets in loader:
-        batches.append((task.model_inputs(inputs.to(device)), targets.to(device)))
-        answers += task.weight(targets)
-        if answers >= config.ADD_NEURONS_TEST_ANSWERS:
-            break
-    return batches
+def small_test_examples(loader: Iterable, task: Task, device: str | torch.device) -> tuple[torch.Tensor, torch.Tensor]:
+    """The first examples of the first batch of *loader*, as many as give ADD_NEURONS_TEST_ANSWERS answers (one text
+    has many), as model inputs and targets on *device*."""
+    inputs, targets = next(iter(loader))
+    answers_of_an_example = max(task.weight(targets) / len(targets), 1e-9)
+    kept = max(1, math.ceil(config.ADD_NEURONS_TEST_ANSWERS / answers_of_an_example))
+    return task.model_inputs(inputs[:kept].to(device)), targets[:kept].to(device)

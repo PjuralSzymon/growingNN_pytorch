@@ -162,6 +162,7 @@ class Results:
     grown: list[GrownLayer]  # new networks, grown with exactly our formula
     grown_deeper: list[GrownLayer]  # the same with new networks of the same kinds as the other networks
     dead_network: dict  # the one of them that gave the same answer for every example
+    small_test: list[dict]  # the Change of trained networks with 2,000 examples, the first 100, and 100 random inputs
     long_training: dict
 
     @property
@@ -289,7 +290,8 @@ def collect() -> None:
                     collected_deeper_networks(grown / "deeper_networks/runs", layer_with_fixed_differences)],
         "hard_to_learn": [layer for layer in first_round if layer["task"] in HARD_TO_LEARN],
         "grown": collected_new_layers(grown / "short_formula/runs", grown_layer), "grown_deeper": collected_deeper_networks(grown / "short_formula/deeper_networks/runs", grown_layer),
-        "dead_network": json.loads((grown / "short_formula/deeper_networks/dead_network.json").read_text(encoding="utf-8")), "long_training": collected_long_training(RESULTS / "exp024_1_neuron_difference/summary.json"),
+        "dead_network": json.loads((grown / "short_formula/deeper_networks/dead_network.json").read_text(encoding="utf-8")),
+        "small_test": json.loads((grown / "small_test_size.json").read_text(encoding="utf-8"))["networks"], "long_training": collected_long_training(RESULTS / "exp024_1_neuron_difference/summary.json"),
     })), encoding="utf-8")
 
 
@@ -304,7 +306,7 @@ def grown_layers_from_snapshot(saved: list[dict]) -> list[GrownLayer]:
 def read_results() -> Results:
     saved = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
     return Results(*(layers_from_snapshot(saved[group]) for group in ("layers", "other_networks", "new_sizes")), [layers_from_snapshot(group) for group in saved["earlier"]],
-                   layers_from_snapshot(saved["hard_to_learn"]), *(grown_layers_from_snapshot(saved[group]) for group in ("grown", "grown_deeper")), saved["dead_network"], saved["long_training"])
+                   layers_from_snapshot(saved["hard_to_learn"]), *(grown_layers_from_snapshot(saved[group]) for group in ("grown", "grown_deeper")), saved["dead_network"], saved["small_test"], saved["long_training"])
 
 
 def neurons_of(layer: Layer) -> int:
@@ -1015,6 +1017,26 @@ def facts_about_the_choices(results: Results) -> dict[str, str]:
     }
 
 
+KINDS_OF_THE_SMALL_TEST = {"numbers": ("synthetic",), "pictures": ("images", "images_sgd"), "text": ("language",)}
+
+
+def difference_with_fewer_examples(networks: list[dict], kind: str, examples: str) -> np.ndarray:
+    """The best difference with *examples* ("first_100" or "random_100") as a multiple of the one with 2,000 examples. It
+    grows like Change^(-1/2)."""
+    return np.array([(network[examples] / network["examples_2000"]) ** -0.5 for network in networks if network["task"] in KINDS_OF_THE_SMALL_TEST[kind]])
+
+
+def facts_about_the_number_of_examples(networks: list[dict]) -> dict[str, str]:
+    """In 8 of 10 networks, and in all of them."""
+    middle, everything = {}, {}
+    for kind in KINDS_OF_THE_SMALL_TEST:
+        ratios = difference_with_fewer_examples(networks, kind, "first_100")
+        middle[kind], everything[kind] = span(np.quantile(ratios, [0.1, 0.9])), span(ratios)
+    random_pictures = difference_with_fewer_examples(networks, "pictures", "random_100")
+    return {"small_test_networks": str(len(networks)), "small_test_numbers": everything["numbers"], "small_test_text": everything["text"],
+            "small_test_pictures": middle["pictures"], "small_test_pictures_all": everything["pictures"], "random_pictures": span(random_pictures)}
+
+
 def facts_about_the_small_test(layers: list[Layer]) -> dict[str, str]:
     """What another difference in the small test would change."""
     with_a_corner, smooth = ([layer for layer in layers if (layer.activation == CORNER) == corner] for corner in (True, False))
@@ -1053,6 +1075,7 @@ def facts(results: Results) -> dict[str, str]:
         **{f"waits_{task}": f"{waits(case).min():.0f} to {waits(case).max():.0f}" for task, case in results.long_training.items()},
         "shape_rows": shape_rows(layers), "derived_score": f"{mean_score(layers, derived_difference):.0f}", "double": f"{2 ** (1 / 4):.2f}",
         "grown_count": str(len(results.grown)), **facts_about_the_choices(results), **facts_about_the_small_test(layers),
+        **facts_about_the_number_of_examples(results.small_test),
         **{name: f"{mean_score([layer for layer in results.hard_to_learn if layer.task == task], difference_before_training):.0f}" for name, task in zip(("noise_score", "chance_score"), HARD_TO_LEARN)},
         **{name.replace("answers", "norm"): f"{score_of_a_matrix(results.grown, name, best_constant(results.grown, name)):.0f}"
            for name in results.grown[0].matrices if name.startswith("answers_") and name != "answers_frobenius"},
@@ -1113,6 +1136,7 @@ def check_claims(results: Results) -> None:
     assert EXAMPLE == ("language", 16, 16) and (TEST_DIFFERENCE, LEARNING_CONSTANT) == (0.1, 150)  # the text writes these numbers out
     assert f"{600 ** (-1 / 4):.1f}" == "0.2" and f"{4 ** (1 / 4):.1f}" == "1.4" and f"{10 ** (2 / 4):.1f}" == "3.2" and f"{math.exp(1 / 4):.2f}" == "1.28"
     check_claims_about_the_functions(layers)
+    check_claims_about_the_number_of_examples(results.small_test)
     check_claims_about_the_strengths(results)
     check_claims_about_the_choices(results)
     check_claims_about_the_new_networks(results)
@@ -1131,6 +1155,14 @@ def check_claims(results: Results) -> None:
     assert all(len(layer.differences) == len(FEW_DIFFERENCES) for layer in with_few_differences(layers))
     assert abs(mean_score(with_few_differences(layers), difference_before_training) - mean_score(layers, difference_before_training)) < 4
     assert all(90 < gain < 110 for gain in gains_of_a_new_neuron(layers, 0.5)) and max(gains_of_a_new_neuron(layers, 2)) < 100
+
+
+def check_claims_about_the_number_of_examples(networks: list[dict]) -> None:
+    assert {(network["task"], network["neurons"], network["seed"]) for network in networks} == {
+        (task, neurons, seed) for tasks in KINDS_OF_THE_SMALL_TEST.values() for task in tasks for neurons in (4, 8, 16, 32, 64) for seed in (0, 1)}
+    for kind in ("numbers", "text"):  # 100 examples are almost as good as 2,000
+        assert all(0.85 < ratio < 1.1 for ratio in difference_with_fewer_examples(networks, kind, "first_100"))
+    assert max(difference_with_fewer_examples(networks, "pictures", "random_100")) < 0.8  # random pictures: always too small
 
 
 def check_claims_about_the_strengths(results: Results) -> None:

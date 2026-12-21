@@ -152,6 +152,8 @@ So when the answers change by 3% in the test, $[[F]]$ is 9. Here Change means on
 
 When the network really grows, it uses the same random change as in this test, only longer or shorter. (In our [[layer_count]] layers F is the mean of 8 tests with 8 random changes. One is enough, as we checked [at the end](#are-our-choices-right).)
 
+**How many examples?** In the trainings of this report the matrices had 2,000 examples. growingnn makes the test for every candidate of a search, so it takes only the first 100 validation examples (of a text, the first texts that give 100 answers). We checked this on [[small_test_networks]] trained networks with one hidden layer, each doubled with the same random change. With the first 100 examples the best difference is [[small_test_numbers]] times the one with 2,000 for made-up numbers, and [[small_test_text]] times for text. Pictures vary more: [[small_test_pictures]] times in 8 of 10 networks, and [[small_test_pictures_all]] times at the most. Random inputs instead of real examples do not work: for pictures they make the difference too small, [[random_pictures]] times the right one, because noise reaches the corners of ReLU in another way than real pictures.
+
 **Why the answers and not the weights?** We change the weights of the layer, so we could also compare them. For this the old matrix gets a row of zeros for every new neuron, so that both matrices have the same size. But then the Change is always the same: about 71% in every layer that is doubled, because half of its rows are new. (For other numbers of new neurons it is about ${\sqrt{n / (N + n)}}$.) The strength of forgetting is not the same at all: in the doubled layers it goes from [[doubled_forgetting]]. How much a network forgets depends on what it does with the changed neurons, and this is visible only in its answers. We also [tested this](#are-our-choices-right).
 
 ### The strength of learning L
@@ -258,7 +260,7 @@ For our text layer this is ${(16 \cdot [[example_loss]] \,/\, (600 \cdot 16 \cdo
 | $N$ | the number of old neurons in the layer, or in all layers together when several grow at once | known | 2 to 96 |
 | $n$ | the number of new neurons, counted in the same way | we choose it | [[range_added]] |
 | loss | how wrong the answers are before the neurons are added | measured on some examples | [[range_loss]] |
-| Change | how much the answers change in the small test with d = 0.1, in percent | measured on some examples, without training | [[range_change]]% |
+| Change | how much the answers change in the small test with d = 0.1, in percent | measured on 100 validation examples (2,000 in our trainings), without training | [[range_change]]% |
 | 600 | 4 times 150. The 4 comes from the power of the forgetting | the 150 was found once, as the number that gives the best differences in trained networks | the same in all |
 | $[[F]]$ | the strength of forgetting | calculated: ${\text{Change}^{\,2}}$ | [[range_forgetting]] |
 | $[[L]]$ | the strength of learning | calculated: ${n \cdot \text{loss} \,/\, (150 \cdot N)}$ | [[range_learning]] |
