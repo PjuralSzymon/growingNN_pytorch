@@ -1,12 +1,12 @@
 # Learning, forgetting and the LFI: formulas and derivations for the next experiment
 
-**Replaced on 2026-12-18.** The formulas below are older steps. Report 027 (`experiment-027-learn-more-and-forget-less`) has the final ones: `learning(d) = L ln(d / d0)`, `forgetting(d) = F d^p`, both in the unit of the loss, and from them `d_best = (L / (p F))^(1/p)`. Both strengths are calculated before the training: `F = c Change^2 / 0.1^p`, where Change is how much the answers change in one small test with d = 0.1 (Frobenius norm), and `L = share n/N loss` with share = 0.01 for numbers and 0.003 for classes and words.
+**Replaced on 2026-12-19.** The formulas below are older steps. The reports 021 to 026 that this note names were these older steps; their pages, generators and data snapshots are not in the repository any more (the result files of Experiments 024.1 to 024.6 are). Report 021 (`experiment-021-learn-more-and-forget-less`) has the final ones: `learning(d) = L ln(d / d0)`, `forgetting(d) = F d^4`, and from them `d_best = (L / (4 F))^(1/4) = (n loss / (600 N Change^2))^(1/4)`. Both strengths are calculated before the training: `F = Change^2`, where Change is by how many percent the answers change in one small test with d = 0.1 (Frobenius norm), and `L = n loss / (150 N)`.
 
 Written on 2026-12-17 for the agent that writes the next experiment. It collects every formula we have for adding neurons to a layer, how each one is derived, how well it fits the saved results, and what is still open. The aim of the next experiment: test these formulas and other forms of them, and find the ones that fit the results best.
 
 Every claim has a status:
 
-- **[report]** measured in report 023 (its page is now part of report 027; the data is in `documentation/website/data/experiments/experiment-023-rule-for-learning-and-forgetting.json`).
+- **[report]** measured in report 023 (its page is now part of report 021; the data is in `documentation/website/data/experiments/experiment-023-rule-for-learning-and-forgetting.json`).
 - **[scratch]** checked on 2026-12-17 with a scratch script, on few networks. Not in the repository, so it needs a real experiment.
 - **[derived]** follows from the mathematics, not measured.
 - **[idea]** not tested at all.

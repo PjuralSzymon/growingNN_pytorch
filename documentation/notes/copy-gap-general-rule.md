@@ -1,6 +1,6 @@
 # The copy gap: one rule for learning and forgetting
 
-**Replaced on 2026-12-18.** The formulas below are older steps. Report 027 (`experiment-027-learn-more-and-forget-less`) has the final ones: `learning(d) = L ln(d / d0)`, `forgetting(d) = F d^p`, both in the unit of the loss, and from them `d_best = (L / (p F))^(1/p)`. Both strengths are calculated before the training: `F = c Change^2 / 0.1^p`, where Change is how much the answers change in one small test with d = 0.1 (Frobenius norm), and `L = share n/N loss` with share = 0.01 for numbers and 0.003 for classes and words.
+**Replaced on 2026-12-19.** The formulas below are older steps. The reports 021 to 026 that this note names were these older steps; their pages, generators and data snapshots are not in the repository any more (the result files of Experiments 024.1 to 024.6 are). Report 021 (`experiment-021-learn-more-and-forget-less`) has the final ones: `learning(d) = L ln(d / d0)`, `forgetting(d) = F d^4`, and from them `d_best = (L / (4 F))^(1/4) = (n loss / (600 N Change^2))^(1/4)`. Both strengths are calculated before the training: `F = Change^2`, where Change is by how many percent the answers change in one small test with d = 0.1 (Frobenius norm), and `L = n loss / (150 N)`.
 
 Name: the copy gap with the most learning is the **LFI** (learning–forgetting intersection) since 2026-12-17; reports 021 and 022 still call it LFS.
 

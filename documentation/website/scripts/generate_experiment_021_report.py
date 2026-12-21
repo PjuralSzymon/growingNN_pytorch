@@ -1,17 +1,21 @@
-"""Build the Experiment 021 report: how changing copied neurons affects learning and forgetting.
+"""Build the Experiment 021 report: two simple functions of the difference d, and the best d derived from them.
 
-Script exp024_1 added neurons to a layer of small networks, a copy of every neuron, with many sizes of difference between the copies (the copy
-gap) on four tasks. Its long stage gives the number of training steps for every task. Its fixed stage trains that
-long with 69 copy gaps, and gives the relations between the copy gap, the improvement of the loss and the
-forgetting. The report is about opposite changes, the way growingnn adds neurons to a layer; the results of the two other
-ways are in the snapshot.
+Trains nothing. ``--collect`` reads the result files of Experiments 024.1, 024.2, 024.5 and 024.6 and writes the snapshot;
+without it the report is built from the snapshot alone. The text is in experiment_021_report.md, where every [[name]] is filled in
+from here:
 
+    python documentation/website/scripts/generate_experiment_021_report.py --collect
     python documentation/website/scripts/generate_experiment_021_report.py
 """
 
 from __future__ import annotations
 
+import argparse
 import json
+import math
+from collections.abc import Callable
+from dataclasses import dataclass, replace
+from functools import cache, partial
 from pathlib import Path
 
 import matplotlib
@@ -21,159 +25,638 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[3]
-ASSETS = ROOT / "documentation/website/app/public/assets/experiments"
-REPORT = ROOT / "documentation/website/content/experiments/experiment-021-difference-between-copied-neurons.md"
-SNAPSHOT = ROOT / "documentation/website/data/experiments/experiment-021-difference-between-copied-neurons.json"
-RUNS = ROOT / "experiments/output/exp024_1_neuron_difference"
-COPY_CHART = "021-copying-a-neuron.png"
-SWITCH_CHART = "021-learning-forgetting-switch.png"
-BOTH_CHART = "021-learning-and-forgetting.png"
-LEARNING_CHART = "021-learning.png"
-FORGETTING_CHART = "021-forgetting.png"
+NAME = "experiment-021-learn-more-and-forget-less"
+REPORT = ROOT / f"documentation/website/content/experiments/{NAME}.md"
+SNAPSHOT = ROOT / f"documentation/website/data/experiments/{NAME}.json"
+CHARTS = ROOT / "documentation/website/app/public/assets/experiments"
+TEXT = Path(__file__).with_name("experiment_021_report.md")
+RESULTS = ROOT / "experiments/output"
 
 TASKS = {"synthetic": "Made-up data", "images": "Images, Adam", "images_sgd": "Images, SGD", "language": "Text"}
-ACTIVATIONS = {"synthetic": "tanh", "images": "ReLU", "images_sgd": "ReLU", "language": "GELU"}
-WAYS = ("opposite", "one_sided", "next_layer")  # the report is about the first one
-FORMULA_NAMES = {
-    "logarithm": "**Logarithm:** fast at first, then slower and slower",
-    "saturating_exponential": "**Ceiling:** fast at first, then flat",
-    "power": "**Power:** like a square root",
-    "linear": "**Straight line:** twice the copy gap, twice the learning"}
-EXAMPLE = 0.1  # the copy gap used in examples and tables
-STEEP_TASKS = ("images", "images_sgd")
+TASK_DESCRIPTIONS = {  # what the network does, activation, optimizer, steps after adding
+    "synthetic": ("learns to give the same numbers as a bigger random network", "tanh", "Adam", 100), "images": ("says which kind of clothes is in a picture", "ReLU", "Adam", 550),
+    "images_sgd": ("the same", "ReLU", "SGD", 400), "language": ("guesses the next piece of a text", "GELU", "Adam", 750)}
+MORE_TASKS = {"synthetic_relu": "Made-up data, ReLU", "synthetic_gelu": "Made-up data, GELU"}  # of the networks that were grown with the formula
+NUMBER_TASKS = ("synthetic", "synthetic_relu", "synthetic_gelu", "numbers_with_noise")  # the network gives numbers; in all others it chooses between classes or words
+HARD_TO_LEARN = ("numbers_with_noise", "classes_by_chance")  # made-up data of which nobody can learn everything
+LEARNING_CONSTANT = 150  # L is the loss times n / N, divided by this
+TRIED_CONSTANTS = np.geomspace(10, 3000, 300)
+TEST_DIFFERENCE = 0.1  # where the answers before and after the small test are compared to get F
+OTHER_TESTS = (0.05, 0.2)  # to check that this choice does not matter much
+SMALLEST_TEST = 0.01
+LONGER_FORMULA = {"numbers": 0.01, "classes": 0.003}  # its two numbers: L of a doubled layer as a part of the loss
+CORNER = "relu"  # the activation with a corner: there the forgetting really grows like the third power of a small d
+FIXED_NUMBERS = np.round(np.arange(0.01, 0.501, 0.01), 2)
+ALL_DIFFERENCES = np.geomspace(0.001, 2, 3000)
+LOWEST_FORGETTING = 1e-16  # below it there are only rounding errors
+FIXED_DIFFERENCES = 11  # of the new networks
+NUMBER_WORDS = {6: "six"}
+PARTS_OF_THE_LONG_TRAININGS = (0.1, 0.2, 0.5, 1.0)  # when the 36 other networks are judged
+LOW_SCORE = 70  # %
+FEW_DIFFERENCES = (0, 0.001, 0.01, 0.03, 0.1, 0.3, 1)  # about the ones at which the other networks were measured
 
-# Same palette as the other reports (checked with the dataviz validator); the numbers are also in tables.
-SERIES = ("#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#6a4ce2")
+EXAMPLE = ("language", 16, 16)
+SHOWN_SIZES = (4, 16, 64)
+SIZES_WITH_MANY_GROWTHS = (4, 8, 16, 32)
+
+LEARNING_COLOR, FORGETTING_COLOR, MEASURED_BEST_COLOR, EXACT_COPIES_COLOR = "#2a78d6", "#eb6834", "#1baf7a", "#d03b3b"
 INK, MUTED, GRID = "#0b0b0b", "#6b6a66", "#e4e3df"
-LEARNING_COLOR, FORGETTING_COLOR, FORMULA_COLOR = SERIES[0], SERIES[1], INK
-# The made-up network of Figure 1: the inputs, and for every neuron its weights from the inputs and to the output.
-EXAMPLE_INPUTS = {"x1": 1.0, "x2": 0.5}
-EXAMPLE_NEURONS = {"n1": ((0.6, 0.4), 1.5), "n2": ((-0.1, 0.8), 2.0), "n3": ((0.3, 0.4), -1.0)}
-COPIED_COLOR, COPY_COLOR = "#d03b3b", SERIES[2]
-NEURON_FILLS = {COPIED_COLOR: "#fbe4e2", COPY_COLOR: "#dcf3ea", MUTED: "#f1f0ec"}
-NEURON_RADIUS = 0.22
-SHOWN_DIFFERENCES = {0.0: (MUTED, "0 (exact copies)"), 1e-6: ("#9cc4f2", "0.000001"), 1e-3: ("#2a78d6", "0.001"),
-                     0.1: ("#0d366b", "0.1"), 10**0.5: (SERIES[1], "3.2")}
+SHADES = ("#b9d4f5", "#86b5ee", "#5596e2", "#2a68bb", "#0d366b")  # from the start to the end of a training
 plt.rcParams.update({
-    "axes.spines.top": False, "axes.spines.right": False, "axes.edgecolor": MUTED,
-    "axes.labelcolor": INK, "xtick.color": MUTED, "ytick.color": MUTED, "grid.color": GRID,
-    "axes.grid": True, "axes.axisbelow": True, "font.size": 9, "legend.frameon": False,
+    "axes.spines.top": False, "axes.spines.right": False, "axes.edgecolor": MUTED, "axes.labelcolor": INK, "xtick.color": MUTED,
+    "ytick.color": MUTED, "grid.color": GRID, "axes.grid": True, "axes.axisbelow": True, "font.size": 9, "legend.frameon": False,
+    "mathtext.fontset": "cm",
 })
 
 
-# ---------------------------------------------------------------- reading results
+# ---------------------------------------------------------------- the measurements
 
-def read_json(path: Path) -> dict:
-    return json.loads(path.read_text(encoding="utf-8"))
+@dataclass(frozen=True, eq=False)
+class Layer:
+    """The measured means of one layer that gets new neurons. The first difference is 0, the exact copies."""
 
+    name: str
+    task: str
+    activation: str
+    neurons: int
+    added: int
+    networks: int
+    loss_before: float
+    differences: np.ndarray
+    loss: np.ndarray  # at every moment of the training after the growth, for every difference
+    forgetting: np.ndarray  # the squared Change of the answers before this training, for every difference; the mean of several random changes
+    size_of_the_answers: float  # turns the squared Change into the unit of the loss (Proof 2)
+    forgetting_of_the_trained_change: np.ndarray | None = None  # the same with only the change that was then trained
+    hidden_layers: int = 1
 
-def differences_of(result: dict) -> np.ndarray:
-    return np.array(result["differences"])
+    @property
+    def kind(self) -> str:
+        return "numbers" if self.task in NUMBER_TASKS else "classes"
 
+    @property
+    def growth(self) -> float:
+        """New neurons for every old one."""
+        return self.added / self.neurons
 
-def position_of(result: dict, difference: float) -> int:
-    """The place of the tested difference closest to *difference*."""
-    return int(np.abs(differences_of(result) - difference).argmin())
+    @property
+    def moments(self) -> range:
+        return range(len(self.loss))
 
+    def strength_of_forgetting(self, test: float = TEST_DIFFERENCE) -> float:
+        """F, from how much the answers change at one small test difference."""
+        return float(self.forgetting_at(test) / test**4)
 
-def final_improvement(result: dict) -> np.ndarray:
-    return np.array(result["improvement"])[-1]
+    def change_in_percent(self) -> float:
+        """The Change of the answers in the small test."""
+        return 100 * math.sqrt(self.forgetting_at(TEST_DIFFERENCE))
 
+    def learning(self, moment: int = -1) -> np.ndarray:
+        return self.loss[moment][0] - self.loss[moment]
 
-def logarithm_letters(result: dict) -> tuple[float, float, float]:
-    """E, G and s of  learning = E + G log10(1 + d / s). The experiment fits a log(1 + d / b), so G = a log(10)."""
-    size, start = result["learning_formulas"]["logarithm"]["parameters"]
-    return result["improvement"][0], size * np.log(10), start
+    def learning_at(self, difference: float | np.ndarray, moment: int = -1) -> float | np.ndarray:
+        """Measured. Between two measured differences it is a straight line over ln(d), like our function."""
+        return np.interp(np.log(difference), np.log(self.differences[1:]), self.learning(moment)[1:])
 
+    def forgetting_at(self, difference: float | np.ndarray) -> float | np.ndarray:
+        """Measured. Between two measured differences it is a power of d, like our function."""
+        return np.exp(np.interp(np.log(difference), np.log(self.differences[1:]), np.log(np.maximum(self.forgetting[1:], LOWEST_FORGETTING))))
 
-def learning_formula(result: dict, gaps: np.ndarray) -> np.ndarray:
-    exact_copies, growth, start = logarithm_letters(result)
-    return exact_copies + growth * np.log10(1 + gaps / start)
-
-
-def gaps_up_to_the_best(result: dict) -> np.ndarray:
-    """Which of the tested copy gaps the formulas were fitted to: up to the LFS, the copy gap with the most learning."""
-    return (differences_of(result) >= 0.001) & (differences_of(result) <= result["best_difference"])
-
-
-def largest_miss_of_the_logarithm(result: dict) -> float:
-    """The largest distance between the logarithm and a mean, as a share of the best extra improvement."""
-    used = gaps_up_to_the_best(result)
-    missed = learning_formula(result, differences_of(result)[used]) - np.array(result["improvement"])[used]
-    return float(np.abs(missed).max() / max(result["extra_improvement"]))
-
-
-def share_at_example(result: dict, measure: str) -> float:
-    """The learning or the forgetting at the example gap, in % of its value at the LFS."""
-    values = result[measure]
-    return 100 * values[position_of(result, EXAMPLE)] / values[position_of(result, result["best_difference"])]
-
-
-def networks_that_learn_before_they_forget(result: dict) -> int:
-    """In how many networks the part of the learning at d = 0.1 is bigger than the part of the forgetting, both
-    as a share of the network's own value at the best difference of the task."""
-    example, best = position_of(result, EXAMPLE), position_of(result, result["best_difference"])
-    learned, forgotten = np.array(result["improvement_per_seed"]), np.array(result["forgetting_per_seed"])
-    learned = learned - learned[:, :1]  # exact copies are 0%
-    assert (learned[:, best] > 0).all()
-    return int((learned[:, example] / learned[:, best] > forgotten[:, example] / forgotten[:, best]).sum())
+    def net_gain(self, difference: float | np.ndarray, moment: int = -1) -> float | np.ndarray:
+        return self.learning_at(difference, moment) - self.forgetting_at(difference)
 
 
-def forgetting_after_the_switch(result: dict, gap: float) -> float:
-    """The forgetting at *gap* as a multiple of its value at the LFS."""
-    return result["forgetting"][position_of(result, gap)] / result["forgetting"][position_of(result, result["best_difference"])]
+@cache
+def measured_best(layer: Layer, moment: int = -1) -> float:
+    """The green line: the difference with the highest measured net gain."""
+    return float(ALL_DIFFERENCES[layer.net_gain(ALL_DIFFERENCES, moment).argmax()])
 
 
-def error_of_learning_from_forgetting(result: dict) -> float:
-    """The typical error of the linking formula up to the LFS, as a share of the best extra
-    improvement: the forgetting gives the gap, and the logarithm gives the learning. Nothing is fitted again."""
-    used = gaps_up_to_the_best(result)
-    scale, power = result["forgetting_formulas"]["power"]["parameters"]
-    calculated = learning_formula(result, (np.array(result["forgetting"])[used] / scale) ** (1 / power))
-    missed = calculated - np.array(result["improvement"])[used]
-    return float(np.sqrt(np.mean(missed**2)) / max(result["extra_improvement"]))
+@dataclass(frozen=True, eq=False)
+class GrownLayer:
+    """New networks of one layer. Each was grown with fixed differences and with two that were calculated for it: first with a longer
+    formula, then with ours."""
+
+    layer: Layer  # the means of the networks with the fixed differences
+    calculated_differences: np.ndarray  # with our formula, one for every network
+    loss: np.ndarray  # with the calculated differences, at every moment of the training
+    forgetting: np.ndarray  # with the calculated differences
+    matrices: dict[str, float]  # how much the small test changed the weights, the signal to the next layer and the answers
+    forgetting_for_the_change: list[float]  # the lowest and the highest rise of the loss in the small test, divided by what Proof 2 says
+
+    def scores(self, unit: float = 1.0) -> np.ndarray:
+        """The score of every fixed difference, then of the longer formula and, as the last one, of ours. Here 100% is the best fixed
+        difference. A moment at which nothing was gained does not count. The forgetting counts *unit* times."""
+        net_gains = np.array([np.append(self.layer.learning(moment) - unit * self.layer.forgetting, self.layer.loss[moment][0] - self.loss[moment] - unit * self.forgetting)
+                              for moment in self.layer.moments])
+        highest = net_gains[:, :len(self.layer.differences)].max(axis=1)
+        return (100 * np.maximum(net_gains, 0)[highest > 0] / highest[highest > 0, None]).mean(axis=0)
 
 
-def half_difference_after(result: dict, evaluation: int) -> float:
-    """The difference that reaches half of the best extra improvement at an earlier moment of the training."""
-    extra, differences = np.array(result["extra_improvement_during_training"])[evaluation], differences_of(result)
-    best = int(extra.argmax())
-    return float(np.interp(extra[best] / 2, np.maximum.accumulate(extra[:best + 1]), differences[:best + 1]))
+@dataclass(frozen=True, eq=False)
+class Results:
+    layers: list[Layer]  # the 140 layers on which everything was found
+    other_networks: list[Layer]  # deeper and different networks
+    new_sizes: list[Layer]  # layer sizes and mixes of activation and data that had no part in it
+    earlier: list[list[Layer]]  # more networks that helped to choose the constant
+    hard_to_learn: list[Layer]
+    grown: list[GrownLayer]  # new networks, grown with exactly our formula
+    grown_deeper: list[GrownLayer]  # the same with new networks of the same kinds as the other networks
+    dead_network: dict  # the one of them that gave the same answer for every example
+    long_training: dict
+
+    @property
+    def sets_for_the_constant(self) -> list[list[Layer]]:
+        return [self.layers, self.other_networks, self.new_sizes, *self.earlier]
 
 
-def span(values, form: str = ".0f") -> str:
-    """"lowest to highest", or the one number when both print the same."""
-    low, high = format(min(values), form), format(max(values), form)
-    return low if low == high else f"{low} to {high}"
+def rounded(value):
+    """Numbers with 6 significant digits, to keep the snapshot small."""
+    if isinstance(value, dict):
+        return {key: rounded(part) for key, part in value.items()}
+    if isinstance(value, (list, np.ndarray)):
+        return [rounded(part) for part in value]
+    return float(f"{value:.6g}") if isinstance(value, (float, np.floating)) else value
 
 
-def plain(value: float) -> str:
-    """Two significant digits without an exponent: 0.000046."""
-    return np.format_float_positional(value, precision=2, fractional=False, trim="-")
+def read_networks(folder: Path) -> list[dict]:
+    return [json.loads(path.read_text(encoding="utf-8")) for path in sorted(folder.glob("network*.json"))]
 
 
-# ---------------------------------------------------------------- charts, all on plain scales
+def forgetting_in_the_main_runs(networks: list[dict]) -> dict[str, list]:
+    return {"forgetting": [network["forgetting"]["answers"] for network in networks]}
 
-def save_chart_with_legend_on_top(figure, axis, name: str, title: str | None = None) -> None:
-    """One legend for all panels, taken from *axis*, above them."""
-    ASSETS.mkdir(parents=True, exist_ok=True)
-    figure.tight_layout()
-    figure.legend(*axis.get_legend_handles_labels(), title=title, loc="lower center", ncols=5, bbox_to_anchor=(0.5, 1.0))
-    figure.savefig(ASSETS / name, dpi=170, facecolor="white", bbox_inches="tight")
+
+def forgetting_in_the_new_runs(networks: list[dict]) -> dict[str, list]:
+    return {"forgetting": [network["answers"] for network in networks], "forgetting_of_the_trained_change": [network["answers_of_the_trained_change"] for network in networks]}
+
+
+def sizes_of_the_answers(networks: list[dict], task: str, right_answers: dict[str, float]) -> np.ndarray:
+    """What turns the squared Change of the answers into the unit of the loss (Proof 2): 2 for classes and words, and for numbers the mean of
+    all squared answers. Where a run did not save it, it is the mean of the squared right answers of its data set minus its loss."""
+    if task not in NUMBER_TASKS:
+        return np.full(len(networks), 2.0)
+    return np.array([network["calculation"]["size"] if "calculation" in network else right_answers[str(network["seed"])] - network["loss_before"] for network in networks])
+
+
+def collected_layers(runs: Path, forgetting_of: Callable[[list[dict]], dict[str, list]], right_answers: dict[str, float]) -> list[dict]:
+    """The layers of Experiments 024.2 and 024.5: one folder for every task and layer, one file for every network. They saved the
+    forgetting in the unit of the loss."""
+    saved = []
+    for folder in sorted(runs.glob("*/*")):
+        networks, (neurons, factor), task = read_networks(folder), folder.name.split("x"), folder.parent.name
+        sizes = sizes_of_the_answers(networks, task, right_answers)
+        saved.append({"name": folder.name, "task": task, "activation": networks[0]["settings"]["activation"], "neurons": int(neurons),
+                      "added": round(int(neurons) * float(factor)) - int(neurons), "networks": len(networks), "differences": networks[0]["gaps"],
+                      "loss_before": np.mean([network["loss_before"] for network in networks]), "size_of_the_answers": sizes.mean(),
+                      "loss": np.mean([network["loss"] for network in networks], axis=0)[1:],
+                      **{name: np.mean(np.array(forgetting) / sizes[:, None], axis=0) for name, forgetting in forgetting_of(networks).items()}})
+    return saved
+
+
+def collected_other_networks(folder: Path, right_answers: dict[str, float]) -> list[dict]:
+    """The deep networks of the older Experiment 024.2: one network for every case, all its layers doubled at once or only one."""
+    saved = []
+    for name, case in json.loads((folder / "summary.json").read_text(encoding="utf-8"))["cases"].items():
+        networks, settings = [json.loads(path.read_text(encoding="utf-8")) for path in sorted((folder / "runs").glob(f"{name}-seed*.json"))], case["settings"]
+        sizes = sizes_of_the_answers(networks, settings["task"], right_answers)
+        changes = np.array([network["forgetting"]["opposite"] for network in networks]) / sizes[:, None, None]  # networks, random changes, differences
+        moments = [round(part * (len(networks[0]["loss"]) - 1)) for part in PARTS_OF_THE_LONG_TRAININGS]
+        every_layer = settings["doubled"] in ("every", "inside") and settings["network"] != "convolution"  # there only the middle layer is doubled
+        neurons = settings["width"] * (settings["depth"] if every_layer else 1)
+        saved.append({"name": name, "task": settings["task"], "activation": settings["activation"], "neurons": neurons, "added": neurons,
+                      "networks": len(networks), "differences": case["differences"], "loss_before": np.mean([network["loss_before"] for network in networks]),
+                      "size_of_the_answers": sizes.mean(), "loss": np.mean([network["loss"] for network in networks], axis=0)[moments], "forgetting": changes.mean((0, 1)),
+                      "forgetting_of_the_trained_change": changes[:, 0].mean(0), "hidden_layers": settings["depth"]})
+    return saved
+
+
+def squared_changes(networks: list[dict]) -> np.ndarray:
+    """One row for every network, one column for every difference. The older runs saved the forgetting in the unit of the loss."""
+    return np.array([np.square(network["changes"]) if "changes" in network else np.array(network["forgetting"]) / network["calculation"]["size"] for network in networks])
+
+
+def layer_with_fixed_differences(networks: list[dict], about: dict) -> dict:
+    """The differences of a new network are the fixed ones and then the calculated ones."""
+    fixed = slice(0, FIXED_DIFFERENCES)
+    return about | {"activation": networks[0]["settings"]["activation"], "networks": len(networks), "differences": networks[0]["differences"][fixed],
+                    "loss_before": np.mean([network["loss_before"] for network in networks]), "size_of_the_answers": np.mean([network["calculation"]["size"] for network in networks]),
+                    "loss": np.mean([network["loss"] for network in networks], axis=0)[1:, fixed], "forgetting": squared_changes(networks)[:, fixed].mean(0)}
+
+
+def grown_layer(networks: list[dict], about: dict) -> dict:
+    said = [network["forgetting_in_the_test"] / (network["calculation"]["size"] * network["calculation"]["change"] ** 2) for network in networks]
+    return {"layer": layer_with_fixed_differences(networks, about), "calculated_differences": [network["differences"][-1] for network in networks],
+            "loss": np.mean([network["loss"] for network in networks], axis=0)[1:, FIXED_DIFFERENCES:], "forgetting": squared_changes(networks)[:, FIXED_DIFFERENCES:].mean(0),
+            "matrices": {name: np.mean([network["matrices"][name] for network in networks]) for name in networks[0]["matrices"]}, "forgetting_for_the_change": [min(said), max(said)]}
+
+
+def collected_new_layers(runs: Path, collected: Callable[[list[dict], dict], dict]) -> list[dict]:
+    """The layers of Experiment 024.6."""
+    saved = []
+    for folder in sorted(runs.glob("*/*")):
+        neurons, factor = folder.name.split("x")
+        saved.append(collected(read_networks(folder), {"name": folder.name, "task": folder.parent.name, "neurons": int(neurons), "added": round(int(neurons) * float(factor)) - int(neurons)}))
+    return saved
+
+
+def collected_deeper_networks(runs: Path, collected: Callable[[list[dict], dict], dict]) -> list[dict]:
+    """New networks of the same kinds as the other networks, grown like the layers of Experiment 024.6."""
+    saved = []
+    for folder in sorted(runs.glob("*")):
+        networks = read_networks(folder)
+        saved.append(collected(networks, {"name": folder.name, "task": networks[0]["settings"]["task"], "neurons": networks[0]["neurons"], "added": networks[0]["neurons"],
+                                          "hidden_layers": networks[0]["settings"]["depth"]}))
+    return saved
+
+
+def collected_long_training(summary: Path) -> dict:
+    """The networks of 4 neurons that were doubled and then trained for a very long time."""
+    cases = json.loads(summary.read_text(encoding="utf-8"))["cases"]
+    return {task: {"networks": case["opposite"]["seeds"], "steps": case["opposite"]["steps"], "differences": case["opposite"]["differences"],
+                   "learning": case["opposite"]["improvement"]}
+            for task, case in cases.items()}
+
+
+def collect() -> None:
+    grown = RESULTS / "exp024_6_grown_with_the_formula"
+    right_answers = json.loads((grown / "mean_squared_answers.json").read_text(encoding="utf-8"))
+    first_round = collected_new_layers(grown / "first_round/runs", layer_with_fixed_differences)
+    SNAPSHOT.write_text(json.dumps(rounded({
+        "layers": collected_layers(RESULTS / "exp024_2_layer_size_and_growth/runs", forgetting_in_the_main_runs, right_answers["small_networks"]),
+        "other_networks": collected_other_networks(RESULTS / "exp024_2_neuron_difference_deep", right_answers["deeper_networks"]),
+        "new_sizes": collected_layers(RESULTS / "exp024_5_formula_on_new_layers/runs", forgetting_in_the_new_runs, right_answers["small_networks"]),
+        "earlier": [[layer for layer in first_round if layer["task"] in TASKS | MORE_TASKS], collected_new_layers(grown / "runs", layer_with_fixed_differences),
+                    collected_deeper_networks(grown / "deeper_networks/runs", layer_with_fixed_differences)],
+        "hard_to_learn": [layer for layer in first_round if layer["task"] in HARD_TO_LEARN],
+        "grown": collected_new_layers(grown / "short_formula/runs", grown_layer), "grown_deeper": collected_deeper_networks(grown / "short_formula/deeper_networks/runs", grown_layer),
+        "dead_network": json.loads((grown / "short_formula/deeper_networks/dead_network.json").read_text(encoding="utf-8")), "long_training": collected_long_training(RESULTS / "exp024_1_neuron_difference/summary.json"),
+    })), encoding="utf-8")
+
+
+def layers_from_snapshot(saved: list[dict]) -> list[Layer]:
+    return [Layer(**{name: np.array(value) if isinstance(value, list) else value for name, value in layer.items()}) for layer in saved]
+
+
+def grown_layers_from_snapshot(saved: list[dict]) -> list[GrownLayer]:
+    return [GrownLayer(**{**one, "layer": layers_from_snapshot([one["layer"]])[0], "loss": np.array(one["loss"]), "forgetting": np.array(one["forgetting"])}) for one in saved]
+
+
+def read_results() -> Results:
+    saved = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+    return Results(*(layers_from_snapshot(saved[group]) for group in ("layers", "other_networks", "new_sizes")), [layers_from_snapshot(group) for group in saved["earlier"]],
+                   layers_from_snapshot(saved["hard_to_learn"]), *(grown_layers_from_snapshot(saved[group]) for group in ("grown", "grown_deeper")), saved["dead_network"], saved["long_training"])
+
+
+def neurons_of(layer: Layer) -> int:
+    return layer.neurons
+
+
+def of_task(layers: list[Layer], task: str) -> list[Layer]:
+    return sorted((layer for layer in layers if layer.task == task), key=neurons_of)
+
+
+def doubled(layers: list[Layer], task: str) -> list[Layer]:
+    return [layer for layer in of_task(layers, task) if layer.added == layer.neurons]
+
+
+def named(layers: list[Layer], task: str, neurons: int, added: int) -> Layer:
+    return next(layer for layer in layers if (layer.task, layer.neurons, layer.added) == (task, neurons, added))
+
+
+def by_growth(layers: list[Layer], task: str) -> dict[float, list[Layer]]:
+    """The layers of 4, 8, 16 and 32 neurons by the number of new neurons for every old one, where all four were measured."""
+    found: dict[float, list[Layer]] = {}
+    for layer in of_task(layers, task):
+        if layer.neurons in SIZES_WITH_MANY_GROWTHS:
+            found.setdefault(layer.growth, []).append(layer)
+    return {growth: found[growth] for growth in sorted(found) if len(found[growth]) == len(SIZES_WITH_MANY_GROWTHS)}
+
+
+# ---------------------------------------------------------------- the two functions
+
+def logarithm(differences: np.ndarray, start: np.ndarray) -> np.ndarray:
+    """ln(d / d0), and 0 below d0."""
+    return np.log(np.maximum(differences / start, 1))
+
+
+def power_of(differences: np.ndarray, power: np.ndarray) -> np.ndarray:
+    return differences**power
+
+
+def hyperbola(differences: np.ndarray, half: np.ndarray) -> np.ndarray:
+    return differences / (differences + half)
+
+
+def exponential(differences: np.ndarray, scale: np.ndarray) -> np.ndarray:
+    return 1 - np.exp(-differences / scale)
+
+
+LEARNING_SHAPES = {  # every shape, and the values that are tried for its second number
+    "logarithm": (logarithm, np.geomspace(1e-5, 1.5, 600)), "power": (power_of, np.arange(0.02, 1.6, 0.01)),
+    "hyperbola": (hyperbola, np.geomspace(1e-4, 30, 600)), "exponential": (exponential, np.geomspace(1e-4, 30, 600)),
+    "root": (power_of, np.array([0.5])),
+}
+
+
+@dataclass(frozen=True)
+class LearningFit:
+    strength: float  # L, or the height of another shape
+    second: float  # d0, or the second number of another shape
+    error: float  # the typical distance from the measurements, as a part of the highest learning
+
+
+def weights_of(differences: np.ndarray) -> np.ndarray:
+    """A measurement counts as much as the part of the d axis around it, because small differences were measured more densely."""
+    return np.gradient(differences) / np.gradient(differences).sum()
+
+
+@cache
+def learning_fit(layer: Layer, moment: int = -1, shape: str = "logarithm") -> LearningFit:
+    """The shape with the two numbers that are closest to the measured learning, up to its highest value."""
+    function, tried = LEARNING_SHAPES[shape]
+    learning = layer.learning(moment)
+    rising = slice(1, max(3, int(learning.argmax())) + 1)
+    differences, measured = layer.differences[rising], learning[rising]
+    heights, weights = function(differences[None], tried[:, None]), weights_of(differences)
+    strengths = heights @ (weights * measured) / np.maximum(heights**2 @ weights, 1e-12)
+    errors = (measured - strengths[:, None] * heights) ** 2 @ weights
+    best = int(errors.argmin())
+    return LearningFit(float(strengths[best]), float(tried[best]), float(math.sqrt(errors[best]) / learning.max()))
+
+
+@dataclass(frozen=True)
+class TrainingFit:
+    """One strength of learning for the whole training. The start of the learning gets smaller with the time t (1 at the
+    end): d0 = first_start x exp(-times_smaller x t)."""
+
+    strength: float
+    first_start: float
+    times_smaller: float
+    error: float
+
+    def start_at(self, time: float) -> float:
+        return self.first_start * math.exp(-self.times_smaller * time)
+
+
+@cache
+def training_fit(layer: Layer) -> TrainingFit:
+    """The three numbers that are closest to the measured learning at all moments."""
+    starts, rates = (grid.ravel() for grid in np.meshgrid(np.geomspace(0.02, 5, 90), np.linspace(0, 14, 90)))
+    heights, measured, weights = [], [], []
+    for moment in layer.moments:
+        learning = layer.learning(moment)
+        rising = slice(1, max(3, int(learning.argmax())) + 1)
+        start = starts * np.exp(-rates * (moment + 1) / len(layer.moments))
+        heights.append(logarithm(layer.differences[rising][None], start[:, None]))
+        measured.append(learning[rising])
+        weights.append(weights_of(layer.differences[rising]) / len(layer.moments))
+    heights, measured, weights = np.hstack(heights), np.hstack(measured), np.hstack(weights)
+    strengths = heights @ (weights * measured) / np.maximum(heights**2 @ weights, 1e-12)
+    errors = (measured - strengths[:, None] * heights) ** 2 @ weights
+    best = int(errors.argmin())
+    return TrainingFit(float(strengths[best]), float(starts[best]), float(rates[best]), float(math.sqrt(errors[best]) / measured.max()))
+
+
+def waits(case: dict) -> np.ndarray:
+    """How many steps later half of the highest learning is reached, every time the difference is 10 times smaller: from 0.01 to 0.000001."""
+    differences, learning = np.array(case["differences"]), np.array(case["learning"])
+    learning = learning - learning[:, [0]]  # the first difference is 0, the exact copies
+    shown = np.maximum.accumulate(learning[:, [np.abs(differences - 10.0**-power).argmin() for power in range(2, 7)]])
+    return np.diff([np.interp(shown[:, 0].max() / 2, one, case["steps"]) for one in shown.T])
+
+
+def measured_power(layer: Layer) -> float:
+    """The power of the forgetting for small differences: between 0.01 and 0.1 for ReLU, where enough examples are close to the
+    corner, and between 0.01 and 0.03 for tanh and GELU."""
+    low, high = 0.01, 0.1 if layer.activation == CORNER else 10**-1.5
+    return float(np.log(layer.forgetting_at(high) / layer.forgetting_at(low)) / np.log(high / low))
+
+
+# ---------------------------------------------------------------- the strengths before the training
+
+def strength_before_training(layer: Layer, constant: float | np.ndarray = LEARNING_CONSTANT) -> float | np.ndarray:
+    """L from what is known when the neurons are added."""
+    return layer.added * layer.loss_before / (constant * layer.neurons)
+
+
+def read_against_calculated(layers: list[Layer]) -> list[float]:
+    """The L that was read from the trainings, divided by the calculated one: the lowest and the highest of the middle 8 of 10 layers,
+    and between them the middle layer."""
+    return np.quantile([training_fit(layer).strength / strength_before_training(layer) for layer in layers], [0.1, 0.5, 0.9]).tolist()
+
+
+def change_of_the_weights(layer: Layer) -> float:
+    """How much the weights of the layer change when its new neurons are exact copies and were zero before. check_claims compares
+    it with real matrices at the difference of the small test."""
+    return math.sqrt(layer.added / (layer.neurons + layer.added))
+
+
+# ---------------------------------------------------------------- the best difference
+
+Rule = Callable[[Layer, int], float]  # a layer and a moment of its training -> the difference
+
+
+def best_difference(learning: float | np.ndarray, forgetting: float) -> float | np.ndarray:
+    """Where L ln(d / d0) and F d^4 are equally steep."""
+    return (learning / (4 * forgetting)) ** (1 / 4)
+
+
+def derived_difference(layer: Layer, moment: int = -1) -> float:
+    """With L from the measured learning of this layer, so after trainings."""
+    return best_difference(learning_fit(layer, moment).strength, layer.strength_of_forgetting())
+
+
+def difference_before_training(layer: Layer, moment: int = -1, constant: float | np.ndarray = LEARNING_CONSTANT, test: float = TEST_DIFFERENCE) -> float | np.ndarray:
+    """With the calculated L, so the moment does not matter."""
+    return best_difference(strength_before_training(layer, constant), layer.strength_of_forgetting(test))
+
+
+def difference_in_one_line(layer: Layer) -> float:
+    """The same as difference_before_training, with everything put in."""
+    return (layer.added * layer.loss_before / (4 * LEARNING_CONSTANT * layer.neurons * layer.change_in_percent() ** 2)) ** (1 / 4)
+
+
+def difference_with_the_real_power(layer: Layer, moment: int = -1, constant: float | np.ndarray = LEARNING_CONSTANT) -> float | np.ndarray:
+    """With a forgetting that grows like the third power of d for ReLU."""
+    if layer.activation != CORNER:
+        return difference_before_training(layer, moment, constant)
+    return (strength_before_training(layer, constant) / (3 * layer.forgetting_at(TEST_DIFFERENCE) / TEST_DIFFERENCE**3)) ** (1 / 3)
+
+
+def longer_formula(layer: Layer, moment: int = -1) -> float:
+    """It counts the forgetting as a rise of the loss, with its real power, and takes another number for numbers than for classes."""
+    power = 3 if layer.activation == CORNER else 4
+    strength_of_forgetting = layer.size_of_the_answers * layer.forgetting_at(TEST_DIFFERENCE) / TEST_DIFFERENCE**power
+    return (LONGER_FORMULA[layer.kind] * layer.growth * layer.loss_before / (power * strength_of_forgetting)) ** (1 / power)
+
+
+def fixed_number(layer: Layer, moment: int = -1, difference: float | np.ndarray = 0.1) -> float | np.ndarray:
+    return difference
+
+
+def derived_with_another_shape(layer: Layer, moment: int = -1, shape: str = "root") -> float:
+    """The same derivation with another shape of the learning: the widest place between the two functions, found by trying."""
+    fit, function = learning_fit(layer, moment, shape), LEARNING_SHAPES[shape][0]
+    net_gain = fit.strength * function(ALL_DIFFERENCES, fit.second) - layer.strength_of_forgetting() * ALL_DIFFERENCES**4
+    return float(ALL_DIFFERENCES[net_gain.argmax()])
+
+
+def meeting_of_the_functions(layer: Layer, moment: int = -1) -> float:
+    """The largest difference where the learning function is still above the forgetting function."""
+    fit, tried = learning_fit(layer, moment), np.geomspace(1e-4, 20, 4000)
+    above = fit.strength * logarithm(tried, fit.second) >= layer.strength_of_forgetting() * tried**4
+    return float(tried[np.flatnonzero(above)[-1]])
+
+
+# ---------------------------------------------------------------- how good a rule is
+
+def score(layer: Layer, difference: float | np.ndarray, moment: int) -> float | np.ndarray:
+    """The net gain at this difference, in % of the one at the green line. Below 0 counts as 0. There is no score (nan) when the
+    net gain is not above 0 at any difference, because the new neurons have learned nothing yet."""
+    highest = layer.net_gain(measured_best(layer, moment), moment)
+    reached = layer.net_gain(difference, moment)
+    return 100 * np.maximum(0, reached / highest) if highest > 0 else reached * math.nan
+
+
+def scores(layers: list[Layer], rule: Rule) -> np.ndarray:
+    """One row for every layer, one column for every moment of the training. With a rule that gives several differences there is
+    a third axis for them."""
+    return np.array([[score(layer, rule(layer, moment), moment) for moment in layer.moments] for layer in layers])
+
+
+def mean_score(layers: list[Layer], rule: Rule) -> float:
+    return float(np.nanmean(scores(layers, rule)))
+
+
+def mean_score_of_each(layers: list[Layer], rule: Rule) -> np.ndarray:
+    """One mean score for every difference that the rule gives."""
+    return np.nanmean(scores(layers, rule), axis=(0, 1))
+
+
+def best_fixed_number(layers: list[Layer]) -> float:
+    return float(FIXED_NUMBERS[mean_score_of_each(layers, partial(fixed_number, difference=FIXED_NUMBERS)).argmax()])
+
+
+@cache
+def scores_of_the_constants(results: Results, rule: Rule = difference_before_training) -> np.ndarray:
+    """One row for every set of layers, one column for every tried constant."""
+    return np.array([mean_score_of_each(layers, partial(rule, constant=TRIED_CONSTANTS)) for layers in results.sets_for_the_constant])
+
+
+def constants_that_are_almost_as_good(results: Results) -> np.ndarray:
+    """All constants with a mean score at most one point below the best one."""
+    reached = scores_of_the_constants(results).mean(axis=0)
+    return TRIED_CONSTANTS[reached > reached.max() - 1]
+
+
+def constants_without_one_set(results: Results) -> list[tuple[float, float]]:
+    """For every set the constant that is best on the others, and how many points this one loses on the set against its own best constant."""
+    reached = scores_of_the_constants(results)
+    chosen = [np.delete(reached, number, axis=0).mean(axis=0).argmax() for number in range(len(reached))]
+    return [(float(TRIED_CONSTANTS[place]), float(row.max() - row[place])) for row, place in zip(reached, chosen)]
+
+
+def best_over_the_training(layer: Layer) -> float:
+    """The difference with the highest mean score of all moments."""
+    return float(ALL_DIFFERENCES[np.nanmean([score(layer, ALL_DIFFERENCES, moment) for moment in layer.moments], axis=0).argmax()])
+
+
+def logarithms_of_the_known_things(layer: Layer) -> np.ndarray:
+    return np.array([1, *np.log([layer.added, layer.neurons, layer.loss_before, layer.forgetting_at(TEST_DIFFERENCE)])])
+
+
+def powers_of_the_best_difference(layers: list[Layer]) -> np.ndarray:
+    """A factor, and the powers of n, N, the loss and the squared Change, that describe the measured best difference most closely when
+    all of them are free."""
+    return np.linalg.lstsq(np.array(list(map(logarithms_of_the_known_things, layers))), np.log([best_over_the_training(layer) for layer in layers]), rcond=None)[0]
+
+
+def difference_with_free_powers(layer: Layer, moment: int = -1, powers: np.ndarray | None = None) -> float:
+    return float(np.exp(logarithms_of_the_known_things(layer) @ powers))
+
+
+def mean_score_of_the_sets(sets: list[list[Layer]], rule: Rule) -> float:
+    """Every set counts the same."""
+    return float(np.mean([mean_score(layers, rule) for layers in sets]))
+
+
+def best_fixed_number_for_the_sets(sets: list[list[Layer]]) -> float:
+    return float(FIXED_NUMBERS[np.mean([mean_score_of_each(layers, partial(fixed_number, difference=FIXED_NUMBERS)) for layers in sets], axis=0).argmax()])
+
+
+def part_of_the_highest_learning(layer: Layer, difference: float) -> float:
+    """What the network has learned with this difference at the end of the training, in % of the highest learning."""
+    return float(100 * layer.learning_at(difference) / layer.learning().max())
+
+
+def real_forgetting(layer: Layer) -> float:
+    """The measured forgetting at our difference as a part of what our function says there."""
+    return float(layer.forgetting_at(difference_before_training(layer)) / (layer.strength_of_forgetting() * difference_before_training(layer) ** 4))
+
+
+def counted_as_a_loss(layers: list[Layer]) -> list[Layer]:
+    """The same layers when the forgetting is what the loss would rise if the old answers were the right ones."""
+    return [replace(layer, forgetting=layer.size_of_the_answers * layer.forgetting) for layer in layers]
+
+
+def scores_when_forgetting_counts_as_a_loss(results: Results) -> np.ndarray:
+    """One score of our formula for every tried constant, when the forgetting is a rise of the loss. Every set counts the same."""
+    reached = []
+    for layers in results.sets_for_the_constant:
+        judged = zip(layers, counted_as_a_loss(layers))
+        reached.append(np.nanmean([[score(one, difference_before_training(layer, constant=TRIED_CONSTANTS), moment) for moment in layer.moments] for layer, one in judged], axis=(0, 1)))
+    return np.mean(reached, axis=0)
+
+
+def score_of_the_longer_formula(results: Results) -> float:
+    """With the forgetting as a rise of the loss, because it was made for this. Every set counts the same."""
+    return float(np.mean([np.nanmean([[score(one, longer_formula(layer), moment) for moment in layer.moments] for layer, one in zip(layers, counted_as_a_loss(layers))])
+                          for layers in results.sets_for_the_constant]))
+
+
+def with_few_differences(layers: list[Layer]) -> list[Layer]:
+    """The same layers measured at as few differences as the other networks, to check what is drawn between the measured ones."""
+    kept = [np.isin(layer.differences, FEW_DIFFERENCES) for layer in layers]
+    return [replace(layer, differences=layer.differences[few], loss=layer.loss[:, few], forgetting=layer.forgetting[few]) for layer, few in zip(layers, kept)]
+
+
+def with_one_random_change(layers: list[Layer]) -> list[Layer]:
+    """The same layers, judged and calculated with the forgetting of only the one change that was trained."""
+    return [replace(layer, forgetting=layer.forgetting_of_the_trained_change) for layer in layers]
+
+
+def gain_of_a_new_neuron(layers: list[Layer], layer: Layer) -> float:
+    """The highest net gain for every new neuron, in % of what it is when the layer is doubled."""
+    when_doubled = named(layers, layer.task, layer.neurons, layer.neurons)
+    gains = [one.net_gain(measured_best(one)) / one.added for one in (layer, when_doubled)]
+    return float(100 * gains[0] / gains[1])
+
+
+def mean_of(layers: list[Layer], values: Callable[[Layer], float]) -> float:
+    return float(np.mean(list(map(values, layers))))
+
+
+# ---------------------------------------------------------------- the charts
+
+def save_chart(figure, name: str) -> None:
+    figure.savefig(CHARTS / name, dpi=200, bbox_inches="tight", facecolor="white")
     plt.close(figure)
 
 
-def four_panels(rows: int = 1, height: float = 3.2):
-    figure, axes = plt.subplots(rows, 4, figsize=(11.5, height * rows), squeeze=False)
-    for axis, name in zip(axes[0], TASKS.values()):
-        axis.set_title(name, fontsize=10)
-    for axis in axes[-1]:
-        axis.set_xlabel("copy gap d")
-    return figure, axes
+def legend_above(figure, axis, columns: int) -> None:
+    figure.tight_layout()
+    figure.legend(*axis.get_legend_handles_labels(), loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=columns)
+
+
+# The made-up network of Figure 1: the inputs, and for every neuron its weights from the inputs and to the output.
+COPY_INPUTS = {"x1": 1.0, "x2": 0.5}
+COPY_NEURONS = {"n1": ((0.6, 0.4), 1.5), "n2": ((-0.1, 0.8), 2.0), "n3": ((0.3, 0.4), -1.0)}
+BOTH_FUNCTIONS = "learning and forgetting"
+NEURON_FILLS = {EXACT_COPIES_COLOR: "#fbe4e2", MEASURED_BEST_COLOR: "#dcf3ea", MUTED: "#f1f0ec"}
 
 
 def draw_neuron(axis, center: tuple, name: str, value: float, color: str) -> None:
-    axis.add_patch(plt.Circle(center, NEURON_RADIUS, facecolor=NEURON_FILLS[color], edgecolor=color, lw=1.4, zorder=3))
+    axis.add_patch(plt.Circle(center, 0.22, facecolor=NEURON_FILLS[color], edgecolor=color, lw=1.4, zorder=3))
     axis.text(center[0], center[1] + 0.07, name, ha="center", va="center", fontsize=8, color=INK, zorder=4)
     axis.text(center[0], center[1] - 0.08, f"{value:g}", ha="center", va="center", fontsize=9, fontweight="bold", color=INK, zorder=4)
 
@@ -181,439 +664,629 @@ def draw_neuron(axis, center: tuple, name: str, value: float, color: str) -> Non
 def draw_connection(axis, start: tuple, end: tuple, weight: float, color: str, place: float) -> None:
     """A line from *start* to *end* with its weight written at *place*, a part of the way."""
     axis.plot([start[0], end[0]], [start[1], end[1]], lw=1.3, color=color, zorder=1)
-    middle = (start[0] + place * (end[0] - start[0]), start[1] + place * (end[1] - start[1]))
-    axis.text(*middle, f"{weight:g}", ha="center", va="center", fontsize=8, zorder=2,
-              color=INK if color == MUTED else color, fontweight="normal" if color == MUTED else "bold",
+    axis.text(start[0] + place * (end[0] - start[0]), start[1] + place * (end[1] - start[1]), f"{weight:g}", ha="center", va="center", fontsize=8,
+              zorder=2, color=INK if color == MUTED else color, fontweight="normal" if color == MUTED else "bold",
               bbox={"boxstyle": "round,pad=0.15", "facecolor": "white", "edgecolor": "none"})
 
 
 def draw_small_network(axis, neurons: list[tuple], title: str) -> float:
-    """Inputs, one hidden layer and one output. *neurons* are (name, weights from the inputs, weight to the output,
-    color) from the top down. Each neuron gives the weighted sum of its inputs. Returns the output."""
+    """Inputs, one hidden layer and one output. *neurons* are (name, weights from the inputs, weight to the output, color) from
+    the top down. Each neuron gives the weighted sum of its inputs. Returns the output."""
     input_places, output_place = [(0, 2.5), (0, 1.5)], (3.2, 2.0)
     top, output, terms = 2.0 + (len(neurons) - 1) / 2, 0.0, []
     for row, (name, weights, weight_to_output, color) in enumerate(neurons):
         place = (1.6, top - row)
-        value = round(sum(weight * value for weight, value in zip(weights, EXAMPLE_INPUTS.values())), 6)
+        value = round(sum(weight * value for weight, value in zip(weights, COPY_INPUTS.values())), 6)
         for weight, input_place in zip(weights, input_places):
             draw_connection(axis, input_place, place, weight, color, 0.75)
         draw_connection(axis, place, output_place, weight_to_output, color, 0.5)
         draw_neuron(axis, place, name, value, color)
         output += weight_to_output * value
         terms.append(("− " if weight_to_output < 0 else "+ ") + f"{abs(weight_to_output):g}×{value:g}")
-    for (name, value), place in zip(EXAMPLE_INPUTS.items(), input_places):
+    for (name, value), place in zip(COPY_INPUTS.items(), input_places):
         draw_neuron(axis, place, name, value, MUTED)
     output = round(output, 6)
     draw_neuron(axis, output_place, "out", output, MUTED)
     axis.text(1.6, -0.2, "out = " + " ".join(terms)[2:] + f" = {output:g}", ha="center", fontsize=8.5, color=INK)
     axis.set_title(title, fontsize=10)
-    axis.set_xlim(-0.4, 3.6)
-    axis.set_ylim(-0.45, 3.85)
-    axis.set_aspect("equal")
+    axis.set(xlim=(-0.4, 3.6), ylim=(-0.45, 3.85), aspect="equal")
     axis.axis("off")
     return output
 
 
 def chart_copying_a_neuron() -> None:
-    """The made-up network before and after neuron n1 gets an exact copy n1'."""
-    (n1_in, n1_out), (n2_in, n2_out), (n3_in, n3_out) = EXAMPLE_NEURONS.values()
-    others = [("n2", n2_in, n2_out, MUTED), ("n3", n3_in, n3_out, MUTED)]
-    figure, (before, after) = plt.subplots(1, 2, figsize=(10, 4.6))
-    old = draw_small_network(before, [("n1", n1_in, n1_out, COPIED_COLOR), *others], "Before adding neurons")
-    new = draw_small_network(after, [("n1'", n1_in, n1_out / 2, COPY_COLOR), ("n1", n1_in, n1_out / 2, COPIED_COLOR), *others],
-                             "After n1 gets an exact copy n1'")
-    assert old == new, "the copy does not change the output"
-    ASSETS.mkdir(parents=True, exist_ok=True)
+    """A made-up network, with an exact copy of n1, and with a copy that is different by d = 0.5."""
+    (inputs, output), n2, n3 = COPY_NEURONS.values()
+    others = [("n2", *n2, MUTED), ("n3", *n3, MUTED)]
+    change = (0.5 * inputs[1], -0.5 * inputs[0])  # at a right angle to n1 and half as long
+    plus, minus = (tuple(round(weight + sign * part, 2) for weight, part in zip(inputs, change)) for sign in (1, -1))
+    figure, axes = plt.subplots(1, 3, figsize=(14, 4.6))
+    outputs = [draw_small_network(axis, [*first, *others], title) for axis, first, title in zip(axes, (
+        [("n1", inputs, output, EXACT_COPIES_COLOR)],
+        [("n1'", inputs, output / 2, MEASURED_BEST_COLOR), ("n1", inputs, output / 2, EXACT_COPIES_COLOR)],
+        [("n1'", plus, output / 2, MEASURED_BEST_COLOR), ("n1", minus, output / 2, EXACT_COPIES_COLOR)]),
+        ("Before adding neurons", "An exact copy, d = 0", "A changed copy, d = 0.5"))]
+    assert len(set(outputs)) == 1, "a straight line forgets nothing"
     figure.tight_layout()
-    figure.savefig(ASSETS / COPY_CHART, dpi=170, facecolor="white", bbox_inches="tight")
-    plt.close(figure)
+    save_chart(figure, "021-copying-a-neuron.png")
 
 
-def mark_switch(axis, result: dict, label_on_the_left: bool = False) -> None:
-    """The LFS as a dashed line, with its value at the bottom of the panel, right of the line or left of it."""
-    switch = result["best_difference"]
-    axis.axvline(switch, lw=1.2, ls="--", color=MUTED)
-    if label_on_the_left:
-        axis.text(switch - 0.01, 0.04, f"LFS = {switch:g}", fontsize=8, color=INK, ha="right",
-                  transform=axis.get_xaxis_transform())
-    else:
-        axis.text(switch + 0.02, 0.04, f"LFS = {switch:g}", fontsize=8, color=INK, transform=axis.get_xaxis_transform())
+def draw_measured(axis, layer: Layer, largest: float, size: float = 4, unit: float = 1.0) -> None:
+    shown = (layer.differences > 0) & (layer.differences <= largest)
+    axis.plot(layer.differences[shown], unit * layer.learning()[shown], "o", ms=size, color=LEARNING_COLOR, label="learning, measured")
+    axis.plot(layer.differences[shown], unit * layer.forgetting[shown], "o", ms=size, color=FORGETTING_COLOR, label="forgetting, measured")
 
 
-def chart_switch(fixed: dict) -> None:
-    """Learning and forgetting for copy gaps up to 1, both in % of their value at the LFS."""
-    figure, axes = four_panels()
-    for axis, task in zip(axes[0], TASKS):
-        result = fixed["cases"][task]["opposite"]
-        differences, switch = differences_of(result), position_of(result, result["best_difference"])
-        shown = differences <= 1
-        lowest = 0.0
-        for values, color, label in ((result["extra_improvement"], LEARNING_COLOR, "learning"),
-                                     (result["forgetting"], FORGETTING_COLOR, "forgetting")):
-            share = 100 * np.array(values)[shown] / values[switch]
-            axis.plot(differences[shown], share, "o-", ms=3, lw=1.2, color=color, label=label)
-            lowest = min(lowest, share.min())
-        mark_switch(axis, result)
-        axis.set_xlim(-0.02, 1.02)
-        axis.set_ylim(min(-5, 1.1 * lowest), 160)
-    axes[0, 0].set_ylabel("mean, in % of the value\nat the LFS")
-    save_chart_with_legend_on_top(figure, axes[0, 0], SWITCH_CHART)
+def draw_best_places(axis, layer: Layer) -> None:
+    axis.axvline(measured_best(layer), color=MEASURED_BEST_COLOR, lw=3.5, zorder=1, label="best place, from the measurements")
+    axis.axvline(difference_before_training(layer), color=INK, lw=1.6, zorder=1, label="best place, from our formula")
 
 
-def chart_learning_in_loss_units(fixed: dict) -> None:
-    """The measured learning up to the LFS in the units of the loss, with the learning formula and E marked."""
-    figure, axes = four_panels()
-    for axis, task in zip(axes[0], TASKS):
-        result = fixed["cases"][task]["opposite"]
-        differences, best = differences_of(result), position_of(result, result["best_difference"])
-        line = np.linspace(0, differences[best], 400)
-        axis.axhline(0, lw=0.8, color=MUTED)
-        axis.plot(differences[:best + 1], np.array(result["improvement"])[:best + 1], "o", ms=3.5, color=LEARNING_COLOR,
-                  label="measured learning (mean)")
-        axis.plot(line, learning_formula(result, line), lw=1.4, color=FORMULA_COLOR, label="formula E + G × log10(1 + d / s)")
-        axis.annotate("E", (0, result["improvement"][0]), xytext=(8, -12), textcoords="offset points", fontsize=9,
-                      color=INK, arrowprops={"arrowstyle": "-", "color": INK, "lw": 0.8})
-        mark_switch(axis, result, label_on_the_left=True)
-    axes[0, 0].set_ylabel("learning = loss before adding\nminus loss after the training")
-    save_chart_with_legend_on_top(figure, axes[0, 0], LEARNING_CHART)
+def measured_layers(layers: list[Layer], height: float) -> tuple:
+    """A figure with the measurements of 16 neurons that get 16 more, one picture for every task."""
+    figure, axes = plt.subplots(2, 2, figsize=(9, height))
+    pictures = list(zip(axes.flat, [named(layers, task, 16, 16) for task in TASKS]))
+    for axis, layer in pictures:
+        highest = layer.learning().max()
+        draw_measured(axis, layer, 1.0, 4.5)
+        axis.set(title=TASKS[layer.task], xlim=(-0.02, 1.02), ylim=(-0.07 * highest, 1.2 * highest))
+    plt.setp(axes[-1], xlabel="difference d")
+    plt.setp(axes[:, 0], ylabel=BOTH_FUNCTIONS)
+    return figure, pictures
 
 
-def chart_forgetting_in_its_units(fixed: dict) -> None:
-    """The measured forgetting up to the LFS in its own units, with the forgetting formula."""
-    figure, axes = four_panels()
-    for axis, task in zip(axes[0], TASKS):
-        result = fixed["cases"][task]["opposite"]
-        differences, best = differences_of(result), position_of(result, result["best_difference"])
-        scale, power = result["forgetting_formulas"]["power"]["parameters"]
-        line = np.linspace(0, differences[best], 400)
-        axis.plot(differences[:best + 1], np.array(result["forgetting"])[:best + 1], "o", ms=3.5, color=FORGETTING_COLOR,
-                  label="measured forgetting (mean)")
-        axis.plot(line, scale * line**power, lw=1.4, color=FORMULA_COLOR, label="formula C × d^p")
-        mark_switch(axis, result, label_on_the_left=True)
-    axes[0, 0].set_ylabel("forgetting = distance from\nthe old answers")
-    save_chart_with_legend_on_top(figure, axes[0, 0], FORGETTING_CHART)
+def chart_measurements(layers: list[Layer]) -> None:
+    """Only the dots, which the two functions have to describe."""
+    figure, pictures = measured_layers(layers, 6)
+    for axis, _ in pictures:
+        axis.plot(0, 0, "o", ms=7.5, color=EXACT_COPIES_COLOR, zorder=4, label="exact copies, d = 0")
+    legend_above(figure, pictures[0][0], 3)
+    save_chart(figure, "021-measurements.png")
 
 
-def chart_both(fixed: dict) -> None:
-    figure, axes = four_panels()
-    for axis, task in zip(axes[0], TASKS):
-        result = fixed["cases"][task]["opposite"]
-        differences, best = differences_of(result), position_of(result, result["best_difference"])
-        for values, color, label in ((result["extra_improvement"], LEARNING_COLOR, "learning"),
-                                     (result["forgetting"], FORGETTING_COLOR, "forgetting")):
-            axis.plot(differences[:best + 1], 100 * np.array(values)[:best + 1] / values[best], "o-", ms=3, lw=1.2,
-                      color=color, label=label)
-    axes[0, 0].set_ylabel("mean, in % of the value\nat the LFS")
-    save_chart_with_legend_on_top(figure, axes[0, 0], BOTH_CHART)
+def chart_two_functions(layers: list[Layer]) -> None:
+    """The same dots with our two functions and their numbers."""
+    figure, pictures = measured_layers(layers, 6.4)
+    for axis, layer in pictures:
+        fit, forgetting = learning_fit(layer), layer.strength_of_forgetting()
+        rising, line = np.linspace(fit.second, layer.differences[layer.learning().argmax()], 300), np.linspace(0, 1, 300)
+        axis.plot(rising, fit.strength * logarithm(rising, fit.second), color=INK, lw=1.8, label="our two functions")
+        axis.plot(line, forgetting * line**4, color=INK, lw=1.8)
+        axis.set_title(f"{TASKS[layer.task]}\n$L$ = {number(fit.strength, 2)},  $d_0$ = {number(fit.second, 2)},  $F$ = {number(forgetting, 2)}", fontsize=10)
+    legend_above(figure, pictures[0][0], 3)
+    save_chart(figure, "021-two-functions.png")
 
 
-# ---------------------------------------------------------------- tables
-
-def steps_table(long: dict, fixed: dict) -> str:
-    rows = ["| Task | Training steps from now on | Most learning by then | Most learning in the end | Exact copies in the end |",
-            "| --- | ---: | ---: | ---: | ---: |"]
-    for task, name in TASKS.items():
-        result, steps = long["cases"][task]["opposite"], fixed["cases"][task]["opposite"]["steps"][-1]
-        best_over_time = np.array(result["improvement"]).max(1)
-        rows.append(f"| {name} | **{steps}** | {np.interp(steps, result['steps'], best_over_time):.2f} | {best_over_time[-1]:.2f} | "
-                    f"{final_improvement(result)[0]:.2f} |")
-    return "\n".join(rows)
-
-
-def errors_table(fixed: dict) -> str:
-    rows = ["| Formula and its shape | " + " | ".join(TASKS.values()) + " |", "| --- |" + " ---: |" * len(TASKS)]
-    for formula, name in FORMULA_NAMES.items():
-        errors = [fixed["cases"][task]["opposite"]["learning_formulas"][formula]["error_on_left_out_points"] for task in TASKS]
-        smallest = [min(fit["error_on_left_out_points"] for fit in fixed["cases"][task]["opposite"]["learning_formulas"].values())
-                    for task in TASKS]
-        cells = [f"**{error:.1%}**" if error == least else f"{error:.1%}" for error, least in zip(errors, smallest)]
-        rows.append(f"| {name} | " + " | ".join(cells) + " |")
-    return "\n".join(rows)
+def chart_long_training(long: dict) -> None:
+    """A smaller difference learns the same, only later."""
+    figure, axes = plt.subplots(1, 2, figsize=(10.5, 3.8))
+    for axis, (task, end) in zip(axes, (("synthetic", 500), ("language", 5000))):
+        steps, learning, differences = np.array(long[task]["steps"]), np.array(long[task]["learning"]), np.array(long[task]["differences"])
+        shown = steps <= end
+        for difference, color in ((1e-2, SHADES[4]), (1e-4, SHADES[2]), (1e-6, SHADES[0]), (0, EXACT_COPIES_COLOR)):
+            axis.plot(steps[shown], learning[shown, np.abs(differences - difference).argmin()], lw=2.2, color=color,
+                      label=f"d = {np.format_float_positional(difference, trim='-')}" if difference else "exact copies, d = 0")
+        axis.set(title=TASKS[task], xlabel="training steps after adding the neurons", xlim=(0, end))
+    axes[0].set_ylabel("how much the loss fell\nsince the neurons were added")
+    legend_above(figure, axes[0], 4)
+    save_chart(figure, "021-long-training.png")
 
 
-def learning_table(fixed: dict) -> str:
-    rows = ["| Task | E | G | s |", "| --- | ---: | ---: | ---: |"]
-    for task, name in TASKS.items():
-        exact_copies, growth, start = logarithm_letters(fixed["cases"][task]["opposite"])
-        rows.append(f"| {name} | {exact_copies:.3f} | {growth:.3f} | {plain(start)} |")
-    return "\n".join(rows)
+def chart_derivation(layer: Layer) -> None:
+    """The derivation in two pictures below each other: the two functions and their net gain."""
+    fit, forgetting, best, meeting = learning_fit(layer), layer.strength_of_forgetting(), derived_difference(layer), meeting_of_the_functions(layer)
+    line = np.linspace(0.001, 0.68, 1000)
+    learned, forgotten = fit.strength * logarithm(line, fit.second), forgetting * line**4
+    top, bottom, height_of_meeting = np.interp(best, line, learned), np.interp(best, line, forgotten), np.interp(meeting, line, learned)
+    figure, (functions, net_gain) = plt.subplots(2, 1, figsize=(8.2, 5.8), sharex=True)
+    for axis in (functions, net_gain):
+        axis.axvline(best, color=MUTED, lw=1.3, ls="--", zorder=1)
+    words, white = {"color": INK, "fontsize": 10, "va": "center"}, {"facecolor": "white", "edgecolor": "none", "pad": 1.5}
+
+    functions.plot(line, learned, color=LEARNING_COLOR, lw=2.6)
+    functions.plot(line, forgotten, color=FORGETTING_COLOR, lw=2.6)
+    functions.annotate("", (best, top), (best, bottom), arrowprops={"arrowstyle": "<->", "color": INK, "lw": 1.6, "shrinkA": 0, "shrinkB": 0})
+    functions.text(best - 0.008, (top + bottom) / 2, "the largest\nnet gain", ha="right", **words)
+    functions.plot(meeting, height_of_meeting, "o", ms=7, color=INK, zorder=4)
+    functions.annotate("here both functions\nare equal: no net gain", (meeting, height_of_meeting), (0.52, 1.3 * height_of_meeting), ha="right", arrowprops={"arrowstyle": "->", "color": INK}, **words)
+    functions.text(0.04, 0.052, "learning$(d) = L \\cdot \\ln(d\\, /\\, d_0)$", **words)
+    functions.text(0.5, 0.013, "forgetting$(d) = F \\cdot d^{\\,4}$", **words)
+    functions.text(best, 0.085, "best difference", ha="center", bbox=white, **words)
+    functions.set(title="1. The two functions", ylabel=BOTH_FUNCTIONS, ylim=(0, 0.11))
+
+    net_gain.plot(line, learned - forgotten, color=INK, lw=2.6)
+    net_gain.plot([best - 0.06, best + 0.06], [top - bottom] * 2, color=MUTED, lw=2.2, zorder=4)
+    net_gain.plot([best, meeting], [top - bottom, 0], "o", ms=7, color=INK, clip_on=False, zorder=5)
+    net_gain.text(best, 0.6 * (top - bottom), "highest point: the curve is flat,\nits derivative is zero", ha="center", bbox=white, **words)
+    net_gain.set(title="2. The net gain: learning$(d)$ minus forgetting$(d)$", ylabel="net gain", xlabel="difference d", xlim=(0, 0.68), ylim=(0, 1.2 * (top - bottom)))
+
+    figure.align_ylabels()
+    figure.tight_layout()
+    save_chart(figure, "021-derivation.png")
 
 
-def forgetting_table(fixed: dict) -> str:
-    rows = ["| Task | Activation | C | p | Typical error |", "| --- | --- | ---: | ---: | ---: |"]
-    for task, name in TASKS.items():
-        fit = fixed["cases"][task]["opposite"]["forgetting_formulas"]["power"]
-        scale, power = fit["parameters"]
-        rows.append(f"| {name} | {ACTIVATIONS[task]} | {plain(scale)} | {power:.1f} | {fit['error_on_left_out_points']:.0%} |")
-    return "\n".join(rows)
+# Figure 5: every letter with its place, what it is, and its color; and what is calculated from what.
+LETTERS = {  # place, letter, words, color
+    "loss": ((0, 2), "loss", "how wrong the answers are", MUTED), "neurons": ((0, 1), "$n$ and $N$", "new and old neurons", MUTED),
+    "change": ((0, 0), "Change", "of the answers in a small test", MUTED),
+    "learning": ((1, 1.5), "$L$", "strength of learning", LEARNING_COLOR), "forgetting": ((1, 0), "$F$", "strength of forgetting", FORGETTING_COLOR),
+    "best": ((2, 0.75), "$d_{\\mathrm{best}}$", "the best difference", INK)}
+CALCULATED_FROM = {"learning": ("loss", "neurons"), "forgetting": ("change",), "best": ("learning", "forgetting")}
+LETTER_FILLS = {MUTED: "#f1f0ec", LEARNING_COLOR: "#e3eefb", FORGETTING_COLOR: "#fde9e0", INK: "white"}
+HALF_WIDTH, HALF_HEIGHT = 0.36, 0.36  # of a frame
 
 
-def example_table(fixed: dict) -> str:
-    rows = [f"| Task | Learning at copy gap {EXAMPLE:g} | Forgetting at copy gap {EXAMPLE:g} |", "| --- | ---: | ---: |"]
-    for task, name in TASKS.items():
-        result = fixed["cases"][task]["opposite"]
-        rows.append(f"| {name} | {share_at_example(result, 'extra_improvement'):.0f}% | {share_at_example(result, 'forgetting'):.0f}% |")
-    return "\n".join(rows)
+def chart_what_comes_from_what() -> None:
+    """All letters of the formula with arrows from what is known to what is calculated."""
+    figure, axis = plt.subplots(figsize=(9.6, 3.2))
+    for (x, y), letter, words, color in LETTERS.values():
+        axis.add_patch(matplotlib.patches.FancyBboxPatch((x - HALF_WIDTH, y - HALF_HEIGHT), 2 * HALF_WIDTH, 2 * HALF_HEIGHT, boxstyle="round,pad=0,rounding_size=0.06",
+                                                         facecolor=LETTER_FILLS[color], edgecolor=color, lw=1.5, zorder=3))
+        axis.text(x, y + 0.11, letter, ha="center", va="center", fontsize=13, color=INK, zorder=4)
+        axis.text(x, y - 0.19, words, ha="center", va="center", fontsize=8.5, color=INK, zorder=4)
+    for result, sources in CALCULATED_FROM.items():
+        (end_x, end_y), _, _, color = LETTERS[result]
+        for source in sources:
+            (start_x, start_y), *_ = LETTERS[source]
+            axis.annotate("", (end_x - HALF_WIDTH - 0.01, end_y), (start_x + HALF_WIDTH, start_y), zorder=2, arrowprops={"arrowstyle": "-|>", "color": color, "lw": 1.6, "shrinkA": 0, "shrinkB": 0})
+    for x, title in enumerate(("known or measured before", "calculated", "the result")):
+        axis.text(x, 2.62, title, ha="center", fontsize=10, color=MUTED)
+    axis.set(xlim=(-0.38, 2.38), ylim=(-0.42, 2.85))
+    axis.axis("off")
+    save_chart(figure, "021-what-comes-from-what.png")
 
 
-# ---------------------------------------------------------------- text
+KINDS_OF_DATA = {"Made-up data": ("synthetic", "synthetic_gelu", "synthetic_relu"), "Images": ("images", "images_sgd"), "Text": ("language",)}
 
-def check_claims(long: dict, fixed: dict) -> None:
-    """Statements of the text that are written by hand; an error when the results do not support one."""
-    assert long["status"] == fixed["status"] == "complete"
+
+def chart_calculated_learning(results: Results) -> None:
+    """The measured strength of learning over n / N times the loss, with our formula."""
+    figure, axes = plt.subplots(1, 3, figsize=(11.5, 3.9))
+    for axis, (title, tasks) in zip(axes, KINDS_OF_DATA.items()):
+        for group, style in ((results.layers, {"color": LEARNING_COLOR, "alpha": 0.8, "label": f"the {len(results.layers)} layers"}),
+                             ([one.layer for one in results.grown], {"color": INK, "markerfacecolor": "none", "label": f"{len(results.grown)} layers of new networks"})):
+            shown = [layer for layer in group if layer.task in tasks]
+            axis.plot([layer.growth * layer.loss_before for layer in shown], [training_fit(layer).strength for layer in shown], "o", ms=5, **style)
+        longest = axis.get_xlim()[1]
+        axis.plot([0, longest], [0, longest / LEARNING_CONSTANT], color=INK, lw=2.2, label="our formula")
+        axis.set(title=title, xlabel=r"$n\, \cdot$ loss $/\, N$", xlim=(0, longest), ylim=(0, None))
+    axes[0].set_ylabel("measured $L$")
+    legend_above(figure, axes[0], 3)
+    save_chart(figure, "021-calculated-learning.png")
+
+
+def chart_best_places(layers: list[Layer]) -> None:
+    """Twelve measured layers, everything in % of the highest learning of the layer."""
+    figure, axes = plt.subplots(len(SHOWN_SIZES), len(TASKS), figsize=(11.5, 7.6), sharex=True, sharey=True)
+    for row, neurons in zip(axes, SHOWN_SIZES):
+        for axis, (task, title) in zip(row, TASKS.items()):
+            layer = named(layers, task, neurons, neurons)
+            draw_best_places(axis, layer)
+            draw_measured(axis, layer, 0.8, 3.2, 100 / layer.learning().max())
+            places = f"measured {measured_best(layer):.2f}, formula {difference_before_training(layer):.2f}"
+            axis.set_title(f"{title}\n{places}" if neurons == SHOWN_SIZES[0] else places, fontsize=9)
+            axis.set(xlim=(0, 0.82), ylim=(-12, 112))
+        row[0].set_ylabel(f"{neurons} neurons\n\n% of the highest learning")
+    for axis in axes[-1]:
+        axis.set_xlabel("difference d")
+    legend_above(figure, axes[0, 0], 4)
+    save_chart(figure, "021-best-place-in-12-layers.png")
+
+
+def chart_what_changes_the_best_difference(layers: list[Layer]) -> None:
+    """The best difference over the size of the layer and over the number of new neurons, measured and calculated."""
+    figure, axes = plt.subplots(2, len(TASKS), figsize=(11.5, 5.4), sharey=True)
+    for (sizes, growths), (task, title) in zip(axes.T, TASKS.items()):
+        same, grown = doubled(layers, task), by_growth(layers, task)
+        for axis, places, groups in ((sizes, range(len(same)), [[layer] for layer in same]), (growths, list(grown), list(grown.values()))):
+            axis.plot(places, [mean_of(group, measured_best) for group in groups], "o", ms=6.5, color=MEASURED_BEST_COLOR, label="best, from the measurements")
+            axis.plot(places, [mean_of(group, difference_before_training) for group in groups], color=INK, lw=1.8, label="our formula")
+        sizes.set_xticks(range(len(same)), [layer.neurons for layer in same], fontsize=7.5)
+        sizes.set(title=title, xlabel="neurons in the layer", ylim=(0, 0.6))
+        growths.set(xlabel="new neurons for every old one", xlim=(0.2, 4.2))
+    axes[0, 0].set_ylabel("best difference d")
+    axes[1, 0].set_ylabel("best difference d")
+    legend_above(figure, axes[0, 0], 2)
+    save_chart(figure, "021-what-changes-the-best-difference.png")
+
+
+def chart_how_many(layers: list[Layer]) -> None:
+    """What every new neuron brings, in % of what it brings when the layer is doubled."""
+    figure, axes = plt.subplots(1, len(TASKS), figsize=(11.5, 2.9), sharey=True)
+    for axis, (task, title) in zip(axes, TASKS.items()):
+        grown = by_growth(layers, task)
+        axis.axvline(1, color=MUTED, lw=1.2, ls="--")
+        axis.plot(list(grown), [mean_of(group, partial(gain_of_a_new_neuron, layers)) for group in grown.values()], "o-", ms=6, lw=1.8, color=INK)
+        axis.set(title=title, xlabel="new neurons for every old one", xlim=(0.2, 4.2), ylim=(0, 125))
+    axes[0].text(1.06, 10, "doubled", fontsize=9, color=MUTED)
+    axes[0].set_ylabel("net gain of every new neuron,\n% of that when doubled")
+    figure.tight_layout()
+    save_chart(figure, "021-how-many-neurons.png")
+
+
+def draw_charts(results: Results) -> None:
+    layers, example = results.layers, named(results.layers, *EXAMPLE)
+    chart_copying_a_neuron()
+    chart_measurements(layers)
+    chart_two_functions(layers)
+    chart_long_training(results.long_training)
+    chart_what_comes_from_what()
+    chart_calculated_learning(results)
+    chart_derivation(example)
+    chart_best_places(layers)
+    chart_what_changes_the_best_difference(layers)
+    chart_how_many(layers)
+
+
+# ---------------------------------------------------------------- the numbers and the tables of the text
+
+def number(value: float, digits: int = 3) -> str:
+    """With this many significant digits and never with an exponent."""
+    return np.format_float_positional(value, digits, fractional=False, trim="-")
+
+
+def span(values, digits: int = 2) -> str:
+    values = list(values)
+    return f"{number(min(values), digits)} to {number(max(values), digits)}"
+
+
+def listed(values) -> str:
+    *first, last = values
+    return f"{', '.join(first)} and {last}"
+
+
+def table(rows: list[tuple]) -> str:
+    return "\n".join("| " + " | ".join(map(str, row)) + " |" for row in rows)
+
+
+def task_rows(layers: list[Layer]) -> str:
+    return table([(title, *TASK_DESCRIPTIONS[task], " or ".join(map(str, sorted({layer.networks for layer in of_task(layers, task)})))) for task, title in TASKS.items()])
+
+
+SHAPE_NAMES = {"logarithm": ("**Logarithm**", "${[[L]] \\cdot \\ln(d / d_0)}$"), "power": ("Power", "${a \\cdot d^{\\,b}}$"),
+               "hyperbola": ("Hyperbola", "${a \\cdot d / (d + b)}$"), "exponential": ("Exponential", "${a \\cdot (1 - e^{-d / b})}$"),
+               "root": ("Square root", "${a \\cdot \\sqrt{d}}$")}  # with {} around it a formula stays on one line
+
+
+def rule_of_a_shape(shape: str) -> Rule:
+    return derived_difference if shape == "logarithm" else partial(derived_with_another_shape, shape=shape)
+
+
+def shape_rows(layers: list[Layer]) -> str:
+    errors = {shape: np.mean([learning_fit(layer, moment, shape).error for layer in layers for moment in layer.moments]) for shape in LEARNING_SHAPES}
+    return table([(*names, f"{100 * errors[shape]:.1f}%", f"{mean_score(layers, rule_of_a_shape(shape)):.1f}%") for shape, names in SHAPE_NAMES.items()])
+
+
+def example_calculation(layer: Layer) -> dict[str, str]:
+    """F, L and the best difference of one layer. Every step uses the rounded numbers of the steps before, like a reader with a calculator."""
+    loss, change = number(layer.loss_before, 4), number(layer.change_in_percent())
+    forgetting, learning = number(float(change) ** 2), number(layer.added * float(loss) / (LEARNING_CONSTANT * layer.neurons))
+    best = {f"{difference:.2f}" for difference in (best_difference(float(learning), float(forgetting)), difference_before_training(layer),
+                                                   (layer.added * float(loss) / (4 * LEARNING_CONSTANT * layer.neurons * float(change) ** 2)) ** (1 / 4))}
+    assert len(best) == 1, "the rounded numbers must lead to the same difference"
+    return {"example_loss": loss, "example_change": change, "example_forgetting": forgetting, "example_learning": learning, "example_best": best.pop()}
+
+
+def move_with_another_test(layer: Layer, test: float) -> float:
+    """How far our difference moves, in %, when the small test is made with another difference."""
+    return 100 * abs(difference_before_training(layer, test=test) / difference_before_training(layer) - 1)
+
+
+def score_rows(results: Results) -> str:
+    """Our formula, two fixed numbers, and two rules that need many trainings."""
+    layers = results.layers
+    fixed, for_all = best_fixed_number(layers), best_fixed_number_for_the_sets(results.sets_for_the_constant)
+    rules = {"**our formula**": difference_before_training, f"always {fixed:g}, the best fixed number for the {len(layers)} layers": partial(fixed_number, difference=fixed),
+             f"always {for_all:g}, the best fixed number for all sets together": partial(fixed_number, difference=for_all), "our formula with the measured $[[L]]$": derived_difference}
+    rows = [(name, *(f"{mean_score(group, rule):.1f}" for group in (layers, results.other_networks, results.new_sizes))) for name, rule in rules.items()]
+    rows[0] = (rows[0][0], *(f"**{value}**" for value in rows[0][1:]))
+    return table([*rows, ("the place where learning(d) = forgetting(d), with the measured $[[L]]$ and $d_0$", f"{mean_score(layers, meeting_of_the_functions):.1f}", "–", "–")])
+
+
+def grown_scores(grown: list[GrownLayer]) -> dict[str, np.ndarray]:
+    """For every task the mean score of every fixed difference, of the longer formula and, as the last one, of ours."""
+    return {task: np.mean([one.scores() for one in grown if one.layer.task == task], axis=0) for task in (TASKS | MORE_TASKS)}
+
+
+def scores_of_both_groups(results: Results) -> tuple[np.ndarray, np.ndarray]:
+    """The same for all tasks of the small networks together, where every task counts the same, and for the deeper networks."""
+    return np.mean(list(grown_scores(results.grown).values()), axis=0), np.nanmean([one.scores() for one in results.grown_deeper], axis=0)
+
+
+def scores_of_two_formulas(grown: list[GrownLayer], as_a_loss: bool) -> list[float]:
+    """The longer formula and ours, with both ways to count the forgetting."""
+    return np.nanmean([one.scores(one.layer.size_of_the_answers if as_a_loss else 1)[FIXED_DIFFERENCES:] for one in grown], axis=0).tolist()
+
+
+def two_lowest(deeper: list[GrownLayer]) -> list[GrownLayer]:
+    """The two kinds of deeper networks in which our formula has the lowest scores."""
+    return sorted(deeper, key=lambda one: one.scores()[-1])[:2]
+
+
+def grown_rows(results: Results) -> str:
+    """The scores of our formula, of the fixed number that is best for this row, and of the two that are best for the small networks and for the deeper ones."""
+    by_task, (small, deeper) = grown_scores(results.grown), scores_of_both_groups(results)
+    differences, fixed = results.grown[0].layer.differences, slice(0, FIXED_DIFFERENCES)
+    best_small, best_deeper = int(small[fixed].argmax()), int(deeper[fixed].argmax())
+    groups = [(title, [one for one in results.grown if one.layer.task == task], by_task[task]) for task, title in (TASKS | MORE_TASKS).items()]
+    groups += [(f"**all {len(results.grown)} layers of small networks**", results.grown, small), (f"**{len(results.grown_deeper)} deeper and other networks**", results.grown_deeper, deeper)]
+    rows = []
+    for title, grown, reached in groups:
+        calculated, networks, mark = [difference for one in grown for difference in one.calculated_differences], {one.layer.networks for one in grown}, "**" * title.startswith("**")
+        rows.append((title, span(networks) if len(networks) > 1 else networks.pop(), f"{min(calculated):.2f} to {max(calculated):.2f}", f"{mark}{reached[-1]:.0f}{mark}",
+                     f"{reached[fixed].max():.0f} ({differences[reached[fixed].argmax()]:g})", f"{reached[best_small]:.0f}", f"{reached[best_deeper]:.0f}"))
+    return table(rows)
+
+
+def layer_rows(layers: list[Layer]) -> str:
+    """F and L come from the rounded numbers of the table, like for a reader with a calculator."""
+    rows = []
+    for layer in [named(layers, task, neurons, neurons) for task in TASKS for neurons in SHOWN_SIZES]:
+        loss, change, ours = number(layer.loss_before), number(layer.change_in_percent()), difference_before_training(layer)
+        rows.append((TASKS[layer.task], layer.neurons, layer.added, loss, f"{change}%", number(float(change) ** 2), number(layer.added * float(loss) / (LEARNING_CONSTANT * layer.neurons)),
+                     f"{ours:.2f}", f"{measured_best(layer):.2f}", f"{score(layer, ours, -1):.0f}", f"{part_of_the_highest_learning(layer, ours):.0f}"))
+    return table(rows)
+
+
+def scores_of_a_matrix(grown: list[GrownLayer], name: str, constants: np.ndarray) -> np.ndarray:
+    """The score when the Change of our formula is that of another matrix, or another norm of it: one row for every layer, one column for
+    every constant."""
+    reached = []
+    for one in grown:
+        difference = best_difference(strength_before_training(one.layer, constants), (100 * one.matrices[name]) ** 2)
+        reached.append(np.nanmean([score(one.layer, difference, moment) for moment in one.layer.moments], axis=0))
+    return np.array(reached)
+
+
+def best_constant(grown: list[GrownLayer], name: str) -> float:
+    """The constant with which this matrix gives the best mean score."""
+    tried = np.geomspace(1e-5, 1e5, 800)
+    return float(tried[np.nanmean(scores_of_a_matrix(grown, name, tried), axis=0).argmax()])
+
+
+def score_of_a_matrix(grown: list[GrownLayer], name: str, constant: float) -> float:
+    return float(np.nanmean(scores_of_a_matrix(grown, name, np.array([constant]))))
+
+
+def one_after_another(deeper: list[GrownLayer]) -> list[GrownLayer]:
+    """The deeper networks in which every layer sends its signal only to the next one."""
+    return [one for one in deeper if "sent_to_the_next_layer" in one.matrices]
+
+
+def gains_of_a_new_neuron(layers: list[Layer], growth: float) -> list[float]:
+    """One mean for every task."""
+    return [mean_of(by_growth(layers, task)[growth], partial(gain_of_a_new_neuron, layers)) for task in TASKS]
+
+
+def facts_about_the_choices(results: Results) -> dict[str, str]:
+    """Everything behind the four things in the formula, its one constant and the forgetting like the fourth power."""
+    sets, in_the_loss = results.sets_for_the_constant, scores_when_forgetting_counts_as_a_loss(results)
+    measured, near, without = sum(sets, []), constants_that_are_almost_as_good(results), constants_without_one_set(results)
+    powers = powers_of_the_best_difference(measured)
+    _, added, neurons, loss, change = powers
+    return {
+        "all_count": str(len(measured)), "earlier_count": str(sum(map(len, results.earlier))), "set_count": NUMBER_WORDS[len(sets)],
+        "power_added": f"{added:.2f}", "power_neurons": f"{-neurons:.2f}", "power_loss": f"{loss:.2f}", "power_change": f"{-change:.2f}",
+        "best_constant": f"{TRIED_CONSTANTS[scores_of_the_constants(results).mean(axis=0).argmax()]:.0f}", "constant_low": f"{near.min():.0f}", "constant_high": f"{near.max():.0f}",
+        "constants_without": f"{min(constant for constant, _ in without):.0f} to {max(constant for constant, _ in without):.0f}", "lost_without": f"{max(lost for _, lost in without):.0f}",
+        "real_power_score": f"{scores_of_the_constants(results, difference_with_the_real_power).mean(axis=0).max():.1f}",
+        "ours_all_sets": f"{mean_score_of_the_sets(sets, difference_before_training):.1f}",
+        "constant_in_the_loss": f"{TRIED_CONSTANTS[in_the_loss.argmax()]:.0f}", "score_in_the_loss": f"{in_the_loss.max():.1f}",
+        "smaller_in_the_loss": f"{(TRIED_CONSTANTS[in_the_loss.argmax()] / TRIED_CONSTANTS[scores_of_the_constants(results).mean(axis=0).argmax()]) ** (1 / 4):.1f}",
+        "free_score": f"{mean_score_of_the_sets(sets, partial(difference_with_free_powers, powers=powers)):.1f}", "longer_score": f"{score_of_the_longer_formula(results):.1f}",
+        **{name: " and ".join(f"{reached:.0f}" for reached in reversed(scores_of_two_formulas(results.grown, as_a_loss))) for name, as_a_loss in (("short_and_long", False), ("short_and_long_as_a_loss", True))},
+    }
+
+
+def facts_about_the_small_test(layers: list[Layer]) -> dict[str, str]:
+    """What another difference in the small test would change."""
+    with_a_corner, smooth = ([layer for layer in layers if (layer.activation == CORNER) == corner] for corner in (True, False))
+    return {
+        **{name: f"{max(move_with_another_test(layer, test) for layer in group for test in OTHER_TESTS):.0f}" for name, group in (("test_moves_corner", with_a_corner), ("test_moves_smooth", smooth))},
+        "score_other_tests": " and ".join(f"{mean_score(layers, partial(difference_before_training, test=test)):.0f}" for test in OTHER_TESTS),
+        "score_small_test": f"{mean_score(with_a_corner, partial(difference_before_training, test=SMALLEST_TEST)):.0f}",
+        "smooth_powers": f"{min(map(measured_power, smooth)):.2f} to {max(map(measured_power, smooth)):.2f}", "corner_powers": f"{min(map(measured_power, with_a_corner)):.2f} to {max(map(measured_power, with_a_corner)):.2f}",
+    }
+
+
+def facts(results: Results) -> dict[str, str]:
+    layers, others, new = results.layers, results.other_networks, results.new_sizes
+    example, fixed = named(layers, *EXAMPLE), best_fixed_number(layers)
+    always_best, all_scores = partial(fixed_number, difference=fixed), scores(layers, difference_before_training)
+    with_mistakes = {times: mean_score(layers, partial(difference_before_training, constant=LEARNING_CONSTANT / times)) for times in (1 / 10, 1 / 2, 2, 10)}
+    small, deeper = scores_of_both_groups(results)
+    fixed_in_the_new, both = results.grown[0].layer.differences, np.mean(scores_of_both_groups(results), axis=0)
+    best_small, best_deeper = (int(reached[:FIXED_DIFFERENCES].argmax()) for reached in (small, deeper))
+    each_layer = np.array([one.scores() for one in results.grown])
+    said = {kind: [part for one in results.grown if one.layer.kind == kind for part in one.forgetting_for_the_change] for kind in ("numbers", "classes")}
+    allowed = strength_before_training(example) / 4
+    return {
+        "layer_count": str(len(layers)), "other_count": str(len(others)), "new_count": str(len(new)),
+        "ours": f"{mean_score(layers, difference_before_training):.0f}", "number_score": f"{mean_score(layers, always_best):.0f}",
+        "ours_other": f"{mean_score(others, difference_before_training):.0f}", "number_other": f"{mean_score(others, always_best):.0f}",
+        "best_number_other_score": f"{mean_score(others, partial(fixed_number, difference=best_fixed_number(others))):.0f}",
+        "best_number": f"{fixed:g}", "best_number_other": f"{best_fixed_number(others):g}",
+        "fixed_tenth": f"{mean_score(layers, fixed_number):.0f}",
+        "example_networks": str(example.networks),
+        "example_learning_read": number(learning_fit(example).strength),
+        "example_best_read": f"{derived_difference(example):.2f}", **example_calculation(example),
+        "example_allowed": number(allowed, 2), "example_allowed_change": number(100 * math.sqrt(allowed), 2),
+        "main_networks": str(named(layers, "synthetic", 16, 16).networks), "difference_count": str(len(example.differences)), "task_rows": task_rows(layers),
+        "long_networks": str(results.long_training["synthetic"]["networks"]), "long_networks_text": str(results.long_training["language"]["networks"]),
+        **{f"waits_{task}": f"{waits(case).min():.0f} to {waits(case).max():.0f}" for task, case in results.long_training.items()},
+        "shape_rows": shape_rows(layers), "derived_score": f"{mean_score(layers, derived_difference):.0f}", "double": f"{2 ** (1 / 4):.2f}",
+        "grown_count": str(len(results.grown)), **facts_about_the_choices(results), **facts_about_the_small_test(layers),
+        **{name: f"{mean_score([layer for layer in results.hard_to_learn if layer.task == task], difference_before_training):.0f}" for name, task in zip(("noise_score", "chance_score"), HARD_TO_LEARN)},
+        **{name.replace("answers", "norm"): f"{score_of_a_matrix(results.grown, name, best_constant(results.grown, name)):.0f}"
+           for name in results.grown[0].matrices if name.startswith("answers_") and name != "answers_frobenius"},
+        "norm_ours": f"{score_of_a_matrix(results.grown, 'answers_frobenius', best_constant(results.grown, 'answers_frobenius')):.0f}",
+        "constant_of_the_answers": f"{best_constant(results.grown, 'answers_frobenius'):.0f}",
+        **{name: f"{np.mean([part_of_the_highest_learning(layer, difference_before_training(layer)) for layer in group]):.0f}"
+           for name, group in (("reached", layers), ("reached_images", of_task(layers, "images")), ("reached_images_sgd", of_task(layers, "images_sgd")))},
+        "reached_best": f"{np.mean([part_of_the_highest_learning(layer, measured_best(layer)) for layer in layers]):.0f}",
+        **{name: f"{np.median([real_forgetting(layer) for layer in layers if (layer.activation == CORNER) == corner]):.1f}" for name, corner in (("real_corner", True), ("real_smooth", False))},
+        "largest_test_change": f"{max(layer.change_in_percent() for layer in [*others, *(one.layer for one in results.grown_deeper)]):.0f}",
+        "big_tests": str(sum(layer.change_in_percent() > 10 for layer in others)),
+        "doubled_forgetting": span(layer.strength_of_forgetting() for layer in layers if layer.growth == 1),
+        "ours_exact": f"{mean_score(layers, difference_before_training):.1f}", **{f"read_{task}": f"{read_against_calculated(of_task(layers, task))[1]:.1f}" for task in TASKS},
+        **{f"best_{when}{name}": f"{np.mean([measured_best(layer, moment) for layer in group]):.2f}" for name, group in (("", layers), ("_other", others)) for when, moment in (("early", 0), ("late", -1))},
+        "moments_other": span(np.round(np.nanmean(scores(others, difference_before_training), axis=0))),
+        "above_the_start": str(sum(measured_best(layer) > training_fit(layer).first_start for layer in layers)),
+        "score_rows": score_rows(results), "task_scores": listed(f"{mean_score(of_task(layers, task), difference_before_training):.0f}" for task in TASKS),
+        "grown_rows": grown_rows(results), "deeper_count": str(len(results.grown_deeper)), "deeper_networks": str(sum(one.layer.networks for one in results.grown_deeper) + 1),
+        "dead_loss": f"{results.dead_network['loss_before']:.1f}", "revived_loss": f"{results.dead_network['loss'][-1][-1]:.2f}",
+        "grown_number": f"{fixed_in_the_new[best_small]:g}", "grown_ours": f"{small[-1]:.0f}", "grown_best_number": f"{small[best_small]:.0f}",
+        "lowest_ours": f"{each_layer[:, -1].min():.0f}", "lowest_fixed": f"{each_layer[:, best_small].min():.0f}",
+        "deeper_number": f"{fixed_in_the_new[best_deeper]:g}", "deeper_ours": f"{deeper[-1]:.0f}", "deeper_best_number": f"{deeper[best_deeper]:.0f}",
+        "both_best_number": f"{both[:FIXED_DIFFERENCES].max():.0f}", "both_ours": f"{both[-1]:.0f}",
+        "two_lowest": " and ".join(f"{one.scores()[-1]:.0f}" for one in two_lowest(results.grown_deeper)),
+        "deeper_number_in_small": f"{small[best_deeper]:.0f}", "grown_number_in_deeper": f"{deeper[best_small]:.0f}",
+        "gain_two": span(gains_of_a_new_neuron(layers, 2)), "gain_four": span(gains_of_a_new_neuron(layers, 4)),
+        "low_score": str(LOW_SCORE), "low_cases": str((all_scores < LOW_SCORE).sum()), "low_cases_early": str((all_scores[:, 0] < LOW_SCORE).sum()), "all_cases": str(all_scores.size),
+        "few_score": f"{mean_score(with_few_differences(layers), difference_before_training):.1f}",
+        "one_change": " and ".join(f"{mean_score(with_one_random_change(group), difference_before_training):.1f}% instead of {mean_score(group, difference_before_training):.1f}%"
+                                   for group in (others, new)),
+        "derived_other": f"{mean_score(others, derived_difference):.0f}", "derived_new": f"{mean_score(new, derived_difference):.0f}",
+        **{name: f"{with_mistakes[times]:.0f}" for name, times in (("half_wrong", 1 / 2), ("twice_wrong", 2), ("tenth", 1 / 10), ("ten_times", 10))},
+        "layer_rows": layer_rows(layers),
+        **{f"said_{kind}": " to ".join(dict.fromkeys(f"{limit:.2f}" for limit in (min(parts), max(parts)))) for kind, parts in said.items()},
+        "range_best": span(map(difference_before_training, layers)), "range_learning": span(map(strength_before_training, layers)),
+        "range_forgetting": span(layer.strength_of_forgetting() for layer in layers), "range_loss": span(layer.loss_before for layer in layers),
+        "range_added": f"{min(layer.added for layer in layers)} to {max(layer.added for layer in layers)}", "range_change": span(layer.change_in_percent() for layer in layers),
+        "range_size": span(layer.size_of_the_answers for layer in sum(results.sets_for_the_constant, []) if layer.kind == "numbers"),
+        "L": f"\\textcolor{{{LEARNING_COLOR}}}{{L}}", "F": f"\\textcolor{{{FORGETTING_COLOR}}}{{F}}",  # last, because other values contain them
+    }
+
+
+def filled(text: str, values: dict[str, str]) -> str:
+    unused = [name for name in values if f"[[{name}]]" not in text]
+    assert not unused, f"the text does not use {unused}"
+    for name, value in values.items():
+        text = text.replace(f"[[{name}]]", value)
+    assert "[[" not in text, text[text.index("[["):][:60]
+    return text
+
+
+# ---------------------------------------------------------------- claims that the text makes in words
+
+def check_claims(results: Results) -> None:
+    layers, others, new = results.layers, results.other_networks, results.new_sizes
+    assert all(len(of_task(layers, task)) == 35 for task in TASKS) and (min(map(neurons_of, layers)), max(map(neurons_of, layers))) == (2, 96)
+    assert {min(layer.growth for layer in layers), max(layer.growth for layer in layers)} == {0.25, 4} and max(layers[0].differences) == 2
+    assert EXAMPLE == ("language", 16, 16) and (TEST_DIFFERENCE, LEARNING_CONSTANT) == (0.1, 150)  # the text writes these numbers out
+    assert f"{600 ** (-1 / 4):.1f}" == "0.2" and f"{4 ** (1 / 4):.1f}" == "1.4" and f"{10 ** (2 / 4):.1f}" == "3.2" and f"{math.exp(1 / 4):.2f}" == "1.28"
+    check_claims_about_the_functions(layers)
+    check_claims_about_the_strengths(results)
+    check_claims_about_the_choices(results)
+    check_claims_about_the_new_networks(results)
+    assert all(case["differences"][0] == 0 for case in results.long_training.values())
+    assert all(waits(results.long_training[task]).max() < 1.15 * waits(results.long_training[task]).min() for task in ("synthetic", "language"))
+    for layer in layers + others + new:
+        assert math.isclose(difference_in_one_line(layer), difference_before_training(layer))
+        assert math.isclose(layer.strength_of_forgetting() * difference_before_training(layer) ** 4, layer.growth * layer.loss_before / 600)  # the answers may change by a fixed part of the loss
+    for group in (layers, others, new):  # better than every fixed number, also than the one that is best there
+        assert mean_score(group, difference_before_training) > mean_score_of_each(group, partial(fixed_number, difference=FIXED_NUMBERS)).max()
+    assert mean_score(layers, difference_before_training) >= mean_score(layers, derived_difference)  # calculating L costs nothing there
+    assert {named(layers, task, 16, 16).networks for task in TASKS if task != "language"} == {100}
+    assert sum(layer.hidden_layers > 1 for layer in others) > 0.75 * len(others) and max(layer.hidden_layers for layer in others) == 8
+    assert all(layer.networks == 1 for layer in others + new)
+    assert all(np.allclose([difference for difference in layer.differences if difference >= 0.01], [0.01, 10**-1.5, 0.1, 10**-0.5, 1]) for layer in others)
+    assert all(len(layer.differences) == len(FEW_DIFFERENCES) for layer in with_few_differences(layers))
+    assert abs(mean_score(with_few_differences(layers), difference_before_training) - mean_score(layers, difference_before_training)) < 4
     for task in TASKS:
-        result = long["cases"][task]["opposite"]
-        assert result["distance_of_equal_copies_at_the_end"] == 0, "exact copies stay exact copies"
-        assert final_improvement(result)[0] < 0.15 * final_improvement(result).max(), "exact copies hardly improve"
-        result = fixed["cases"][task]["opposite"]
-        learned, best = np.array(result["extra_improvement"]), result["best_difference"]
-        assert learned[position_of(result, 3)] < learned[position_of(result, 1)] < 0.95 * learned.max(), "learning falls again"
-        assert 0.2 < best < 0.4 and learned[position_of(result, 0.3)] > 0.9 * learned.max(), "best around 0.3, flat top"
-        assert abs(result["improvement"][0]) < 0.15 * learned.max(), "exact copies bring almost nothing"
-        assert share_at_example(result, "extra_improvement") > 60 and share_at_example(result, "forgetting") < 6
-        assert networks_that_learn_before_they_forget(result) == result["seeds"], "true for every single network"
-        errors = {name: fit["error_on_left_out_points"] for name, fit in result["learning_formulas"].items()}
-        assert errors["logarithm"] < 0.04, "the logarithm is close on every task"
-        assert max(errors, key=errors.get) == "linear", "the straight line is the worst formula"
-        assert min(errors, key=errors.get) == ("logarithm" if task in STEEP_TASKS else "saturating_exponential")
-        assert task not in STEEP_TASKS or errors["saturating_exponential"] > 0.12, "the ceiling fails on images"
-        errors = {name: fit["error_on_left_out_points"] for name, fit in result["forgetting_formulas"].items()}
-        assert min(errors, key=errors.get) == "power" and errors["exponential"] > 5, "a power, not an exponential"
-        power = result["forgetting_formulas"]["power"]["parameters"][1]
-        assert abs(power - (3 if ACTIVATIONS[task] == "ReLU" else 4)) < 0.15, "close to 3 for ReLU, to 4 for the others"
-        others = [fixed["cases"][task][way] for way in ("one_sided", "next_layer")]
-        assert others[0]["forgetting"][position_of(others[0], EXAMPLE)] > 50 * result["forgetting"][position_of(result, EXAMPLE)]
-        assert max(np.abs(others[1]["forgetting"])) < 1e-12, "the other two ways are linked differently"
-    assert fixed["cases"]["language"]["opposite"]["improvement"][0] < 0, "exact copies end a little worse on text"
-
-
-def report(long: dict, fixed: dict) -> str:
-    first = {task: long["cases"][task]["opposite"] for task in TASKS}
-    second = {task: fixed["cases"][task]["opposite"] for task in TASKS}
-    first_networks, networks = (sum(result["seeds"] for result in part.values()) for part in (first, second))
-    gaps, text = len(second["language"]["differences"]), second["language"]
-    wide = [(final_improvement(result)[position_of(result, 1e-6):position_of(result, 0.56) + 1]
-             / final_improvement(result).max()).min() for result in first.values()]
-    errors = {name: [100 * result["learning_formulas"][name]["error_on_left_out_points"] for result in second.values()]
-              for name in FORMULA_NAMES}
-    misses = [100 * largest_miss_of_the_logarithm(result) for result in second.values()]
-    exact_copies, growth, start = logarithm_letters(text)
-    scale, power = text["forgetting_formulas"]["power"]["parameters"]
-    exponential_errors = [1 + result["forgetting_formulas"]["exponential"]["error_on_left_out_points"] for result in second.values()]
-    middle = len(text["steps"]) // 2
-    learned = [share_at_example(result, "extra_improvement") for result in second.values()]
-    forgotten = [share_at_example(result, "forgetting") for result in second.values()]
-    relation_errors = [100 * error_of_learning_from_forgetting(result) for result in second.values()]
-    after_switch = [forgetting_after_the_switch(result, 1) for result in second.values()]
-    return f"""# Experiment 021: how changing copied neurons affects learning and forgetting
-
-## Context
-
-Adding neurons to a layer makes copies of its neurons: when a layer gets as many new neurons as it has, every neuron gets one copy. Experiment 020 showed that exact copies learn nothing new: they get the same correction in every training step, so they stay the same forever. With a small difference between the copies, adding the same neurons did help. We call the size of this difference the **copy gap**. How does the copy gap affect what the network learns, and what it forgets?
-
-> [!NOTE] In short: up to about 0.3, a bigger copy gap makes the network learn more after adding the neurons, but also forget more. The two do not grow together: **learning comes first, forgetting comes later.** With a copy gap of {EXAMPLE:g} the network already gets {span(learned)}% of its highest learning, and only {span(forgotten)}% of the forgetting. Figure 5 shows this in one picture.
-
-## Setup
-
-In every run the same thing happens: a small network with one hidden layer of 4 neurons is trained, 4 neurons are added to this layer, so it has 8, and the network trains again. There are no other actions.
-
-Each added neuron is a copy of one neuron of the layer. A copy gets the same weights from the layer before, so it gives the same value as its original. The weight to the next layer is split in half between the original and its copy, so the next layer gets the same sum as before, and the network gives exactly the same answers.
-
-![One neuron and its exact copy, with a number on every connection](/assets/experiments/{COPY_CHART})
-
-> [!CAPTION] Figure 1. How one neuron is copied, with made-up numbers on every connection. Left: before. Right: neuron n1 (red) gets an exact copy n1' (green). Both get 0.6 and 0.4 from the inputs, so both give 0.8. The weight 1.5 to the output is split into 0.75 and 0.75, so together they still send 0.6 + 0.6 = 1.2, and the output stays 1.3. Here each neuron gives the weighted sum of its inputs; with ReLU it is the same, because every sum is positive. Adding 4 neurons to the layer of 4 copies every neuron in this way.
-
-Only one thing changes between the runs:
-
-- **Copy gap (d):** how much each copy is changed, as a part of the neuron's own size. With d = 0 the copies are exact. With d = 0.1 the change is 10% of the neuron: it is added to one copy and taken away from the other, as growingnn does it.
-
-Two things are measured:
-
-- **Learning:** how much the loss improved since adding the neurons, which is the loss right before adding them minus the loss now. 0 means that adding the neurons brought nothing.
-- **Forgetting:** how far the answers of the network are from its old answers, right after adding the neurons and before any training. 0 means exactly the same answers.
-
-There are four tasks:
-
-- **Made-up data:** copy the numbers that a bigger random network gives (tanh, trained with Adam).
-- **Images, Adam** and **Images, SGD:** say which of 10 kinds of clothes is in a Fashion-MNIST picture (ReLU). The same data, trained with two different optimizers.
-- **Text:** guess the next token of a TinyStories text from the two tokens before it (GELU, trained with Adam).
-
-**Every dot and every result in this report is a mean value** over many small networks of the same size. Each network starts from other random weights.
-
-| | Long training | Main training |
-| --- | --- | --- |
-| Used in | Table 2 | Figures 2 to 5 |
-| Small networks | {first['synthetic']['seeds']} for each task, {first['language']['seeds']} for text | {second['images']['seeds']} for each image task, {text['seeds']} for the others |
-| Copy gaps | {len(first['language']['differences'])}, from 0 to 3.2 | {gaps}, from 0 to 3, most of them below 0.1 |
-| Training after adding the neurons | 3,000 to 9,000 steps | {min(fixed_steps_of(second))} to {max(fixed_steps_of(second))} steps |
-
-> [!CAPTION] Table 1. The two sets of trainings.
-
-## How are learning and forgetting related?
-
-This is the main question. We answer it in three steps: prepare the meta parameters, find a formula for learning and one for forgetting, and then link the two.
-
-### 1. Preparing the meta parameters
-
-Two values must be known before we can compare anything: how long the network trains after adding the neurons, and which copy gaps are worth looking at.
-
-#### How long should the network train?
-
-We added neurons to every network with {len(first['language']['differences'])} different copy gaps, trained all of them for 3,000 to 9,000 steps, and kept measuring the learning.
-
-**Answer: short enough to still see a difference between the copy gaps.** After a long training almost every copy gap ends at the same place: from 0.000001 to 0.56, every one reached at least {100 * min(wide):.0f}% of the most learning. A bigger copy gap only makes the learning start earlier. Exact copies never start.
-
-So every task gets one fixed number of steps: the moment when the copy gap that learns the most has brought a third of what it brings in the end, rounded to 50.
-
-{steps_table(long, fixed)}
-
-> [!CAPTION] Table 2. The chosen training. "Most learning" is the mean learning of the copy gap that learned the most, at the chosen moment and at the end of the long training. "Exact copies" is the mean learning of exact copies at the end. Each value is the mean of {first['synthetic']['seeds']} networks ({first['language']['seeds']} for text).
-
-#### Where do learning and forgetting meet?
-
-Now neurons are added to every network with {gaps} copy gaps, and it trains only for the steps in Table 2. Every dot in Figure 2 below is measured like this:
-
-- **One dot** is the mean value of {second['images']['seeds']} networks for each image task and {text['seeds']} for made-up data and text, all with the same copy gap. Each network starts from other random weights.
-- **Learning** is the loss right before adding the neurons minus the loss after the training of Table 2: {second['synthetic']['steps'][-1]} steps on made-up data, {second['images']['steps'][-1]} and {second['images_sgd']['steps'][-1]} on images with Adam and SGD, and {text['steps'][-1]} on text. Both losses are measured on validation data, which the network does not train on.
-- **Forgetting** is how far the answers of the network are from its old answers, right after adding the neurons and before any training, also on validation data. For made-up data it is the squared difference of the numbers, and for images and text how different the predicted probabilities are (the Kullback–Leibler divergence). For every network it is the mean of 16 random changes of the same size.
-
-![Learning and forgetting for copy gaps up to 1](/assets/experiments/{SWITCH_CHART})
-
-> [!CAPTION] Figure 2. Learning and forgetting for copy gaps up to 1, where the change is as big as the neuron itself. Each dot is the mean of {second['images']['seeds']} networks for images and {text['seeds']} for the others; for forgetting also of 16 random changes. Both are in % of their value at the LFS (dashed line), so both lines pass through 100% there. For learning, 0% is what exact copies reach. Forgetting soon leaves the picture: at d = 1 it is {span(after_switch)} times its value at the LFS.
-
-**Answer: at about 0.3 on every task.** Up to there, learning grows with the copy gap. Above it, learning falls, while forgetting grows faster and faster. We call this copy gap the **LFS**, the learning–forgetting switch. The top of the learning is flat, so a bit more or less changes little. Exact copies bring almost nothing; on text the loss was even a little worse than before.
-
-Above the LFS the network learns less and forgets more, so there is nothing to gain there. **From here on we look only at the range from 0 to the LFS.**
-
-### 2. How does the copy gap affect learning and forgetting?
-
-These are the same trainings as in Figure 2, from no copy gap to the LFS. First learning and forgetting are shown each on its own, in its own units, and then the two together.
-
-**Learning.** The y axis of Figure 3 is the learning of one network, as a mean of {text['seeds']} networks ({second['images']['seeds']} for images): the validation loss right before adding the neurons minus the validation loss after the training of Table 2. Above 0 the loss went down, below 0 it went up. The loss is the mean squared error on made-up data and the cross-entropy on images and text, so the numbers can only be compared within one task.
-
-![Learning in the units of the loss, from no copy gap to the LFS](/assets/experiments/{LEARNING_CHART})
-
-> [!CAPTION] Figure 3. Learning from no copy gap to the LFS (dashed line), in the units of the loss. Each dot is the mean of {second['images']['seeds']} networks for images and {text['seeds']} for the others. The black line is the learning formula below, with the letters of Table 3. E is the dot at d = 0: the learning of exact copies.
-
-**Forgetting.** The y axis of Figure 4 is how far the answers of the network are from its old answers, right after adding the neurons and before any training, measured on validation data. 0 means the network answers exactly as before. On made-up data it is the mean squared difference between the new and the old output numbers. On images and text it is the Kullback–Leibler divergence between the new and the old predicted probabilities. Each network is the mean of 16 random changes of the same size.
-
-![Forgetting in its own units, from no copy gap to the LFS](/assets/experiments/{FORGETTING_CHART})
-
-> [!CAPTION] Figure 4. Forgetting from no copy gap to the LFS (dashed line). Each dot is the mean of {second['images']['seeds']} networks for images and {text['seeds']} for the others, each one also of 16 random changes. The black line is the forgetting formula below, with the letters of Table 5.
-
-Learning and forgetting are measured in different units. To put them in one picture, Figure 5 shows each one as a part of its value at the LFS.
-
-![Learning and forgetting from no copy gap to the LFS](/assets/experiments/{BOTH_CHART})
-
-> [!CAPTION] Figure 5. Learning and forgetting from no copy gap to the LFS. Each dot is the mean of {second['images']['seeds']} networks for images and {text['seeds']} for the others; for forgetting also of 16 random changes. The lines only connect the dots. 100% is the mean at the LFS. For learning, 0% is what exact copies reach.
-
-- `learning = E + G × log10(1 + d / s)`
-- `forgetting = C × d^p`
-
-Where each letter comes from: **d is chosen by us, E is measured, and G, s, C and p are fitted**, which means they are the numbers that bring the formula closest to the measured dots. The examples are from text.
-
-- **d, the copy gap:** chosen by us. It is how much each copy is changed: d = 0.1 means a change of 10% of the neuron's weights, added to one copy and taken away from the other.
-- **E, the learning of exact copies:** measured, and it is the dot at d = 0 in Figure 3. We add exact copies (d = 0), train for the steps of Table 2, and measure the learning: the loss right before adding the neurons minus the loss after the training. E is the mean of {text['seeds']} networks ({second['images']['seeds']} for images), so it is simply the learning at d = 0. On text E = {exact_copies:.3f}: after {text['steps'][-1]} steps of training the loss was {-exact_copies:.3f} higher than right before the neurons were added. Exact copies stay exact copies, so they bring nothing new, and the training after adding them even made the loss a little worse.
-- **s, the start:** fitted, and it is a copy gap. It is where a bigger copy gap starts to help: much smaller copy gaps learn about as much as exact copies, and at d = s the formula gives E + 0.3 × G. On text s = {start:.4f}.
-- **G, the growth:** fitted, and it is an amount of learning, in the units of the loss like E. It is what a 10 times bigger copy gap adds: at d = 9 × s the formula gives E + G, and at d = 99 × s it gives E + 2 × G. On text, at d = 9 × {start:.4f} = {9 * start:.3f} the formula gives {exact_copies:.3f} + {growth:.3f} = {exact_copies + growth:.3f}.
-- **p, the power:** fitted. It says how fast the forgetting speeds up: a 2 times bigger copy gap forgets 2^p times more, so 8 times more for p = 3 and 16 times more for p = 4. On text p = {power:.2f}.
-- **C, the size of the forgetting:** fitted. It is the forgetting the formula gives at d = 1, where the change is as big as the neuron itself. Each task measures forgetting in its own units, so C can only be compared within one task. On text C = {scale:.2f}, so at d = 0.1 the forgetting is only {scale:.2f} × 0.1^{power:.2f} = {plain(scale * 0.1**power)}, and at d = 0.3 it is already {3**power:.0f} times more.
-
-How G and s are fitted: from the smallest copy gap up to the LFS, we take the measured learning minus E, and look for the G and s that make the squared distances between `G × log10(1 + d / s)` and these values as small as possible. C and p are fitted in the same way to the measured forgetting from d = 0.001 up to the LFS, but there each 10 times bigger forgetting counts the same, so the small values close to 0 count as much as the big ones.
-
-**Answer: learning comes first, and forgetting comes later.** Learning grows like a logarithm: fast at first, then slower and slower. Forgetting does the opposite: almost nothing at first, then faster and faster.
-
-#### Learning
-
-The letters of every task:
-
-{learning_table(fixed)}
-
-> [!CAPTION] Table 3. The measured letters for every task. On text, for example: `learning = {exact_copies:.3f} + {growth:.3f} × log10(1 + d / {plain(start)})`.
-
-We compared four simple formulas. Each one had to predict copy gaps it had not seen:
-
-{errors_table(fixed)}
-
-> [!CAPTION] Table 4. How far each formula is from a mean it has not seen, as a part of the highest learning. Smaller is better; the best one for each task is bold.
-
-The logarithm is the only one that is close on all four tasks, with a typical error of at most {max(errors['logarithm']):.1f}%. The ceiling is closer on made-up data and text, but it fails on images. The logarithm is not exact either: it keeps growing close to the LFS, where the measured learning on made-up data and text is already flat. There it misses by up to {max(misses):.0f}% of the highest learning.
-
-The start s also depends on the training: the longer the network trains, the smaller the copy gap it needs. On text, half of the highest learning needed a {half_difference_after(text, middle) / half_difference_after(text, -1):.0f} times smaller copy gap after {text['steps'][-1]} steps than after {text['steps'][middle]}.
-
-#### Forgetting
-
-The forgetting is measured on the same networks right after adding the neurons, before any training. The letters of every task:
-
-{forgetting_table(fixed)}
-
-> [!CAPTION] Table 5. The measured letters for every task, up to the LFS. The typical error is for copy gaps the formula has not seen. On text, for example: `forgetting = {scale:.1f} × d^{power:.1f}`.
-
-**The power seems to come from the activation:** it is close to 3 for ReLU and close to 4 for tanh and GELU. Each task used only one activation, so this still has to be checked. An exponential looks similar, but it does not fit: it was typically {span(exponential_errors)} times off.
-
-### 3. Learning and forgetting together
-
-Between the two lines of Figure 5 there is a range where the network learns a lot and forgets very little. A copy gap of {EXAMPLE:g} is inside this range on every task:
-
-{example_table(fixed)}
-
-> [!CAPTION] Table 6. Learning and forgetting at a copy gap of {EXAMPLE:g}, as a part of their values at the LFS.
-
-This is not only true for the means: at {EXAMPLE:g}, every one of the {networks} networks had a bigger part of its learning than of its forgetting.
-
-**One formula links the two.** The forgetting tells us how big the copy gap was, and the copy gap tells us how much was learned:
-
-- `learning = E + G × log10(1 + (forgetting / C)^(1/p) / s)`
-
-The letters are the same as in step 2, and nothing was fitted again. The learning calculated this way was typically {span(relation_errors)}% of the highest learning away from the measured one.
-
-The numbers hold for opposite changes of the two copies. We also tried two other ways of making the copies differ, and there learning and forgetting are linked differently, so they are not part of this report.
-
-## What was already known
-
-We compared the results with the papers we found.
-
-- **Identical copies stay identical** in any training with SGD ([Chen et al., 2023](https://arxiv.org/abs/2306.04251)).
-- **Opposite changes** are the best small way to split a neuron in two ([Liu et al., 2019](https://arxiv.org/abs/1910.02366)).
-- **A smaller difference delays the learning.** The delay grows like a logarithm, which was found in 1996 for networks whose neurons start almost alike (Biehl, Riegler and Wöhler, quoted by [Worschech and Rosenow, 2024](https://arxiv.org/abs/2410.09005)).
-
-In these papers we did not find how learning after a fixed training, or forgetting, depends on the size of the difference, or a formula that links the two.
-
-## Summary
-
-- **Learning comes first, forgetting comes later.** A copy gap of {EXAMPLE:g}, which is about what growingnn uses, gives {span(learned)}% of the highest learning with {span(forgotten)}% of the forgetting.
-- **Learning** grows like a logarithm of the copy gap, up to the LFS at about 0.3. Above it, learning falls and forgetting grows faster and faster. Without a copy gap there is no learning.
-- **Forgetting** grows like a power of the copy gap: about the 3rd power on the tasks with ReLU, and the 4th on those with tanh and GELU.
-- **One formula links them,** and it was {span(relation_errors)}% off on the four tasks.
-- **So far this is shown only for one small layer.** The letters were measured on each task, not predicted.
-"""
-
-
-def fixed_steps_of(results: dict) -> list[int]:
-    return [result["steps"][-1] for result in results.values()]
-
-
-def without_single_networks(result: dict) -> dict:
-    return {key: value for key, value in result.items() if not key.endswith("_per_seed")}
+        for rule in (measured_best, difference_before_training):  # bigger layers need a smaller difference, more new neurons a bigger one
+            big, middle = ([layer for layer in doubled(layers, task) if layer.neurons in sizes] for sizes in ((48, 64, 96), (6, 8, 12, 16)))
+            assert mean_of(big, rule) < mean_of(middle, rule) and mean_of(by_growth(layers, task)[1], rule) < mean_of(by_growth(layers, task)[4], rule)
+        measured, ours = ({layer.neurons: rule(layer) for layer in doubled(layers, task)} for rule in (measured_best, difference_before_training))
+        assert measured[2] < measured[4] and (ours[2] > ours[4]) == (task == "synthetic")  # in very small layers the best difference rises with the size, in the formula too, but not for made-up data
+    measured, ours = ({layer.neurons: rule(layer) for layer in doubled(layers, "language")} for rule in (measured_best, difference_before_training))
+    assert measured[4] < measured[12] > measured[32] > measured[96] and ours[4] < ours[12] > ours[32] > ours[96]
+    assert mean_of(by_growth(layers, "language")[4], difference_before_training) > 1.3 * mean_of(by_growth(layers, "language")[4], measured_best)  # too big for text with many new neurons
+    assert all(90 < gain < 110 for gain in gains_of_a_new_neuron(layers, 0.5)) and max(gains_of_a_new_neuron(layers, 2)) < 100
+
+
+def check_claims_about_the_strengths(results: Results) -> None:
+    layers, others = results.layers, results.other_networks
+    for one in results.grown:  # what the formula says about the weights is what their matrices say
+        assert abs(one.matrices["weights"] - change_of_the_weights(one.layer)) < 0.02
+    assert f"{100 * math.sqrt(1 / 2):.0f}" == "71"
+    middle = {task: read_against_calculated(of_task(layers, task))[1] for task in TASKS}
+    assert middle["synthetic"] > 2 * middle["language"] > middle["images"] > middle["images_sgd"]
+    follows = {task: np.corrcoef(*np.log([[layer.growth * layer.loss_before, training_fit(layer).strength] for layer in of_task(layers, task)]).T)[0, 1] for task in TASKS}
+    assert min(follows["synthetic"], follows["language"]) > 0.85 and max(follows["images"], follows["images_sgd"]) < 0.8  # L follows the formula with made-up data and text
+    early, late = (np.mean([measured_best(layer, moment) for layer in layers]) for moment in (0, -1))
+    assert PARTS_OF_THE_LONG_TRAININGS[0] == 0.1 and len(PARTS_OF_THE_LONG_TRAININGS) == 4
+    assert abs(late / early - 1) < 0.1 and np.mean([measured_best(layer) for layer in others]) < 0.7 * np.mean([measured_best(layer, 0) for layer in others])  # only a long training changes the best difference
+
+
+def check_claims_about_the_choices(results: Results) -> None:
+    layers, others, new = results.layers, results.other_networks, results.new_sizes
+    sets = results.sets_for_the_constant
+    powers = powers_of_the_best_difference(sum(sets, []))
+    assert all(abs(power - 0.25) < 0.1 for power in powers[1:] * (1, -1, 1, -1))
+    ours = mean_score_of_the_sets(sets, difference_before_training)
+    assert mean_score_of_the_sets(sets, partial(difference_with_free_powers, powers=powers)) < ours
+    assert scores_when_forgetting_counts_as_a_loss(results).max() > score_of_the_longer_formula(results) - 0.5  # both are equally good when both were chosen for this way to count
+    assert all(constant > 100 for constant, _ in constants_without_one_set(results)) and max(lost for _, lost in constants_without_one_set(results)) < 3
+    assert scores_of_the_constants(results, difference_with_the_real_power).mean(axis=0).max() < ours
+    for group in (others, new):  # one random change is enough
+        assert abs(mean_score(group, difference_before_training) - mean_score(with_one_random_change(group), difference_before_training)) < 1.5
+    assert all(abs(mean_score(layers, partial(difference_before_training, test=test)) - mean_score(layers, difference_before_training)) < 3 for test in OTHER_TESTS)
+    wrong = {times: mean_score(layers, partial(difference_before_training, constant=LEARNING_CONSTANT / times)) for times in (1 / 10, 1 / 2, 2, 10)}
+    assert max(wrong.values()) < mean_score(layers, difference_before_training) and min(wrong[1 / 2], wrong[2]) > 90 and wrong[10] < wrong[1 / 10] - 5  # a big mistake costs more when L is too big
+
+
+def check_claims_about_the_new_networks(results: Results) -> None:
+    assert {one.layer.task for one in results.grown} == set(TASKS | MORE_TASKS) and len(results.grown) == 30
+    assert {(one.layer.neurons, one.layer.added) for one in results.grown} == {(4, 4), (16, 8), (16, 16), (16, 32), (64, 64)}
+    assert all(np.allclose(one.layer.differences, [0, 0.01, 0.02, 0.04, 0.07, 0.1, 0.15, 0.2, 0.3, 0.45, 0.7]) for one in results.grown + results.grown_deeper)
+    assert {one.layer.name for one in results.grown_deeper} == {layer.name for layer in results.other_networks}
+    dead = results.dead_network  # all differences below 0.3 leave it dead, all others bring it back
+    assert [one.layer.name for one in results.grown_deeper if one.layer.networks == 1] == [dead["name"]] and {one.layer.networks for one in results.grown_deeper} == {1, 2}
+    assert dead["largest_difference_between_two_answers"] == 0 and dead["differences"][-1] == 1 and [loss < 0.7 for loss in dead["loss"][-1]] == [difference >= 0.3 for difference in dead["differences"]]
+    small, deeper = scores_of_both_groups(results)
+    fixed = slice(0, FIXED_DIFFERENCES)
+    assert all(reached[-1] > reached[fixed].max() for reached in (small, *grown_scores(results.grown).values()))  # better than the best fixed number, also in every task
+    assert abs(deeper[-1] - deeper[fixed].max()) < 5 and ((small + deeper) / 2)[-1] - ((small + deeper) / 2)[fixed].max() > 10  # this one only as good, but the same formula for both
+    assert small[fixed].argmax() != deeper[fixed].argmax()
+    (longer, ours), (longer_as_a_loss, ours_as_a_loss) = (scores_of_two_formulas(results.grown, as_a_loss) for as_a_loss in (False, True))
+    assert ours > longer and ours_as_a_loss < longer_as_a_loss  # each is better with the way to count for which it was made
+    for one in two_lowest(results.grown_deeper):  # their learning jumps up and down from one difference to the next
+        rises = np.diff(one.layer.learning()) > 0
+        assert (rises[1:] != rises[:-1]).sum() >= 4
+    assert sorted(one.scores()[-1] for one in results.grown_deeper)[2] > 50
+    ours = score_of_a_matrix(results.grown, "answers_frobenius", best_constant(results.grown, "answers_frobenius"))
+    norms = [name for name in results.grown[0].matrices if name.startswith("answers_")]
+    assert max(score_of_a_matrix(results.grown, name, best_constant(results.grown, name)) for name in norms) - ours < 2  # no other norm is clearly better
+    lined_up = one_after_another(results.grown_deeper)
+    for name, lost in (("weights", 20), ("sent_to_the_next_layer", 5)):  # good in the small networks, bad with the same constant in the deeper ones
+        constant = best_constant(results.grown, name)
+        assert score_of_a_matrix(results.grown, name, constant) > 80 and score_of_a_matrix(lined_up, "answers_frobenius", best_constant(results.grown, "answers_frobenius")) - score_of_a_matrix(lined_up, name, constant) > lost
+
+
+def check_claims_about_the_functions(layers: list[Layer]) -> None:
+    assert all(layer.learning()[-1] < layer.learning().max() for layer in layers)  # very different copies learn less again
+    assert all(layer.forgetting_at(big) < layer.strength_of_forgetting() * big**4 for layer in layers for big in (0.3, 0.5, 1.0))
+    with_two_numbers = [mean_score(layers, rule_of_a_shape(shape)) for shape in LEARNING_SHAPES if shape != "root"]
+    assert max(with_two_numbers) - min(with_two_numbers) < 2 and mean_score(layers, rule_of_a_shape("root")) < min(with_two_numbers)
+    for layer in layers:
+        for moment in layer.moments:  # at the highest place the network learns more than it forgets
+            assert derived_difference(layer, moment) > math.exp(1 / 4) * learning_fit(layer, moment).second
+    for layer in (named(layers, "images", 16, 16), named(layers, "images_sgd", 16, 16)):
+        assert 0.25 < layer.learning_at(learning_fit(layer).second) / layer.learning().max() < 0.35
+    tried = np.geomspace(0.02, 1, 100_000)  # the formula is the highest place of the two functions
+    assert abs(tried[(0.03 * np.log(tried / 0.01) - 1.5 * tried**4).argmax()] - best_difference(0.03, 1.5)) < 1e-4
 
 
 def main() -> None:
-    long, fixed = read_json(RUNS / "summary.json"), read_json(RUNS / "summary_fixed_steps.json")
-    check_claims(long, fixed)
-    chart_copying_a_neuron()
-    chart_switch(fixed)
-    chart_learning_in_loss_units(fixed)
-    chart_forgetting_in_its_units(fixed)
-    chart_both(fixed)
-    REPORT.write_text(report(long, fixed), encoding="utf-8")
-    during_training = {task: {label: np.array(case["opposite"]["improvement"])[:, position_of(case["opposite"], difference)].tolist()
-                              for difference, (_, label) in SHOWN_DIFFERENCES.items()} | {"steps": case["opposite"]["steps"]}
-                       for task, case in long["cases"].items()}
-    tasks = {task: {"settings": case["settings"], **{way: without_single_networks(case[way]) for way in WAYS}}
-             for task, case in fixed["cases"].items()}
-    SNAPSHOT.write_text(json.dumps({"script": "experiments/exp024_1_neuron_difference.py",
-                                    "results": RUNS.relative_to(ROOT).as_posix(), "updated_at": fixed["updated_at"],
-                                    "improvement_during_the_long_training": during_training, "fixed_steps": tasks}), encoding="utf-8")
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--collect", action="store_true", help="read the result files again and rewrite the snapshot")
+    if parser.parse_args().collect:
+        collect()
+    results = read_results()
+    check_claims(results)
+    draw_charts(results)
+    REPORT.write_text(filled(TEXT.read_text(encoding="utf-8"), facts(results)), encoding="utf-8")
     print(f"wrote {REPORT.relative_to(ROOT)}")
 
 
