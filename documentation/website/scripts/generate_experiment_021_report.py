@@ -1,6 +1,7 @@
 """Build the Experiment 021 report: two simple functions of the difference d, and the best d derived from them.
 
-Trains nothing. ``--collect`` reads the result files of Experiments 024.1, 024.2, 024.5 and 024.6 and writes the snapshot;
+Trains nothing. ``--collect`` reads the result files of Experiments 024.1, 024.2, 024.5 and 024.6 and writes the snapshot (their
+scripts are in the commit c88ebf4; experiments/exp024_1_difference_of_copied_neurons.py is their short version);
 without it the report is built from the snapshot alone. The text is in experiment_021_report.md, where every [[name]] is filled in
 from here:
 
