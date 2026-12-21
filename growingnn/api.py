@@ -8,7 +8,8 @@
 Every setting after ``epochs`` is optional. Settings that belong together are one small object:
 
 - ``Cosine``: a learning rate that falls from ``start`` to ``end`` along a cosine;
-- ``MonteCarlo`` with ``Score``: how the search picks the growth action after each generation;
+- ``BoltzmannSearch`` with ``Score``: how the search picks the growth action after each generation;
+- ``MonteCarlo``: the earlier search, a Monte Carlo tree search with a time budget;
 - ``SimulationSet``: the small part of the data the search trains candidates on;
 - ``Actions``: which kinds of actions the search may use;
 - ``Board``: the live experiment board, written to a folder.
@@ -36,10 +37,11 @@ from torch.utils.data import DataLoader
 from growingnn.actions.action import Action
 from growingnn.actions.registry import generate_all_actions
 from growingnn.board.experiment_board import ExperimentBoard
+import growingnn.core.config as project_config
 from growingnn.core.config import SIMULATION_SET_SIZE, RunningConfig, default_training_device
 from growingnn.core.traced_model import TracedModel
 from growingnn.simulation.score_functions.simulation_score import SimulationScore
-from growingnn.simulation.simulation_algorithms import montecarlo_alg_2
+from growingnn.simulation.simulation_algorithms import boltzmann_search_alg, montecarlo_alg_2
 from growingnn.simulation.simulation_schedulers import AlwaysSimulationScheduler
 from growingnn.simulation.simulation_set import DEFAULT_SIMULATION_SET, sample_loaders
 from growingnn.training import trainer
@@ -99,6 +101,65 @@ class MonteCarlo:
     ucb_c: float | None = None
     rollout_depth: int | None = None
     score: Score = field(default_factory=Score)
+
+    def _running_config_settings(self) -> dict[str, Any]:
+        """What this search sets in the run's configuration."""
+        return {
+            "simulation_alg": montecarlo_alg_2,
+            "simulation_scheduler": AlwaysSimulationScheduler(self.seconds, self.scoring_epochs),
+            "simulation_score": self.score.simulation_score(),
+            "mcts_ucb1_c": self.ucb_c,
+            "mcts_rollout_depth": self.rollout_depth,
+        }
+
+
+@dataclass(frozen=True)
+class BoltzmannSearch:
+    """The default search: it measures the possible actions, the good ones several times, and picks the best one.
+
+    Measuring an action means: apply it to a copy of the network, train that for *scoring_epochs* on the simulation
+    set and score it with *score*. The same action gets another score with another training seed, so one high score
+    can be luck. That is why the search returns to good actions and compares the means. It measures
+    *rollouts_per_action* times as often as there are possible actions, at most *max_rollouts* times. Unlike
+    ``MonteCarlo`` it has no time budget: a search takes as long as its measurements, so it gets longer as the network
+    grows (on CIFAR-10, from minutes for a small network to about two hours for a network of a million parameters).
+
+    An action keeps its full chance for *visit_patience* measurements, and every further one multiplies it by
+    *visit_decay*. So the search moves on to other actions, but a good one can always be measured again.
+
+    *temperature* says how strongly a better action is preferred: the lower, the more strongly. Set it well below
+    the score differences between the actions of your task; the default fits CIFAR-10 accuracies, where the best
+    actions of a search lie within about 0.01. *explore_weight* says how often a new action is tried instead of a
+    measured one. *prescore_weight* says how strongly the action types and layers that did well in the previous
+    search are tried first; 0 switches it off.
+    """
+
+    max_rollouts: int = project_config.BS_MAX_ROLLOUTS
+    rollouts_per_action: float = project_config.BS_ROLLOUTS_PER_ACTION
+    visit_patience: int = project_config.BS_VISIT_PATIENCE
+    visit_decay: float = project_config.BS_VISIT_DECAY
+    scoring_epochs: int = project_config.BS_SCORING_EPOCHS
+    score: Score = field(default_factory=Score)
+    temperature: float = project_config.BS_TEMPERATURE
+    explore_weight: float = project_config.BS_EXPLORE_WEIGHT
+    prescore_weight: float = project_config.BS_PRESCORE_WEIGHT
+
+    def _running_config_settings(self) -> dict[str, Any]:
+        """What this search sets in the run's configuration; a new search object for every run."""
+        return {
+            "simulation_alg": boltzmann_search_alg.BoltzmannSearchAlgorithm(
+                max_rollouts=self.max_rollouts,
+                rollouts_per_action=self.rollouts_per_action,
+                visit_patience=self.visit_patience,
+                visit_decay=self.visit_decay,
+                temperature=self.temperature,
+                explore_weight=self.explore_weight,
+                prescore_weight=self.prescore_weight,
+            ),
+            # The search counts rollouts and does not read the time.
+            "simulation_scheduler": AlwaysSimulationScheduler(0.0, self.scoring_epochs),
+            "simulation_score": self.score.simulation_score(),
+        }
 
 
 @dataclass(frozen=True)
@@ -171,7 +232,7 @@ def train_generations(
     optimizer: torch.optim.Optimizer | None = None,
     max_grad_norm: float | None = None,
     learning_rate: float | Cosine | None = None,
-    search: MonteCarlo = MonteCarlo(),
+    search: BoltzmannSearch | MonteCarlo = BoltzmannSearch(),
     simulation_set: SimulationSet = SimulationSet(),
     actions: Actions = Actions(),
     stop: BaseStopper | None = None,
@@ -193,6 +254,7 @@ def train_generations(
     replaces the optimizer's own learning rate.
     *criterion* is the loss (cross-entropy when None). *stop* ends training early (for example
     ``AccuracyStopper(0.99)``).
+    *search* is ``BoltzmannSearch`` (the default) or ``MonteCarlo``.
     """
     task = task or ClassificationTask()
     device = device or default_training_device()
@@ -204,9 +266,6 @@ def train_generations(
     config = RunningConfig(
         generations=generations,
         epochs=epochs,
-        simulation_alg=montecarlo_alg_2,
-        simulation_scheduler=AlwaysSimulationScheduler(search.seconds, search.scoring_epochs),
-        simulation_score=search.score.simulation_score(),
         simulation_set_size=simulation_set.examples(train),
         simulation_set=simulation_set.method,
         quiet=quiet,
@@ -217,8 +276,7 @@ def train_generations(
         max_grad_norm=max_grad_norm,
         task=task,
         criterion=criterion or nn.CrossEntropyLoss(),
-        mcts_ucb1_c=search.ucb_c,
-        mcts_rollout_depth=search.rollout_depth,
+        **search._running_config_settings(),
         **settings,
     )
     actions.apply(config)

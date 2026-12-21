@@ -78,10 +78,16 @@ class ExperimentBoard:
         for sub in ("graphs", "generations", "simulations", "metrics"):
             (self.root / sub).mkdir(parents=True, exist_ok=True)
 
+    @property
+    def current_generation(self) -> int:
+        """The generation the run is in; a search reports its result for this generation."""
+        return self._current_generation
+
     def bind_config(self, config: RunningConfig) -> None:
         sched = config.simulation_scheduler
         sim_alg = config.simulation_alg
-        sim_alg_name = getattr(sim_alg, "__name__", "none") if sim_alg is not None else "none"
+        # A search is a module (its __name__) or an object that keeps state for the run (its class name).
+        sim_alg_name = getattr(sim_alg, "__name__", type(sim_alg).__name__) if sim_alg is not None else "none"
         learning_rate_mode, learning_rate_alpha = (
             config.lr_scheduler.learning_rate_config_board_labels()
         )

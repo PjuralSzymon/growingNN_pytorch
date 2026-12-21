@@ -10,7 +10,7 @@ from torch.utils.data import DataLoader, TensorDataset
 
 import growingnn as gnn
 import growingnn.core.config as project_config
-from growingnn.simulation.simulation_algorithms import montecarlo_alg_2
+from growingnn.simulation.simulation_algorithms import boltzmann_search_alg, montecarlo_alg_2
 
 
 def _loaders(examples=32):
@@ -125,6 +125,41 @@ def test_a_short_run_trains_and_scores_candidates_with_the_sent_optimizer(monkey
     assert len(optimizers) > 2  # one for each generation and one for every scored candidate
     assert {optimizer.defaults["weight_decay"] for optimizer in optimizers} == {0.05}
     assert {optimizer.param_groups[0]["lr"] for optimizer in optimizers} == {0.002}
+
+
+def test_boltzmann_search_is_the_default_and_every_run_gets_its_own_search(received):
+    train, val = _loaders()
+    searches = []
+    for _ in range(2):
+        gnn.train_generations(_Small(), train, val, generations=1, epochs=1, device="cpu")
+        searches.append(received["config"].simulation_alg)
+
+    first, second = searches
+    assert isinstance(first, boltzmann_search_alg.BoltzmannSearchAlgorithm)
+    assert (first.max_rollouts, first.rollouts_per_action) == (project_config.BS_MAX_ROLLOUTS,
+                                                              project_config.BS_ROLLOUTS_PER_ACTION)
+    assert (first.temperature, first.visit_patience, first.visit_decay) == (
+        project_config.BS_TEMPERATURE, project_config.BS_VISIT_PATIENCE, project_config.BS_VISIT_DECAY)
+    assert received["config"].simulation_scheduler.simulation_epochs == project_config.BS_SCORING_EPOCHS
+    assert first.previous_search_scores is not second.previous_search_scores  # no memory of another run
+
+
+def test_boltzmann_search_settings_reach_the_trainers_config(received):
+    train, val = _loaders()
+
+    gnn.train_generations(
+        _Small(), train, val, generations=1, epochs=1, device="cpu",
+        search=gnn.BoltzmannSearch(max_rollouts=40, rollouts_per_action=1.5, visit_patience=2, visit_decay=0.7,
+                                   scoring_epochs=5, score=gnn.Score(accuracy=1.0, parameters=0.0), temperature=0.01,
+                                   explore_weight=20.0, prescore_weight=0.02))
+
+    config = received["config"]
+    search = config.simulation_alg
+    assert (search.max_rollouts, search.rollouts_per_action) == (40, 1.5)
+    assert (search.visit_patience, search.visit_decay) == (2, 0.7)
+    assert (search.temperature, search.explore_weight, search.prescore_weight) == (0.01, 20.0, 0.02)
+    assert config.simulation_scheduler.simulation_epochs == 5
+    assert config.simulation_score.weights["weight_countW"] == 0.0
 
 
 def test_defaults_keep_the_librarys_settings(received):

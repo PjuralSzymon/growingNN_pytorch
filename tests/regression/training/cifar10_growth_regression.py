@@ -113,7 +113,20 @@ class ResidualStarter(nn.Module):
 
 # Training ---------------------------------------------------------------------------------------
 
-def train_seed(seed: int, folder: Path) -> dict:
+def regression_search() -> gnn.MonteCarlo:
+    return gnn.MonteCarlo(seconds=SEARCH_SECONDS, scoring_epochs=SCORING_EPOCHS, ucb_c=1.0,
+                          rollout_depth=0,  # score each candidate itself, no random follow-up actions
+                          score=candidate_score())
+
+
+def candidate_score() -> gnn.Score:
+    return gnn.Score(accuracy=1.0, parameters=0.0, average_last_epochs=2)
+
+
+def train_seed(seed: int, folder: Path, search: gnn.MonteCarlo | gnn.BoltzmannSearch | None = None,
+               name: str = "CIFAR-10 growth regression", experiment_id: str = "cifar10_growth_regression") -> dict:
+    """Train one seed. An experiment that compares with the regression passes its own *search*; the
+    data, the network, the training and the simulation set stay those of the regression."""
     gnn.seed_all(seed)
     model = ResidualStarter()
     train, val, clean_train, test = cifar10_loaders()
@@ -125,15 +138,13 @@ def train_seed(seed: int, folder: Path) -> dict:
         optimizer=torch.optim.SGD(model.parameters(), lr=0.1, momentum=0.9, weight_decay=0.0001),
         max_grad_norm=1.0,
         learning_rate=gnn.Cosine(start=0.1, end=0.001, epochs=SCHEDULE_EPOCHS),
-        search=gnn.MonteCarlo(seconds=SEARCH_SECONDS, scoring_epochs=SCORING_EPOCHS, ucb_c=1.0,
-                              rollout_depth=0,  # score each candidate itself, no random follow-up actions
-                              score=gnn.Score(accuracy=1.0, parameters=0.0, average_last_epochs=2)),
+        search=search if search is not None else regression_search(),
         # Drawn from the un-augmented training images.
         simulation_set=gnn.SimulationSet("ccs", fraction=SIMULATION_SET_FRACTION, source=clean_train, seed=seed),
         actions=gnn.Actions(shrink=False, dropout=False),
         stop=gnn.AccuracyStopper(target_accuracy=0.999),
-        board=gnn.Board(folder / "board", name="CIFAR-10 growth regression", dataset="cifar10",
-                        experiment_id=f"cifar10_growth_regression_seed{seed}"),
+        board=gnn.Board(folder / "board", name=name, dataset="cifar10",
+                        experiment_id=f"{experiment_id}_seed{seed}"),
     )
     torch.save(history, folder / "history.pt")
     return {
