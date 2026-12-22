@@ -1,7 +1,7 @@
 {
  "script": "experiments/exp024_tinystories_fixed_action_lists.py --grown-only",
  "results": "experiments/output/tinystories_2065876/exp024_tinystories_fixed_action_lists_after_fix",
- "before_the_fix_and_from_scratch": "documentation/website/data/experiments/experiment-020-before-doubling-fix.json",
+ "before_the_fix_and_from_scratch": "documentation/website/data/experiments/experiment-021-before-doubling-fix.json",
  "status": "complete",
  "done": 14,
  "total": 14,

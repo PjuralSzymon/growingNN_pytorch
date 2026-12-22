@@ -1,4 +1,4 @@
-# Experiment 020: growing along fixed lists of actions
+# Experiment 021: growing along fixed lists of actions
 
 ## Context
 
@@ -14,7 +14,7 @@ The network describes every token by a few numbers, its **token vector**: 4 at t
 
 **What we saw first: the doubling lists hardly learned.**
 
-![Validation loss and parameters before the fix](/assets/experiments/020-grown-training-before-fix.png)
+![Validation loss and parameters before the fix](/assets/experiments/021-grown-training-before-fix.png)
 
 > [!CAPTION] Figure 1. Before the fix: the seven lists, seed 1. Top: validation loss after every epoch; the numbers under the Gradual widening line are its widenings of the token vector. Bottom: parameters on a log scale. Each line is one list of actions; Table 3 says what each list does. Gray lines are generation boundaries (10 epochs per generation); an action is applied at the boundary.
 
@@ -22,7 +22,7 @@ Before the fix, Doubling grew to 602,124 parameters and its loss stayed near 4.2
 
 **How a layer gets wider.** The action Add neurons makes a layer wider by ×1.5 or ×2, and it has to keep what the network has learned. With ×1.5 every new neuron is a different mix of two neighbouring old neurons. With ×2 every neuron gets a second copy of itself, and the weights that read both copies are halved, so the network computes the same as before:
 
-![Doubling one neuron in a small example network](/assets/experiments/020-doubling-a-neuron.png)
+![Doubling one neuron in a small example network](/assets/experiments/021-doubling-a-neuron.png)
 
 > [!CAPTION] Figure 2. Doubling neuron n1 in a small example network with made-up numbers and no activation function. In each circle: the neuron's name and its value for the inputs x1 = 1 and x2 = 0.5. On each line: the weight. Left: the network before. Middle: before the fix, the copy n1' (green) gets exactly the weights of n1 (orange), and both send half of the old weight 1.5 to the output. Right: now, 10% of the weights of the next neuron, n2, is added to n1 and taken from n1'. In all three the output stays 1.3, so doubling does not change what the network computes.
 
@@ -41,7 +41,7 @@ After four doublings the network had 64 values and still used only 4. With a lit
 
 **The fix: copies that differ a little** (right of Figure 2). growingnn now adds 10% of the next neuron's weights to one copy and takes the same amount from the other. Their values differ (0.83 and 0.77), but their sum and the output stay the same, and from the first step they get different corrections. Nothing else in growingnn changed between the two sets of runs.
 
-![Validation loss and parameters with the fix](/assets/experiments/020-grown-training.png)
+![Validation loss and parameters with the fix](/assets/experiments/021-grown-training.png)
 
 > [!CAPTION] Figure 3. With the fix: the same seven lists and the same seed, drawn as in Figure 1. The loss axis starts a little lower, at 2.6, because the losses now get that low.
 
@@ -102,7 +102,7 @@ All lists widen the token vector first, because only that adds many parameters: 
 
 **What we check: how the validation loss moves along every list, and how much it changes after each kind of action.**
 
-![Validation loss of the grown networks from epoch 40 on](/assets/experiments/020-grown-training-from-epoch-40.png)
+![Validation loss of the grown networks from epoch 40 on](/assets/experiments/021-grown-training-from-epoch-40.png)
 
 > [!CAPTION] Figure 4. The validation losses of Figure 3 from epoch 40 on, at a larger scale: seed 1, after every epoch. Gray lines are generation boundaries (10 epochs per generation); the last two actions are applied at epochs 50 and 60. The five doubling lists that start with attention have the same actions until epoch 50.
 
@@ -148,7 +148,7 @@ Every final network was trained in two ways. Both end with exactly the same laye
 
 **What we check: the validation loss after the last epoch.**
 
-![Validation loss after the last epoch, grown and from scratch](/assets/experiments/020-final-loss.png)
+![Validation loss after the last epoch, grown and from scratch](/assets/experiments/021-final-loss.png)
 
 > [!CAPTION] Figure 5. Validation loss after epoch 100: grown along the list (filled) and the same network trained from scratch (hollow), the best grown network on top. One dot per seed; where two seeds are close they look like one dot. The numbers are means of the two seeds. The two controls were not trained from scratch.
 
