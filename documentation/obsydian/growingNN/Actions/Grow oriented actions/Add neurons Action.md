@@ -21,7 +21,7 @@ A layer from `traced.resizable_layer_weights()` is skipped when
 
 `AddNeurons.generate_all_actions(traced, ratio, running_config)` emits `AddNeurons([layer_id, ratio, difference, seed])` for every layer that is left. The action holds everything it needs, so executing it again on the same network gives the same weights.
 
-The trainer puts what the formula needs from the training into the run's configuration: the first 100 validation examples (`small_test_examples`) at the start, and the validation loss of the last epoch (`loss_before_search`) after every generation. Without them (for example in `gnn.list_candidate_actions`) every action gets the same difference, `ADD_NEURONS_DIFFERENCE_WITHOUT_DATA`.
+The trainer puts what the formula needs from the training into the run's configuration: the first 100 validation examples (`examples_to_measure_change`) at the start, and the validation loss of the last epoch (`loss_before_search`) after every generation. These are two separate things: on the examples only the Change is measured, not the loss. Without the two (for example in `gnn.list_candidate_actions`) every action gets the same difference, `ADD_NEURONS_DIFFERENCE_WITHOUT_DATA`.
 
 ---
 

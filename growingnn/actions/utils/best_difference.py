@@ -54,14 +54,14 @@ def best_difference(new_neurons: int, old_neurons: int, loss: float, change: flo
 def best_difference_for(gm: fx.GraphModule, layer_output: WidthGroup, new_size: int, seed: int,
                         running_config: RunningConfig | None) -> float:
     """The best difference when *layer_output* of *gm* grows to *new_size* with the copies and changes that
-    *seed* gives. The loss and the test examples come from the training (``loss_before_search`` and
-    ``small_test_examples`` of *running_config*); without them, ADD_NEURONS_DIFFERENCE_WITHOUT_DATA. *gm*
-    itself stays as it is."""
-    if running_config is None or running_config.loss_before_search is None or running_config.small_test_examples is None:
+    *seed* gives. The loss is the one the training measured (``loss_before_search`` of *running_config*). Only
+    the Change is measured here, on ``examples_to_measure_change``. Without them, ADD_NEURONS_DIFFERENCE_WITHOUT_DATA.
+    *gm* itself stays as it is."""
+    if running_config is None or running_config.loss_before_search is None or running_config.examples_to_measure_change is None:
         return config.ADD_NEURONS_DIFFERENCE_WITHOUT_DATA
     exact, different = (network_with_copies(gm, layer_output, new_size, difference, seed)
                         for difference in (0.0, config.ADD_NEURONS_TEST_DIFFERENCE))
-    change = change_of_the_answers(exact, different, running_config.small_test_examples)
+    change = change_of_the_answers(exact, different, running_config.examples_to_measure_change)
     return best_difference(new_size - layer_output.size, layer_output.size, running_config.loss_before_search, change)
 
 
@@ -96,9 +96,10 @@ def matrix_of_answers(outputs: torch.Tensor, targets: torch.Tensor) -> torch.Ten
     return rows.softmax(1).sqrt()
 
 
-def small_test_examples(loader: Iterable, task: Task, device: str | torch.device) -> tuple[torch.Tensor, torch.Tensor]:
+def choose_examples_to_measure_change(loader: Iterable, task: Task, device: str | torch.device) -> tuple[torch.Tensor, torch.Tensor]:
     """The first examples of the first batch of *loader*, as many as give ADD_NEURONS_TEST_ANSWERS answers (one text
-    has many), as model inputs and targets on *device*."""
+    has many), as model inputs and targets on *device*. The targets only say what kind of answers these are and
+    which of them are padding: no loss is calculated with them."""
     inputs, targets = next(iter(loader))
     answers_of_an_example = max(task.weight(targets) / len(targets), 1e-9)
     kept = max(1, math.ceil(config.ADD_NEURONS_TEST_ANSWERS / answers_of_an_example))

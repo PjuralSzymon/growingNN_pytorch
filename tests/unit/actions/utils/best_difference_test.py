@@ -8,7 +8,7 @@ import torch.nn as nn
 from torch.utils.data import DataLoader, TensorDataset
 
 from growingnn.actions.add_neurons import AddNeurons
-from growingnn.actions.utils.best_difference import best_difference, best_difference_for, small_test_examples
+from growingnn.actions.utils.best_difference import best_difference, best_difference_for, choose_examples_to_measure_change
 from growingnn.core import config
 from growingnn.core.config import RunningConfig
 from growingnn.core.traced_model import TracedModel
@@ -31,7 +31,7 @@ def _traced(activation: nn.Module) -> TracedModel:
 def _trained(targets: torch.Tensor) -> RunningConfig:
     """What the trainer gives the search: the test examples and the last validation loss."""
     running_config = RunningConfig(generations=1, epochs=1)
-    running_config.small_test_examples = small_test_examples(DataLoader(TensorDataset(INPUTS, targets), batch_size=500), ClassificationTask(), "cpu")
+    running_config.examples_to_measure_change = choose_examples_to_measure_change(DataLoader(TensorDataset(INPUTS, targets), batch_size=500), ClassificationTask(), "cpu")
     running_config.loss_before_search = LOSS
     return running_config
 
@@ -126,7 +126,7 @@ def test_a_network_that_forgets_nothing_gets_the_largest_difference():
 
 
 def test_the_small_test_keeps_the_first_examples_of_the_first_batch():
-    inputs, targets = _trained(CLASSES).small_test_examples
+    inputs, targets = _trained(CLASSES).examples_to_measure_change
 
     assert len(inputs) == config.ADD_NEURONS_TEST_ANSWERS == 100
     assert torch.equal(inputs, INPUTS[:100]) and torch.equal(targets, CLASSES[:100])
@@ -136,7 +136,7 @@ def test_a_text_has_many_answers_so_fewer_texts_are_kept():
     tokens, targets = torch.randint(0, 9, (64, 10)), torch.randint(0, 9, (64, 10))
     targets[:, 8:] = NEXT_TOKEN_IGNORE_INDEX  # 8 answers in every text
 
-    inputs, kept_targets = small_test_examples([(tokens, targets)], NextTokenTask(), "cpu")
+    inputs, kept_targets = choose_examples_to_measure_change([(tokens, targets)], NextTokenTask(), "cpu")
 
     assert len(inputs) == len(kept_targets) == 13  # 13 texts have 104 answers, 12 only 96
 
@@ -154,7 +154,7 @@ def test_padded_positions_of_a_text_are_no_answers():
     differences = []
     for inputs in (tokens, other_padding):
         running_config = RunningConfig(generations=1, epochs=1, task=NextTokenTask())
-        running_config.small_test_examples = small_test_examples([(inputs, targets)], NextTokenTask(), "cpu")
+        running_config.examples_to_measure_change = choose_examples_to_measure_change([(inputs, targets)], NextTokenTask(), "cpu")
         running_config.loss_before_search = LOSS
         differences.append(best_difference_for(traced.gm, group, 24, 0, running_config))
 
