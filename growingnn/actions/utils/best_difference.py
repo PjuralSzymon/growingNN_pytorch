@@ -3,7 +3,7 @@
 Exact copies change nothing, but they also learn nothing new: equal copies get equal gradients. So every
 copy gets a random change, *difference* times as long as the weights of its neuron. A bigger difference
 lets the network learn more from its new neurons, but it also forgets more of what it knows. Both follow
-a simple function of the difference d (report 021):
+a simple function of the difference d (report 022):
 
     learning(d)   = L ln(d / start)    with L = n loss / (ADD_NEURONS_LEARNING_CONSTANT N)
     forgetting(d) = F d^4              with F = Change^2
@@ -29,14 +29,14 @@ import torch.fx as fx
 
 from growingnn.core import config
 from growingnn.core.config import RunningConfig
-from growingnn.training.task import ClassificationTask, Task
+from growingnn.training.task import NEXT_TOKEN_IGNORE_INDEX, Task
 from growingnn.utils.fx.dry_run import evaluation_mode
 from growingnn.utils.fx.layer_output_resize import copy_features_of_layer_output
 from growingnn.utils.fx.width_groups import WidthGroup
 
 
 def best_difference(new_neurons: int, old_neurons: int, loss: float, change: float) -> float:
-    """The formula of report 021, at most ADD_NEURONS_LARGEST_DIFFERENCE. *change* is a part of the size of the
+    """The formula of report 022, at most ADD_NEURONS_LARGEST_DIFFERENCE. *change* is a part of the size of the
     answers (0.01 for 1%), measured with copies that differ by ADD_NEURONS_TEST_DIFFERENCE. When the answers do
     not change at all, nothing can be forgotten and the largest difference is taken. A *loss* that is not a
     number, after a training that failed, gives ADD_NEURONS_DIFFERENCE_WITHOUT_DATA."""
@@ -61,7 +61,7 @@ def best_difference_for(gm: fx.GraphModule, layer_output: WidthGroup, new_size: 
         return config.ADD_NEURONS_DIFFERENCE_WITHOUT_DATA
     exact, different = (network_with_copies(gm, layer_output, new_size, difference, seed)
                         for difference in (0.0, config.ADD_NEURONS_TEST_DIFFERENCE))
-    change = change_of_the_answers(exact, different, running_config.small_test_examples, running_config.task or ClassificationTask())
+    change = change_of_the_answers(exact, different, running_config.small_test_examples)
     return best_difference(new_size - layer_output.size, layer_output.size, running_config.loss_before_search, change)
 
 
@@ -72,24 +72,28 @@ def network_with_copies(gm: fx.GraphModule, layer_output: WidthGroup, new_size: 
     return grown
 
 
-def change_of_the_answers(exact: fx.GraphModule, different: fx.GraphModule, examples: tuple[torch.Tensor, torch.Tensor],
-                          task: Task) -> float:
+def change_of_the_answers(exact: fx.GraphModule, different: fx.GraphModule, examples: tuple[torch.Tensor, torch.Tensor]) -> float:
     """By which part the answers to *examples* (model inputs and targets) change from the network *exact* to the network
     *different*: ``|A - B| / max(|A|, |B|)``, with the Frobenius norm of the matrices of all their answers (A and B).
     *exact* has exact copies, so A are the answers of the network before it grew."""
     inputs, targets = examples
     with evaluation_mode(exact), evaluation_mode(different):
-        before, after = (matrix_of_answers(network(inputs), targets, task) for network in (exact, different))
+        before, after = (matrix_of_answers(network(inputs), targets) for network in (exact, different))
     size = max(before.norm(), after.norm()).item()
     return (after - before).norm().item() / size if size > 0 else 0.0
 
 
-def matrix_of_answers(outputs: torch.Tensor, targets: torch.Tensor, task: Task) -> torch.Tensor:
+def matrix_of_answers(outputs: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
     """One row for every answer; the padded positions of a text are none. Classes and words are the roots of
     their probabilities: then the squared distance of two answers is half of their Kullback-Leibler divergence,
     when the change is small."""
-    rows, _ = task.answers(outputs, targets)
-    return rows if targets.is_floating_point() else rows.softmax(1).sqrt()
+    rows = outputs.reshape(-1, outputs.shape[-1])
+    if targets.is_floating_point():
+        return rows
+    padded = targets.reshape(-1) == NEXT_TOKEN_IGNORE_INDEX
+    if padded.any():
+        rows = rows[~padded]
+    return rows.softmax(1).sqrt()
 
 
 def small_test_examples(loader: Iterable, task: Task, device: str | torch.device) -> tuple[torch.Tensor, torch.Tensor]:

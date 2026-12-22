@@ -101,12 +101,6 @@ class Task(ABC):
     def correct(self, outputs: torch.Tensor, targets: torch.Tensor) -> tuple[int, int]:
         """(correct predictions, predictions) of one batch."""
 
-    def answers(self, outputs: torch.Tensor, targets: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-        """The outputs as a matrix with one row for every answer of the model, and the target of every row:
-        one class or token for a row, or as many numbers as the row has."""
-        rows = outputs.reshape(-1, outputs.shape[-1])
-        return rows, targets.reshape(rows.shape if targets.is_floating_point() else -1)
-
     @abstractmethod
     def strata(self, dataset: Dataset) -> torch.Tensor:
         """One stratum id per example; balanced sampling draws evenly from every stratum."""
@@ -175,11 +169,6 @@ class NextTokenTask(Task):
 
     def weight(self, targets):
         return int((targets != NEXT_TOKEN_IGNORE_INDEX).sum().item())
-
-    def answers(self, outputs, targets):
-        rows, flat = self._flat(outputs, targets)
-        measured = flat != NEXT_TOKEN_IGNORE_INDEX
-        return rows[measured], flat[measured]
 
     def correct(self, outputs, targets):
         predicted = outputs.argmax(dim=-1)
