@@ -240,8 +240,9 @@ def list_candidate_actions(captured: TracedModel, actions: Actions = Actions()) 
     ``train_generations``. ``action.execute(captured)`` applies one; apply it to a copy to keep the
     original.
 
-    ``train_generations`` also measures on the validation data how different new neurons should be from
-    the old ones they are copied from. Without this data they all get the same difference here."""
+    One thing is different here. New neurons are copies that differ a little from the old ones.
+    ``train_generations`` calculates how much from the validation data. This function has no data, so it
+    always uses 0.1 (10% of the size of a neuron)."""
     config = RunningConfig(generations=1, epochs=1)  # only its action settings are read
     actions.apply(config)
     return generate_all_actions(captured, config)
