@@ -24,7 +24,7 @@ $$\boxed{\;\; d_{\text{best}} = \left(\frac{\textcolor{#2a78d6}{L}}{4 \cdot \tex
 **What came out:**
 
 - **The formula works.** New networks that grew with it have a mean score of 92%, where 100% is the best of ten differences that we tried in each layer. One fixed difference for all of them reaches at most 76%.
-- **growingnn grows better networks with it.** On CIFAR-10 they reach 74.9% instead of 72.4% test accuracy (3 of 5 seeds so far). Adding neurons no longer hurts the network, so growingnn does it more often and the networks get bigger. At the same size they are 1.4 points worse.
+- **growingnn grows better networks with it.** On CIFAR-10 they reach 75.3% instead of 71.4% test accuracy. Adding neurons no longer hurts the network, so growingnn does it more often and the networks get bigger. At the same size they are 1.4 points worse.
 
 > [!WARNING] **growingnn already does this by default, but it is not proven yet.** We tested it [on CIFAR-10 only](#does-growingnn-grow-better-networks-with-it). The same comparison on text is still missing.
 
@@ -335,15 +335,13 @@ With the best difference for each case we can ask what every single new neuron b
 
 ## Does growingnn grow better networks with it?
 
-**Answer: yes.** On CIFAR-10 (small color pictures of 10 kinds) the mean test accuracy went from **72.4% to 74.9%**, and it is higher with every seed.
+**Answer: yes.** On CIFAR-10 (small color pictures of 10 kinds) the mean test accuracy went from **71.4% to 75.3%**, and it is higher with every seed.
 
 **What we did.** Every run is a whole training from the start, not from a trained network. A small new network (two convolutions and two dense layers of 8 neurons, 10 thousand parameters) trains for 10 generations of 30 epochs. After each of the first 9 generations growingnn tries the possible actions in short trainings and keeps the best one. We did this once with the old way to add neurons and once with the new one. Everything else is the same.
 
 ![Test accuracy with the old and the new way to add neurons](/assets/experiments/022-before-and-now.png)
 
-> [!CAPTION] Figure 9. Test accuracy at the end of the training. Every dot is one whole training of 300 epochs. A thin line connects two runs that started with the same weights (the same seed), and the thick lines are the means. The mean difference is 2.6 ± 1.2 points (± its standard error). The axis does not start at 0.
-
-> [!NOTE] **Not finished yet:** 3 of 5 seeds are done (2026-12-22, 14:38). On 20 December the same formula was already tested with 5 seeds. It was better with every seed, by 5.2 points on average.
+> [!CAPTION] Figure 9. Test accuracy at the end of the training. Every dot is one whole training of 300 epochs. A thin line connects two runs that started with the same weights (the same seed), and the thick lines are the means. The mean difference is 3.9 ± 1.1 points (± its standard error). The axis does not start at 0.
 
 **The whole trainings.** In the first three generations both versions are on average about the same. From the fourth generation on, the new version is ahead with every seed:
 
@@ -353,8 +351,8 @@ With the best difference for each case we can ask what every single new neuron b
 
 **Why it is better now:**
 
-- **Before**, growingnn rescaled the old weights to make room for new neurons. This cost the network 22 points of accuracy at once, so growingnn avoided it: only 4 of 27 actions in these runs added neurons (gray dots).
-- **Now** it copies old neurons and makes the copies as different as the formula says. The accuracy changes by at most 0.3 points, so growingnn does it often: 23 of 27 actions (purple dots). The networks grow to 224 thousand parameters instead of 48 thousand.
+- **Before**, growingnn rescaled the old weights to make room for new neurons. This cost the network 17 points of accuracy at once, so growingnn avoided it: only 8 of 45 actions in these runs added neurons (gray dots).
+- **Now** it copies old neurons and makes the copies as different as the formula says. The accuracy changes by at most 0.4 points, so growingnn does it often: 37 of 45 actions (purple dots). The networks grow to 323 thousand parameters instead of 34 thousand.
 
 **The gain comes from bigger networks, not from better neurons.** When both ways have to grow with the same list of actions, the networks have the same size, and the new way ends at 73.1% instead of 74.5% (5 seeds). We do not know why yet.
 
@@ -382,7 +380,7 @@ The usual CIFAR-10 test of growingnn, which shows if the change broke something 
 - **The best d is where both functions are equally steep:** ${\displaystyle d_{\text{best}} = \left(\frac{\textcolor{#2a78d6}{L}}{4 \cdot \textcolor{#eb6834}{F}}\right)^{1/4} = \left(\frac{n \cdot \text{loss}}{600 \cdot N \cdot \text{Change}^{\,2}}\right)^{1/4}}$.
 - **It works in small and in deeper networks.** The formula has a score of 92% in both groups together. One fixed number for both reaches at most 76%.
 - **Doubling a layer is a reasonable limit.** Up to there every new neuron brings about the same, and beyond it less.
-- **growingnn works better with it, because it grows bigger networks.** With the search it reaches 74.9% on CIFAR-10 instead of 72.4% (3 of 5 seeds so far). At the same size the networks are 1.4 points worse, and we do not know why yet.
+- **growingnn works better with it, because it grows bigger networks.** With the search it reaches 75.3% on CIFAR-10 instead of 71.4%. At the same size the networks are 1.4 points worse, and we do not know why yet.
 
 ## Are our choices right?
 
