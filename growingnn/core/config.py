@@ -59,7 +59,7 @@ MCTS_PROPAGATE_ROLLOUT_VALUE = False  # montecarlo_alg only (False: return node.
 # Boltzmann search (BS, growingnn/simulation/simulation_algorithms/boltzmann_search_alg.py), the default search.
 # The values are those of the best CIFAR-10 growth so far (report 025, Experiment 033).
 # A rollout measures one action. A search does BS_ROLLOUTS_PER_ACTION times as many as there are possible
-# actions, at most BS_MAX_ROLLOUTS; the CIFAR-10 searches of report 025 needed at most 315.
+# actions, at most BS_MAX_ROLLOUTS; the CIFAR-10 searches of report 025 needed at most 540.
 BS_MAX_ROLLOUTS = 1000
 BS_ROLLOUTS_PER_ACTION = 7.0
 # A measured action keeps its full chance for BS_VISIT_PATIENCE measurements; every further one multiplies its

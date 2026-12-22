@@ -53,9 +53,24 @@ TRAINING_RUNS = {  # key: (the search, seed, run folder in the runs folder; None
     "exp033_rollouts_7_seed_1": ("7 rollouts per action, T 0.0025 (Exp 033)", 1, MEASURED_RUN),
     "exp033_rollouts_10_seed_1": ("10 rollouts per action, T 0.0025 (Exp 033)", 1,
                                   "exp033_boltzmann_search_settings/rollouts_10/seed_1"),
+    "exp033_temperature_0.00125_seed_1": ("7 rollouts per action, T 0.00125 (Exp 033)", 1,
+                                          "exp033_boltzmann_search_settings/temperature_0.00125/seed_1"),
+    "exp033_temperature_0.005_seed_1": ("7 rollouts per action, T 0.005 (Exp 033)", 1,
+                                        "exp033_boltzmann_search_settings/temperature_0.005/seed_1"),
+    "exp033_scoring_5_seed_1": ("7 rollouts, T 0.0025, 5 scoring epochs (Exp 033)", 1,
+                                "exp033_boltzmann_search_settings/scoring_5_epochs/seed_1"),
+    "exp033_scoring_20_seed_1": ("7 rollouts, T 0.0025, 20 scoring epochs (Exp 033)", 1,
+                                 "exp033_boltzmann_search_settings/scoring_20_epochs/seed_1"),
 }
-SETTING_PANELS = ("exp030_seed_1", "exp031_seed_1", "exp033_rollouts_4_seed_1", "exp033_rollouts_7_seed_1",
-                  "exp033_rollouts_10_seed_1")
+SETTING_PANELS = ("exp033_rollouts_7_seed_1", "exp033_rollouts_4_seed_1", "exp033_rollouts_10_seed_1",
+                  "exp033_temperature_0.00125_seed_1", "exp033_temperature_0.005_seed_1", "exp033_scoring_5_seed_1",
+                  "exp033_scoring_20_seed_1")
+STOPPED_RUN = "exp030_seed_2"  # stopped after 8 generations: only its first search is used
+FIRST_SEARCHES = (  # from top to bottom in the chart: the searches that measured most first
+    "exp033_rollouts_10_seed_1", "exp033_rollouts_7_seed_1", "exp033_temperature_0.00125_seed_1",
+    "exp033_temperature_0.005_seed_1", "exp033_scoring_20_seed_1", "exp033_scoring_5_seed_1",
+    "exp033_rollouts_4_seed_1", "exp031_seed_1", "exp031_seed_2", "exp031_seed_3", "exp030_seed_1", STOPPED_RUN)
+SAME_NETWORK_AND_SCORING = FIRST_SEARCHES[:4] + ("exp033_rollouts_4_seed_1",)  # Exp 033 with 10 scoring epochs
 REPLAYED_SEARCHES = {  # Experiment 029: the search, and its name in the chart
     "Tree search: Today": "tree search, settings of report 022",
     "Tree search: and patience 8, decay 0.8 (proposed)": "tree search, settings proposed in report 024",
@@ -66,7 +81,7 @@ EXP031_REPLAY = "4 rollouts per action, at most 4 for one (031)"
 
 EPOCHS_PER_GENERATION, GENERATIONS = 30, 10
 LAST_EPOCHS = 10
-WIDENED_FIRST = 5_000  # parameters after the first action: widening conv1 gives 10,528, a small new layer 1,504
+WIDENED_FIRST = 5_000  # parameters after the first action: widening to 32 channels gives 10,528, others at most 2,960
 BOLTZMANN_COLOR, MONTE_CARLO_2_COLOR, RUNNER_UP_COLOR, OTHER_COLOR = "tab:blue", "tab:orange", "tab:green", "#bbbbbb"
 TEMPERATURE_COLOR = dict(zip(TEMPERATURES_032, ("tab:blue", "tab:purple", "tab:brown", "tab:gray")))
 REPLAY_COLOR = dict(zip(REPLAYED_SEARCHES.values(), ("tab:gray", "tab:brown", "tab:blue")))
@@ -146,6 +161,11 @@ def updated_snapshot(runs: Path) -> dict:
         snapshot["replays_032"] = replays_032(read_json(runs / REPLAYS_032))
     if (runs / MEASURED_RUN / "board/simulations").is_dir():
         snapshot["measurements"] = searches_of_run(runs / MEASURED_RUN)
+    folders = {key: folder for key, (_, _, folder) in TRAINING_RUNS.items()}
+    folders[STOPPED_RUN] = "exp030_boltzmann_search/seed_2"
+    for key in FIRST_SEARCHES:
+        if (runs / folders[key] / "board/simulations/simulation_gen_0.json").is_file():
+            snapshot.setdefault("first_searches", {})[key] = searches_of_run(runs / folders[key])[0]
     SNAPSHOT.parent.mkdir(parents=True, exist_ok=True)
     SNAPSHOT.write_text(json.dumps(snapshot, indent=1), encoding="utf-8")
     return snapshot
@@ -158,7 +178,7 @@ def accuracy_of_the_last_epochs(run: dict) -> float:
 
 
 def widened_first(run: dict) -> bool:
-    """Whether the first action made the network wide (widening conv1) rather than adding a small layer."""
+    """Whether the first action widened a convolution to 32 channels, the one large first action there is."""
     return len(run["parameters"]) > EPOCHS_PER_GENERATION and run["parameters"][EPOCHS_PER_GENERATION] > WIDENED_FIRST
 
 
@@ -295,33 +315,94 @@ def chart_training(snapshot: dict, panels: tuple[str, ...], references: dict[str
 
 
 def chart_size_and_accuracy(snapshot: dict) -> None:
-    """Final size against final accuracy of every finished run; the marker says what the first action was."""
+    """Final size against final accuracy of every finished run, numbered from small to large with a key at the side;
+    the marker says what the first action was."""
     fig, axis = plt.subplots(figsize=(8, 5))
-    labelled: list[tuple[float, float]] = []
-    for key, run in snapshot["training"].items():
-        if not run["finished"]:
-            continue
+    finished = sorted((run for run in snapshot["training"].values() if run["finished"]),
+                      key=lambda run: run["parameters"][-1])
+    points = [(run["parameters"][-1] / 1000, accuracy_of_the_last_epochs(run)) for run in finished]
+    key = []
+    for number, (run, (x, y)) in enumerate(zip(finished, points), start=1):
         color = MONTE_CARLO_2_COLOR if run["search"] == MONTE_CARLO_2 else BOLTZMANN_COLOR
-        marker = "o" if widened_first(run) else "^"
-        x, y = run["parameters"][-1] / 1000, accuracy_of_the_last_epochs(run)
-        axis.plot(x, y, marker, color=color, ms=9, mec="white")
-        crowded = any(abs(x - other_x) < 250 and abs(y - other_y) < .006 for other_x, other_y in labelled)
-        axis.annotate(f"{run['search'].split(' (')[0]}, seed {run['seed']}", (x, y), xytext=(6, -11 if crowded else 2),
-                      textcoords="offset points", fontsize=7, color="dimgray")
-        labelled.append((x, y))
-        print(f"{key}: {run['parameters'][-1]:,} parameters, validation of the last {LAST_EPOCHS} epochs {y:.4f}, "
-              f"{'widened' if widened_first(run) else 'small layer'} first ({run['parameters'][EPOCHS_PER_GENERATION]:,} "
-              f"parameters after it)")
+        axis.plot(x, y, "o" if widened_first(run) else "^", color=color, ms=9, mec="white")
+        neighbour_on_the_right = any(0 < other_x - x < 60 and abs(other_y - y) < .01 for other_x, other_y in points)
+        axis.annotate(str(number), (x, y), xytext=(-7 if neighbour_on_the_right else 7, 0), textcoords="offset points",
+                      ha="right" if neighbour_on_the_right else "left", va="center", fontsize=8)
+        key.append(f"{number}  {run['search']}, seed {run['seed']}: {y:.1%}")
+        print(f"{key[-1]}; {run['parameters'][-1]:,} parameters, {'widened' if widened_first(run) else 'small action'} "
+              f"first ({run['parameters'][EPOCHS_PER_GENERATION]:,} parameters after it)")
+    axis.text(1.03, 1, "\n".join(key), transform=axis.transAxes, va="top", fontsize=8, linespacing=1.7)
     axis.legend(handles=[
         Line2D([], [], marker="o", ls="", color=BOLTZMANN_COLOR, ms=8, label="Boltzmann search"),
         Line2D([], [], marker="o", ls="", color=MONTE_CARLO_2_COLOR, ms=8, label=MONTE_CARLO_2),
-        Line2D([], [], marker="o", ls="", color="gray", ms=8, label="first action widened conv1 (10,528 parameters)"),
-        Line2D([], [], marker="^", ls="", color="gray", ms=8, label="first action added a small layer (1,504 to 2,960)")],
+        Line2D([], [], marker="o", ls="", color="gray", ms=8, label="first action: widen to 32 channels (10,528 parameters)"),
+        Line2D([], [], marker="^", ls="", color="gray", ms=8, label="first action: a small one (1,504 to 2,960)")],
         fontsize=8, loc="lower right")
     axis.set_xlabel("Parameters at the end (thousands)")
     axis.set_ylabel(f"Validation accuracy, mean of the last {LAST_EPOCHS} epochs")
     axis.grid(True, alpha=.3)
     save(fig, "025-size-and-accuracy.png")
+
+
+def best_mean_score(candidates: list[dict], large: bool) -> float | None:
+    """The best mean score of the large actions (widening to 32 channels) or of the small ones, among the actions
+    measured more than once; None when there is none."""
+    means = [statistics.fmean(candidate["scores"]) for candidate in candidates
+             if len(candidate["scores"]) > 1 and (candidate["parameters"] > WIDENED_FIRST) == large]
+    return max(means, default=None)
+
+
+def print_pooled_first_scores(first_searches: dict[str, dict]) -> None:
+    """The first searches of Experiment 033 with 10 scoring epochs measured the same actions on the same start
+    network, so their scores can be put together."""
+    scores_of_action: dict[tuple[str, int], list[float]] = {}
+    for key in SAME_NETWORK_AND_SCORING:
+        for candidate in first_searches[key]["candidates"]:
+            scores_of_action.setdefault((candidate["action"], candidate["parameters"]), []).extend(candidate["scores"])
+    spreads = [statistics.stdev(scores) for scores in scores_of_action.values() if len(scores) > 20]
+    print(f"first searches of {len(SAME_NETWORK_AND_SCORING)} runs together: one score of an action varies by "
+          f"{statistics.fmean(spreads):.4f} (standard deviation)")
+    for (action, parameters), scores in sorted(scores_of_action.items(), key=lambda item: -statistics.fmean(item[1])):
+        print(f"  {statistics.fmean(scores):.4f} of {len(scores)} scores, {parameters:,} parameters: "
+              f"{short_action_name(action)}")
+
+
+def chart_first_searches(snapshot: dict) -> None:
+    """How far widening was ahead of the best small action in the first search of every run, which of the two the
+    search chose, and where the run ended."""
+    fig, axis = plt.subplots(figsize=(11, 5.6))
+    labels = []
+    for position, key in enumerate(FIRST_SEARCHES):
+        candidates = snapshot["first_searches"][key]["candidates"]
+        chosen = next(candidate for candidate in candidates if candidate["chosen"])
+        chose_widening = chosen["parameters"] > WIDENED_FIRST
+        widening, small = best_mean_score(candidates, large=True), best_mean_score(candidates, large=False)
+        run = snapshot["training"].get(key)
+        if run is None:
+            labels.append("1 rollout per action, T 0.005 (Exp 030), seed 2")
+            ending = "stopped"
+        else:
+            labels.append(f"{run['search']}, seed {run['seed']}")
+            ending = f"{accuracy_of_the_last_epochs(run):.1%}" + ("" if run["finished"] else " so far")
+        lead = None if widening is None or small is None else 100 * (widening - small)
+        if lead is None:
+            axis.text(.03, position, "widening was not measured twice", va="center", fontsize=8, color="gray")
+        else:
+            axis.barh(position, lead, color=BOLTZMANN_COLOR if chose_widening else "gray", height=.6)
+        axis.text(1.02, position, ending, transform=axis.get_yaxis_transform(), va="center", fontsize=9)
+        print(f"first search of {key}: chose {short_action_name(chosen['action'])} ({chosen['parameters']:,}); best "
+              f"widening {widening}, best small action {small}; run: {ending}")
+    axis.text(1.02, -1, "end of the run", transform=axis.get_yaxis_transform(), va="center", fontsize=8, color="gray")
+    axis.set_yticks(range(len(labels)), labels, fontsize=8)
+    axis.set_ylim(len(labels) - .4, -1.4)
+    axis.axvline(0, color="black", lw=.8)
+    axis.set_xlabel("Lead of widening to 32 channels over the best small action in the first search (accuracy points)")
+    axis.grid(True, axis="x", alpha=.3)
+    axis.legend(handles=[
+        Line2D([], [], color=BOLTZMANN_COLOR, lw=7, label="the search chose widening"),
+        Line2D([], [], color="gray", lw=7, label="the search chose a small action")], fontsize=8, loc="lower left")
+    save(fig, "025-first-search.png")
+    print_pooled_first_scores(snapshot["first_searches"])
 
 
 def running_means(scores: list[float]) -> list[float]:
@@ -452,7 +533,7 @@ def experiment_035_section(snapshot: dict, chart: str | None) -> str:
     lines.append(f"\n> [!CAPTION] Table 5. Validation accuracy as the mean of the last {LAST_EPOCHS} epochs, and "
                  "parameters at the end. Monte Carlo 2 has no result for seed 3: that run of report 017 was stopped.")
     if chart is not None:
-        lines.append(f"\n![Experiment 035 training](/assets/experiments/{chart})\n\n> [!CAPTION] Figure 5. Every "
+        lines.append(f"\n![Experiment 035 training](/assets/experiments/{chart})\n\n> [!CAPTION] Figure 6. Every "
                      "seed of Experiment 035 (blue) next to Monte Carlo 2 on the same seed (orange). Top: training "
                      "accuracy (bold) and validation accuracy (thin dotted). Bottom: parameters in thousands. Gray "
                      "lines: generation boundaries (30 epochs each); one action is applied at each.")
@@ -484,6 +565,7 @@ def main() -> None:
     chart_training(snapshot, SETTING_PANELS, dict.fromkeys(SETTING_PANELS, "monte_carlo_2_seed_1"),
                    "025-training.png")
     chart_size_and_accuracy(snapshot)
+    chart_first_searches(snapshot)
     chart_measurements(snapshot)
     write_experiment_035_section(snapshot)
 
