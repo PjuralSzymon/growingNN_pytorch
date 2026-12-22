@@ -53,7 +53,7 @@ The evidence is missing or too weak when any one of these is true:
 change, nothing else differs, and the result is better in every seed by much more than the seeds differ
 from each other, the change is shown to be good: do not show the warning. What was not tested (another
 task, the search choosing the actions) goes into one plain sentence in the report, not into a warning
-box. Example: report 020, where doubling a layer was broken, was fixed, and every list that doubles got
+box. Example: report 021, where doubling a layer was broken, was fixed, and every list that doubles got
 much better. When it is not clear whether the result is that strong, warn: a warning too many is better
 than silence.
 
