@@ -26,13 +26,12 @@ from collections.abc import Iterable
 
 import torch
 import torch.fx as fx
-from torch.func import functional_call
 
-from growingnn.actions.utils.neuron_copies import NeuronCopies
 from growingnn.core import config
 from growingnn.core.config import RunningConfig
 from growingnn.training.task import ClassificationTask, Task
 from growingnn.utils.fx.dry_run import evaluation_mode
+from growingnn.utils.fx.layer_output_resize import copy_features_of_layer_output
 from growingnn.utils.fx.width_groups import WidthGroup
 
 
@@ -60,22 +59,27 @@ def best_difference_for(gm: fx.GraphModule, layer_output: WidthGroup, new_size: 
     itself stays as it is."""
     if running_config is None or running_config.loss_before_search is None or running_config.small_test_examples is None:
         return config.ADD_NEURONS_DIFFERENCE_WITHOUT_DATA
-    grown = copy.deepcopy(gm)
-    copies = NeuronCopies.add_to(grown, copy.deepcopy(layer_output), new_size, seed)
-    change = change_of_the_answers(grown, copies.changes, running_config.small_test_examples, running_config.task or ClassificationTask())
+    exact, different = (network_with_copies(gm, layer_output, new_size, difference, seed)
+                        for difference in (0.0, config.ADD_NEURONS_TEST_DIFFERENCE))
+    change = change_of_the_answers(exact, different, running_config.small_test_examples, running_config.task or ClassificationTask())
     return best_difference(new_size - layer_output.size, layer_output.size, running_config.loss_before_search, change)
 
 
-def change_of_the_answers(grown: fx.GraphModule, changes: dict[str, torch.Tensor], examples: tuple[torch.Tensor, torch.Tensor],
+def network_with_copies(gm: fx.GraphModule, layer_output: WidthGroup, new_size: int, difference: float, seed: int) -> fx.GraphModule:
+    """A copy of *gm* whose *layer_output* grew to *new_size* with copies that differ by *difference*."""
+    grown = copy.deepcopy(gm)
+    copy_features_of_layer_output(grown, copy.deepcopy(layer_output), new_size, difference, seed)
+    return grown
+
+
+def change_of_the_answers(exact: fx.GraphModule, different: fx.GraphModule, examples: tuple[torch.Tensor, torch.Tensor],
                           task: Task) -> float:
-    """By which part the answers of *grown* to *examples* (model inputs and targets) change when its copies differ by
-    ADD_NEURONS_TEST_DIFFERENCE: ``|A - B| / max(|A|, |B|)``, with the Frobenius norm of the matrices of all answers
-    before (A) and after (B). *grown* has exact copies, so A are the answers of the network before it grew."""
+    """By which part the answers to *examples* (model inputs and targets) change from the network *exact* to the network
+    *different*: ``|A - B| / max(|A|, |B|)``, with the Frobenius norm of the matrices of all their answers (A and B).
+    *exact* has exact copies, so A are the answers of the network before it grew."""
     inputs, targets = examples
-    changed_weights = {name: grown.get_parameter(name) + config.ADD_NEURONS_TEST_DIFFERENCE * change for name, change in changes.items()}
-    with evaluation_mode(grown):
-        before = matrix_of_answers(grown(inputs), targets, task)
-        after = matrix_of_answers(functional_call(grown, changed_weights, (inputs,)), targets, task)
+    with evaluation_mode(exact), evaluation_mode(different):
+        before, after = (matrix_of_answers(network(inputs), targets, task) for network in (exact, different))
     size = max(before.norm(), after.norm()).item()
     return (after - before).norm().item() / size if size > 0 else 0.0
 

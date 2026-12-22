@@ -2,7 +2,7 @@
 
 This page is about `growingnn/actions/add_neurons.py` and the class `AddNeurons`.
 
-It gives one hidden dense layer more neurons, together with every layer that reads them. The new neurons are copies of old ones that differ a little from them. How much they differ is calculated for every layer. Uses `NeuronCopies` in `growingnn/actions/utils/neuron_copies.py`, which makes the copies, and `best_difference_for` in `growingnn/actions/utils/best_difference.py`, which says how much they differ.
+It gives one hidden dense layer more neurons, together with every layer that reads them. The new neurons are copies of old ones that differ a little from them. How much they differ is calculated for every layer. Uses `copy_features_of_layer_output` in `growingnn/utils/fx/layer_output_resize.py`, which makes the copies, and `best_difference_for` in `growingnn/actions/utils/best_difference.py`, which says how much they differ.
 
 ---
 

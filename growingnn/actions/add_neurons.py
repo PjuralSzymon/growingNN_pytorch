@@ -2,17 +2,17 @@ import random
 from typing import List
 
 from growingnn.actions.utils.best_difference import best_difference_for
-from growingnn.actions.utils.layer_output_resize import (
-    can_resize_layer_output,
-    fits_linear_matrix_size_limit,
-    layer_output_with_its_readers,
-    size_scaled_by_ratio,
-)
-from growingnn.actions.utils.neuron_copies import NeuronCopies
 from growingnn.core import config
 from growingnn.core.config import RunningConfig
 from growingnn.core.traced_model import TracedModel
 from growingnn.utils.fx.dry_run import raise_if_network_output_shapes_changed
+from growingnn.utils.fx.layer_output_resize import (
+    can_resize_layer_output,
+    copy_features_of_layer_output,
+    fits_linear_matrix_size_limit,
+    layer_output_with_its_readers,
+    size_scaled_by_ratio,
+)
 from growingnn.utils.fx.node_analysis import acts_as_dense_layer
 from .action import Action
 
@@ -23,7 +23,7 @@ class AddNeurons(Action):
     *layer* is any layer whose weight is a matrix (``nn.Linear``, GPT-2's ``Conv1D``, a home-made
     dense layer). Every layer that reads the output grows with it. The new neurons are copies of old
     ones, read with an equal part of the old weight, so exact copies change nothing (see
-    ``neuron_copies``). Every copy then gets a random change,
+    ``layer_output_resize.LayerOutputResizer.copy_features``). Every copy then gets a random change,
     *difference* times as long as its neuron, so that the copies can learn different things. The
     changes of the copies of one neuron cancel out, so the network computes almost what it did before.
 
@@ -38,7 +38,7 @@ class AddNeurons(Action):
         seed = self.params[3] if len(self.params) > 3 else None
         layer_output = layer_output_with_its_readers(traced, layer_id)
         new_size = size_scaled_by_ratio(layer_output.size, ratio)
-        NeuronCopies.add_to(traced.gm, layer_output, new_size, seed).make_different(difference)
+        copy_features_of_layer_output(traced.gm, layer_output, new_size, difference, seed)
         raise_if_network_output_shapes_changed(traced)
 
     @staticmethod

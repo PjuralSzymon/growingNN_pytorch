@@ -8,8 +8,8 @@ them at once; ``AddNeurons``, ``DelNeurons`` and ``WidenConv`` use it.
   size (a ``WidthGroup``);
 - ``can_resize_layer_output``: whether that output may change to a new size;
 - ``resize_layer_output``: rescale it to a new size with the quasi-identity (``DelNeurons``);
-- ``copy_features_of_layer_output``: grow it by copying features, without changing what the network
-  computes (``AddNeurons``, through ``neuron_copies``);
+- ``copy_features_of_layer_output``: grow it with copies of its features that differ a little, so the
+  network computes almost what it did before (``AddNeurons``);
 - ``add_features_to_layer_output``: grow it with new random features that nothing reads yet
   (``WidenConv``). The actions then call ``dry_run.raise_if_network_output_shapes_changed`` to
   check the network still runs.
@@ -34,16 +34,19 @@ import copy
 import inspect
 from collections.abc import Callable
 from functools import lru_cache, partial
+from typing import TYPE_CHECKING
 
 import torch
 import torch.fx as fx
 import torch.nn as nn
 
 from growingnn.core import config
-from growingnn.core.traced_model import TracedModel
 from growingnn.utils.fx.op_roles import ConstantSlot, ParamAxis
 from growingnn.utils.fx.width_groups import WidthGroup
 from growingnn.utils.quaziIdentity import get_reshsper
+
+if TYPE_CHECKING:
+    from growingnn.core.traced_model import TracedModel
 
 
 def resize_layer_output(gm: fx.GraphModule, layer_output: WidthGroup, new_size: int) -> None:
@@ -52,10 +55,11 @@ def resize_layer_output(gm: fx.GraphModule, layer_output: WidthGroup, new_size: 
     LayerOutputResizer(gm).resize(layer_output, new_size)
 
 
-def copy_features_of_layer_output(gm: fx.GraphModule, layer_output: WidthGroup, copied_from: torch.Tensor) -> None:
-    """Grow *layer_output* in place by copying features, without changing what the network computes; see
-    :meth:`LayerOutputResizer.copy_features`."""
-    LayerOutputResizer(gm).copy_features(layer_output, copied_from)
+def copy_features_of_layer_output(gm: fx.GraphModule, layer_output: WidthGroup, new_size: int, difference: float,
+                                  seed: int | None = None) -> None:
+    """Grow *layer_output* to *new_size* in place with copies of its features, which differ by *difference*;
+    see :meth:`LayerOutputResizer.copy_features`."""
+    LayerOutputResizer(gm).copy_features(layer_output, new_size, difference, seed)
 
 
 def add_features_to_layer_output(gm: fx.GraphModule, layer_output: WidthGroup, new_size: int) -> None:
@@ -138,6 +142,14 @@ def copy_axis(tensor: torch.Tensor, param: ParamAxis, layer_output: WidthGroup, 
     return copied.contiguous()
 
 
+def choose_features_to_copy(old_size: int, new_size: int, generator: torch.Generator | None) -> torch.Tensor:
+    """The old feature that each of *new_size* features is a copy of. Every old feature gets the same number of
+    copies; when that does not come out even, random ones get one more."""
+    copies = torch.full((old_size,), new_size // old_size)
+    copies[torch.randperm(old_size, generator=generator)[:new_size % old_size]] += 1
+    return torch.repeat_interleave(torch.arange(old_size), copies)
+
+
 def _nearest_old_feature_for_empty_columns(matrix: torch.Tensor, old_size: int, new_size: int) -> torch.Tensor:
     """*matrix* with each all-zero column (a new feature no old feature maps to) replaced by a one
     at the old feature nearest to it in relative position."""
@@ -193,11 +205,27 @@ class LayerOutputResizer:
         size attributes such as ``out_features`` are kept in step with the parameters."""
         self._replace_every_axis(layer_output, new_size, rescale_axis)
 
-    def copy_features(self, layer_output: WidthGroup, copied_from: torch.Tensor) -> None:
-        """Grow *layer_output* to ``len(copied_from)`` features: feature i becomes a copy of the old feature
-        ``copied_from[i]``, and whatever reads the output reads every copy with an equal part of the old
-        weight (:func:`copy_axis`). So the network computes what it did before."""
-        self._replace_every_axis(layer_output, len(copied_from), partial(copy_axis, copied_from=copied_from))
+    def copy_features(self, layer_output: WidthGroup, new_size: int, difference: float, seed: int | None = None) -> None:
+        """Grow *layer_output* to *new_size* with copies of its features. Raises ValueError when it is not
+        resizable or *new_size* is not larger. The same *seed* gives the same copies and changes.
+
+        1. A copy has the weights of its feature, and whatever reads the output reads every copy with an
+           equal part of the old weight (:func:`copy_axis`). So exact copies change nothing, with two
+           exceptions: a norm over all features changes a little when only some of them are copied, and
+           queries and keys of an attention that grow together give larger scores.
+        2. Equal copies get equal gradients and stay equal, so they can learn nothing new. So every copy
+           gets a random change, *difference* times as long as the weights of its feature: 0 leaves the
+           copies equal, 0.1 changes each by 10% of its size. The changes of the copies of one feature add
+           up to zero, so small ones almost cancel out where the copies are read."""
+        if new_size <= layer_output.size:
+            raise ValueError("copying features must make the layer output larger")
+        generator = None if seed is None else torch.Generator().manual_seed(seed)
+        copied_from = choose_features_to_copy(layer_output.size, new_size, generator)
+        with torch.no_grad():
+            changes = self._random_changes_of_copies(layer_output, copied_from, generator)
+            self._replace_every_axis(layer_output, new_size, partial(copy_axis, copied_from=copied_from))
+            for name, change in changes.items():
+                self.gm.get_parameter(name).add_(change, alpha=difference)
 
     def add_features(self, layer_output: WidthGroup, new_size: int) -> None:
         """Grow *layer_output* to *new_size* without changing what the network computes. Raises
@@ -237,6 +265,39 @@ class LayerOutputResizer:
                 self._set_constant(slot, old_size, new_size)
             self._refresh_size_attributes(layer_output.params(), old_size, new_size)
         layer_output.size = new_size
+
+    def _random_changes_of_copies(self, layer_output: WidthGroup, copied_from: torch.Tensor,
+                                  generator: torch.Generator | None) -> dict[str, torch.Tensor]:
+        """A random change for every copy (copy i is made from the old feature ``copied_from[i]``), by the name
+        of every weight that makes the features and in its new shape. The changes of the copies of one feature
+        add up to zero. Each is as long as all weights that make the feature together. A feature with one copy
+        does not change, and neither does a bias."""
+        parameters = dict(self.gm.named_parameters())
+        weights = {param: parameters[param.name] for param in sorted(layer_output.producer_params, key=lambda p: (p.name, p.axis))
+                   if param.name in parameters}
+        weights = {param: weight for param, weight in weights.items() if weight.dim() > 1 and weight.dtype.is_floating_point}
+        copies = torch.bincount(copied_from)
+        random_rows: dict[ParamAxis, torch.Tensor] = {}
+        squared_size_of_feature, squared_size_of_random = torch.zeros(len(copies)), torch.zeros(len(copies))
+        for param, weight in weights.items():
+            old_rows = weight.movedim(param.axis, 0).flatten(1).float().cpu()
+            rows = torch.randn(len(copied_from), old_rows.shape[1], generator=generator)
+            mean_of_the_copies = torch.zeros_like(old_rows).index_add_(0, copied_from, rows) / copies[:, None]
+            random_rows[param] = rows - mean_of_the_copies[copied_from]
+            squared_size_of_feature += old_rows.square().sum(1)
+            squared_size_of_random.index_add_(0, copied_from, random_rows[param].square().sum(1) / copies[copied_from])
+        scale = (squared_size_of_feature / squared_size_of_random.clamp_min(torch.finfo(torch.float32).tiny)).sqrt()
+        scale = torch.where(copies > 1, scale, 0.0)[copied_from]
+
+        changes = {}
+        for param, weight in weights.items():
+            change = (random_rows[param] * scale[:, None]).unflatten(1, weight.movedim(param.axis, 0).shape[1:])
+            change = change.movedim(0, param.axis).to(weight.device, weight.dtype)
+            for reader in layer_output.absorbers:
+                if reader.name == param.name:  # the layer also reads this output, as a residual branch of one layer does
+                    change = copy_axis(change, reader, layer_output, len(copied_from), copied_from=copied_from)
+            changes[param.name] = change
+        return changes
 
     def _initialize_new_features(self, makers: set[ParamAxis], absorbers: set[ParamAxis],
                                  old_size: int) -> None:
