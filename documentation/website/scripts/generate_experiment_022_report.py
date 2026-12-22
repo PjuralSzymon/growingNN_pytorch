@@ -18,9 +18,7 @@ work/filtering-prescore). The script only reads run files. The two block diagram
 from __future__ import annotations
 
 import argparse
-import itertools
 import json
-import math
 import statistics
 from pathlib import Path
 
@@ -30,7 +28,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.lines import Line2D  # noqa: E402
 from matplotlib.patches import FancyBboxPatch  # noqa: E402
-from matplotlib.ticker import MaxNLocator, MultipleLocator  # noqa: E402
+from matplotlib.ticker import MultipleLocator  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[3]
 ASSETS = ROOT / "documentation/website/app/public/assets/experiments"
@@ -104,7 +102,10 @@ EPOCHS_PER_GENERATION, GENERATIONS = 30, 10
 LAST_EPOCHS = 10
 LAST_EPOCHS_OF_EXP024 = 3  # Experiment 024 kept only the mean of the last 3 epochs of a run
 WIDENED_FIRST = 5_000  # parameters after the first action: widening to 32 channels gives 10,528, others at most 2,960
-BOLTZMANN_COLOR, MONTE_CARLO_2_COLOR, RUNNER_UP_COLOR, OTHER_COLOR = "tab:blue", "tab:orange", "tab:green", "#bbbbbb"
+BOLTZMANN_COLOR, MONTE_CARLO_2_COLOR = "tab:blue", "tab:orange"
+CHOSEN_COLOR, MEASURED_ONCE_COLOR = "#1baf7a", "#cccccc"
+FURTHEST_BEHIND = -8  # the searches chart ends here, in accuracy points; actions further behind get an arrow
+DOT_HEIGHTS = (-.27, .27, -.12, .12, -.2, .03, .2, -.04)  # neighbours in a row do not cover each other
 TREE_SEARCH_COLOR = "tab:brown"
 TEMPERATURE_COLOR = dict(zip(TEMPERATURES_032, ("tab:blue", "tab:purple", "tab:brown", "tab:gray")))
 REPLAY_COLOR = dict(zip(REPLAYED_SEARCHES.values(), ("tab:gray", "tab:brown", "tab:blue")))
@@ -638,11 +639,6 @@ def print_first_searches(snapshot: dict) -> None:
     print_pooled_first_scores(snapshot["first_searches"])
 
 
-def running_means(scores: list[float]) -> list[float]:
-    """The mean of the first 1, 2, 3, ... scores: what the search knew of the action after each measurement."""
-    return [total / count for count, total in enumerate(itertools.accumulate(scores), start=1)]
-
-
 def chosen_and_runner_up(candidates: list[dict]) -> tuple[dict, dict]:
     """The chosen action, and the other action with the best mean among those measured more than once."""
     chosen = next(candidate for candidate in candidates if candidate["chosen"])
@@ -686,58 +682,82 @@ def share_of_noise_from_the_shared_seed(candidates: list[dict]) -> float:
     return 1 - statistics.pvariance(left_over) / statistics.pvariance(every_residual)
 
 
-def draw_search_measurements(axis, search: dict) -> None:
-    """The mean score of every action after each of its measurements in one search; the chosen action stands out."""
+def points_behind_the_chosen(candidate: dict, chosen: dict) -> float:
+    """The mean score of an action minus that of the chosen one, in accuracy points."""
+    return 100 * (statistics.fmean(candidate["scores"]) - statistics.fmean(chosen["scores"]))
+
+
+def draw_search_row(axis, row: int, search: dict) -> None:
+    """One search as one row: a dot per action at its distance to the chosen action, larger with more measurements."""
+    chosen, _ = chosen_and_runner_up(search["candidates"])
+    best_first = sorted(search["candidates"], key=lambda candidate: -statistics.fmean(candidate["scores"]))
+    others = [candidate for candidate in best_first if candidate is not chosen]
+    for position, candidate in enumerate(others):
+        behind, measurements = points_behind_the_chosen(candidate, chosen), len(candidate["scores"])
+        height = row + DOT_HEIGHTS[position % len(DOT_HEIGHTS)]
+        color, edge = (MEASURED_ONCE_COLOR, "#6b6a66") if measurements == 1 else (BOLTZMANN_COLOR, "white")
+        if behind < FURTHEST_BEHIND:
+            axis.scatter([FURTHEST_BEHIND + .12], [height], s=34, marker="<", color=color, edgecolor=edge, lw=.5)
+            axis.text(FURTHEST_BEHIND + .3, height, f"{behind:.1f}", va="center", fontsize=8, color="#6b6a66")
+        else:
+            axis.scatter([behind], [height], s=dot_size(measurements), color=color, edgecolor=edge, lw=.6, zorder=3)
+    axis.scatter([0], [row], s=dot_size(len(chosen["scores"])) + 60, color=CHOSEN_COLOR, edgecolor="white", lw=1,
+                 zorder=4)
+    kind = "Widen Conv Layer" if chosen["action"].startswith("( Widen Conv") else "+Seq Conv Layer"
+    axis.text(1.01, row, f"{len(best_first)} actions, {search['rollouts']} rollouts,\nchosen: {kind},\n"
+              f"measured {len(chosen['scores'])}×, mean score {statistics.fmean(chosen['scores']):.1%}",
+              transform=axis.get_yaxis_transform(), va="center", fontsize=8.5)
+
+
+def dot_size(measurements: int) -> float:
+    """The area of an action's dot."""
+    return 22 + 6 * measurements
+
+
+def print_search(search: dict) -> None:
+    """The numbers of one search that the report names."""
     candidates = search["candidates"]
     chosen, runner_up = chosen_and_runner_up(candidates)
-    for candidate in candidates:
-        if candidate is chosen or candidate is runner_up:
-            continue
-        means = running_means(candidate["scores"])
-        style = {"marker": "o", "ms": 3, "ls": ""} if len(means) == 1 else {"lw": .9}
-        axis.plot(range(1, len(means) + 1), means, color=OTHER_COLOR, zorder=1, **style)
-    measurements = range(1, len(chosen["scores"]) + 1)
-    axis.plot(measurements, chosen["scores"], "o", color=BOLTZMANN_COLOR, ms=3.5, alpha=.45, zorder=2)
-    axis.plot(range(1, len(runner_up["scores"]) + 1), running_means(runner_up["scores"]), color=RUNNER_UP_COLOR,
-              lw=2, zorder=3)
-    axis.plot(measurements, running_means(chosen["scores"]), color=BOLTZMANN_COLOR, lw=2.2, zorder=4)
-    chosen_mean, runner_up_mean = statistics.fmean(chosen["scores"]), statistics.fmean(runner_up["scores"])
-    axis.set_title(f"After generation {search['generation']}: {len(candidates)} actions,\n{search['rollouts']} "
-                   f"rollouts, {search['minutes']:.0f} min", fontsize=9)
-    axis.tick_params(labelsize=8.5)
-    axis.grid(True, axis="y", alpha=.3)
-    axis.set_xlim(.5, max(len(candidate["scores"]) for candidate in candidates) + .5)
-    axis.xaxis.set_major_locator(MaxNLocator(integer=True))
-    print(f"search after generation {search['generation']}: {len(candidates)} actions, {search['rollouts']} "
-          f"rollouts, {search['minutes']} min; chosen {short_action_name(chosen['action'])} mean {chosen_mean:.4f} "
-          f"of {len(chosen['scores'])}; 2nd {short_action_name(runner_up['action'])} mean {runner_up_mean:.4f} of "
-          f"{len(runner_up['scores'])}; difference {chosen_mean - runner_up_mean:+.4f}; the shared seed explains "
-          f"{share_of_noise_from_the_shared_seed(candidates):.0%} of the spread of one score; the chosen action leads "
-          f"for good after {measurements_until_the_choice_leads(candidates)} measurements of every action")
+    best_first = sorted(candidates, key=lambda candidate: -statistics.fmean(candidate["scores"]))
+    best_third = best_first[:round(len(candidates) / 3)]
+    share = sum(len(candidate["scores"]) for candidate in best_third) / search["rollouts"]
+    within_a_point = sum(points_behind_the_chosen(candidate, chosen) > -1 for candidate in candidates) - 1
+    print(f"search after generation {search['generation']}: {len(candidates)} actions, "
+          f"{sum(len(candidate['scores']) == 1 for candidate in candidates)} measured once, {search['rollouts']} "
+          f"rollouts ({share:.0%} on the best third of the actions), {search['minutes']} min; chosen "
+          f"{short_action_name(chosen['action'])} mean {statistics.fmean(chosen['scores']):.4f} of "
+          f"{len(chosen['scores'])}; 2nd {short_action_name(runner_up['action'])} "
+          f"{points_behind_the_chosen(runner_up, chosen):+.2f} points, {within_a_point} others within one point; the "
+          f"shared seed explains {share_of_noise_from_the_shared_seed(candidates):.0%} of the spread of one score; the "
+          f"chosen action leads for good after {measurements_until_the_choice_leads(candidates)} measurements of every "
+          f"action")
 
 
-def chart_measurements(snapshot: dict) -> None:
-    """One panel per search of the 7-rollout run: the mean score of every action after each of its measurements."""
+def chart_searches_of_one_run(snapshot: dict) -> None:
+    """Every search of the 7-rollout run as one row of dots, one dot per action."""
     searches = snapshot["measurements"]
-    rows = math.ceil(len(searches) / 3)
-    fig, axes = plt.subplots(rows, 3, figsize=(10, 2.9 * rows), squeeze=False)
-    for axis, search in zip(axes.flat, searches):
-        draw_search_measurements(axis, search)
-    for axis in axes.flat[len(searches):]:
-        axis.axis("off")
-    for axis in axes[:, 0]:
-        axis.set_ylabel("Mean score")
-    for axis in axes[-1]:
-        axis.set_xlabel("Measurements of the action")
+    fig, axis = plt.subplots(figsize=(10, 7.4))
+    for row, search in enumerate(searches):
+        draw_search_row(axis, row, search)
+        print_search(search)
+    axis.set_yticks(range(len(searches)), [f"after\ngeneration {search['generation']}" for search in searches],
+                    fontsize=9)
+    axis.set_ylim(len(searches) - .5, -.5)
+    axis.set_xlim(FURTHEST_BEHIND, .4)
+    axis.tick_params(axis="y", length=0)
+    axis.grid(True, axis="x", alpha=.4)
+    axis.set_axisbelow(True)
+    axis.spines[["top", "right"]].set_visible(False)
+    axis.set_xlabel("Mean score of the action against the chosen one (accuracy points)          better →")
     fig.legend(handles=[
-        Line2D([], [], color=BOLTZMANN_COLOR, lw=2.2, label="chosen action: mean of its scores so far"),
-        Line2D([], [], color=BOLTZMANN_COLOR, marker="o", ms=4, ls="", alpha=.45, label="chosen action: each score"),
-        Line2D([], [], color=RUNNER_UP_COLOR, lw=2.2, label="second best mean at the end: mean so far"),
-        Line2D([], [], color=OTHER_COLOR, lw=1, label="every other action: mean so far"),
-        Line2D([], [], color=OTHER_COLOR, marker="o", ms=4, ls="", label="action measured only once")],
-        loc="upper center", bbox_to_anchor=(.5, .015), ncol=2, fontsize=9)
-    fig.tight_layout(h_pad=1.6)
-    save(fig, "022-measurements.png")
+        Line2D([], [], color=MEASURED_ONCE_COLOR, marker="o", ms=6, ls="", mec="#6b6a66", mew=.5,
+               label="measured once"),
+        Line2D([], [], color=BOLTZMANN_COLOR, marker="o", ms=9, ls="", mec="white",
+               label="measured again (larger: more often)"),
+        Line2D([], [], color=CHOSEN_COLOR, marker="o", ms=12, ls="", mec="white", label="chosen")],
+        loc="upper center", bbox_to_anchor=(.45, .02), ncol=3, fontsize=9)
+    fig.tight_layout()
+    save(fig, "022-searches-of-one-run.png")
 
 
 # Experiment 035 ---------------------------------------------------------------------------------
@@ -814,7 +834,7 @@ def main() -> None:
     chart_settings(snapshot)
     chart_training(snapshot, BETTER_PANELS, dict.fromkeys(BETTER_PANELS, "monte_carlo_2_seed_1"), "022-training.png")
     print_first_searches(snapshot)
-    chart_measurements(snapshot)
+    chart_searches_of_one_run(snapshot)
     write_experiment_035_section(snapshot)
 
 

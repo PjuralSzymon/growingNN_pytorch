@@ -267,17 +267,18 @@ Monte Carlo 2 began with a small action too, but it grew quickly after its third
 
 Whether 7 rollouts also find it on seed 2 is open. With 4 rollouts a small layer was 1.3 points ahead there. Experiment 035 will show it.
 
-### What does a search see?
+### How does a search choose?
 
-![Measurements of every search](/assets/experiments/022-measurements.png)
+![Every search of one run](/assets/experiments/022-searches-of-one-run.png)
 
-> [!CAPTION] Figure 8. Every search of the 7-rollout run of Experiment 033: the mean score of every action after each of its measurements (1st, 2nd, ...), as the search saw it. Blue: the chosen action, with each of its scores as dots; green: the action with the second best mean at the end; gray: every other action, a dot when it was measured only once.
+> [!CAPTION] Figure 8. The nine searches of the 7-rollout run of Experiment 033. Every dot is one possible action, at the distance of its mean score to the chosen action (green); further right is better. Blue: measured more than once, a larger dot more often. Gray: measured only once, so the search could not choose it. Arrows: two actions further left than the chart, with their distance. The height of a dot inside its row has no meaning.
 
-**Answer: a few actions close together at the top, which the search can rarely tell apart.**
+**Answer: it drops weak actions early and measures the good ones again and again, but the best few are often almost equal.**
 
-- **The lead changes late.** In five of the nine searches another action was still ahead at some point after the tenth measurement.
-- **The winner is often a close call.** In four searches (after generations 1, 2, 5 and 8) it beat the second action by only 0.0004 to 0.0014.
-- **The lines move up and down together,** because the n-th measurement of every action uses the same training seed. This shared seed explains 41% to 72% of the spread of one score.
+- **The good actions get the measurements.** The best third of the actions got 45% to 75% of the rollouts of a search, up to 21 for one action. 54 of all 236 actions were measured only once.
+- **The winner is often a close call.** In four searches (after generations 1, 2, 5 and 8) it was only 0.04 to 0.14 points ahead of the second. After generation 8, 33 of the 44 other actions were within one point.
+- **So the lead changes late.** In five of the nine searches another action was still ahead at some point after the tenth measurement.
+- **The shared training seeds help to compare.** The n-th measurement of every action uses the same seed, and that explains 41% to 72% of the spread of one score.
 - **Most of the time goes into the searches:** 5.9 of the 6.7 hours of the run, from 4 minutes after generation 0 to 137 minutes after generation 8, when the network had a million parameters.
 
 ## Part 3: the regression with the default settings (Experiment 035)
