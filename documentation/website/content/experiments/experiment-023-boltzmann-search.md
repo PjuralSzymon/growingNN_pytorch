@@ -267,19 +267,22 @@ Monte Carlo 2 began with a small action too, but it grew quickly after its third
 
 Whether 7 rollouts also find it on seed 2 is open. With 4 rollouts a small layer was 1.3 points ahead there. Experiment 035 will show it.
 
-### How does a search choose?
+### How do the two searches choose?
 
-![Every search of one run](/assets/experiments/023-searches-of-one-run.png)
+Figure 8 puts every search of two whole runs on seed 1 next to each other: the last version of the tree search (Experiment 027) and the Boltzmann search with the default settings (Experiment 033). Both scored every possible action at least once. The tree search with the best settings of Experiment 024 ended higher (80.6%, Figure 4), but it tried only a part of the actions. The runs grew different networks, so compare the patterns, not single rows.
 
-> [!CAPTION] Figure 8. The nine searches of the 7-rollout run of Experiment 033. Every dot is one possible action, at the distance of its mean score to the chosen action (green); further right is better. Blue: measured more than once, a larger dot more often. Gray: measured only once, so the search could not choose it. Arrows: two actions further left than the chart, with their distance. The height of a dot inside its row has no meaning.
+![Every search of a tree search run and of a Boltzmann search run](/assets/experiments/023-both-searches.png)
 
-**Answer: it drops weak actions early and measures the good ones again and again, but the best few are often almost equal.**
+> [!CAPTION] Figure 8. Every search of a) the tree search and b) the Boltzmann search. Every dot is one possible action, at the distance of its score to the chosen action (green); further right is better. The larger a dot, the more rollouts went to the action, on the same scale in both charts. a) Every action is scored once; a brown one also has children, further actions tried on top of it, which change its score a little. b) The score is the mean of all measurements; a gray action was measured only once, so the search could not choose it. "4 more": actions further left than the chart. The height of a dot inside its row has no meaning.
 
-- **The good actions get the measurements.** The best third of the actions got 45% to 75% of the rollouts of a search, up to 21 for one action. 54 of all 236 actions were measured only once.
-- **The winner is often a close call.** In four searches (after generations 1, 2, 5 and 8) it was only 0.04 to 0.14 points ahead of the second. After generation 8, 33 of the 44 other actions were within one point.
-- **So the lead changes late.** In five of the nine searches another action was still ahead at some point after the tenth measurement.
+**Answer: the tree search decides by one score per action. The Boltzmann search measures the good actions again and decides by their mean.**
+
+- **The tree search spreads its rollouts evenly.** The best third of the actions got 30% to 39% of them; an even share would be 33%. In the Boltzmann search the best third got 45% to 75%.
+- **The winner of a tree search has a single score.** Half of the rollouts go to children, and in six of the nine searches the chosen action had no child either. In seven searches it was less than one point ahead of the second, while one score varies by 1.3 points. The winners of the Boltzmann search had 11 to 21 scores.
+- **The tree search also had fewer rollouts,** 2 per action against 7. But more of them would not measure an action again: once every action has its score, all further rollouts go to children.
+- **The best actions are still close together.** The winner of a Boltzmann search was only 0.04 to 0.68 points ahead, and in five of the nine searches another action was still ahead at some point after the tenth measurement. After generation 8, 33 of the 44 other actions were within one point.
 - **The shared training seeds help to compare.** The n-th measurement of every action uses the same seed, and that explains 41% to 72% of the spread of one score.
-- **Most of the time goes into the searches:** 5.9 of the 6.7 hours of the run, from 4 minutes after generation 0 to 137 minutes after generation 8, when the network had a million parameters.
+- **The price is time:** the Boltzmann searches took 5.9 of the 6.7 hours of the run, from 4 minutes after generation 0 to 137 minutes after generation 8, when the network had a million parameters. The tree searches took 2.9 hours, on much smaller networks.
 
 ## Part 3: the regression with the default settings (Experiment 035)
 

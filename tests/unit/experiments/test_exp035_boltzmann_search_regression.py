@@ -11,7 +11,7 @@ import experiments.exp035_boltzmann_search_regression as experiment
 import growingnn as gnn
 
 
-def _train_seed(calls, seed, folder, search, name, experiment_id):
+def _train_seed(calls, seed, folder, search, name, experiment_id, save_graphs):
     """Stands in for the regression's training: notes the call and writes a history whose last epochs are known."""
     calls.append((seed, search))
     if seed == 13:

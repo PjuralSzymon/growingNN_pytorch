@@ -132,20 +132,28 @@ class BoltzmannSearch:
     actions of a search lie within about 0.01. *explore_weight* says how often a new action is tried instead of a
     measured one. *prescore_weight* says how strongly the action types and layers that did well in the previous
     search are tried first; 0 switches it off.
+
+    *scoring_epochs* can also be several rising numbers: with ``(5, 10, 15, 20)`` the first quarter of a search's
+    measurements trains for 5 epochs and the last one for 20. A longer training gives a higher score, so the search
+    estimates how much and compares all scores on one scale.
+    *final_choice* says how the winner is found among the actions measured more than once: by the ``"mean"`` or by the
+    ``"maximum"`` of their scores. It does not change which actions are measured.
     """
 
     max_rollouts: int = project_config.BS_MAX_ROLLOUTS
     rollouts_per_action: float = project_config.BS_ROLLOUTS_PER_ACTION
     visit_patience: int = project_config.BS_VISIT_PATIENCE
     visit_decay: float = project_config.BS_VISIT_DECAY
-    scoring_epochs: int = project_config.BS_SCORING_EPOCHS
+    scoring_epochs: int | tuple[int, ...] = project_config.BS_SCORING_EPOCHS
     score: Score = field(default_factory=Score)
     temperature: float = project_config.BS_TEMPERATURE
     explore_weight: float = project_config.BS_EXPLORE_WEIGHT
     prescore_weight: float = project_config.BS_PRESCORE_WEIGHT
+    final_choice: str = "mean"
 
     def _running_config_settings(self) -> dict[str, Any]:
         """What this search sets in the run's configuration; a new search object for every run."""
+        scoring_epochs = (self.scoring_epochs,) if isinstance(self.scoring_epochs, int) else tuple(self.scoring_epochs)
         return {
             "simulation_alg": boltzmann_search_alg.BoltzmannSearchAlgorithm(
                 max_rollouts=self.max_rollouts,
@@ -155,9 +163,11 @@ class BoltzmannSearch:
                 temperature=self.temperature,
                 explore_weight=self.explore_weight,
                 prescore_weight=self.prescore_weight,
+                scoring_epochs=scoring_epochs,
+                final_choice=self.final_choice,
             ),
-            # The search counts rollouts and does not read the time.
-            "simulation_scheduler": AlwaysSimulationScheduler(0.0, self.scoring_epochs),
+            # The search counts rollouts and does not read the time. It sets the epochs of every measurement itself.
+            "simulation_scheduler": AlwaysSimulationScheduler(0.0, max(scoring_epochs)),
             "simulation_score": self.score.simulation_score(),
         }
 

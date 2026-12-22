@@ -38,6 +38,7 @@ RUNS = ROOT / "experiments/output/train_cifar10/runs"
 REPLAYS_029 = "exp029_searches_on_measured_actions/results.json"
 REPLAYS_032 = "exp032_rollouts_per_action/choices/results.json"
 MEASURED_RUN = "exp033_boltzmann_search_settings/base/seed_1"
+TREE_SEARCH_RUN = "exp027_tree_search_child_rule/children_count/seed_1"
 EXP035 = "exp035_boltzmann_search_regression"
 EXP035_START = "<!-- Experiment 035: written by documentation/website/scripts/generate_experiment_023_report.py -->"
 EXP035_END = "<!-- end of Experiment 035 -->"
@@ -49,7 +50,7 @@ TRAINING_RUNS = {  # key: (the search, seed, run folder in the runs folder; None
     "exp027_experiment_024_settings_seed_1": ("Tree search, settings of Exp 024 (Exp 027)", 1,
                                           "exp027_tree_search_child_rule/report_022_settings/seed_1"),
     "exp027_children_count_seed_1": ("Tree search, last version (Exp 027)", 1,
-                                     "exp027_tree_search_child_rule/children_count/seed_1"),
+                                     TREE_SEARCH_RUN),
     "exp027_children_ignored_seed_1": ("Last version, children ignored (Exp 027)", 1,
                                        "exp027_tree_search_child_rule/children_ignored/seed_1"),
     "exp030_seed_1": ("1 rollout per action, T 0.005 (Exp 030)", 1, "exp030_boltzmann_search/seed_1"),
@@ -103,8 +104,10 @@ LAST_EPOCHS = 10
 LAST_EPOCHS_OF_EXP024 = 3  # Experiment 024 kept only the mean of the last 3 epochs of a run
 WIDENED_FIRST = 5_000  # parameters after the first action: widening to 32 channels gives 10,528, others at most 2,960
 BOLTZMANN_COLOR, MONTE_CARLO_2_COLOR = "tab:blue", "tab:orange"
-CHOSEN_COLOR, MEASURED_ONCE_COLOR = "#1baf7a", "#cccccc"
-FURTHEST_BEHIND = -8  # the searches chart ends here, in accuracy points; actions further behind get an arrow
+CHOSEN_COLOR, ONE_ROLLOUT_COLOR = "#1baf7a", "#cccccc"
+ACTION_NAMES = {"( Widen Conv": "Widen Conv Layer", "( Add Seq Conv": "+Seq Conv Layer",
+                "( Add Res Conv": "+Res Conv Layer"}
+FURTHEST_BEHIND = -8  # the searches chart ends here, in accuracy points; actions further behind are only counted
 DOT_HEIGHTS = (-.27, .27, -.12, .12, -.2, .03, .2, -.04)  # neighbours in a row do not cover each other
 TREE_SEARCH_COLOR = "tab:brown"
 TEMPERATURE_COLOR = dict(zip(TEMPERATURES_032, ("tab:blue", "tab:purple", "tab:brown", "tab:gray")))
@@ -135,6 +138,21 @@ def searches_of_run(folder: Path) -> list[dict]:
         candidates = [{"action": candidate["action"].strip(), "parameters": candidate["paramCount"],
                        "prescore": candidate["prescore"], "scores": candidate["measuredScores"],
                        "chosen": bool(candidate["chosen"])} for candidate in record["candidates"]]
+        searches.append({"generation": record["generation"], "rollouts": record["rollouts"],
+                         "minutes": round(record["durationSec"] / 60, 1), "candidates": candidates})
+    return searches
+
+
+def tree_searches_of_run(folder: Path) -> list[dict]:
+    """Every tree search of a run: each root action with the score S it was chosen by (with its children), its own
+    score, its rollouts (one for itself and one for every candidate below it), and the choice."""
+    searches = []
+    paths = sorted((folder / "board/simulations").glob("simulation_gen_*.json"), key=lambda path: int(path.stem[15:]))
+    for path in paths:
+        record = read_json(path)
+        candidates = [{"action": action["action"].strip(), "score": action["finalScore"],
+                       "own_score": action["ownScore"], "rollouts": action["visits"], "chosen": bool(action["chosen"])}
+                      for action in record["searchTree"]["children"]]
         searches.append({"generation": record["generation"], "rollouts": record["rollouts"],
                          "minutes": round(record["durationSec"] / 60, 1), "candidates": candidates})
     return searches
@@ -187,6 +205,8 @@ def updated_snapshot(runs: Path) -> dict:
         snapshot["replays_032"] = replays_032(read_json(runs / REPLAYS_032))
     if (runs / MEASURED_RUN / "board/simulations").is_dir():
         snapshot["measurements"] = searches_of_run(runs / MEASURED_RUN)
+    if (runs / TREE_SEARCH_RUN / "board/simulations").is_dir():
+        snapshot["tree_measurements"] = tree_searches_of_run(runs / TREE_SEARCH_RUN)
     for key in FIRST_SEARCHES:
         folder = runs / TRAINING_RUNS[key][2]
         if (folder / "board/simulations/simulation_gen_0.json").is_file():
@@ -687,31 +707,95 @@ def points_behind_the_chosen(candidate: dict, chosen: dict) -> float:
     return 100 * (statistics.fmean(candidate["scores"]) - statistics.fmean(chosen["scores"]))
 
 
-def draw_search_row(axis, row: int, search: dict) -> None:
-    """One search as one row: a dot per action at its distance to the chosen action, larger with more measurements."""
-    chosen, _ = chosen_and_runner_up(search["candidates"])
-    best_first = sorted(search["candidates"], key=lambda candidate: -statistics.fmean(candidate["scores"]))
-    others = [candidate for candidate in best_first if candidate is not chosen]
-    for position, candidate in enumerate(others):
-        behind, measurements = points_behind_the_chosen(candidate, chosen), len(candidate["scores"])
-        height = row + DOT_HEIGHTS[position % len(DOT_HEIGHTS)]
-        color, edge = (MEASURED_ONCE_COLOR, "#6b6a66") if measurements == 1 else (BOLTZMANN_COLOR, "white")
-        if behind < FURTHEST_BEHIND:
-            axis.scatter([FURTHEST_BEHIND + .12], [height], s=34, marker="<", color=color, edgecolor=edge, lw=.5)
-            axis.text(FURTHEST_BEHIND + .3, height, f"{behind:.1f}", va="center", fontsize=8, color="#6b6a66")
-        else:
-            axis.scatter([behind], [height], s=dot_size(measurements), color=color, edgecolor=edge, lw=.6, zorder=3)
-    axis.scatter([0], [row], s=dot_size(len(chosen["scores"])) + 60, color=CHOSEN_COLOR, edgecolor="white", lw=1,
-                 zorder=4)
-    kind = "Widen Conv Layer" if chosen["action"].startswith("( Widen Conv") else "+Seq Conv Layer"
-    axis.text(1.01, row, f"{len(best_first)} actions, {search['rollouts']} rollouts,\nchosen: {kind},\n"
-              f"measured {len(chosen['scores'])}×, mean score {statistics.fmean(chosen['scores']):.1%}",
-              transform=axis.get_yaxis_transform(), va="center", fontsize=8.5)
+def layer_added_by(action: str) -> str:
+    """The kind of an action, with the names of report 020."""
+    return next(name for start, name in ACTION_NAMES.items() if action.startswith(start))
 
 
-def dot_size(measurements: int) -> float:
+def rows_of_the_tree_search(searches: list[dict]) -> list[dict]:
+    """Every search as one row of the chart: the score and the rollouts of each action, and what to write beside it."""
+    rows = []
+    for search in searches:
+        chosen = next(candidate for candidate in search["candidates"] if candidate["chosen"])
+        children = chosen["rollouts"] - 1
+        rows.append({
+            "generation": search["generation"],
+            "dots": [(candidate["score"], candidate["rollouts"], candidate["chosen"])
+                     for candidate in search["candidates"]],
+            "text": f"{len(search['candidates'])} actions, {search['rollouts']} rollouts,\n"
+                    f"chosen: {layer_added_by(chosen['action'])},\n"
+                    f"1 score, {children or 'no'} {'child' if children == 1 else 'children'}: {chosen['score']:.1%}"})
+    return rows
+
+
+def rows_of_the_boltzmann_search(searches: list[dict]) -> list[dict]:
+    """The same for the Boltzmann search, where the score of an action is the mean of its measurements."""
+    rows = []
+    for search in searches:
+        chosen, _ = chosen_and_runner_up(search["candidates"])
+        rows.append({
+            "generation": search["generation"],
+            "dots": [(statistics.fmean(candidate["scores"]), len(candidate["scores"]), candidate["chosen"])
+                     for candidate in search["candidates"]],
+            "text": f"{len(search['candidates'])} actions, {search['rollouts']} rollouts,\n"
+                    f"chosen: {layer_added_by(chosen['action'])},\n"
+                    f"{len(chosen['scores'])} scores, mean {statistics.fmean(chosen['scores']):.1%}"})
+    return rows
+
+
+def draw_searches(axis, rows: list[dict], color: str) -> None:
+    """One row per search: a dot per action at its distance to the chosen one, larger with more rollouts."""
+    for row, search in enumerate(rows):
+        chosen_score, chosen_rollouts = next((score, rollouts) for score, rollouts, chosen in search["dots"] if chosen)
+        others = sorted([(100 * (score - chosen_score), rollouts) for score, rollouts, chosen in search["dots"]
+                         if not chosen], reverse=True)
+        for position, (behind, rollouts) in enumerate(others):
+            if behind >= FURTHEST_BEHIND:
+                axis.scatter([behind], [row + DOT_HEIGHTS[position % len(DOT_HEIGHTS)]], s=dot_size(rollouts), lw=.6,
+                             color=ONE_ROLLOUT_COLOR if rollouts == 1 else color, zorder=3,
+                             edgecolor="#6b6a66" if rollouts == 1 else "white")
+        further_left = sum(behind < FURTHEST_BEHIND for behind, _ in others)
+        if further_left:
+            axis.text(FURTHEST_BEHIND - .15, row, f"◂ {further_left} more", va="center", ha="right", fontsize=8,
+                      color="#6b6a66")
+        axis.scatter([0], [row], s=dot_size(chosen_rollouts) + 60, color=CHOSEN_COLOR, edgecolor="white", lw=1, zorder=4)
+        axis.text(1.01, row, search["text"], transform=axis.get_yaxis_transform(), va="center", fontsize=8.5)
+    axis.set_yticks(range(len(rows)), [f"after\ngeneration {search['generation']}" for search in rows], fontsize=9)
+    axis.set_ylim(len(rows) - .5, -.5)
+    axis.set_xlim(FURTHEST_BEHIND - .85, .4)  # room on the left for the number of actions further behind
+    axis.set_xticks(range(FURTHEST_BEHIND, 1))
+    axis.tick_params(axis="y", length=0)
+    axis.grid(True, axis="x", alpha=.4)
+    axis.set_axisbelow(True)
+    axis.spines[["top", "right"]].set_visible(False)
+    axis.set_xlabel("Score of the action against the chosen one (accuracy points)          better →")
+
+
+def add_dot_legend(axis, color: str, one_rollout: str, more_rollouts: str) -> None:
+    axis.legend(handles=[
+        Line2D([], [], color=ONE_ROLLOUT_COLOR, marker="o", ms=6, ls="", mec="#6b6a66", mew=.5, label=one_rollout),
+        Line2D([], [], color=color, marker="o", ms=9, ls="", mec="white", label=more_rollouts),
+        Line2D([], [], color=CHOSEN_COLOR, marker="o", ms=12, ls="", mec="white", label="chosen")],
+        loc="upper center", bbox_to_anchor=(.5, -.09), ncol=3, fontsize=9, frameon=False)
+
+
+def dot_size(rollouts: int) -> float:
     """The area of an action's dot."""
-    return 22 + 6 * measurements
+    return 22 + 6 * rollouts
+
+
+def print_tree_search(search: dict) -> None:
+    """The numbers of one tree search that the report names."""
+    best_first = sorted(search["candidates"], key=lambda candidate: -candidate["score"])
+    chosen = next(candidate for candidate in best_first if candidate["chosen"])
+    best_third = best_first[:round(len(best_first) / 3)]
+    print(f"tree search after generation {search['generation']}: {len(best_first)} actions, "
+          f"{sum(candidate['rollouts'] == 1 for candidate in best_first)} without a child, {search['rollouts']} "
+          f"rollouts ({sum(candidate['rollouts'] for candidate in best_third) / search['rollouts']:.0%} on the best "
+          f"third of the actions), {search['minutes']} min; chosen {short_action_name(chosen['action'])} with "
+          f"{chosen['rollouts'] - 1} children, has the best score {chosen is best_first[0]}, the best own score "
+          f"{chosen is max(best_first, key=lambda candidate: candidate['own_score'])}; 2nd "
+          f"{100 * (best_first[1]['score'] - chosen['score']):+.2f} points")
 
 
 def print_search(search: dict) -> None:
@@ -733,31 +817,27 @@ def print_search(search: dict) -> None:
           f"action")
 
 
-def chart_searches_of_one_run(snapshot: dict) -> None:
-    """Every search of the 7-rollout run as one row of dots, one dot per action."""
-    searches = snapshot["measurements"]
-    fig, axis = plt.subplots(figsize=(10, 7.4))
-    for row, search in enumerate(searches):
-        draw_search_row(axis, row, search)
+def chart_both_searches(snapshot: dict) -> None:
+    """Every search of one tree search run and of one Boltzmann search run, one dot per action."""
+    tree_run = snapshot["training"]["exp027_children_count_seed_1"]
+    run = snapshot["training"]["exp033_rollouts_7_seed_1"]
+    fig, (top, bottom) = plt.subplots(2, 1, figsize=(10, 13.4))
+    draw_searches(top, rows_of_the_tree_search(snapshot["tree_measurements"]), TREE_SEARCH_COLOR)
+    draw_searches(bottom, rows_of_the_boltzmann_search(snapshot["measurements"]), BOLTZMANN_COLOR)
+    top.set_title("a) Boltzmann tree search: 2 rollouts per action "
+                  f"(the run ended at {accuracy_of_the_last_epochs(tree_run):.1%})", fontsize=11, loc="left")
+    bottom.set_title("b) Boltzmann search: 7 rollouts per action "
+                     f"(the run ended at {accuracy_of_the_last_epochs(run):.1%})", fontsize=11, loc="left")
+    add_dot_legend(top, TREE_SEARCH_COLOR, "scored once", "scored once, with children (larger: more of them)")
+    add_dot_legend(bottom, BOLTZMANN_COLOR, "measured once", "measured again (larger: more often)")
+    for search in snapshot["tree_measurements"]:
+        print_tree_search(search)
+    for search in snapshot["measurements"]:
         print_search(search)
-    axis.set_yticks(range(len(searches)), [f"after\ngeneration {search['generation']}" for search in searches],
-                    fontsize=9)
-    axis.set_ylim(len(searches) - .5, -.5)
-    axis.set_xlim(FURTHEST_BEHIND, .4)
-    axis.tick_params(axis="y", length=0)
-    axis.grid(True, axis="x", alpha=.4)
-    axis.set_axisbelow(True)
-    axis.spines[["top", "right"]].set_visible(False)
-    axis.set_xlabel("Mean score of the action against the chosen one (accuracy points)          better →")
-    fig.legend(handles=[
-        Line2D([], [], color=MEASURED_ONCE_COLOR, marker="o", ms=6, ls="", mec="#6b6a66", mew=.5,
-               label="measured once"),
-        Line2D([], [], color=BOLTZMANN_COLOR, marker="o", ms=9, ls="", mec="white",
-               label="measured again (larger: more often)"),
-        Line2D([], [], color=CHOSEN_COLOR, marker="o", ms=12, ls="", mec="white", label="chosen")],
-        loc="upper center", bbox_to_anchor=(.45, .02), ncol=3, fontsize=9)
-    fig.tight_layout()
-    save(fig, "023-searches-of-one-run.png")
+    for name in ("tree_measurements", "measurements"):
+        print(f"{name}: {sum(search['minutes'] for search in snapshot[name]) / 60:.1f} hours in the searches of the run")
+    fig.tight_layout(h_pad=2)
+    save(fig, "023-both-searches.png")
 
 
 # Experiment 035 ---------------------------------------------------------------------------------
@@ -834,7 +914,7 @@ def main() -> None:
     chart_settings(snapshot)
     chart_training(snapshot, BETTER_PANELS, dict.fromkeys(BETTER_PANELS, "monte_carlo_2_seed_1"), "023-training.png")
     print_first_searches(snapshot)
-    chart_searches_of_one_run(snapshot)
+    chart_both_searches(snapshot)
     write_experiment_035_section(snapshot)
 
 

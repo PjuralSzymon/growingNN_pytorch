@@ -6,7 +6,8 @@ waits for them most of the time. These give the same images with the same random
 the same probabilities and sizes), so trainings are faster and several of them fit on one machine. The random
 numbers are drawn in another order, so a run is not number for number the one of the old loaders.
 
-Use: ``regression.cifar10_loaders = cifar10_loaders_in_memory`` before ``regression.train_seed``.
+Use: ``regression.cifar10_loaders = partial(cifar10_loaders_in_memory, regression)`` before ``regression.train_seed``.
+``loaders_in_memory`` makes the same loaders from other images of 32 x 32 pixels with three colours.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ CROP_PADDING = 4
 ERASE_PROBABILITY = 0.5
 ERASED_SHARE_OF_IMAGE = (0.02, 0.33)
 ERASED_HEIGHT_TO_WIDTH = (0.3, 3.3)
+VALIDATION_IMAGES = 5_000  # held out of the training images
 ERASE_TRIES = 10  # as torchvision: a rectangle that does not fit is drawn again, at most this often
 
 
@@ -107,20 +109,27 @@ def randomly_erased(images: torch.Tensor) -> torch.Tensor:
 def cifar10_loaders_in_memory(regression, device: str | None = None) -> tuple[BatchesInMemory, ...]:
     """Training (augmented), validation, training without augmentation and test: the same images in the same roles
     as ``regression.cifar10_loaders()``."""
-    device = device or ("cuda" if torch.cuda.is_available() else "cpu")
     download = not (regression.DATA_DIR / "cifar-10-batches-py").is_dir()
     train_and_validation = datasets.CIFAR10(regression.DATA_DIR, train=True, download=download)
     test = datasets.CIFAR10(regression.DATA_DIR, train=False)
+    return loaders_in_memory(pixels_and_labels(train_and_validation), pixels_and_labels(test), regression.CIFAR10_MEAN,
+                             regression.CIFAR10_STD, regression.BATCH_SIZE, device)
+
+
+def loaders_in_memory(train_and_validation: tuple[torch.Tensor, torch.Tensor], test: tuple[torch.Tensor, torch.Tensor],
+                      mean: tuple[float, ...], std: tuple[float, ...], batch_size: int,
+                      device: str | None = None) -> tuple[BatchesInMemory, ...]:
+    """Training (augmented), validation, training without augmentation and test, from byte images and their labels."""
+    device = device or ("cuda" if torch.cuda.is_available() else "cpu")
+    pixels, labels = train_and_validation
     train_indices, validation_indices = (part.indices for part in random_split(
-        range(50_000), [45_000, 5_000], generator=torch.Generator().manual_seed(0)))
-    mean = torch.tensor(regression.CIFAR10_MEAN).view(3, 1, 1)
-    std = torch.tensor(regression.CIFAR10_STD).view(3, 1, 1)
-    pixels, labels = pixels_and_labels(train_and_validation)
-    test_pixels, test_labels = pixels_and_labels(test)
-    settings = {"mean": mean, "std": std, "batch_size": regression.BATCH_SIZE, "device": device}
+        range(len(labels)), [len(labels) - VALIDATION_IMAGES, VALIDATION_IMAGES],
+        generator=torch.Generator().manual_seed(0)))
+    settings = {"mean": torch.tensor(mean).view(3, 1, 1), "std": torch.tensor(std).view(3, 1, 1),
+                "batch_size": batch_size, "device": device}
     train = BatchesInMemory(pixels[train_indices], labels[train_indices], augment_and_shuffle=True, **settings)
     validation = BatchesInMemory(pixels[validation_indices], labels[validation_indices], **settings)
-    return train, validation, train, BatchesInMemory(test_pixels, test_labels, **settings)
+    return train, validation, train, BatchesInMemory(*test, **settings)
 
 
 def pixels_and_labels(dataset: datasets.CIFAR10) -> tuple[torch.Tensor, torch.Tensor]:

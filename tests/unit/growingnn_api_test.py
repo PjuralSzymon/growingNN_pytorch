@@ -151,10 +151,11 @@ def test_boltzmann_search_settings_reach_the_trainers_config(received):
         _Small(), train, val, generations=1, epochs=1, device="cpu",
         search=gnn.BoltzmannSearch(max_rollouts=40, rollouts_per_action=1.5, visit_patience=2, visit_decay=0.7,
                                    scoring_epochs=5, score=gnn.Score(accuracy=1.0, parameters=0.0), temperature=0.01,
-                                   explore_weight=20.0, prescore_weight=0.02))
+                                   explore_weight=20.0, prescore_weight=0.02, final_choice="maximum"))
 
     config = received["config"]
     search = config.simulation_alg
+    assert (search.scoring_epochs, search.final_choice) == ((5,), "maximum")
     assert (search.max_rollouts, search.rollouts_per_action) == (40, 1.5)
     assert (search.visit_patience, search.visit_decay) == (2, 0.7)
     assert (search.temperature, search.explore_weight, search.prescore_weight) == (0.01, 20.0, 0.02)

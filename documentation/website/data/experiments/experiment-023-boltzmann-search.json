@@ -21137,5 +21137,2205 @@
    "validation_accuracy": 0.6917333333333334,
    "parameters": 30680
   }
+ ],
+ "tree_measurements": [
+  {
+   "generation": 0,
+   "rollouts": 32,
+   "minutes": 2.2,
+   "candidates": [
+    {
+     "action": "( Widen Conv Action: ['conv1', 'channels', 32, 1930549411] )",
+     "score": 0.447545,
+     "own_score": 0.45223214285714286,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['block_conv', 'linear2', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_0', True] )",
+     "score": 0.391964,
+     "own_score": 0.3919642857142857,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'linear2', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_0', True] )",
+     "score": 0.421057,
+     "own_score": 0.42142857142857143,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['block_conv', 'kernel', (5, 5)] )",
+     "score": 0.450045,
+     "own_score": 0.4446428571428571,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['block_conv', 'channels', 16, 2798570523] )",
+     "score": 0.449554,
+     "own_score": 0.44955357142857144,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Linear Layer Action: ['block_conv', 'linear2', Linear(in_features=8, out_features=8, bias=True), 'seq_linear_0'] )",
+     "score": 0.422321,
+     "own_score": 0.42232142857142857,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['conv1', 'channels', 16, 1095513148] )",
+     "score": 0.452723,
+     "own_score": 0.453125,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Linear Layer Action: ['conv1', 'linear2', Linear(in_features=8, out_features=8, bias=True), 'seq_linear_0'] )",
+     "score": 0.4125,
+     "own_score": 0.4125,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['block_conv', 'linear2', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_0', True, True, True] )",
+     "score": 0.459062,
+     "own_score": 0.46116071428571426,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'linear2', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_0', True, True, True] )",
+     "score": 0.460565,
+     "own_score": 0.46116071428571426,
+     "rollouts": 3,
+     "chosen": true
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_0', False] )",
+     "score": 0.439807,
+     "own_score": 0.4419642857142857,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "Residual Block Action: ['duplicate', 'relu', 'add']",
+     "score": 0.436161,
+     "own_score": 0.4361607142857143,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Res Conv Layer Action: ['conv1', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__0'] )",
+     "score": 0.438095,
+     "own_score": 0.43392857142857144,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['block_conv', 'channels', 32, 3387541014] )",
+     "score": 0.455045,
+     "own_score": 0.45357142857142857,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['conv1', 'kernel', (5, 5)] )",
+     "score": 0.445982,
+     "own_score": 0.4419642857142857,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_0', False, True, True] )",
+     "score": 0.444509,
+     "own_score": 0.4464285714285714,
+     "rollouts": 2,
+     "chosen": false
+    }
+   ]
+  },
+  {
+   "generation": 1,
+   "rollouts": 44,
+   "minutes": 5.6,
+   "candidates": [
+    {
+     "action": "( Widen Conv Action: ['conv1', 'channels', 32, 914956011] )",
+     "score": 0.419196,
+     "own_score": 0.4191964285714286,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False, True, True] )",
+     "score": 0.383616,
+     "own_score": 0.3839285714285714,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Linear Layer Action: ['seq_conv_0', 'linear2', Linear(in_features=8, out_features=8, bias=True), 'seq_linear_0'] )",
+     "score": 0.45317,
+     "own_score": 0.44732142857142854,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False] )",
+     "score": 0.452679,
+     "own_score": 0.45535714285714285,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_0', 'channels', 32, 3115849269] )",
+     "score": 0.461161,
+     "own_score": 0.46116071428571426,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False, True, True] )",
+     "score": 0.461086,
+     "own_score": 0.453125,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False] )",
+     "score": 0.459152,
+     "own_score": 0.4602678571428571,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['block_conv', 'channels', 16, 2896762489] )",
+     "score": 0.438616,
+     "own_score": 0.4357142857142857,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['conv1', 'channels', 16, 1456404716] )",
+     "score": 0.428795,
+     "own_score": 0.41875,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['seq_conv_0', 'linear2', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', True, True, True] )",
+     "score": 0.425,
+     "own_score": 0.425,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Res Conv Layer Action: ['conv1', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__0'] )",
+     "score": 0.482961,
+     "own_score": 0.48660714285714285,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_0', 'channels', 16, 1007773001] )",
+     "score": 0.453348,
+     "own_score": 0.46517857142857144,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['block_conv', 'kernel', (5, 5)] )",
+     "score": 0.450446,
+     "own_score": 0.4504464285714286,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['seq_conv_0', 'linear2', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', True] )",
+     "score": 0.449554,
+     "own_score": 0.44955357142857144,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['block_conv', 'seq_conv_0', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False] )",
+     "score": 0.457068,
+     "own_score": 0.4553571428571429,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['conv1', 'kernel', (5, 5)] )",
+     "score": 0.462054,
+     "own_score": 0.46205357142857145,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_0', 'kernel', (5, 5)] )",
+     "score": 0.427902,
+     "own_score": 0.4361607142857143,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "Residual Block Action: ['duplicate', 'relu', 'add']",
+     "score": 0.470312,
+     "own_score": 0.4647321428571428,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['block_conv', 'channels', 32, 3597898710] )",
+     "score": 0.448348,
+     "own_score": 0.45625000000000004,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Res Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__0'] )",
+     "score": 0.503125,
+     "own_score": 0.503125,
+     "rollouts": 1,
+     "chosen": true
+    },
+    {
+     "action": "( Add Res Conv Layer Action: ['block_conv', 'seq_conv_0', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__0'] )",
+     "score": 0.377158,
+     "own_score": 0.37723214285714285,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['block_conv', 'seq_conv_0', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False, True, True] )",
+     "score": 0.382991,
+     "own_score": 0.3879464285714286,
+     "rollouts": 2,
+     "chosen": false
+    }
+   ]
+  },
+  {
+   "generation": 2,
+   "rollouts": 64,
+   "minutes": 8.8,
+   "candidates": [
+    {
+     "action": "( Add Seq Conv Layer Action: ['block_conv', 'seq_conv_0', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False] )",
+     "score": 0.452679,
+     "own_score": 0.45267857142857143,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False] )",
+     "score": 0.496747,
+     "own_score": 0.5,
+     "rollouts": 4,
+     "chosen": false
+    },
+    {
+     "action": "Residual Block Action: ['duplicate', 'conv1', 'nary_add']",
+     "score": 0.1,
+     "own_score": 0.1,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['conv1', 'kernel', (5, 5)] )",
+     "score": 0.534821,
+     "own_score": 0.5348214285714286,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['res_conv__0', 'linear2', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', True, True, True] )",
+     "score": 0.533482,
+     "own_score": 0.5334821428571428,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['block_conv', 'channels', 32, 3203050647] )",
+     "score": 0.537054,
+     "own_score": 0.5370535714285714,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Res Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__1'] )",
+     "score": 0.536964,
+     "own_score": 0.5330357142857143,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['conv1', 'channels', 16, 2280439430] )",
+     "score": 0.541964,
+     "own_score": 0.5419642857142857,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['block_conv', 'seq_conv_0', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False, True, True] )",
+     "score": 0.517946,
+     "own_score": 0.525,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['block_conv', 'kernel', (5, 5)] )",
+     "score": 0.512321,
+     "own_score": 0.5227678571428571,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['seq_conv_0', 'linear2', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', True] )",
+     "score": 0.472768,
+     "own_score": 0.4727678571428572,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Linear Layer Action: ['res_conv__0', 'linear2', Linear(in_features=8, out_features=8, bias=True), 'seq_linear_0'] )",
+     "score": 0.434509,
+     "own_score": 0.4464285714285714,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False, True, True] )",
+     "score": 0.517679,
+     "own_score": 0.5241071428571429,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Res Conv Layer Action: ['conv1', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__1'] )",
+     "score": 0.527679,
+     "own_score": 0.5276785714285714,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'res_conv__0', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False, True, True] )",
+     "score": 0.520446,
+     "own_score": 0.5227678571428571,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_0', 'channels', 32, 2704435095] )",
+     "score": 0.533036,
+     "own_score": 0.5388392857142856,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Res Conv Layer Action: ['conv1', 'res_conv__0', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__1'] )",
+     "score": 0.525268,
+     "own_score": 0.5366071428571428,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "Residual Block Action: ['duplicate', 'relu', 'add']",
+     "score": 0.536942,
+     "own_score": 0.5272321428571429,
+     "rollouts": 5,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_0', 'kernel', (5, 5)] )",
+     "score": 0.507143,
+     "own_score": 0.5071428571428571,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'res_conv__0', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False] )",
+     "score": 0.547656,
+     "own_score": 0.5486607142857143,
+     "rollouts": 5,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['seq_conv_0', 'linear2', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', True, True, True] )",
+     "score": 0.526473,
+     "own_score": 0.5383928571428571,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['res_conv__0', 'channels', 16, 2702659871] )",
+     "score": 0.550893,
+     "own_score": 0.5508928571428571,
+     "rollouts": 1,
+     "chosen": true
+    },
+    {
+     "action": "( Add Res Conv Layer Action: ['block_conv', 'seq_conv_0', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__1'] )",
+     "score": 0.512946,
+     "own_score": 0.5129464285714286,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['res_conv__0', 'channels', 32, 4024890997] )",
+     "score": 0.542768,
+     "own_score": 0.5361607142857143,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['block_conv', 'channels', 16, 3215957551] )",
+     "score": 0.535714,
+     "own_score": 0.5357142857142858,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['res_conv__0', 'linear2', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', True] )",
+     "score": 0.468929,
+     "own_score": 0.4633928571428571,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['res_conv__0', 'kernel', (5, 5)] )",
+     "score": 0.526897,
+     "own_score": 0.5334821428571428,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_0', 'channels', 16, 2786340443] )",
+     "score": 0.543378,
+     "own_score": 0.5455357142857142,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['conv1', 'channels', 32, 1740544408] )",
+     "score": 0.5275,
+     "own_score": 0.5223214285714286,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Linear Layer Action: ['seq_conv_0', 'linear2', Linear(in_features=8, out_features=8, bias=True), 'seq_linear_0'] )",
+     "score": 0.444643,
+     "own_score": 0.4446428571428571,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False] )",
+     "score": 0.461756,
+     "own_score": 0.45625,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False, True, True] )",
+     "score": 0.519494,
+     "own_score": 0.5232142857142856,
+     "rollouts": 3,
+     "chosen": false
+    }
+   ]
+  },
+  {
+   "generation": 3,
+   "rollouts": 56,
+   "minutes": 11.1,
+   "candidates": [
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False] )",
+     "score": 0.523393,
+     "own_score": 0.5236607142857143,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['res_conv__0', 'channels', 64, 332323643] )",
+     "score": 0.534375,
+     "own_score": 0.5383928571428571,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['conv1', 'channels', 32, 2226639195] )",
+     "score": 0.538393,
+     "own_score": 0.5383928571428571,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['block_conv', 'channels', 32, 1416628003] )",
+     "score": 0.524554,
+     "own_score": 0.5245535714285714,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'res_conv__0', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False, True, True] )",
+     "score": 0.527232,
+     "own_score": 0.5272321428571429,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_0', 'channels', 64, 3307043158] )",
+     "score": 0.541964,
+     "own_score": 0.5419642857142857,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False, True, True] )",
+     "score": 0.516518,
+     "own_score": 0.5165178571428573,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['res_conv__0', 'channels', 32, 176192144] )",
+     "score": 0.52125,
+     "own_score": 0.5178571428571428,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['seq_conv_0', 'linear2', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', True] )",
+     "score": 0.505166,
+     "own_score": 0.5116071428571428,
+     "rollouts": 4,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['res_conv__0', 'kernel', (5, 5)] )",
+     "score": 0.534301,
+     "own_score": 0.5361607142857143,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_0', 'kernel', (5, 5)] )",
+     "score": 0.514435,
+     "own_score": 0.5040178571428572,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['block_conv', 'seq_conv_0', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False] )",
+     "score": 0.478571,
+     "own_score": 0.4785714285714286,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['block_conv', 'kernel', (5, 5)] )",
+     "score": 0.522054,
+     "own_score": 0.5183035714285714,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['seq_conv_0', 'linear2', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', True, True, True] )",
+     "score": 0.509821,
+     "own_score": 0.5098214285714286,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_0', 'channels', 32, 598895313] )",
+     "score": 0.535714,
+     "own_score": 0.5330357142857143,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['conv1', 'kernel', (5, 5)] )",
+     "score": 0.53006,
+     "own_score": 0.5321428571428571,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['conv1', 'channels', 16, 1464896569] )",
+     "score": 0.531696,
+     "own_score": 0.5459821428571429,
+     "rollouts": 4,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['block_conv', 'seq_conv_0', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False, True, True] )",
+     "score": 0.519643,
+     "own_score": 0.5196428571428571,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False, True, True] )",
+     "score": 0.562946,
+     "own_score": 0.5629464285714285,
+     "rollouts": 1,
+     "chosen": true
+    },
+    {
+     "action": "( Widen Conv Action: ['block_conv', 'channels', 16, 99320165] )",
+     "score": 0.524196,
+     "own_score": 0.5209821428571428,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "Residual Block Action: ['duplicate', 'relu', 'add']",
+     "score": 0.543929,
+     "own_score": 0.5459821428571429,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Res Conv Layer Action: ['conv1', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__1'] )",
+     "score": 0.537128,
+     "own_score": 0.5379464285714286,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'res_conv__0', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False] )",
+     "score": 0.523393,
+     "own_score": 0.5160714285714286,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['res_conv__0', 'linear2', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', True] )",
+     "score": 0.514687,
+     "own_score": 0.5263392857142857,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Linear Layer Action: ['res_conv__0', 'linear2', Linear(in_features=16, out_features=16, bias=True), 'seq_linear_0'] )",
+     "score": 0.526607,
+     "own_score": 0.5200892857142858,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', False] )",
+     "score": 0.495663,
+     "own_score": 0.49107142857142855,
+     "rollouts": 4,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['res_conv__0', 'linear2', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_1', True, True, True] )",
+     "score": 0.529018,
+     "own_score": 0.5290178571428572,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Linear Layer Action: ['seq_conv_0', 'linear2', Linear(in_features=16, out_features=16, bias=True), 'seq_linear_0'] )",
+     "score": 0.525893,
+     "own_score": 0.5258928571428572,
+     "rollouts": 1,
+     "chosen": false
+    }
+   ]
+  },
+  {
+   "generation": 4,
+   "rollouts": 70,
+   "minutes": 14.4,
+   "candidates": [
+    {
+     "action": "( Add Seq Conv Layer Action: ['seq_conv_0', 'linear2', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', True, True, True] )",
+     "score": 0.554911,
+     "own_score": 0.5549107142857143,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['block_conv', 'seq_conv_0', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False, True, True] )",
+     "score": 0.560179,
+     "own_score": 0.5549107142857143,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_0', 'channels', 32, 1823554769] )",
+     "score": 0.558482,
+     "own_score": 0.5584821428571429,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['conv1', 'channels', 16, 1354884234] )",
+     "score": 0.568155,
+     "own_score": 0.5736607142857142,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['conv1', 'channels', 32, 3976219692] )",
+     "score": 0.549043,
+     "own_score": 0.5522321428571428,
+     "rollouts": 4,
+     "chosen": false
+    },
+    {
+     "action": "( Add Res Conv Layer Action: ['conv1', 'seq_conv_1', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__1'] )",
+     "score": 0.571429,
+     "own_score": 0.5714285714285714,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Linear Layer Action: ['res_conv__0', 'linear2', Linear(in_features=16, out_features=16, bias=True), 'seq_linear_0'] )",
+     "score": 0.530804,
+     "own_score": 0.5308035714285714,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'res_conv__0', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False] )",
+     "score": 0.551265,
+     "own_score": 0.5464285714285715,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_0', 'kernel', (5, 5)] )",
+     "score": 0.562946,
+     "own_score": 0.5629464285714285,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_0', 'channels', 64, 847937292] )",
+     "score": 0.550191,
+     "own_score": 0.5571428571428572,
+     "rollouts": 4,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['res_conv__0', 'channels', 64, 237484505] )",
+     "score": 0.531607,
+     "own_score": 0.5383928571428571,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Res Conv Layer Action: ['conv1', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__1'] )",
+     "score": 0.546696,
+     "own_score": 0.5446428571428572,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['block_conv', 'channels', 16, 1354963244] )",
+     "score": 0.577679,
+     "own_score": 0.578125,
+     "rollouts": 2,
+     "chosen": true
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['res_conv__0', 'linear2', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', True, True, True] )",
+     "score": 0.545982,
+     "own_score": 0.5508928571428571,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['seq_conv_1', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False] )",
+     "score": 0.557946,
+     "own_score": 0.5584821428571429,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['seq_conv_1', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False, True, True] )",
+     "score": 0.547619,
+     "own_score": 0.5477678571428571,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_1', 'channels', 16, 572318542] )",
+     "score": 0.556964,
+     "own_score": 0.5549107142857143,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_1', 'kernel', (5, 5)] )",
+     "score": 0.540446,
+     "own_score": 0.5375,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Res Conv Layer Action: ['seq_conv_1', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__1'] )",
+     "score": 0.537946,
+     "own_score": 0.5379464285714286,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['res_conv__0', 'linear2', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', True] )",
+     "score": 0.468304,
+     "own_score": 0.46830357142857143,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['conv1', 'kernel', (5, 5)] )",
+     "score": 0.558482,
+     "own_score": 0.5584821428571429,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['res_conv__0', 'kernel', (5, 5)] )",
+     "score": 0.561926,
+     "own_score": 0.5674107142857143,
+     "rollouts": 4,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'res_conv__0', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False, True, True] )",
+     "score": 0.529911,
+     "own_score": 0.5209821428571428,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_1', 'channels', 32, 3210357774] )",
+     "score": 0.57125,
+     "own_score": 0.5723214285714285,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'seq_conv_1', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False] )",
+     "score": 0.533854,
+     "own_score": 0.5348214285714286,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['res_conv__0', 'channels', 32, 1145024594] )",
+     "score": 0.552009,
+     "own_score": 0.54375,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'seq_conv_1', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False, True, True] )",
+     "score": 0.525893,
+     "own_score": 0.5258928571428572,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['block_conv', 'kernel', (5, 5)] )",
+     "score": 0.544643,
+     "own_score": 0.5446428571428572,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "Residual Block Action: ['duplicate', 'relu', 'add']",
+     "score": 0.554464,
+     "own_score": 0.5544642857142857,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Linear Layer Action: ['seq_conv_0', 'linear2', Linear(in_features=16, out_features=16, bias=True), 'seq_linear_0'] )",
+     "score": 0.518482,
+     "own_score": 0.5169642857142858,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['seq_conv_0', 'linear2', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', True] )",
+     "score": 0.467347,
+     "own_score": 0.4602678571428571,
+     "rollouts": 4,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False] )",
+     "score": 0.493304,
+     "own_score": 0.4933035714285714,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['block_conv', 'channels', 32, 3220278829] )",
+     "score": 0.554464,
+     "own_score": 0.5549107142857144,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False, True, True] )",
+     "score": 0.544643,
+     "own_score": 0.5446428571428572,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['block_conv', 'seq_conv_0', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False] )",
+     "score": 0.513393,
+     "own_score": 0.5133928571428571,
+     "rollouts": 1,
+     "chosen": false
+    }
+   ]
+  },
+  {
+   "generation": 5,
+   "rollouts": 74,
+   "minutes": 20.9,
+   "candidates": [
+    {
+     "action": "( Add Seq Conv Layer Action: ['block_conv', 'seq_conv_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False] )",
+     "score": 0.490536,
+     "own_score": 0.4955357142857143,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_1', 'channels', 16, 2040862360] )",
+     "score": 0.536012,
+     "own_score": 0.5267857142857143,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_1', 'channels', 32, 2272197031] )",
+     "score": 0.557411,
+     "own_score": 0.5566964285714285,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['seq_conv_1', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False, True, True] )",
+     "score": 0.555179,
+     "own_score": 0.5571428571428572,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Res Conv Layer Action: ['block_conv', 'seq_conv_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__1'] )",
+     "score": 0.532232,
+     "own_score": 0.5325892857142858,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['block_conv', 'channels', 32, 3810599147] )",
+     "score": 0.572411,
+     "own_score": 0.5736607142857143,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['res_conv__0', 'channels', 64, 3424312204] )",
+     "score": 0.528482,
+     "own_score": 0.5294642857142857,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_1', 'kernel', (5, 5)] )",
+     "score": 0.490625,
+     "own_score": 0.490625,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['res_conv__0', 'kernel', (5, 5)] )",
+     "score": 0.56125,
+     "own_score": 0.55625,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['conv1', 'channels', 64, 278536137] )",
+     "score": 0.55625,
+     "own_score": 0.55625,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['conv1', 'channels', 32, 592148746] )",
+     "score": 0.571339,
+     "own_score": 0.5651785714285714,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['res_conv__0', 'linear2', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', True] )",
+     "score": 0.518304,
+     "own_score": 0.5183035714285714,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_0', 'kernel', (5, 5)] )",
+     "score": 0.544821,
+     "own_score": 0.5410714285714286,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'seq_conv_1', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False, True, True] )",
+     "score": 0.589911,
+     "own_score": 0.5964285714285715,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['seq_conv_1', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False] )",
+     "score": 0.545982,
+     "own_score": 0.5473214285714285,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Res Conv Layer Action: ['conv1', 'res_conv__0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__1'] )",
+     "score": 0.562819,
+     "own_score": 0.5473214285714285,
+     "rollouts": 4,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'res_conv__0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False] )",
+     "score": 0.576696,
+     "own_score": 0.5772321428571429,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['block_conv', 'kernel', (5, 5)] )",
+     "score": 0.531518,
+     "own_score": 0.5348214285714286,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['seq_conv_0', 'linear2', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', True] )",
+     "score": 0.538839,
+     "own_score": 0.5388392857142857,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['res_conv__0', 'linear2', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', True, True, True] )",
+     "score": 0.561551,
+     "own_score": 0.5625,
+     "rollouts": 5,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'seq_conv_1', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False] )",
+     "score": 0.526786,
+     "own_score": 0.5209821428571428,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['conv1', 'kernel', (5, 5)] )",
+     "score": 0.542054,
+     "own_score": 0.5361607142857143,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "Residual Block Action: ['duplicate', 'relu', 'add']",
+     "score": 0.548214,
+     "own_score": 0.5482142857142858,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'res_conv__0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False, True, True] )",
+     "score": 0.557054,
+     "own_score": 0.5571428571428572,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['block_conv', 'seq_conv_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False, True, True] )",
+     "score": 0.535625,
+     "own_score": 0.5325892857142858,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['seq_conv_0', 'linear2', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', True, True, True] )",
+     "score": 0.558333,
+     "own_score": 0.5508928571428571,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['block_conv', 'channels', 64, 3088451622] )",
+     "score": 0.556964,
+     "own_score": 0.5589285714285714,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Linear Layer Action: ['seq_conv_0', 'linear2', Linear(in_features=16, out_features=16, bias=True), 'seq_linear_0'] )",
+     "score": 0.552589,
+     "own_score": 0.5598214285714285,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['res_conv__0', 'channels', 32, 813458601] )",
+     "score": 0.542857,
+     "own_score": 0.5428571428571429,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False, True, True] )",
+     "score": 0.52314,
+     "own_score": 0.5218750000000001,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False] )",
+     "score": 0.490625,
+     "own_score": 0.490625,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_0', 'channels', 64, 181066314] )",
+     "score": 0.531964,
+     "own_score": 0.5330357142857143,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "Residual Block Action: ['duplicate', 'conv1', 'nary_add']",
+     "score": 0.1,
+     "own_score": 0.1,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Linear Layer Action: ['res_conv__0', 'linear2', Linear(in_features=16, out_features=16, bias=True), 'seq_linear_0'] )",
+     "score": 0.547232,
+     "own_score": 0.5571428571428572,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Res Conv Layer Action: ['conv1', 'block_conv', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__1'] )",
+     "score": 0.591667,
+     "own_score": 0.5883928571428572,
+     "rollouts": 3,
+     "chosen": true
+    },
+    {
+     "action": "( Add Res Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__1'] )",
+     "score": 0.558929,
+     "own_score": 0.5589285714285714,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_0', 'channels', 32, 2994424498] )",
+     "score": 0.570089,
+     "own_score": 0.5700892857142856,
+     "rollouts": 1,
+     "chosen": false
+    }
+   ]
+  },
+  {
+   "generation": 6,
+   "rollouts": 92,
+   "minutes": 29.8,
+   "candidates": [
+    {
+     "action": "( Widen Conv Action: ['block_conv', 'channels', 32, 3175378807] )",
+     "score": 0.577232,
+     "own_score": 0.5772321428571429,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['res_conv__0', 'linear2', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', True, True, True] )",
+     "score": 0.566429,
+     "own_score": 0.5651785714285714,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Linear Layer Action: ['seq_conv_0', 'linear2', Linear(in_features=16, out_features=16, bias=True), 'seq_linear_0'] )",
+     "score": 0.515179,
+     "own_score": 0.5013392857142858,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['res_conv__0', 'kernel', (5, 5)] )",
+     "score": 0.561161,
+     "own_score": 0.5611607142857142,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['block_conv', 'channels', 64, 1154636536] )",
+     "score": 0.583854,
+     "own_score": 0.5799107142857143,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['res_conv__0', 'linear2', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', True] )",
+     "score": 0.533705,
+     "own_score": 0.5330357142857143,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Add Res Conv Layer Action: ['block_conv', 'seq_conv_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__2'] )",
+     "score": 0.479018,
+     "own_score": 0.47901785714285716,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['res_conv__1', 'channels', 32, 1177545959] )",
+     "score": 0.552753,
+     "own_score": 0.5473214285714285,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['seq_conv_1', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False] )",
+     "score": 0.524196,
+     "own_score": 0.5258928571428572,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['res_conv__1', 'channels', 64, 458984258] )",
+     "score": 0.550893,
+     "own_score": 0.559375,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['block_conv', 'kernel', (5, 5)] )",
+     "score": 0.569792,
+     "own_score": 0.5732142857142857,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Linear Layer Action: ['res_conv__0', 'linear2', Linear(in_features=16, out_features=16, bias=True), 'seq_linear_0'] )",
+     "score": 0.522679,
+     "own_score": 0.5325892857142858,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['res_conv__0', 'channels', 64, 178348190] )",
+     "score": 0.57625,
+     "own_score": 0.5709821428571429,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False] )",
+     "score": 0.513542,
+     "own_score": 0.5075892857142857,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['conv1', 'channels', 64, 1687609388] )",
+     "score": 0.555982,
+     "own_score": 0.559375,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Res Conv Layer Action: ['conv1', 'block_conv', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__2'] )",
+     "score": 0.568006,
+     "own_score": 0.5727678571428572,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_1', 'channels', 16, 1682881943] )",
+     "score": 0.565104,
+     "own_score": 0.5611607142857142,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'seq_conv_1', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False] )",
+     "score": 0.542143,
+     "own_score": 0.534375,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_0', 'channels', 64, 2000714343] )",
+     "score": 0.58564,
+     "own_score": 0.5852678571428571,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "Residual Block Action: ['duplicate', 'relu', 'add']",
+     "score": 0.566369,
+     "own_score": 0.5691964285714286,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['conv1', 'kernel', (5, 5)] )",
+     "score": 0.539732,
+     "own_score": 0.5397321428571429,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Res Conv Layer Action: ['res_conv__1', 'seq_conv_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__2'] )",
+     "score": 0.584375,
+     "own_score": 0.5910714285714286,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['res_conv__1', 'kernel', (5, 5)] )",
+     "score": 0.558929,
+     "own_score": 0.5589285714285714,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "Residual Block Action: ['duplicate', 'conv1', 'nary_add']",
+     "score": 0.1,
+     "own_score": 0.1,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Res Conv Layer Action: ['conv1', 'res_conv__0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__2'] )",
+     "score": 0.573125,
+     "own_score": 0.5785714285714285,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['res_conv__1', 'seq_conv_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False, True, True] )",
+     "score": 0.515625,
+     "own_score": 0.515625,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['res_conv__1', 'seq_conv_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False] )",
+     "score": 0.52111,
+     "own_score": 0.5169642857142858,
+     "rollouts": 4,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['seq_conv_1', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False, True, True] )",
+     "score": 0.578036,
+     "own_score": 0.58125,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_1', 'kernel', (5, 5)] )",
+     "score": 0.520982,
+     "own_score": 0.5209821428571428,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Res Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__2'] )",
+     "score": 0.544375,
+     "own_score": 0.5482142857142858,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_1', 'channels', 32, 3131995282] )",
+     "score": 0.584643,
+     "own_score": 0.5852678571428571,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_0', 'kernel', (5, 5)] )",
+     "score": 0.555804,
+     "own_score": 0.5602678571428572,
+     "rollouts": 4,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'res_conv__0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False, True, True] )",
+     "score": 0.534821,
+     "own_score": 0.5348214285714286,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Res Conv Layer Action: ['conv1', 'res_conv__1', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__2'] )",
+     "score": 0.571875,
+     "own_score": 0.571875,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_0', 'channels', 32, 4066036224] )",
+     "score": 0.594643,
+     "own_score": 0.5946428571428571,
+     "rollouts": 1,
+     "chosen": true
+    },
+    {
+     "action": "( Widen Conv Action: ['conv1', 'channels', 32, 2758832159] )",
+     "score": 0.557679,
+     "own_score": 0.559375,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['seq_conv_0', 'linear2', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', True, True, True] )",
+     "score": 0.565179,
+     "own_score": 0.5651785714285714,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'res_conv__0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False] )",
+     "score": 0.564063,
+     "own_score": 0.5651785714285714,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['block_conv', 'seq_conv_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False] )",
+     "score": 0.530357,
+     "own_score": 0.5303571428571429,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['block_conv', 'seq_conv_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False, True, True] )",
+     "score": 0.526339,
+     "own_score": 0.5263392857142857,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['res_conv__0', 'channels', 32, 3360632397] )",
+     "score": 0.57,
+     "own_score": 0.5785714285714285,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['seq_conv_0', 'linear2', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', True] )",
+     "score": 0.487857,
+     "own_score": 0.4977678571428571,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'res_conv__1', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False, True, True] )",
+     "score": 0.518304,
+     "own_score": 0.5183035714285714,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False, True, True] )",
+     "score": 0.537054,
+     "own_score": 0.5370535714285715,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'res_conv__1', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False] )",
+     "score": 0.59375,
+     "own_score": 0.59375,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'seq_conv_1', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False, True, True] )",
+     "score": 0.573512,
+     "own_score": 0.5625,
+     "rollouts": 3,
+     "chosen": false
+    }
+   ]
+  },
+  {
+   "generation": 7,
+   "rollouts": 82,
+   "minutes": 36.3,
+   "candidates": [
+    {
+     "action": "( Widen Conv Action: ['seq_conv_1', 'channels', 32, 2206470797] )",
+     "score": 0.58125,
+     "own_score": 0.5834821428571428,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Linear Layer Action: ['res_conv__0', 'linear2', Linear(in_features=32, out_features=32, bias=True), 'seq_linear_0'] )",
+     "score": 0.554167,
+     "own_score": 0.5504464285714286,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['res_conv__0', 'kernel', (5, 5)] )",
+     "score": 0.579613,
+     "own_score": 0.5714285714285714,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False, True, True] )",
+     "score": 0.537679,
+     "own_score": 0.5419642857142857,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'res_conv__0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False, True, True] )",
+     "score": 0.585268,
+     "own_score": 0.5852678571428571,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['res_conv__1', 'channels', 64, 1942839157] )",
+     "score": 0.563914,
+     "own_score": 0.5620535714285715,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['block_conv', 'channels', 64, 2828887812] )",
+     "score": 0.595,
+     "own_score": 0.5991071428571428,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_1', 'kernel', (5, 5)] )",
+     "score": 0.595179,
+     "own_score": 0.5991071428571428,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['seq_conv_0', 'linear2', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', True] )",
+     "score": 0.54375,
+     "own_score": 0.54375,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['res_conv__0', 'channels', 64, 2679883327] )",
+     "score": 0.569821,
+     "own_score": 0.5642857142857143,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'seq_conv_1', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False, True, True] )",
+     "score": 0.598661,
+     "own_score": 0.5986607142857143,
+     "rollouts": 1,
+     "chosen": true
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_0', 'channels', 64, 188430620] )",
+     "score": 0.573214,
+     "own_score": 0.5732142857142857,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['seq_conv_0', 'linear2', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', True, True, True] )",
+     "score": 0.58,
+     "own_score": 0.5776785714285715,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False] )",
+     "score": 0.458036,
+     "own_score": 0.4580357142857143,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Linear Layer Action: ['seq_conv_0', 'linear2', Linear(in_features=32, out_features=32, bias=True), 'seq_linear_0'] )",
+     "score": 0.540774,
+     "own_score": 0.5450892857142857,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "Residual Block Action: ['duplicate', 'relu', 'add']",
+     "score": 0.564541,
+     "own_score": 0.5678571428571428,
+     "rollouts": 4,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['res_conv__1', 'kernel', (5, 5)] )",
+     "score": 0.586533,
+     "own_score": 0.5843750000000001,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'res_conv__0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False] )",
+     "score": 0.572991,
+     "own_score": 0.5924107142857142,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['res_conv__1', 'seq_conv_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False] )",
+     "score": 0.502976,
+     "own_score": 0.4924107142857143,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['res_conv__1', 'seq_conv_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False, True, True] )",
+     "score": 0.533125,
+     "own_score": 0.5330357142857143,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['seq_conv_1', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False, True, True] )",
+     "score": 0.582321,
+     "own_score": 0.5799107142857143,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Res Conv Layer Action: ['conv1', 'res_conv__1', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__2'] )",
+     "score": 0.572946,
+     "own_score": 0.5741071428571429,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'res_conv__1', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False] )",
+     "score": 0.57875,
+     "own_score": 0.5772321428571429,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['block_conv', 'seq_conv_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False, True, True] )",
+     "score": 0.542857,
+     "own_score": 0.5357142857142858,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['res_conv__0', 'channels', 128, 635425365] )",
+     "score": 0.571875,
+     "own_score": 0.571875,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'seq_conv_1', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False] )",
+     "score": 0.580432,
+     "own_score": 0.5830357142857143,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['block_conv', 'kernel', (5, 5)] )",
+     "score": 0.570804,
+     "own_score": 0.5808035714285714,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['conv1', 'channels', 32, 636551770] )",
+     "score": 0.567857,
+     "own_score": 0.5678571428571428,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['block_conv', 'channels', 32, 2652891457] )",
+     "score": 0.597768,
+     "own_score": 0.6022321428571429,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['res_conv__0', 'linear2', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', True, True, True] )",
+     "score": 0.585804,
+     "own_score": 0.5892857142857142,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['conv1', 'kernel', (5, 5)] )",
+     "score": 0.582411,
+     "own_score": 0.5839285714285714,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_0', 'channels', 128, 4257465727] )",
+     "score": 0.573661,
+     "own_score": 0.5736607142857143,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['seq_conv_1', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False] )",
+     "score": 0.518304,
+     "own_score": 0.5183035714285714,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_0', 'kernel', (5, 5)] )",
+     "score": 0.541071,
+     "own_score": 0.5495535714285714,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_1', 'channels', 16, 688188757] )",
+     "score": 0.572098,
+     "own_score": 0.5705357142857144,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'res_conv__1', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False, True, True] )",
+     "score": 0.584375,
+     "own_score": 0.584375,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Res Conv Layer Action: ['conv1', 'block_conv', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__2'] )",
+     "score": 0.569643,
+     "own_score": 0.5696428571428571,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['block_conv', 'seq_conv_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', False] )",
+     "score": 0.506696,
+     "own_score": 0.515625,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['conv1', 'channels', 64, 906686973] )",
+     "score": 0.585982,
+     "own_score": 0.5964285714285715,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['res_conv__1', 'channels', 32, 3388447401] )",
+     "score": 0.578482,
+     "own_score": 0.5892857142857143,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['res_conv__0', 'linear2', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_2', True] )",
+     "score": 0.536607,
+     "own_score": 0.5366071428571428,
+     "rollouts": 1,
+     "chosen": false
+    }
+   ]
+  },
+  {
+   "generation": 8,
+   "rollouts": 96,
+   "minutes": 44.7,
+   "candidates": [
+    {
+     "action": "( Add Res Conv Layer Action: ['seq_conv_2', 'block_conv', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__2'] )",
+     "score": 0.629063,
+     "own_score": 0.628125,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Res Conv Layer Action: ['conv1', 'res_conv__1', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__2'] )",
+     "score": 0.612946,
+     "own_score": 0.6147321428571428,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_0', 'channels', 64, 1678103323] )",
+     "score": 0.626339,
+     "own_score": 0.6263392857142858,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['res_conv__0', 'channels', 128, 3231340594] )",
+     "score": 0.599554,
+     "own_score": 0.5995535714285715,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['res_conv__0', 'linear2', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_3', True] )",
+     "score": 0.524235,
+     "own_score": 0.5366071428571428,
+     "rollouts": 4,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'seq_conv_2', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_3', False] )",
+     "score": 0.607277,
+     "own_score": 0.6044642857142857,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_1', 'channels', 32, 3270429494] )",
+     "score": 0.584375,
+     "own_score": 0.584375,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_2', 'channels', 32, 2318222168] )",
+     "score": 0.625313,
+     "own_score": 0.6290178571428572,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Linear Layer Action: ['seq_conv_0', 'linear2', Linear(in_features=32, out_features=32, bias=True), 'seq_linear_0'] )",
+     "score": 0.529911,
+     "own_score": 0.5299107142857142,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['res_conv__1', 'channels', 32, 2581018672] )",
+     "score": 0.605655,
+     "own_score": 0.6071428571428572,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['block_conv', 'seq_conv_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_3', False, True, True] )",
+     "score": 0.564598,
+     "own_score": 0.5616071428571427,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_2', 'kernel', (5, 5)] )",
+     "score": 0.588437,
+     "own_score": 0.5816964285714286,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['res_conv__1', 'channels', 64, 870295527] )",
+     "score": 0.615625,
+     "own_score": 0.615625,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_1', 'channels', 16, 2336428123] )",
+     "score": 0.632589,
+     "own_score": 0.6325892857142857,
+     "rollouts": 1,
+     "chosen": true
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'res_conv__1', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_3', False] )",
+     "score": 0.605804,
+     "own_score": 0.6058035714285714,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['block_conv', 'kernel', (5, 5)] )",
+     "score": 0.596696,
+     "own_score": 0.6058035714285714,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['res_conv__1', 'kernel', (5, 5)] )",
+     "score": 0.607589,
+     "own_score": 0.6107142857142858,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['seq_conv_1', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_3', False, True, True] )",
+     "score": 0.60118,
+     "own_score": 0.5982142857142857,
+     "rollouts": 4,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_0', 'channels', 128, 906260533] )",
+     "score": 0.585268,
+     "own_score": 0.5852678571428571,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['block_conv', 'channels', 32, 3995455950] )",
+     "score": 0.613705,
+     "own_score": 0.6227678571428572,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['res_conv__0', 'kernel', (5, 5)] )",
+     "score": 0.584821,
+     "own_score": 0.5848214285714286,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Linear Layer Action: ['res_conv__0', 'linear2', Linear(in_features=32, out_features=32, bias=True), 'seq_linear_0'] )",
+     "score": 0.532366,
+     "own_score": 0.525,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['seq_conv_2', 'seq_conv_1', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_3', False] )",
+     "score": 0.602634,
+     "own_score": 0.6049107142857143,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_3', False, True, True] )",
+     "score": 0.586607,
+     "own_score": 0.5866071428571429,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['res_conv__0', 'linear2', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_3', True, True, True] )",
+     "score": 0.60567,
+     "own_score": 0.6053571428571429,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['seq_conv_1', 'block_conv', Conv2d(8, 8, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_3', False] )",
+     "score": 0.542188,
+     "own_score": 0.5366071428571428,
+     "rollouts": 4,
+     "chosen": false
+    },
+    {
+     "action": "( Add Res Conv Layer Action: ['conv1', 'seq_conv_2', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__2'] )",
+     "score": 0.627679,
+     "own_score": 0.6276785714285715,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "Residual Block Action: ['duplicate', 'relu', 'add']",
+     "score": 0.621563,
+     "own_score": 0.6245535714285715,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_2', 'channels', 64, 1818447891] )",
+     "score": 0.607143,
+     "own_score": 0.6000000000000001,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['block_conv', 'channels', 64, 2201541802] )",
+     "score": 0.622321,
+     "own_score": 0.6223214285714286,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['conv1', 'channels', 64, 998758224] )",
+     "score": 0.597321,
+     "own_score": 0.5959821428571428,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_1', 'kernel', (5, 5)] )",
+     "score": 0.604018,
+     "own_score": 0.6133928571428571,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['res_conv__0', 'channels', 64, 2591180707] )",
+     "score": 0.583673,
+     "own_score": 0.5888392857142857,
+     "rollouts": 4,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'res_conv__1', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_3', False, True, True] )",
+     "score": 0.606696,
+     "own_score": 0.6066964285714285,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'seq_conv_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_3', False] )",
+     "score": 0.558795,
+     "own_score": 0.55625,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['res_conv__1', 'seq_conv_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_3', False] )",
+     "score": 0.537574,
+     "own_score": 0.5348214285714286,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['seq_conv_0', 'linear2', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_3', True] )",
+     "score": 0.522768,
+     "own_score": 0.5227678571428571,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'seq_conv_2', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_3', False, True, True] )",
+     "score": 0.61183,
+     "own_score": 0.6138392857142858,
+     "rollouts": 3,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['seq_conv_2', 'seq_conv_1', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_3', False, True, True] )",
+     "score": 0.579464,
+     "own_score": 0.5794642857142858,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['seq_conv_0', 'linear2', Conv2d(32, 32, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_3', True, True, True] )",
+     "score": 0.599681,
+     "own_score": 0.6066964285714286,
+     "rollouts": 4,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['conv1', 'channels', 32, 1355335502] )",
+     "score": 0.613839,
+     "own_score": 0.6138392857142857,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Res Conv Layer Action: ['conv1', 'block_conv', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'res_conv__2'] )",
+     "score": 0.627232,
+     "own_score": 0.6272321428571428,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['res_conv__1', 'seq_conv_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_3', False, True, True] )",
+     "score": 0.586473,
+     "own_score": 0.5875,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['seq_conv_0', 'kernel', (5, 5)] )",
+     "score": 0.601384,
+     "own_score": 0.6004464285714286,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Widen Conv Action: ['conv1', 'kernel', (5, 5)] )",
+     "score": 0.597321,
+     "own_score": 0.5973214285714286,
+     "rollouts": 1,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['block_conv', 'seq_conv_0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_3', False] )",
+     "score": 0.559643,
+     "own_score": 0.5687500000000001,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'res_conv__0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_3', False, True, True] )",
+     "score": 0.589554,
+     "own_score": 0.5986607142857143,
+     "rollouts": 2,
+     "chosen": false
+    },
+    {
+     "action": "( Add Seq Conv Layer Action: ['conv1', 'res_conv__0', Conv2d(16, 16, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1)), 'seq_conv_3', False] )",
+     "score": 0.606384,
+     "own_score": 0.6031249999999999,
+     "rollouts": 2,
+     "chosen": false
+    }
+   ]
+  }
  ]
 }

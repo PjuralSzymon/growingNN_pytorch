@@ -96,13 +96,13 @@ def cifar10_loaders() -> tuple[DataLoader, DataLoader, DataLoader, DataLoader]:
 class ResidualStarter(nn.Module):
     """conv -> BatchNorm -> ReLU, one residual block relu(x + BN(conv(x))), global pooling, linear: 904 parameters."""
 
-    def __init__(self) -> None:
+    def __init__(self, classes: int = 10) -> None:
         super().__init__()
         self.conv1 = nn.Conv2d(3, 8, kernel_size=3, padding=1, bias=False)
         self.conv1_bn = nn.BatchNorm2d(8)
         self.block_conv = nn.Conv2d(8, 8, kernel_size=3, padding=1, bias=False)
         self.block_bn = nn.BatchNorm2d(8)
-        self.linear2 = nn.Linear(8, 10, bias=False)
+        self.linear2 = nn.Linear(8, classes, bias=False)
 
     def forward(self, x):
         x = torch.relu(self.conv1_bn(self.conv1(x)))
@@ -125,12 +125,13 @@ def candidate_score() -> gnn.Score:
 
 def train_seed(seed: int, folder: Path, search: gnn.MonteCarlo | gnn.BoltzmannSearch | None = None,
                name: str = "CIFAR-10 growth regression", experiment_id: str = "cifar10_growth_regression",
-               save_graphs: bool = True) -> dict:
+               save_graphs: bool = True, classes: int = 10, dataset: str = "cifar10") -> dict:
     """Train one seed. An experiment that compares with the regression passes its own *search*; the
     data, the network, the training and the simulation set stay those of the regression. *save_graphs* False
-    leaves the network drawings out of the board (they need Graphviz)."""
+    leaves the network drawings out of the board (they need Graphviz). On another dataset, which the experiment gives
+    by replacing ``cifar10_loaders``, *classes* is its number of classes and *dataset* its name on the board."""
     gnn.seed_all(seed)
-    model = ResidualStarter()
+    model = ResidualStarter(classes)
     train, val, clean_train, test = cifar10_loaders()
     _grown, history = gnn.train_generations(
         model, train, val, test=test,
@@ -145,7 +146,7 @@ def train_seed(seed: int, folder: Path, search: gnn.MonteCarlo | gnn.BoltzmannSe
         simulation_set=gnn.SimulationSet("ccs", fraction=SIMULATION_SET_FRACTION, source=clean_train, seed=seed),
         actions=gnn.Actions(shrink=False, dropout=False),
         stop=gnn.AccuracyStopper(target_accuracy=0.999),
-        board=gnn.Board(folder / "board", name=name, dataset="cifar10",
+        board=gnn.Board(folder / "board", name=name, dataset=dataset,
                         experiment_id=f"{experiment_id}_seed{seed}", save_graphs=save_graphs),
     )
     torch.save(history, folder / "history.pt")
