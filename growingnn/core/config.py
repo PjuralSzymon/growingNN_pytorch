@@ -34,7 +34,13 @@ MAX_ADD_SEQ_LAYER_WEIGHT_MATRIX_SIZE = 1_000_000
 WIDEN_CONV_MAX_KERNEL_SIZE = 7  # the largest kernel side WidenConv grows a kernel to
 DEFAULT_NEURONS_SHRINK_RATIO = 0.5
 DEFAULT_NEURONS_GROW_RATIO = 1.5
-DOUBLED_NEURONS_DIFFERENCE = 0.1  # how much of the next neuron the two copies of a doubled neuron differ by
+# AddNeurons copies neurons and gives every copy a random change. The difference is the length of this change as a part
+# of the neuron. It is calculated for every layer from a small test on validation data (actions/utils/best_difference.py).
+ADD_NEURONS_TEST_DIFFERENCE = 0.1  # the difference of the small test
+ADD_NEURONS_TEST_ANSWERS = 100  # the small test compares the answers to the first examples of the first validation batch, this many at least
+ADD_NEURONS_LEARNING_CONSTANT = 150  # how much new neurons learn: the loss x new neurons / old neurons, divided by this
+ADD_NEURONS_LARGEST_DIFFERENCE = 1.0  # a change is never longer than the neuron itself
+ADD_NEURONS_DIFFERENCE_WITHOUT_DATA = 0.1  # for an action made without validation data
 DEFAULT_DROPOUT_RATE = 0.2
 
 TIME_EFFICIENCY_WEIGHT = 1.0
@@ -58,9 +64,9 @@ MCTS_UCB1_USE_SQRT = False  # False: legacy sum + log(N)/n; True: mean + sqrt(lo
 MCTS_PROPAGATE_ROLLOUT_VALUE = False  # montecarlo_alg only (False: return node.value; True: latest rollout); montecarlo_alg_2 always propagates the rollout
 
 # Boltzmann search (BS, growingnn/simulation/simulation_algorithms/boltzmann_search_alg.py), the default search.
-# The values are those of the best CIFAR-10 growth so far (report 022, Experiment 033).
+# The values are those of the best CIFAR-10 growth so far (report 023, Experiment 033).
 # A rollout measures one action. A search does BS_ROLLOUTS_PER_ACTION times as many as there are possible
-# actions, at most BS_MAX_ROLLOUTS; the CIFAR-10 searches of report 022 needed at most 540.
+# actions, at most BS_MAX_ROLLOUTS; the CIFAR-10 searches of report 023 needed at most 540.
 BS_MAX_ROLLOUTS = 1000
 BS_ROLLOUTS_PER_ACTION = 7.0
 # A measured action keeps its full chance for BS_VISIT_PATIENCE measurements; every further one multiplies its
@@ -185,6 +191,13 @@ class RunningConfig:
         self.ACTIONS_ENABLE_ADD_NORMALIZATION = True
 
         self.finalist_val_loader: DataLoader | None = None  # None: finalists use the simulation validation set
+        # AddNeurons calculates how different the copies of a neuron should be from two separate things
+        # (actions/utils/best_difference.py). Without them: ADD_NEURONS_DIFFERENCE_WITHOUT_DATA.
+        # 1. The loss: the last validation loss of the training. It is not measured again.
+        self.loss_before_search: float | None = None
+        # 2. The Change: how much the answers of the network to these examples (model inputs and targets) change
+        #    in a small test. No loss is calculated on them.
+        self.examples_to_measure_change: tuple | None = None
 
     def optimizer_built_for(self, model: nn.Module) -> torch.optim.Optimizer | None:
         """The optimizer the user sent, built again for *model*: the same class with the same settings.

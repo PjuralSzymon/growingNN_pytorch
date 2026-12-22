@@ -16,6 +16,8 @@ CONTENT = SITE / "content"
 ANGULAR = SITE / "app"
 GENERATED = ANGULAR / "src" / "app" / "generated"
 PUBLIC = ANGULAR / "public"
+# `code`, or a formula between single dollars. A dollar next to a space, or before a digit, is an ordinary dollar.
+CODE_OR_FORMULA = r"`(?P<code>[^`]+)`|\$(?P<formula>[^\s$](?:[^$]*[^\s$])?)\$(?!\d)"
 
 
 @dataclass
@@ -107,15 +109,19 @@ def resolve_wiki_target(target: str, pages: list[Page]) -> Page | None:
     return matches[0] if matches else None
 
 
+def code_or_formula_html(match: re.Match[str]) -> str:
+    """Render inline code, or a formula that the page turns into mathematics with KaTeX."""
+    if match["code"]:
+        return f"<code>{html.escape(match['code'])}</code>"
+    return f'<span class="formula">{html.escape(match["formula"])}</span>'
+
+
 def inline_markup(value: str, pages: list[Page]) -> str:
-    """Render inline Markdown and Obsidian wiki links."""
-    code_values: list[str] = []
-
-    def stash_code(match: re.Match[str]) -> str:
-        code_values.append(f"<code>{html.escape(match.group(1))}</code>")
-        return f"\x00CODE{len(code_values) - 1}\x00"
-
-    value = re.sub(r"`([^`]+)`", stash_code, value)
+    """Render inline Markdown, formulas and Obsidian wiki links."""
+    untouched: list[str] = []
+    for match in re.finditer(CODE_OR_FORMULA, value):
+        value = value.replace(match[0], f"\x00CODE{len(untouched)}\x00", 1)
+        untouched.append(code_or_formula_html(match))
     value = html.escape(value, quote=False)
     value = re.sub(
         r"!\[([^\]]*)\]\(([^)]+)\)",
@@ -152,7 +158,7 @@ def inline_markup(value: str, pages: list[Page]) -> str:
     )
     value = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", value)
     value = re.sub(r"\*([^*]+)\*", r"<em>\1</em>", value)
-    for index, code in enumerate(code_values):
+    for index, code in enumerate(untouched):
         value = value.replace(f"\x00CODE{index}\x00", code)
     # Table-friendly green plus marker used in experiment summary matrices.
     value = value.replace(":g+:", '<span class="green-plus">+</span>')
@@ -174,6 +180,7 @@ class MarkdownRenderer:
         self.list_type: str | None = None
         self.in_code = False
         self.code_lines: list[str] = []
+        self.formula_lines: list[str] | None = None
         self.callout: list[str] = []
         self.callout_kind = "NOTE"
         self.next_table_scrolls = False
@@ -225,6 +232,9 @@ class MarkdownRenderer:
             return
         if re.fullmatch(r"<!--.*-->", line.strip()):
             return
+        if self.formula_lines is not None or line.strip().startswith("$$"):
+            self._handle_formula_line(line.strip())
+            return
         if not line.strip():
             self._handle_blank_line()
             return
@@ -252,6 +262,17 @@ class MarkdownRenderer:
         if self.in_code:
             self._append_code_block()
         self.in_code = not self.in_code
+
+    def _handle_formula_line(self, line: str) -> None:
+        """Collect a formula on its own lines, from $$ to the next $$."""
+        if self.formula_lines is None:
+            self._flush_paragraph()
+            self._close_list()
+            self.formula_lines = []
+            line = line.removeprefix("$$")
+        self.formula_lines.append(line.removesuffix("$$"))
+        if line.endswith("$$"):
+            self._append_formula()
 
     def _handle_blank_line(self) -> None:
         """Close all blocks that end at a blank line."""
@@ -336,6 +357,12 @@ class MarkdownRenderer:
         self.output.append(f"<pre><code>{html.escape(chr(10).join(self.code_lines))}</code></pre>")
         self.code_lines.clear()
 
+    def _append_formula(self) -> None:
+        """Render and clear the buffered lines of a formula."""
+        formula = "\n".join(self.formula_lines or []).strip()
+        self.output.append(f'<div class="formula formula-block">{html.escape(formula)}</div>')
+        self.formula_lines = None
+
     def _finish(self) -> None:
         """Flush all blocks left open at the end of input."""
         self._flush_paragraph()
@@ -343,6 +370,8 @@ class MarkdownRenderer:
         self._flush_callout()
         if self.in_code:
             self._append_code_block()
+        if self.formula_lines is not None:
+            self._append_formula()
 
 
 def markdown_to_html(markdown: str, pages: list[Page]) -> tuple[str, list[dict[str, str | int]]]:

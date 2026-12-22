@@ -165,6 +165,9 @@ footer p { color: var(--muted); font-size: 11px; }
 .article-content .wide-image { background: white; border: 1px solid var(--border); border-radius: 10px; display: block; margin: 12px 0 24px; overflow-x: auto; }
 .article-content .wide-image img { border: 0; border-radius: 0; margin: 0; max-width: none; }
 .article-content .figure-caption { border-left: 2px solid var(--border); color: var(--muted); font: italic 12px/1.55 "Source Serif 4", Georgia, serif; margin: -12px 0 28px; padding: 4px 12px; }
+.article-content .formula { color: var(--text); letter-spacing: normal; text-transform: none; }
+.article-content .formula-block { font-size: 17px; margin: 18px 0 26px; overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
+.article-content .formula-block .katex-display { margin: 0; }
 .table-wrap { border: 1px solid var(--border); border-radius: 10px; margin: 24px 0; overflow-x: auto; }
 .scroll-table { max-height: 520px; overflow-y: auto; }
 .article-content table { border-collapse: collapse; min-width: 620px; width: 100%; }
@@ -182,7 +185,7 @@ code { background: var(--accent-soft); border-radius: 4px; color: var(--accent);
 pre { background: #171822; border: 1px solid #2a2c3a; border-radius: 10px; color: #e8e8ef; overflow-x: auto; padding: 20px; }
 pre code { background: none; color: inherit; padding: 0; }
 .callout { background: var(--accent-soft); border-left: 3px solid var(--accent); border-radius: 0 9px 9px 0; margin: 24px 0; padding: 15px 18px; }
-.callout span { color: var(--accent); font: 10px "DM Mono", monospace; text-transform: uppercase; }
+.callout > span { color: var(--accent); font: 10px "DM Mono", monospace; text-transform: uppercase; }
 .callout p { margin: 4px 0 0; }
 .broken-link { border-bottom: 1px dashed #d57575; color: #c45c5c; }
 .page-nav { border-top: 1px solid var(--border); display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 65px; padding-top: 25px; }

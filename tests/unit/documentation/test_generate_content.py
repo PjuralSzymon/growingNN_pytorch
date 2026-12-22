@@ -128,6 +128,39 @@ def test_markdown_to_html_closes_unfinished_code_block() -> None:
     assert rendered == "<pre><code>value</code></pre>"
 
 
+def test_markdown_to_html_renders_formula_in_a_sentence() -> None:
+    """A formula between single dollars should keep its LaTeX text, also the signs that Markdown uses."""
+
+    # Arrange
+    markdown = "With **$a*b*c < 1$** and `$x$` it costs 5$ or $6.\n"
+
+    # Act
+    rendered, _ = markdown_to_html(markdown, [])
+
+    # Assert
+    assert rendered == (
+        '<p>With <strong><span class="formula">a*b*c &lt; 1</span></strong> and <code>$x$</code> it costs 5$ or $6.</p>'
+    )
+
+
+def test_markdown_to_html_renders_formula_on_its_own_lines() -> None:
+    """A formula between double dollars should become one block, on one line or on several."""
+
+    # Arrange
+    markdown = "Before\n$$x = 1$$\n$$\ny_1\n= 2\n$$\nafter\n"
+
+    # Act
+    rendered, _ = markdown_to_html(markdown, [])
+
+    # Assert
+    assert rendered == "\n".join([
+        "<p>Before</p>",
+        '<div class="formula formula-block">x = 1</div>',
+        '<div class="formula formula-block">y_1\n= 2</div>',
+        "<p>after</p>",
+    ])
+
+
 def test_markdown_to_html_renders_callout() -> None:
     """An Obsidian callout should render as one callout element."""
 

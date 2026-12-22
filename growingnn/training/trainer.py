@@ -10,6 +10,7 @@ import torch.fx as fx
 import torch.nn as nn
 from torch.utils.data import DataLoader
 
+from growingnn.actions.utils.best_difference import choose_examples_to_measure_change
 from growingnn.core.config import RunningConfig
 from growingnn.core.traced_model import TracedModel
 from growingnn.core.logger import logger
@@ -49,6 +50,8 @@ def train_generations(
         )
     config.set_simulation_loaders(sim_train_loader, sim_val_loader)
     config.finalist_val_loader = val_loader
+    # For AddNeurons: on these examples it measures how much the answers change, not the loss.
+    config.examples_to_measure_change = choose_examples_to_measure_change(val_loader, task, config.device)
 
     generation_val_acc: list[float] = []
     combined: dict[str, list[Any]] = {
@@ -96,6 +99,7 @@ def train_generations(
         )
         val_acc = history["val_acc"][-1]
         generation_val_acc.append(val_acc)
+        config.loss_before_search = history["val_loss"][-1]  # for AddNeurons, the same for every candidate of the search
         combined["generation"].append(generation)
         combined["train_loss"].extend(history["train_loss"])
         combined["train_acc"].extend(history["train_acc"])

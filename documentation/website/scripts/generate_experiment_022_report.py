@@ -1,841 +1,1449 @@
-"""Report 022 (Boltzmann search): its charts, and its part on Experiment 035.
+"""Build the Experiment 022 report: two simple functions of the difference d, and the best d derived from them.
 
-The report text is written by hand, except the part between EXP035_START and EXP035_END: this script writes it from
-the results of Experiment 035 (experiments/exp035_boltzmann_search_regression.py), finished or still running.
+Trains nothing. ``--collect`` reads the result files of Experiments 024.1, 024.2, 024.5 and 024.6 and writes the snapshot (their
+scripts are in the commit c88ebf4; experiments/exp024_1_difference_of_copied_neurons.py is their short version);
+``--collect-growingnn`` reads only the runs of growingnn on CIFAR-10 again (Experiments 028 and 036), also while Experiment 036
+is running; without both the report is built from the snapshot alone. The text is in experiment_022_report.md, where every [[name]] is filled in
+from here:
 
-Everything is drawn from the snapshot SNAPSHOT. Every part of it whose run files are in the runs folder is first read
-again from them: the replays of Experiments 029 and 032, the training of the tree search runs of Experiment 027 and of
-every Boltzmann search run (Experiments 030, 031, 033 and 035), and every search of the run with 7 rollouts per action.
-Two parts come only from the snapshot, because their run files are not in this repository: the Monte Carlo 2 runs of
-report 017, and the tree search runs of Experiment 024 (copied from a report snapshot on the branch
-work/filtering-prescore). The script only reads run files. The two block diagrams (022-tree-search-blocks.png and
-022-boltzmann-search-blocks.png) hold no results.
-
+    python documentation/website/scripts/generate_experiment_022_report.py --collect
+    python documentation/website/scripts/generate_experiment_022_report.py --collect-growingnn
     python documentation/website/scripts/generate_experiment_022_report.py
-    python documentation/website/scripts/generate_experiment_022_report.py --runs <folder that holds the runs>
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import math
 import statistics
+from collections.abc import Callable
+from dataclasses import dataclass, replace
+from datetime import datetime
+from functools import cache, partial
 from pathlib import Path
 
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-from matplotlib.lines import Line2D  # noqa: E402
-from matplotlib.patches import FancyBboxPatch  # noqa: E402
-from matplotlib.ticker import MultipleLocator  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
 
 ROOT = Path(__file__).resolve().parents[3]
-ASSETS = ROOT / "documentation/website/app/public/assets/experiments"
-REPORT = ROOT / "documentation/website/content/experiments/experiment-022-boltzmann-search.md"
-SNAPSHOT = ROOT / "documentation/website/data/experiments/experiment-022-boltzmann-search.json"
-RUNS = ROOT / "experiments/output/train_cifar10/runs"
-REPLAYS_029 = "exp029_searches_on_measured_actions/results.json"
-REPLAYS_032 = "exp032_rollouts_per_action/choices/results.json"
-MEASURED_RUN = "exp033_boltzmann_search_settings/base/seed_1"
-EXP035 = "exp035_boltzmann_search_regression"
-EXP035_START = "<!-- Experiment 035: written by documentation/website/scripts/generate_experiment_022_report.py -->"
-EXP035_END = "<!-- end of Experiment 035 -->"
+NAME = "experiment-022-learn-more-and-forget-less"
+REPORT = ROOT / f"documentation/website/content/experiments/{NAME}.md"
+SNAPSHOT = ROOT / f"documentation/website/data/experiments/{NAME}.json"
+CHARTS = ROOT / "documentation/website/app/public/assets/experiments"
+TEXT = Path(__file__).with_name("experiment_022_report.md")
+RESULTS = ROOT / "experiments/output"
 
-MONTE_CARLO_2 = "Monte Carlo 2 (report 017)"
-TRAINING_RUNS = {  # key: (the search, seed, run folder in the runs folder; None: the run is only in the snapshot)
-    "monte_carlo_2_seed_1": (MONTE_CARLO_2, 1, None),
-    "monte_carlo_2_seed_2": (MONTE_CARLO_2, 2, None),
-    "exp027_experiment_024_settings_seed_1": ("Tree search, settings of Exp 024 (Exp 027)", 1,
-                                          "exp027_tree_search_child_rule/report_022_settings/seed_1"),
-    "exp027_children_count_seed_1": ("Tree search, last version (Exp 027)", 1,
-                                     "exp027_tree_search_child_rule/children_count/seed_1"),
-    "exp027_children_ignored_seed_1": ("Last version, children ignored (Exp 027)", 1,
-                                       "exp027_tree_search_child_rule/children_ignored/seed_1"),
-    "exp030_seed_1": ("1 rollout per action, T 0.005 (Exp 030)", 1, "exp030_boltzmann_search/seed_1"),
-    "exp031_seed_1": ("4 rollouts per action, T 0.005 (Exp 031)", 1, "exp031_boltzmann_search_more_rollouts/seed_1"),
-    "exp031_seed_2": ("4 rollouts per action, T 0.005 (Exp 031)", 2, "exp031_boltzmann_search_more_rollouts/seed_2"),
-    "exp031_seed_3": ("4 rollouts per action, T 0.005 (Exp 031)", 3, "exp031_boltzmann_search_more_rollouts/seed_3"),
-    "exp033_rollouts_4_seed_1": ("4 rollouts per action, T 0.0025 (Exp 033)", 1,
-                                 "exp033_boltzmann_search_settings/rollouts_4/seed_1"),
-    "exp033_rollouts_7_seed_1": ("7 rollouts per action, T 0.0025 (Exp 033)", 1, MEASURED_RUN),
-    "exp033_rollouts_10_seed_1": ("10 rollouts per action, T 0.0025 (Exp 033)", 1,
-                                  "exp033_boltzmann_search_settings/rollouts_10/seed_1"),
-    "exp033_temperature_0.00125_seed_1": ("7 rollouts per action, T 0.00125 (Exp 033)", 1,
-                                          "exp033_boltzmann_search_settings/temperature_0.00125/seed_1"),
-    "exp033_temperature_0.005_seed_1": ("7 rollouts per action, T 0.005 (Exp 033)", 1,
-                                        "exp033_boltzmann_search_settings/temperature_0.005/seed_1"),
-    "exp033_scoring_5_seed_1": ("7 rollouts, T 0.0025, 5 scoring epochs (Exp 033)", 1,
-                                "exp033_boltzmann_search_settings/scoring_5_epochs/seed_1"),
-    "exp033_scoring_20_seed_1": ("7 rollouts, T 0.0025, 20 scoring epochs (Exp 033)", 1,
-                                 "exp033_boltzmann_search_settings/scoring_20_epochs/seed_1"),
+TASKS = {"synthetic": "Made-up data", "images": "Images, Adam", "images_sgd": "Images, SGD", "language": "Text"}
+TASK_DESCRIPTIONS = {  # what the network does, activation, optimizer, steps after adding
+    "synthetic": ("learns to give the same numbers as a bigger random network", "tanh", "Adam", 100), "images": ("says which kind of clothes is in a picture", "ReLU", "Adam", 550),
+    "images_sgd": ("the same", "ReLU", "SGD", 400), "language": ("guesses the next piece of a text", "GELU", "Adam", 750)}
+MORE_TASKS = {"synthetic_relu": "Made-up data, ReLU", "synthetic_gelu": "Made-up data, GELU"}  # of the networks that were grown with the formula
+NUMBER_TASKS = ("synthetic", "synthetic_relu", "synthetic_gelu", "numbers_with_noise")  # the network gives numbers; in all others it chooses between classes or words
+HARD_TO_LEARN = ("numbers_with_noise", "classes_by_chance")  # made-up data of which nobody can learn everything
+LEARNING_CONSTANT = 150  # L is the loss times n / N, divided by this
+TRIED_CONSTANTS = np.geomspace(10, 3000, 300)
+TEST_DIFFERENCE = 0.1  # where the answers before and after the small test are compared to get F
+OTHER_TESTS = (0.05, 0.2)  # to check that this choice does not matter much
+SMALLEST_TEST = 0.01
+LONGER_FORMULA = {"numbers": 0.01, "classes": 0.003}  # its two numbers: L of a doubled layer as a part of the loss
+CORNER = "relu"  # the activation with a corner: there the forgetting really grows like the third power of a small d
+FIXED_NUMBERS = np.round(np.arange(0.01, 0.501, 0.01), 2)
+ALL_DIFFERENCES = np.geomspace(0.001, 2, 3000)
+LOWEST_FORGETTING = 1e-16  # below it there are only rounding errors
+FIXED_DIFFERENCES = 11  # of the new networks
+NUMBER_WORDS = {6: "six"}
+PARTS_OF_THE_LONG_TRAININGS = (0.1, 0.2, 0.5, 1.0)  # when the 36 other networks are judged
+LOW_SCORE = 70  # %
+FEW_DIFFERENCES = (0, 0.001, 0.01, 0.03, 0.1, 0.3, 1)  # about the ones at which the other networks were measured
+
+GROWN_BEFORE = RESULTS / "exp028_calculated_difference_cifar10"  # growingnn on CIFAR-10 before the change, and the runs with the same actions
+GROWN_NOW = RESULTS / "train_cifar10/runs/exp036_add_neurons_regression"
+REGRESSIONS_BEFORE = RESULTS / "train_cifar10/runs/exp019_export_regression/regression_after_widening_fix"
+SEEDS, EPOCHS_PER_GENERATION, LAST_EPOCHS = 5, 30, 10
+ALLOWED_LOSS_OF_THE_REGRESSION = 0.02  # below the lowest of the three earlier runs, the rule of Experiment 036
+
+EXAMPLE = ("language", 16, 16)
+SHOWN_SIZES = (4, 16, 64)
+SIZES_WITH_MANY_GROWTHS = (4, 8, 16, 32)
+
+LEARNING_COLOR, FORGETTING_COLOR, MEASURED_BEST_COLOR, EXACT_COPIES_COLOR = "#2a78d6", "#eb6834", "#1baf7a", "#d03b3b"
+INK, MUTED, GRID = "#0b0b0b", "#6b6a66", "#e4e3df"
+BEFORE_COLOR, NOW_COLOR = "#8a8983", "#4a3aa7"
+SHADES = ("#b9d4f5", "#86b5ee", "#5596e2", "#2a68bb", "#0d366b")  # from the start to the end of a training
+plt.rcParams.update({
+    "axes.spines.top": False, "axes.spines.right": False, "axes.edgecolor": MUTED, "axes.labelcolor": INK, "xtick.color": MUTED,
+    "ytick.color": MUTED, "grid.color": GRID, "axes.grid": True, "axes.axisbelow": True, "font.size": 9, "legend.frameon": False,
+    "mathtext.fontset": "cm",
+})
+
+
+# ---------------------------------------------------------------- the measurements
+
+@dataclass(frozen=True, eq=False)
+class Layer:
+    """The measured means of one layer that gets new neurons. The first difference is 0, the exact copies."""
+
+    name: str
+    task: str
+    activation: str
+    neurons: int
+    added: int
+    networks: int
+    loss_before: float
+    differences: np.ndarray
+    loss: np.ndarray  # at every moment of the training after the growth, for every difference
+    forgetting: np.ndarray  # the squared Change of the answers before this training, for every difference; the mean of several random changes
+    size_of_the_answers: float  # turns the squared Change into the unit of the loss (Proof 2)
+    forgetting_of_the_trained_change: np.ndarray | None = None  # the same with only the change that was then trained
+    hidden_layers: int = 1
+
+    @property
+    def kind(self) -> str:
+        return "numbers" if self.task in NUMBER_TASKS else "classes"
+
+    @property
+    def growth(self) -> float:
+        """New neurons for every old one."""
+        return self.added / self.neurons
+
+    @property
+    def moments(self) -> range:
+        return range(len(self.loss))
+
+    def strength_of_forgetting(self, test: float = TEST_DIFFERENCE) -> float:
+        """F, from how much the answers change at one small test difference."""
+        return float(self.forgetting_at(test) / test**4)
+
+    def change_in_percent(self) -> float:
+        """The Change of the answers in the small test."""
+        return 100 * math.sqrt(self.forgetting_at(TEST_DIFFERENCE))
+
+    def learning(self, moment: int = -1) -> np.ndarray:
+        return self.loss[moment][0] - self.loss[moment]
+
+    def learning_at(self, difference: float | np.ndarray, moment: int = -1) -> float | np.ndarray:
+        """Measured. Between two measured differences it is a straight line over ln(d), like our function."""
+        return np.interp(np.log(difference), np.log(self.differences[1:]), self.learning(moment)[1:])
+
+    def forgetting_at(self, difference: float | np.ndarray) -> float | np.ndarray:
+        """Measured. Between two measured differences it is a power of d, like our function."""
+        return np.exp(np.interp(np.log(difference), np.log(self.differences[1:]), np.log(np.maximum(self.forgetting[1:], LOWEST_FORGETTING))))
+
+    def net_gain(self, difference: float | np.ndarray, moment: int = -1) -> float | np.ndarray:
+        return self.learning_at(difference, moment) - self.forgetting_at(difference)
+
+
+@cache
+def measured_best(layer: Layer, moment: int = -1) -> float:
+    """The green line: the difference with the highest measured net gain."""
+    return float(ALL_DIFFERENCES[layer.net_gain(ALL_DIFFERENCES, moment).argmax()])
+
+
+@dataclass(frozen=True, eq=False)
+class GrownLayer:
+    """New networks of one layer. Each was grown with fixed differences and with two that were calculated for it: first with a longer
+    formula, then with ours."""
+
+    layer: Layer  # the means of the networks with the fixed differences
+    calculated_differences: np.ndarray  # with our formula, one for every network
+    loss: np.ndarray  # with the calculated differences, at every moment of the training
+    forgetting: np.ndarray  # with the calculated differences
+    matrices: dict[str, float]  # how much the small test changed the weights, the signal to the next layer and the answers
+    forgetting_for_the_change: list[float]  # the lowest and the highest rise of the loss in the small test, divided by what Proof 2 says
+
+    def scores(self, unit: float = 1.0) -> np.ndarray:
+        """The score of every fixed difference, then of the longer formula and, as the last one, of ours. Here 100% is the best fixed
+        difference. A moment at which nothing was gained does not count. The forgetting counts *unit* times."""
+        net_gains = np.array([np.append(self.layer.learning(moment) - unit * self.layer.forgetting, self.layer.loss[moment][0] - self.loss[moment] - unit * self.forgetting)
+                              for moment in self.layer.moments])
+        highest = net_gains[:, :len(self.layer.differences)].max(axis=1)
+        return (100 * np.maximum(net_gains, 0)[highest > 0] / highest[highest > 0, None]).mean(axis=0)
+
+
+@dataclass(frozen=True, eq=False)
+class Results:
+    layers: list[Layer]  # the 140 layers on which everything was found
+    other_networks: list[Layer]  # deeper and different networks
+    new_sizes: list[Layer]  # layer sizes and mixes of activation and data that had no part in it
+    earlier: list[list[Layer]]  # more networks that helped to choose the constant
+    hard_to_learn: list[Layer]
+    grown: list[GrownLayer]  # new networks, grown with exactly our formula
+    grown_deeper: list[GrownLayer]  # the same with new networks of the same kinds as the other networks
+    dead_network: dict  # the one of them that gave the same answer for every example
+    small_test: list[dict]  # the Change of trained networks with 2,000 examples, the first 100, and 100 random inputs
+    long_training: dict
+    growingnn: dict  # the runs of growingnn on CIFAR-10
+
+    @property
+    def sets_for_the_constant(self) -> list[list[Layer]]:
+        return [self.layers, self.other_networks, self.new_sizes, *self.earlier]
+
+
+def rounded(value):
+    """Numbers with 6 significant digits, to keep the snapshot small."""
+    if isinstance(value, dict):
+        return {key: rounded(part) for key, part in value.items()}
+    if isinstance(value, (list, np.ndarray)):
+        return [rounded(part) for part in value]
+    return float(f"{value:.6g}") if isinstance(value, (float, np.floating)) else value
+
+
+def read_networks(folder: Path) -> list[dict]:
+    return [json.loads(path.read_text(encoding="utf-8")) for path in sorted(folder.glob("network*.json"))]
+
+
+def forgetting_in_the_main_runs(networks: list[dict]) -> dict[str, list]:
+    return {"forgetting": [network["forgetting"]["answers"] for network in networks]}
+
+
+def forgetting_in_the_new_runs(networks: list[dict]) -> dict[str, list]:
+    return {"forgetting": [network["answers"] for network in networks], "forgetting_of_the_trained_change": [network["answers_of_the_trained_change"] for network in networks]}
+
+
+def sizes_of_the_answers(networks: list[dict], task: str, right_answers: dict[str, float]) -> np.ndarray:
+    """What turns the squared Change of the answers into the unit of the loss (Proof 2): 2 for classes and words, and for numbers the mean of
+    all squared answers. Where a run did not save it, it is the mean of the squared right answers of its data set minus its loss."""
+    if task not in NUMBER_TASKS:
+        return np.full(len(networks), 2.0)
+    return np.array([network["calculation"]["size"] if "calculation" in network else right_answers[str(network["seed"])] - network["loss_before"] for network in networks])
+
+
+def collected_layers(runs: Path, forgetting_of: Callable[[list[dict]], dict[str, list]], right_answers: dict[str, float]) -> list[dict]:
+    """The layers of Experiments 024.2 and 024.5: one folder for every task and layer, one file for every network. They saved the
+    forgetting in the unit of the loss."""
+    saved = []
+    for folder in sorted(runs.glob("*/*")):
+        networks, (neurons, factor), task = read_networks(folder), folder.name.split("x"), folder.parent.name
+        sizes = sizes_of_the_answers(networks, task, right_answers)
+        saved.append({"name": folder.name, "task": task, "activation": networks[0]["settings"]["activation"], "neurons": int(neurons),
+                      "added": round(int(neurons) * float(factor)) - int(neurons), "networks": len(networks), "differences": networks[0]["gaps"],
+                      "loss_before": np.mean([network["loss_before"] for network in networks]), "size_of_the_answers": sizes.mean(),
+                      "loss": np.mean([network["loss"] for network in networks], axis=0)[1:],
+                      **{name: np.mean(np.array(forgetting) / sizes[:, None], axis=0) for name, forgetting in forgetting_of(networks).items()}})
+    return saved
+
+
+def collected_other_networks(folder: Path, right_answers: dict[str, float]) -> list[dict]:
+    """The deep networks of the older Experiment 024.2: one network for every case, all its layers doubled at once or only one."""
+    saved = []
+    for name, case in json.loads((folder / "summary.json").read_text(encoding="utf-8"))["cases"].items():
+        networks, settings = [json.loads(path.read_text(encoding="utf-8")) for path in sorted((folder / "runs").glob(f"{name}-seed*.json"))], case["settings"]
+        sizes = sizes_of_the_answers(networks, settings["task"], right_answers)
+        changes = np.array([network["forgetting"]["opposite"] for network in networks]) / sizes[:, None, None]  # networks, random changes, differences
+        moments = [round(part * (len(networks[0]["loss"]) - 1)) for part in PARTS_OF_THE_LONG_TRAININGS]
+        every_layer = settings["doubled"] in ("every", "inside") and settings["network"] != "convolution"  # there only the middle layer is doubled
+        neurons = settings["width"] * (settings["depth"] if every_layer else 1)
+        saved.append({"name": name, "task": settings["task"], "activation": settings["activation"], "neurons": neurons, "added": neurons,
+                      "networks": len(networks), "differences": case["differences"], "loss_before": np.mean([network["loss_before"] for network in networks]),
+                      "size_of_the_answers": sizes.mean(), "loss": np.mean([network["loss"] for network in networks], axis=0)[moments], "forgetting": changes.mean((0, 1)),
+                      "forgetting_of_the_trained_change": changes[:, 0].mean(0), "hidden_layers": settings["depth"]})
+    return saved
+
+
+def squared_changes(networks: list[dict]) -> np.ndarray:
+    """One row for every network, one column for every difference. The older runs saved the forgetting in the unit of the loss."""
+    return np.array([np.square(network["changes"]) if "changes" in network else np.array(network["forgetting"]) / network["calculation"]["size"] for network in networks])
+
+
+def layer_with_fixed_differences(networks: list[dict], about: dict) -> dict:
+    """The differences of a new network are the fixed ones and then the calculated ones."""
+    fixed = slice(0, FIXED_DIFFERENCES)
+    return about | {"activation": networks[0]["settings"]["activation"], "networks": len(networks), "differences": networks[0]["differences"][fixed],
+                    "loss_before": np.mean([network["loss_before"] for network in networks]), "size_of_the_answers": np.mean([network["calculation"]["size"] for network in networks]),
+                    "loss": np.mean([network["loss"] for network in networks], axis=0)[1:, fixed], "forgetting": squared_changes(networks)[:, fixed].mean(0)}
+
+
+def grown_layer(networks: list[dict], about: dict) -> dict:
+    said = [network["forgetting_in_the_test"] / (network["calculation"]["size"] * network["calculation"]["change"] ** 2) for network in networks]
+    return {"layer": layer_with_fixed_differences(networks, about), "calculated_differences": [network["differences"][-1] for network in networks],
+            "loss": np.mean([network["loss"] for network in networks], axis=0)[1:, FIXED_DIFFERENCES:], "forgetting": squared_changes(networks)[:, FIXED_DIFFERENCES:].mean(0),
+            "matrices": {name: np.mean([network["matrices"][name] for network in networks]) for name in networks[0]["matrices"]}, "forgetting_for_the_change": [min(said), max(said)]}
+
+
+def collected_new_layers(runs: Path, collected: Callable[[list[dict], dict], dict]) -> list[dict]:
+    """The layers of Experiment 024.6."""
+    saved = []
+    for folder in sorted(runs.glob("*/*")):
+        neurons, factor = folder.name.split("x")
+        saved.append(collected(read_networks(folder), {"name": folder.name, "task": folder.parent.name, "neurons": int(neurons), "added": round(int(neurons) * float(factor)) - int(neurons)}))
+    return saved
+
+
+def collected_deeper_networks(runs: Path, collected: Callable[[list[dict], dict], dict]) -> list[dict]:
+    """New networks of the same kinds as the other networks, grown like the layers of Experiment 024.6."""
+    saved = []
+    for folder in sorted(runs.glob("*")):
+        networks = read_networks(folder)
+        saved.append(collected(networks, {"name": folder.name, "task": networks[0]["settings"]["task"], "neurons": networks[0]["neurons"], "added": networks[0]["neurons"],
+                                          "hidden_layers": networks[0]["settings"]["depth"]}))
+    return saved
+
+
+def collected_long_training(summary: Path) -> dict:
+    """The networks of 4 neurons that were doubled and then trained for a very long time."""
+    cases = json.loads(summary.read_text(encoding="utf-8"))["cases"]
+    return {task: {"networks": case["opposite"]["seeds"], "steps": case["opposite"]["steps"], "differences": case["opposite"]["differences"],
+                   "learning": case["opposite"]["improvement"]}
+            for task, case in cases.items()}
+
+
+def grown_run(file: Path) -> dict:
+    """A run of growingnn in which the search chose the actions, and how much each action changed the validation accuracy at once."""
+    run = json.loads(file.read_text(encoding="utf-8"))
+    actions = [[action["name"], action.get("validation_accuracy_right_after", action.get("validation_accuracy_after")) - action["validation_accuracy_before"]] for action in run["actions"]]
+    return {"test": run["final_test_accuracy"], "parameters": run["history"]["param_count"], "validation": run["history"]["val_acc"], "actions": actions}
+
+
+def grown_runs(folder: Path) -> dict[str, dict]:
+    return {file.parent.name.removeprefix("seed_"): grown_run(file) for file in sorted(folder.glob("seed_*/run.json"))}
+
+
+def accuracy_of_an_earlier_regression(run: Path) -> float:
+    epochs = json.loads((run / "board/metrics/training.json").read_text(encoding="utf-8"))["epochs"]
+    return statistics.mean(epoch["valAcc"] for epoch in epochs[-LAST_EPOCHS:])
+
+
+def collected_growingnn() -> dict:
+    """The finished runs. The regressions are judged by the validation accuracy, as the mean of the last epochs."""
+    same_actions = json.loads((GROWN_BEFORE / "same_actions/summary.json").read_text(encoding="utf-8"))["test_accuracy"]
+    on_20_december = json.loads((GROWN_BEFORE / "summary.json").read_text(encoding="utf-8"))["comparisons"]["short_formula against before"]
+    regressions = {file.parent.name.removeprefix("seed_"): json.loads(file.read_text(encoding="utf-8")) for file in (GROWN_NOW / "regression").glob("seed_*/run.json")}
+    return {
+        "search": {"before": grown_runs(GROWN_BEFORE / "before"), "now": grown_runs(GROWN_NOW / "add_neurons")},
+        "same_actions": {"before": same_actions["before"], "now": same_actions["short_formula"]},
+        "search_on_20_december": on_20_december["differences"],
+        "regression": {"earlier": [accuracy_of_an_earlier_regression(run) for run in (REGRESSIONS_BEFORE / "seed_1", REGRESSIONS_BEFORE / "seed_2", GROWN_BEFORE / "regression/seed_1")],
+                       "now": {seed: run["mean_validation_accuracy_of_last_epochs"] for seed, run in regressions.items()}},
+        "updated": datetime.now().isoformat(timespec="minutes"),
+    }
+
+
+def collect_growingnn() -> None:
+    """Only this part of the snapshot, because the other results are finished."""
+    saved = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+    SNAPSHOT.write_text(json.dumps(saved | {"growingnn": rounded(collected_growingnn())}), encoding="utf-8")
+
+
+def collect() -> None:
+    grown = RESULTS / "exp024_6_grown_with_the_formula"
+    right_answers = json.loads((grown / "mean_squared_answers.json").read_text(encoding="utf-8"))
+    first_round = collected_new_layers(grown / "first_round/runs", layer_with_fixed_differences)
+    SNAPSHOT.write_text(json.dumps(rounded({
+        "layers": collected_layers(RESULTS / "exp024_2_layer_size_and_growth/runs", forgetting_in_the_main_runs, right_answers["small_networks"]),
+        "other_networks": collected_other_networks(RESULTS / "exp024_2_neuron_difference_deep", right_answers["deeper_networks"]),
+        "new_sizes": collected_layers(RESULTS / "exp024_5_formula_on_new_layers/runs", forgetting_in_the_new_runs, right_answers["small_networks"]),
+        "earlier": [[layer for layer in first_round if layer["task"] in TASKS | MORE_TASKS], collected_new_layers(grown / "runs", layer_with_fixed_differences),
+                    collected_deeper_networks(grown / "deeper_networks/runs", layer_with_fixed_differences)],
+        "hard_to_learn": [layer for layer in first_round if layer["task"] in HARD_TO_LEARN],
+        "grown": collected_new_layers(grown / "short_formula/runs", grown_layer), "grown_deeper": collected_deeper_networks(grown / "short_formula/deeper_networks/runs", grown_layer),
+        "dead_network": json.loads((grown / "short_formula/deeper_networks/dead_network.json").read_text(encoding="utf-8")),
+        "small_test": json.loads((grown / "small_test_size.json").read_text(encoding="utf-8"))["networks"], "long_training": collected_long_training(RESULTS / "exp024_1_neuron_difference/summary.json"),
+        "growingnn": collected_growingnn(),
+    })), encoding="utf-8")
+
+
+def layers_from_snapshot(saved: list[dict]) -> list[Layer]:
+    return [Layer(**{name: np.array(value) if isinstance(value, list) else value for name, value in layer.items()}) for layer in saved]
+
+
+def grown_layers_from_snapshot(saved: list[dict]) -> list[GrownLayer]:
+    return [GrownLayer(**{**one, "layer": layers_from_snapshot([one["layer"]])[0], "loss": np.array(one["loss"]), "forgetting": np.array(one["forgetting"])}) for one in saved]
+
+
+def read_results() -> Results:
+    saved = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+    return Results(*(layers_from_snapshot(saved[group]) for group in ("layers", "other_networks", "new_sizes")), [layers_from_snapshot(group) for group in saved["earlier"]],
+                   layers_from_snapshot(saved["hard_to_learn"]), *(grown_layers_from_snapshot(saved[group]) for group in ("grown", "grown_deeper")), saved["dead_network"], saved["small_test"], saved["long_training"], saved["growingnn"])
+
+
+def neurons_of(layer: Layer) -> int:
+    return layer.neurons
+
+
+def of_task(layers: list[Layer], task: str) -> list[Layer]:
+    return sorted((layer for layer in layers if layer.task == task), key=neurons_of)
+
+
+def doubled(layers: list[Layer], task: str) -> list[Layer]:
+    return [layer for layer in of_task(layers, task) if layer.added == layer.neurons]
+
+
+def named(layers: list[Layer], task: str, neurons: int, added: int) -> Layer:
+    return next(layer for layer in layers if (layer.task, layer.neurons, layer.added) == (task, neurons, added))
+
+
+def by_growth(layers: list[Layer], task: str) -> dict[float, list[Layer]]:
+    """The layers of 4, 8, 16 and 32 neurons by the number of new neurons for every old one, where all four were measured."""
+    found: dict[float, list[Layer]] = {}
+    for layer in of_task(layers, task):
+        if layer.neurons in SIZES_WITH_MANY_GROWTHS:
+            found.setdefault(layer.growth, []).append(layer)
+    return {growth: found[growth] for growth in sorted(found) if len(found[growth]) == len(SIZES_WITH_MANY_GROWTHS)}
+
+
+# ---------------------------------------------------------------- the two functions
+
+def logarithm(differences: np.ndarray, start: np.ndarray) -> np.ndarray:
+    """ln(d / d0), and 0 below d0."""
+    return np.log(np.maximum(differences / start, 1))
+
+
+def power_of(differences: np.ndarray, power: np.ndarray) -> np.ndarray:
+    return differences**power
+
+
+def hyperbola(differences: np.ndarray, half: np.ndarray) -> np.ndarray:
+    return differences / (differences + half)
+
+
+def exponential(differences: np.ndarray, scale: np.ndarray) -> np.ndarray:
+    return 1 - np.exp(-differences / scale)
+
+
+LEARNING_SHAPES = {  # every shape, and the values that are tried for its second number
+    "logarithm": (logarithm, np.geomspace(1e-5, 1.5, 600)), "power": (power_of, np.arange(0.02, 1.6, 0.01)),
+    "hyperbola": (hyperbola, np.geomspace(1e-4, 30, 600)), "exponential": (exponential, np.geomspace(1e-4, 30, 600)),
+    "root": (power_of, np.array([0.5])),
 }
-SETTINGS = {  # the setting of every finished Boltzmann search run: rollouts per action, scoring epochs, temperature
-    "exp030_seed_1": (1, 10, 0.005), "exp033_scoring_5_seed_1": (7, 5, 0.0025),
-    "exp031_seed_1": (4, 10, 0.005), "exp031_seed_2": (4, 10, 0.005), "exp031_seed_3": (4, 10, 0.005),
-    "exp033_rollouts_4_seed_1": (4, 10, 0.0025), "exp033_rollouts_7_seed_1": (7, 10, 0.0025),
-    "exp033_temperature_0.00125_seed_1": (7, 10, 0.00125), "exp033_temperature_0.005_seed_1": (7, 10, 0.005),
-    "exp033_rollouts_10_seed_1": (10, 10, 0.0025),
-}
-SETTING_COLUMNS = {  # the columns of the settings chart, from the least to the most measuring, with their group
-    (1, 10): "little", (7, 5): "little", (4, 10): "some", (7, 10): "enough", (10, 10): "enough"}
-SETTING_GROUPS = {"enough": ("at least 7 rollouts with 10 scoring epochs", "#08519c"),
-                  "some": ("4 rollouts", "#4a98c9"), "little": ("1 rollout, or 5 scoring epochs", "#8a8f98")}
-BETTER_PANELS = ("exp033_rollouts_7_seed_1", "exp033_temperature_0.00125_seed_1", "exp033_rollouts_10_seed_1",
-                 "exp033_temperature_0.005_seed_1")
-TREE_SEARCH_PANELS = ("exp027_experiment_024_settings_seed_1", "exp027_children_count_seed_1",
-                      "exp027_children_ignored_seed_1")
-FIRST_SEARCHES = (  # the searches that measured most first; the run with 20 scoring epochs was stopped
-    "exp033_rollouts_10_seed_1", "exp033_rollouts_7_seed_1", "exp033_temperature_0.00125_seed_1",
-    "exp033_temperature_0.005_seed_1", "exp033_scoring_20_seed_1", "exp033_scoring_5_seed_1",
-    "exp033_rollouts_4_seed_1", "exp031_seed_1", "exp031_seed_2", "exp031_seed_3", "exp030_seed_1")
-SAME_NETWORK_AND_SCORING = FIRST_SEARCHES[:4] + ("exp033_rollouts_4_seed_1",)  # Exp 033 with 10 scoring epochs
-REPLAYED_SEARCHES = {  # Experiment 029: the search, and its name in the chart
-    "Tree search: Today": "tree search, best settings of Exp 024",
-    "Tree search: and patience 8, decay 0.8 (proposed)": "tree search, settings proposed after Exp 026",
-    "Boltzmann search": "Boltzmann search (T 0.005)",
-}
-TEMPERATURES_032 = (0.0025, 0.005, 0.01, 0.02)
-EXP031_REPLAY = "4 rollouts per action, at most 4 for one (031)"
-
-EPOCHS_PER_GENERATION, GENERATIONS = 30, 10
-LAST_EPOCHS = 10
-LAST_EPOCHS_OF_EXP024 = 3  # Experiment 024 kept only the mean of the last 3 epochs of a run
-WIDENED_FIRST = 5_000  # parameters after the first action: widening to 32 channels gives 10,528, others at most 2,960
-BOLTZMANN_COLOR, MONTE_CARLO_2_COLOR = "tab:blue", "tab:orange"
-CHOSEN_COLOR, MEASURED_ONCE_COLOR = "#1baf7a", "#cccccc"
-FURTHEST_BEHIND = -8  # the searches chart ends here, in accuracy points; actions further behind get an arrow
-DOT_HEIGHTS = (-.27, .27, -.12, .12, -.2, .03, .2, -.04)  # neighbours in a row do not cover each other
-TREE_SEARCH_COLOR = "tab:brown"
-TEMPERATURE_COLOR = dict(zip(TEMPERATURES_032, ("tab:blue", "tab:purple", "tab:brown", "tab:gray")))
-REPLAY_COLOR = dict(zip(REPLAYED_SEARCHES.values(), ("tab:gray", "tab:brown", "tab:blue")))
-BLOCK_COLORS = {"step": ("#f3f4f6", "#6b7280"), "training": ("#dbeafe", "tab:blue"), "result": ("#dcfce7", "tab:green")}
-DIAGRAM_INK, NOT_MEASURED_COLOR = "#374151", "#9ca3af"
 
 
-# Reading the runs -------------------------------------------------------------------------------
-
-def read_json(path: Path):
-    return json.loads(path.read_text(encoding="utf-8"))
-
-
-def curves_of_run(folder: Path) -> dict:
-    """Training and validation accuracy and parameters of every epoch, from the board of the run."""
-    epochs = read_json(folder / "board/metrics/training.json")["epochs"]
-    return {"train_acc": [epoch["trainAcc"] for epoch in epochs], "val_acc": [epoch["valAcc"] for epoch in epochs],
-            "parameters": [epoch["paramCount"] for epoch in epochs], "finished": (folder / "run.json").is_file()}
+@dataclass(frozen=True)
+class LearningFit:
+    strength: float  # L, or the height of another shape
+    second: float  # d0, or the second number of another shape
+    error: float  # the typical distance from the measurements, as a part of the highest learning
 
 
-def searches_of_run(folder: Path) -> list[dict]:
-    """Every search of a run: each action with its parameters, prescore, scores in the order measured, and choice."""
-    searches = []
-    paths = sorted((folder / "board/simulations").glob("simulation_gen_*.json"), key=lambda path: int(path.stem[15:]))
-    for path in paths:
-        record = read_json(path)
-        candidates = [{"action": candidate["action"].strip(), "parameters": candidate["paramCount"],
-                       "prescore": candidate["prescore"], "scores": candidate["measuredScores"],
-                       "chosen": bool(candidate["chosen"])} for candidate in record["candidates"]]
-        searches.append({"generation": record["generation"], "rollouts": record["rollouts"],
-                         "minutes": round(record["durationSec"] / 60, 1), "candidates": candidates})
-    return searches
+def weights_of(differences: np.ndarray) -> np.ndarray:
+    """A measurement counts as much as the part of the d axis around it, because small differences were measured more densely."""
+    return np.gradient(differences) / np.gradient(differences).sum()
 
 
-def replays_029(results: dict) -> dict:
-    """The gain of the compared searches at each number of trainings per action, and what one short score says."""
-    gains = {name: [] for name in REPLAYED_SEARCHES.values()}
-    for search in results["searches"]:
-        if search["search"] in REPLAYED_SEARCHES:
-            gains[REPLAYED_SEARCHES[search["search"]]].append(
-                {"trainings_per_action": search["trainings_per_action"], "mean": search["gain"]["mean"],
-                 "interval_95": search["gain"]["interval_95"]})
-    one_score = results["scorings"][0]
-    return {"networks": len(results["networks"]),
-            "actions": sum(len(network["actions"]) for network in results["networks"]), "gains": gains,
-            "one_short_score": {"scoring": one_score["scoring"],
-                                **{key: one_score[key]["mean"] for key in (
-                                    "correlation_with_value", "correlation_between_seeds",
-                                    "correlation_of_the_mean_over_seeds", "spread_between_actions",
-                                    "spread_between_seeds")}},
-            "children": {key: value["mean"] for key, value in results["children"].items()}}
+@cache
+def learning_fit(layer: Layer, moment: int = -1, shape: str = "logarithm") -> LearningFit:
+    """The shape with the two numbers that are closest to the measured learning, up to its highest value."""
+    function, tried = LEARNING_SHAPES[shape]
+    learning = layer.learning(moment)
+    rising = slice(1, max(3, int(learning.argmax())) + 1)
+    differences, measured = layer.differences[rising], learning[rising]
+    heights, weights = function(differences[None], tried[:, None]), weights_of(differences)
+    strengths = heights @ (weights * measured) / np.maximum(heights**2 @ weights, 1e-12)
+    errors = (measured - strengths[:, None] * heights) ** 2 @ weights
+    best = int(errors.argmin())
+    return LearningFit(float(strengths[best]), float(tried[best]), float(math.sqrt(errors[best]) / learning.max()))
 
 
-def replays_032(results: dict) -> list[dict]:
-    return [{"setting": search["setting"], "rollouts_per_action": search["rollouts_per_action"],
-             "temperature": search["temperature"], "mean": search["gain"]["mean"],
-             "interval_95": search["gain"]["interval_95"], "more_than_usual": search["more_than_usual"]["mean"],
-             "more_than_usual_interval_95": search["more_than_usual"]["interval_95"]}
-            for search in results["searches"]]
+@dataclass(frozen=True)
+class TrainingFit:
+    """One strength of learning for the whole training. The start of the learning gets smaller with the time t (1 at the
+    end): d0 = first_start x exp(-times_smaller x t)."""
+
+    strength: float
+    first_start: float
+    times_smaller: float
+    error: float
+
+    def start_at(self, time: float) -> float:
+        return self.first_start * math.exp(-self.times_smaller * time)
 
 
-def updated_snapshot(runs: Path) -> dict:
-    """The snapshot, with every part whose run files are in *runs* read again from them."""
-    snapshot = read_json(SNAPSHOT) if SNAPSHOT.is_file() else {}
-    training = snapshot.setdefault("training", {})
-    for key, (search, seed, folder) in TRAINING_RUNS.items():
-        if folder is not None and (runs / folder / "board/metrics/training.json").is_file():
-            training[key] = {"search": search, "seed": seed, **curves_of_run(runs / folder)}
-    for folder in sorted((runs / EXP035).glob("seed_*")):
-        if (folder / "board/metrics/training.json").is_file():
-            seed = int(folder.name.removeprefix("seed_"))
-            training[f"exp035_seed_{seed}"] = {"search": "Boltzmann search, defaults (Exp 035)", "seed": seed,
-                                               **curves_of_run(folder)}
-    if (runs / EXP035 / "progress.json").is_file():
-        snapshot["exp035_progress"] = read_json(runs / EXP035 / "progress.json")
-    if (runs / REPLAYS_029).is_file():
-        snapshot["replays_029"] = replays_029(read_json(runs / REPLAYS_029))
-    if (runs / REPLAYS_032).is_file():
-        snapshot["replays_032"] = replays_032(read_json(runs / REPLAYS_032))
-    if (runs / MEASURED_RUN / "board/simulations").is_dir():
-        snapshot["measurements"] = searches_of_run(runs / MEASURED_RUN)
-    for key in FIRST_SEARCHES:
-        folder = runs / TRAINING_RUNS[key][2]
-        if (folder / "board/simulations/simulation_gen_0.json").is_file():
-            snapshot.setdefault("first_searches", {})[key] = searches_of_run(folder)[0]
-    SNAPSHOT.parent.mkdir(parents=True, exist_ok=True)
-    SNAPSHOT.write_text(json.dumps(snapshot, indent=1), encoding="utf-8")
-    return snapshot
+@cache
+def training_fit(layer: Layer) -> TrainingFit:
+    """The three numbers that are closest to the measured learning at all moments."""
+    starts, rates = (grid.ravel() for grid in np.meshgrid(np.geomspace(0.02, 5, 90), np.linspace(0, 14, 90)))
+    heights, measured, weights = [], [], []
+    for moment in layer.moments:
+        learning = layer.learning(moment)
+        rising = slice(1, max(3, int(learning.argmax())) + 1)
+        start = starts * np.exp(-rates * (moment + 1) / len(layer.moments))
+        heights.append(logarithm(layer.differences[rising][None], start[:, None]))
+        measured.append(learning[rising])
+        weights.append(weights_of(layer.differences[rising]) / len(layer.moments))
+    heights, measured, weights = np.hstack(heights), np.hstack(measured), np.hstack(weights)
+    strengths = heights @ (weights * measured) / np.maximum(heights**2 @ weights, 1e-12)
+    errors = (measured - strengths[:, None] * heights) ** 2 @ weights
+    best = int(errors.argmin())
+    return TrainingFit(float(strengths[best]), float(starts[best]), float(rates[best]), float(math.sqrt(errors[best]) / measured.max()))
 
 
-# Numbers of a run -------------------------------------------------------------------------------
-
-def accuracy_of_the_last_epochs(run: dict) -> float:
-    return statistics.fmean(run["val_acc"][-LAST_EPOCHS:])
-
-
-def widened_first(run: dict) -> bool:
-    """Whether the first action widened a convolution to 32 channels, the one large first action there is."""
-    return len(run["parameters"]) > EPOCHS_PER_GENERATION and run["parameters"][EPOCHS_PER_GENERATION] > WIDENED_FIRST
+def waits(case: dict) -> np.ndarray:
+    """How many steps later half of the highest learning is reached, every time the difference is 10 times smaller: from 0.01 to 0.000001."""
+    differences, learning = np.array(case["differences"]), np.array(case["learning"])
+    learning = learning - learning[:, [0]]  # the first difference is 0, the exact copies
+    shown = np.maximum.accumulate(learning[:, [np.abs(differences - 10.0**-power).argmin() for power in range(2, 7)]])
+    return np.diff([np.interp(shown[:, 0].max() / 2, one, case["steps"]) for one in shown.T])
 
 
-def save(fig, name: str) -> None:
-    ASSETS.mkdir(parents=True, exist_ok=True)
-    fig.savefig(ASSETS / name, dpi=170, bbox_inches="tight", facecolor="white")
-    plt.close(fig)
-    print(f"drawn: {ASSETS / name}")
+def measured_power(layer: Layer) -> float:
+    """The power of the forgetting for small differences: between 0.01 and 0.1 for ReLU, where enough examples are close to the
+    corner, and between 0.01 and 0.03 for tanh and GELU."""
+    low, high = 0.01, 0.1 if layer.activation == CORNER else 10**-1.5
+    return float(np.log(layer.forgetting_at(high) / layer.forgetting_at(low)) / np.log(high / low))
 
 
-# Block diagrams ---------------------------------------------------------------------------------
+# ---------------------------------------------------------------- the strengths before the training
 
-def diagram_axis(width: float, height: float):
-    """An empty drawing area measured in inches."""
-    fig, axis = plt.subplots(figsize=(width, height))
-    axis.set_xlim(0, width)
-    axis.set_ylim(0, height)
-    axis.set_aspect("equal")
+def strength_before_training(layer: Layer, constant: float | np.ndarray = LEARNING_CONSTANT) -> float | np.ndarray:
+    """L from what is known when the neurons are added."""
+    return layer.added * layer.loss_before / (constant * layer.neurons)
+
+
+def read_against_calculated(layers: list[Layer]) -> list[float]:
+    """The L that was read from the trainings, divided by the calculated one: the lowest and the highest of the middle 8 of 10 layers,
+    and between them the middle layer."""
+    return np.quantile([training_fit(layer).strength / strength_before_training(layer) for layer in layers], [0.1, 0.5, 0.9]).tolist()
+
+
+def change_of_the_weights(layer: Layer) -> float:
+    """How much the weights of the layer change when its new neurons are exact copies and were zero before. check_claims compares
+    it with real matrices at the difference of the small test."""
+    return math.sqrt(layer.added / (layer.neurons + layer.added))
+
+
+# ---------------------------------------------------------------- the best difference
+
+Rule = Callable[[Layer, int], float]  # a layer and a moment of its training -> the difference
+
+
+def best_difference(learning: float | np.ndarray, forgetting: float) -> float | np.ndarray:
+    """Where L ln(d / d0) and F d^4 are equally steep."""
+    return (learning / (4 * forgetting)) ** (1 / 4)
+
+
+def derived_difference(layer: Layer, moment: int = -1) -> float:
+    """With L from the measured learning of this layer, so after trainings."""
+    return best_difference(learning_fit(layer, moment).strength, layer.strength_of_forgetting())
+
+
+def difference_before_training(layer: Layer, moment: int = -1, constant: float | np.ndarray = LEARNING_CONSTANT, test: float = TEST_DIFFERENCE) -> float | np.ndarray:
+    """With the calculated L, so the moment does not matter."""
+    return best_difference(strength_before_training(layer, constant), layer.strength_of_forgetting(test))
+
+
+def difference_in_one_line(layer: Layer) -> float:
+    """The same as difference_before_training, with everything put in."""
+    return (layer.added * layer.loss_before / (4 * LEARNING_CONSTANT * layer.neurons * layer.change_in_percent() ** 2)) ** (1 / 4)
+
+
+def difference_with_the_real_power(layer: Layer, moment: int = -1, constant: float | np.ndarray = LEARNING_CONSTANT) -> float | np.ndarray:
+    """With a forgetting that grows like the third power of d for ReLU."""
+    if layer.activation != CORNER:
+        return difference_before_training(layer, moment, constant)
+    return (strength_before_training(layer, constant) / (3 * layer.forgetting_at(TEST_DIFFERENCE) / TEST_DIFFERENCE**3)) ** (1 / 3)
+
+
+def longer_formula(layer: Layer, moment: int = -1) -> float:
+    """It counts the forgetting as a rise of the loss, with its real power, and takes another number for numbers than for classes."""
+    power = 3 if layer.activation == CORNER else 4
+    strength_of_forgetting = layer.size_of_the_answers * layer.forgetting_at(TEST_DIFFERENCE) / TEST_DIFFERENCE**power
+    return (LONGER_FORMULA[layer.kind] * layer.growth * layer.loss_before / (power * strength_of_forgetting)) ** (1 / power)
+
+
+def fixed_number(layer: Layer, moment: int = -1, difference: float | np.ndarray = 0.1) -> float | np.ndarray:
+    return difference
+
+
+def derived_with_another_shape(layer: Layer, moment: int = -1, shape: str = "root") -> float:
+    """The same derivation with another shape of the learning: the widest place between the two functions, found by trying."""
+    fit, function = learning_fit(layer, moment, shape), LEARNING_SHAPES[shape][0]
+    net_gain = fit.strength * function(ALL_DIFFERENCES, fit.second) - layer.strength_of_forgetting() * ALL_DIFFERENCES**4
+    return float(ALL_DIFFERENCES[net_gain.argmax()])
+
+
+def meeting_of_the_functions(layer: Layer, moment: int = -1) -> float:
+    """The largest difference where the learning function is still above the forgetting function."""
+    fit, tried = learning_fit(layer, moment), np.geomspace(1e-4, 20, 4000)
+    above = fit.strength * logarithm(tried, fit.second) >= layer.strength_of_forgetting() * tried**4
+    return float(tried[np.flatnonzero(above)[-1]])
+
+
+# ---------------------------------------------------------------- how good a rule is
+
+def score(layer: Layer, difference: float | np.ndarray, moment: int) -> float | np.ndarray:
+    """The net gain at this difference, in % of the one at the green line. Below 0 counts as 0. There is no score (nan) when the
+    net gain is not above 0 at any difference, because the new neurons have learned nothing yet."""
+    highest = layer.net_gain(measured_best(layer, moment), moment)
+    reached = layer.net_gain(difference, moment)
+    return 100 * np.maximum(0, reached / highest) if highest > 0 else reached * math.nan
+
+
+def scores(layers: list[Layer], rule: Rule) -> np.ndarray:
+    """One row for every layer, one column for every moment of the training. With a rule that gives several differences there is
+    a third axis for them."""
+    return np.array([[score(layer, rule(layer, moment), moment) for moment in layer.moments] for layer in layers])
+
+
+def mean_score(layers: list[Layer], rule: Rule) -> float:
+    return float(np.nanmean(scores(layers, rule)))
+
+
+def mean_score_of_each(layers: list[Layer], rule: Rule) -> np.ndarray:
+    """One mean score for every difference that the rule gives."""
+    return np.nanmean(scores(layers, rule), axis=(0, 1))
+
+
+def best_fixed_number(layers: list[Layer]) -> float:
+    return float(FIXED_NUMBERS[mean_score_of_each(layers, partial(fixed_number, difference=FIXED_NUMBERS)).argmax()])
+
+
+@cache
+def scores_of_the_constants(results: Results, rule: Rule = difference_before_training) -> np.ndarray:
+    """One row for every set of layers, one column for every tried constant."""
+    return np.array([mean_score_of_each(layers, partial(rule, constant=TRIED_CONSTANTS)) for layers in results.sets_for_the_constant])
+
+
+def constants_that_are_almost_as_good(results: Results) -> np.ndarray:
+    """All constants with a mean score at most one point below the best one."""
+    reached = scores_of_the_constants(results).mean(axis=0)
+    return TRIED_CONSTANTS[reached > reached.max() - 1]
+
+
+def constants_without_one_set(results: Results) -> list[tuple[float, float]]:
+    """For every set the constant that is best on the others, and how many points this one loses on the set against its own best constant."""
+    reached = scores_of_the_constants(results)
+    chosen = [np.delete(reached, number, axis=0).mean(axis=0).argmax() for number in range(len(reached))]
+    return [(float(TRIED_CONSTANTS[place]), float(row.max() - row[place])) for row, place in zip(reached, chosen)]
+
+
+def best_over_the_training(layer: Layer) -> float:
+    """The difference with the highest mean score of all moments."""
+    return float(ALL_DIFFERENCES[np.nanmean([score(layer, ALL_DIFFERENCES, moment) for moment in layer.moments], axis=0).argmax()])
+
+
+def logarithms_of_the_known_things(layer: Layer) -> np.ndarray:
+    return np.array([1, *np.log([layer.added, layer.neurons, layer.loss_before, layer.forgetting_at(TEST_DIFFERENCE)])])
+
+
+def powers_of_the_best_difference(layers: list[Layer]) -> np.ndarray:
+    """A factor, and the powers of n, N, the loss and the squared Change, that describe the measured best difference most closely when
+    all of them are free."""
+    return np.linalg.lstsq(np.array(list(map(logarithms_of_the_known_things, layers))), np.log([best_over_the_training(layer) for layer in layers]), rcond=None)[0]
+
+
+def difference_with_free_powers(layer: Layer, moment: int = -1, powers: np.ndarray | None = None) -> float:
+    return float(np.exp(logarithms_of_the_known_things(layer) @ powers))
+
+
+def mean_score_of_the_sets(sets: list[list[Layer]], rule: Rule) -> float:
+    """Every set counts the same."""
+    return float(np.mean([mean_score(layers, rule) for layers in sets]))
+
+
+def best_fixed_number_for_the_sets(sets: list[list[Layer]]) -> float:
+    return float(FIXED_NUMBERS[np.mean([mean_score_of_each(layers, partial(fixed_number, difference=FIXED_NUMBERS)) for layers in sets], axis=0).argmax()])
+
+
+def part_of_the_highest_learning(layer: Layer, difference: float) -> float:
+    """What the network has learned with this difference at the end of the training, in % of the highest learning."""
+    return float(100 * layer.learning_at(difference) / layer.learning().max())
+
+
+def real_forgetting(layer: Layer) -> float:
+    """The measured forgetting at our difference as a part of what our function says there."""
+    return float(layer.forgetting_at(difference_before_training(layer)) / (layer.strength_of_forgetting() * difference_before_training(layer) ** 4))
+
+
+def counted_as_a_loss(layers: list[Layer]) -> list[Layer]:
+    """The same layers when the forgetting is what the loss would rise if the old answers were the right ones."""
+    return [replace(layer, forgetting=layer.size_of_the_answers * layer.forgetting) for layer in layers]
+
+
+def scores_when_forgetting_counts_as_a_loss(results: Results) -> np.ndarray:
+    """One score of our formula for every tried constant, when the forgetting is a rise of the loss. Every set counts the same."""
+    reached = []
+    for layers in results.sets_for_the_constant:
+        judged = zip(layers, counted_as_a_loss(layers))
+        reached.append(np.nanmean([[score(one, difference_before_training(layer, constant=TRIED_CONSTANTS), moment) for moment in layer.moments] for layer, one in judged], axis=(0, 1)))
+    return np.mean(reached, axis=0)
+
+
+def score_of_the_longer_formula(results: Results) -> float:
+    """With the forgetting as a rise of the loss, because it was made for this. Every set counts the same."""
+    return float(np.mean([np.nanmean([[score(one, longer_formula(layer), moment) for moment in layer.moments] for layer, one in zip(layers, counted_as_a_loss(layers))])
+                          for layers in results.sets_for_the_constant]))
+
+
+def with_few_differences(layers: list[Layer]) -> list[Layer]:
+    """The same layers measured at as few differences as the other networks, to check what is drawn between the measured ones."""
+    kept = [np.isin(layer.differences, FEW_DIFFERENCES) for layer in layers]
+    return [replace(layer, differences=layer.differences[few], loss=layer.loss[:, few], forgetting=layer.forgetting[few]) for layer, few in zip(layers, kept)]
+
+
+def with_one_random_change(layers: list[Layer]) -> list[Layer]:
+    """The same layers, judged and calculated with the forgetting of only the one change that was trained."""
+    return [replace(layer, forgetting=layer.forgetting_of_the_trained_change) for layer in layers]
+
+
+def gain_of_a_new_neuron(layers: list[Layer], layer: Layer) -> float:
+    """The highest net gain for every new neuron, in % of what it is when the layer is doubled."""
+    when_doubled = named(layers, layer.task, layer.neurons, layer.neurons)
+    gains = [one.net_gain(measured_best(one)) / one.added for one in (layer, when_doubled)]
+    return float(100 * gains[0] / gains[1])
+
+
+def mean_of(layers: list[Layer], values: Callable[[Layer], float]) -> float:
+    return float(np.mean(list(map(values, layers))))
+
+
+# ---------------------------------------------------------------- the charts
+
+def save_chart(figure, name: str) -> None:
+    figure.savefig(CHARTS / name, dpi=200, bbox_inches="tight", facecolor="white")
+    plt.close(figure)
+
+
+def legend_above(figure, axis, columns: int) -> None:
+    figure.tight_layout()
+    figure.legend(*axis.get_legend_handles_labels(), loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=columns)
+
+
+# The made-up network of Figure 1: the inputs, and for every neuron its weights from the inputs and to the output.
+COPY_INPUTS = {"x1": 1.0, "x2": 0.5}
+COPY_NEURONS = {"n1": ((0.6, 0.4), 1.5), "n2": ((-0.1, 0.8), 2.0), "n3": ((0.3, 0.4), -1.0)}
+BOTH_FUNCTIONS = "learning and forgetting"
+NEURON_FILLS = {EXACT_COPIES_COLOR: "#fbe4e2", MEASURED_BEST_COLOR: "#dcf3ea", MUTED: "#f1f0ec"}
+
+
+def draw_neuron(axis, center: tuple, name: str, value: float, color: str) -> None:
+    axis.add_patch(plt.Circle(center, 0.22, facecolor=NEURON_FILLS[color], edgecolor=color, lw=1.4, zorder=3))
+    axis.text(center[0], center[1] + 0.07, name, ha="center", va="center", fontsize=8, color=INK, zorder=4)
+    axis.text(center[0], center[1] - 0.08, f"{value:g}", ha="center", va="center", fontsize=9, fontweight="bold", color=INK, zorder=4)
+
+
+def draw_connection(axis, start: tuple, end: tuple, weight: float, color: str, place: float) -> None:
+    """A line from *start* to *end* with its weight written at *place*, a part of the way."""
+    axis.plot([start[0], end[0]], [start[1], end[1]], lw=1.3, color=color, zorder=1)
+    axis.text(start[0] + place * (end[0] - start[0]), start[1] + place * (end[1] - start[1]), f"{weight:g}", ha="center", va="center", fontsize=8,
+              zorder=2, color=INK if color == MUTED else color, fontweight="normal" if color == MUTED else "bold",
+              bbox={"boxstyle": "round,pad=0.15", "facecolor": "white", "edgecolor": "none"})
+
+
+def draw_small_network(axis, neurons: list[tuple], title: str) -> float:
+    """Inputs, one hidden layer and one output. *neurons* are (name, weights from the inputs, weight to the output, color) from
+    the top down. Each neuron gives the weighted sum of its inputs. Returns the output."""
+    input_places, output_place = [(0, 2.5), (0, 1.5)], (3.2, 2.0)
+    top, output, terms = 2.0 + (len(neurons) - 1) / 2, 0.0, []
+    for row, (name, weights, weight_to_output, color) in enumerate(neurons):
+        place = (1.6, top - row)
+        value = round(sum(weight * value for weight, value in zip(weights, COPY_INPUTS.values())), 6)
+        for weight, input_place in zip(weights, input_places):
+            draw_connection(axis, input_place, place, weight, color, 0.75)
+        draw_connection(axis, place, output_place, weight_to_output, color, 0.5)
+        draw_neuron(axis, place, name, value, color)
+        output += weight_to_output * value
+        terms.append(("− " if weight_to_output < 0 else "+ ") + f"{abs(weight_to_output):g}×{value:g}")
+    for (name, value), place in zip(COPY_INPUTS.items(), input_places):
+        draw_neuron(axis, place, name, value, MUTED)
+    output = round(output, 6)
+    draw_neuron(axis, output_place, "out", output, MUTED)
+    axis.text(1.6, -0.2, "out = " + " ".join(terms)[2:] + f" = {output:g}", ha="center", fontsize=8.5, color=INK)
+    axis.set_title(title, fontsize=10)
+    axis.set(xlim=(-0.4, 3.6), ylim=(-0.45, 3.85), aspect="equal")
     axis.axis("off")
-    return fig, axis
-
-
-def draw_arrow(axis, start: tuple[float, float], end: tuple[float, float], color: str = DIAGRAM_INK,
-               style: str = "-") -> None:
-    axis.annotate("", xy=end, xytext=start, arrowprops={"arrowstyle": "-|>", "color": color, "lw": 1.5, "ls": style,
-                                                        "shrinkA": 0, "shrinkB": 0, "mutation_scale": 13})
-
-
-def draw_block_chain(axis, blocks: list[tuple[str, str]], bottom: float, width: float, height: float,
-                     gap: float) -> list[float]:
-    """Blocks (text, kind) from left to right with arrows between them; returns the middle of each block."""
-    middles = []
-    for position, (text, kind) in enumerate(blocks):
-        left = .1 + position * (width + gap)
-        face, edge = BLOCK_COLORS[kind]
-        axis.add_patch(FancyBboxPatch((left, bottom), width, height, boxstyle="round,pad=0,rounding_size=.1",
-                                      facecolor=face, edgecolor=edge, lw=1.5))
-        axis.text(left + width / 2, bottom + height / 2, text, ha="center", va="center", fontsize=11, linespacing=1.4)
-        if position:
-            draw_arrow(axis, (left - gap, bottom + height / 2), (left, bottom + height / 2))
-        middles.append(left + width / 2)
-    return middles
-
-
-def draw_way_back(axis, start_x: float, end_x: float, edge_y: float, turn_y: float, text: str) -> None:
-    """An arrow that leaves the chain at start_x, runs along turn_y and comes back to the chain at end_x."""
-    axis.plot([start_x, start_x, end_x], [edge_y, turn_y, turn_y], color=DIAGRAM_INK, lw=1.5)
-    draw_arrow(axis, (end_x, turn_y), (end_x, edge_y))
-    axis.text((start_x + end_x) / 2, turn_y + (.08 if turn_y > edge_y else -.08), text, ha="center",
-              va="bottom" if turn_y > edge_y else "top", fontsize=11.5, color=DIAGRAM_INK)
-
-
-def draw_tree_example(axis) -> None:
-    """A made-up search tree in which one rollout goes down to a new child."""
-    network = (3.6, 2.55)
-    root_actions = [(1.6, 1.55), (2.6, 1.55), (3.6, 1.55), (4.6, 1.55), (5.6, 1.55)]
-    children = [(1.9, .5), (2.6, .5), (3.3, .5)]  # of the second root action
-    for x, y in root_actions:
-        axis.plot([network[0], x], [network[1], y], color="#d1d5db", lw=1.3, zorder=1)
-    for x, y in children:
-        axis.plot([root_actions[1][0], x], [root_actions[1][1], y], color="#d1d5db", lw=1.3, zorder=1)
-    axis.plot([network[0], root_actions[1][0], children[2][0]], [network[1], root_actions[1][1], children[2][1]],
-              color=BOLTZMANN_COLOR, lw=3, zorder=2)
-    axis.plot(*network, "s", color="black", ms=15, zorder=3)
-    for position, (x, y) in enumerate(root_actions):
-        scored = position < 3
-        axis.plot(x, y, "o", ms=16, zorder=3, mfc="#6b7280" if scored else "white",
-                  mec="#6b7280" if scored else NOT_MEASURED_COLOR)
-    for x, y in children[:2]:
-        axis.plot(x, y, "o", ms=16, color="#6b7280", zorder=3)
-    axis.plot(*children[2], "o", ms=16, color=BOLTZMANN_COLOR, zorder=3)
-    axis.annotate("", xy=(2.8, 1.48), xytext=(3.42, .66), zorder=4,
-                  arrowprops={"arrowstyle": "-|>", "color": "tab:red", "lw": 1.6, "ls": "--", "mutation_scale": 13,
-                              "connectionstyle": "arc3,rad=.45"})
-    for y, name in ((network[1], "network now"), (1.55, "root actions"), (.5, "children")):
-        axis.text(.1, y, name, va="center", fontsize=11.5, color=DIAGRAM_INK)
-
-
-def draw_legend_column(axis, left: float, top: float, rows: list[tuple[dict, str]]) -> None:
-    """A marker or a line, and its meaning, one below the other."""
-    for position, (style, meaning) in enumerate(rows):
-        y = top - .43 * position
-        if style.get("marker"):
-            axis.plot(left, y, **style)
-        else:
-            axis.plot([left - .15, left + .15], [y, y], **style)
-        axis.text(left + .32, y, meaning, va="center", fontsize=11.5, color=DIAGRAM_INK)
-
-
-def draw_tree_search_blocks() -> None:
-    """How one Boltzmann tree search works: its steps as a chain, and one rollout in a small tree."""
-    fig, axis = diagram_axis(11.2, 6)
-    bottom, height = 4.15, 1.05
-    middles = draw_block_chain(axis, [
-        ("List the\nroot actions", "step"), ("Draw one:\nbetter score,\nhigher chance", "step"),
-        ("Scored\nalready?", "step"), ("Apply, train\n10 epochs,\nscore", "training"),
-        ("Mix it into\nthe scores\nabove it", "step"), ("Return the\nbest root\naction", "result"),
-    ], bottom, 1.53, height, .36)
-    draw_way_back(axis, middles[2], middles[1], bottom + height, bottom + height + .35,
-                  "yes: go down, draw among its children")
-    axis.text((middles[2] + middles[3]) / 2, bottom + height / 2 + .08, "no", ha="center", fontsize=11.5,
-              color=DIAGRAM_INK)
-    draw_way_back(axis, middles[4], middles[1], bottom, bottom - .35,
-                  "next rollout, until the budget is used (1 to 2 rollouts per root action)")
-    axis.text(.1, 3.05, "One rollout in the tree (example)", fontsize=12, fontweight="bold")
-    draw_tree_example(axis)
-    draw_legend_column(axis, 6.75, 2.55, [
-        ({"marker": "o", "ms": 11, "color": "#6b7280"}, "scored: trained once"),
-        ({"marker": "o", "ms": 11, "mfc": "white", "mec": NOT_MEASURED_COLOR}, "not scored yet: only a prescore"),
-        ({"color": BOLTZMANN_COLOR, "lw": 3}, "the way of this rollout"),
-        ({"marker": "o", "ms": 11, "color": BOLTZMANN_COLOR}, "new child: trained and scored now"),
-        ({"color": "tab:red", "lw": 1.6, "ls": "--"}, "its score changes the score above it")])
-    save(fig, "022-tree-search-blocks.png")
-
-
-def draw_boltzmann_search_blocks() -> None:
-    """How one Boltzmann search works: its steps as a chain, and what it knows of the actions at the end."""
-    fig, axis = diagram_axis(11.2, 5.75)
-    bottom, height = 4.3, 1.05
-    middles = draw_block_chain(axis, [
-        ("List the\nactions, once", "step"), ("Draw one:\nbetter mean,\nhigher chance", "step"),
-        ("Apply, train\n10 epochs,\nscore", "training"), ("Add the score\nto this action's\nscores", "step"),
-        ("Return the\naction with the\nbest mean", "result"),
-    ], bottom, 1.75, height, .55)
-    draw_way_back(axis, middles[3], middles[1], bottom, bottom - .35, "next rollout (7 per possible action)")
-    axis.text(.1, 3.2, "What the search knows at the end (example)", fontsize=12, fontweight="bold")
-    rows = [  # name, the places of its scores (made up), what the row shows
-        ("action A", (4.2, 4.45, 4.6, 4.75, 4.9, 5.05), "chosen"), ("action B", (4.0, 4.2, 4.45, 4.6, 4.8), "measured"),
-        ("action C", (5.2,), "measured"), ("action D", (2.6, 3.0), "measured"), ("action E", (), "not measured")]
-    for position, (name, scores, state) in enumerate(rows):
-        y = 2.7 - .46 * position
-        color = "tab:green" if state == "chosen" else "#6b7280"
-        axis.text(.1, y, name, va="center", fontsize=11.5, color=DIAGRAM_INK)
-        axis.plot([1.2, 5.7], [y, y], color="#e5e7eb", lw=1, zorder=1)
-        axis.plot(scores, [y] * len(scores), "o", color=color, ms=8, alpha=.55, mec="none", zorder=2)
-        if scores:
-            mean = statistics.fmean(scores)
-            axis.plot([mean, mean], [y - .17, y + .17], color=color, lw=3, zorder=3)
-        else:
-            axis.text(3.45, y, "not measured yet, only a prescore", ha="center", va="center", fontsize=11.5,
-                      color="#6b7280", backgroundcolor="white")
-    draw_arrow(axis, (1.2, .45), (5.7, .45), color=NOT_MEASURED_COLOR)
-    axis.text(3.45, .36, "score", ha="center", va="top", fontsize=11.5, color=DIAGRAM_INK)
-    draw_legend_column(axis, 6.45, 2.7, [
-        ({"marker": "o", "ms": 8, "color": "#6b7280", "alpha": .55}, "one score, each with a new training seed"),
-        ({"marker": "|", "ms": 13, "mew": 3, "color": "#6b7280"}, "mean score"),
-        ({"marker": "o", "ms": 8, "color": "tab:green"}, "chosen: best mean score")])
-    axis.text(6.3, 1.2, "Action C was measured only once: its high\nscore can be luck, so it cannot win.",
-              va="center", fontsize=11.5, color=DIAGRAM_INK, linespacing=1.4)
-    save(fig, "022-boltzmann-search-blocks.png")
-
-
-# Charts -----------------------------------------------------------------------------------------
-
-def chart_tree_search_first_actions(snapshot: dict) -> None:
-    """Every run of Experiment 024: which action its first search chose, and where the run ended."""
-    runs_of_action: dict[str, list[dict]] = {}
-    for run in snapshot["tree_search_runs"]:
-        runs_of_action.setdefault(run["first_action"], []).append(run)
-    best_first = sorted(runs_of_action.items(),
-                        key=lambda item: -statistics.fmean(run["validation_accuracy"] for run in item[1]))
-    fig, axis = plt.subplots(figsize=(5.6, 4.6))
-    for position, (action, runs) in enumerate(best_first):
-        for run in runs:
-            axis.plot(100 * run["validation_accuracy"], position, "o", ms=8, mec="#4b5563", alpha=.8,
-                      mfc="#4b5563" if run["seed"] == 1 else "white")
-        mean = statistics.fmean(run["validation_accuracy"] for run in runs)
-        first_score = statistics.fmean(run["score_in_first_search"] for run in runs)
-        axis.plot([100 * mean] * 2, [position - .32, position + .32], color="black", lw=2, zorder=3)
-        axis.text(1.03, position, f"{first_score:.3f}", transform=axis.get_yaxis_transform(), va="center", fontsize=9)
-        print(f"Experiment 024, first action {action}: {len(runs)} runs (seeds {sorted(run['seed'] for run in runs)}), "
-              f"mean {mean:.3f}, score in the first search {first_score:.3f}")
-    axis.text(1.03, -1, "score in the\nfirst search", transform=axis.get_yaxis_transform(), va="center", fontsize=8.5,
-              color="gray")
-    axis.set_yticks(range(len(best_first)),
-                    [f"{action} ({len(runs)} run{'s' if len(runs) > 1 else ''})" for action, runs in best_first],
-                    fontsize=9)
-    axis.set_ylim(len(best_first) - .4, -.6)
-    axis.set_xlabel("Validation accuracy (%), mean of the last 3 epochs")
-    axis.grid(True, axis="x", alpha=.3)
-    axis.legend(handles=[
-        Line2D([], [], marker="o", ls="", ms=8, color="#4b5563", label="run of seed 1"),
-        Line2D([], [], marker="o", ls="", ms=8, mfc="white", mec="#4b5563", label="run of seed 2"),
-        Line2D([], [], color="black", lw=2, label="mean of the runs")], fontsize=8.5, ncol=3, columnspacing=1,
-        loc="lower center", bbox_to_anchor=(.3, 1))
-    save(fig, "022-tree-search-first-action.png")
-
-
-def print_tree_search_next_to_monte_carlo_2(snapshot: dict) -> None:
-    """The runs of Experiment 024 next to Monte Carlo 2 on the same seed, both with the measure of Experiment 024."""
-    for seed in (1, 2):
-        reference = statistics.fmean(
-            snapshot["training"][f"monte_carlo_2_seed_{seed}"]["val_acc"][-LAST_EPOCHS_OF_EXP024:])
-        accuracies = [run["validation_accuracy"] for run in snapshot["tree_search_runs"] if run["seed"] == seed]
-        better = sum(accuracy > reference for accuracy in accuracies)
-        print(f"Experiment 024, seed {seed}: mean {statistics.fmean(accuracies):.1%}, {min(accuracies):.1%} to "
-              f"{max(accuracies):.1%}; Monte Carlo 2 {reference:.1%}, {better} of {len(accuracies)} runs above it")
-
-
-def chart_replays(snapshot: dict) -> None:
-    """Left: tree searches and the Boltzmann search replayed on measured actions (Experiment 029). Right: the
-    Boltzmann search with more rollouts and other temperatures (Experiment 032)."""
-    fig, (left, right) = plt.subplots(1, 2, figsize=(9.6, 4.4))
-    for name, points in snapshot["replays_029"]["gains"].items():
-        points = sorted(points, key=lambda point: point["trainings_per_action"])
-        budget = [point["trainings_per_action"] for point in points]
-        left.plot(budget, [100 * point["mean"] for point in points], "o-", color=REPLAY_COLOR[name], label=name)
-        left.fill_between(budget, [100 * point["interval_95"][0] for point in points],
-                          [100 * point["interval_95"][1] for point in points], color=REPLAY_COLOR[name], alpha=.12)
-        print(f"Experiment 029, {name}: " + ", ".join(f"{point['trainings_per_action']:g} per action "
-                                                      f"{100 * point['mean']:.2f}" for point in points))
-    left.set_xlabel("Trainings per possible action")
-    left.set_ylabel("Gain over a random action (accuracy points)")
-    left.set_title("a) Tree search and Boltzmann search (Exp 029)", fontsize=10)
-    left.set_ylim(top=6.4)
-    left.legend(fontsize=8.5, loc="upper left")
-    for temperature in TEMPERATURES_032:
-        points = sorted((search for search in snapshot["replays_032"]
-                         if search["temperature"] == temperature and search["setting"] != EXP031_REPLAY),
-                        key=lambda search: search["rollouts_per_action"])
-        right.plot([point["rollouts_per_action"] for point in points], [100 * point["mean"] for point in points],
-                   "o-", color=TEMPERATURE_COLOR[temperature], label=f"temperature {temperature:g}")
-        print(f"Experiment 032, temperature {temperature:g}: "
-              + ", ".join(f"{point['rollouts_per_action']} {100 * point['mean']:.2f}" for point in points))
-    [exp031] = [search for search in snapshot["replays_032"] if search["setting"] == EXP031_REPLAY]
-    right.plot([4], [100 * exp031["mean"]], "s", color="black", ms=7,
-               label="4 rollouts, at most 4 per action (Exp 031)")
-    print(f"Experiment 032, Exp 031 settings: {100 * exp031['mean']:.2f}")
-    right.set_xlabel("Rollouts per possible action")
-    right.set_ylabel("Gain over a random action (accuracy points)")
-    right.set_title("b) Rollouts and temperature (Exp 032)", fontsize=10)
-    right.set_ylim(bottom=.55)
-    right.legend(fontsize=8.5, loc="lower right")
-    for axis in (left, right):
-        axis.grid(True, alpha=.3)
-    fig.tight_layout()
-    save(fig, "022-replays.png")
-
-
-def mark_generations(axes) -> None:
-    """A gray line at every generation boundary, a tick at every second one, generation numbers on top."""
-    total = EPOCHS_PER_GENERATION * GENERATIONS
-    for axis in axes:
-        axis.set_xlim(0, total)
-        axis.xaxis.set_major_locator(MultipleLocator(2 * EPOCHS_PER_GENERATION))
-        axis.grid(False, axis="x")
-        axis.grid(True, axis="y", alpha=.3)
-        for boundary in range(EPOCHS_PER_GENERATION, total, EPOCHS_PER_GENERATION):
-            axis.axvline(boundary + .5, color="#cccccc", lw=.8, zorder=0)
-    top = axes[0].secondary_xaxis("top")
-    top.set_xticks([EPOCHS_PER_GENERATION * (generation + .5) for generation in range(GENERATIONS)],
-                   [str(generation) for generation in range(GENERATIONS)])
-    top.tick_params(length=0, labelsize=8)
-    top.set_xlabel("Generation", fontsize=8)
-
-
-def mean_of_the_last_epochs(values: list[float]) -> list[float]:
-    """At every epoch the mean of the last LAST_EPOCHS values, fewer at the start."""
-    return [statistics.fmean(values[max(0, end - LAST_EPOCHS):end]) for end in range(1, len(values) + 1)]
-
-
-def plot_run(axes, run: dict, color: str, name: str) -> tuple[int, float, str, str]:
-    """Validation accuracy (every epoch dotted, its running mean solid), training accuracy and parameters (thousands),
-    one axis each. Returns where the line ends, its last-epochs accuracy, its color and the label for its end."""
-    validation, training, size = axes
-    epochs = range(1, len(run["val_acc"]) + 1)
-    validation.plot(epochs, run["val_acc"], color=color, lw=.8, ls=":", alpha=.55, zorder=3)
-    validation.plot(epochs, mean_of_the_last_epochs(run["val_acc"]), color=color, lw=1.8, zorder=4)
-    training.plot(epochs, run["train_acc"], color=color, lw=2.2, zorder=4)
-    size.plot(epochs, [parameters / 1000 for parameters in run["parameters"]], color=color, lw=2.2,
-              drawstyle="steps-mid")
-    last = accuracy_of_the_last_epochs(run)
-    label = f"{last:.1%}{'' if run['finished'] else ' so far'}"
-    ends = [round(value, 3) for value in run["val_acc"][EPOCHS_PER_GENERATION - 1::EPOCHS_PER_GENERATION]]
-    print(f"{name}: {len(run['val_acc'])} epochs, last {LAST_EPOCHS} epochs: validation {last:.4f}, training "
-          f"{statistics.fmean(run['train_acc'][-LAST_EPOCHS:]):.4f}; {run['parameters'][-1]:,} parameters"
-          f"{'' if run['finished'] else ' (not finished)'}; validation at the end of each generation {ends}; "
-          f"parameters per generation {run['parameters'][::EPOCHS_PER_GENERATION]}")
-    return len(run["val_acc"]), last, color, label
-
-
-def print_epochs_ahead(name: str, run: dict, reference: dict) -> None:
-    """In how many epochs of each generation the running mean of the validation accuracy is above the reference."""
-    pairs = list(zip(mean_of_the_last_epochs(run["val_acc"]), mean_of_the_last_epochs(reference["val_acc"])))
-    ahead = [sum(own > other for own, other in pairs[start:start + EPOCHS_PER_GENERATION])
-             for start in range(0, len(pairs), EPOCHS_PER_GENERATION)]
-    print(f"{name}: epochs ahead of Monte Carlo 2 in each generation {ahead}, from generation 2 on {sum(ahead[2:])}")
-
-
-def label_line_ends(axis, endings: list[tuple[int, float, str, str]]) -> None:
-    """The label of each line at its end; of two close labels the higher one moves up and the lower one down."""
-    best_first = sorted(endings, key=lambda ending: -ending[1])
-    close = len(best_first) == 2 and best_first[0][1] - best_first[1][1] < .03
-    for position, (epoch, last, color, label) in enumerate(best_first):
-        shift = (6 if position == 0 else -6) if close else 0
-        axis.annotate(label, (epoch, last), xytext=(4, shift), textcoords="offset points", color=color, fontsize=8,
-                      va="center", zorder=5, bbox={"facecolor": "white", "edgecolor": "none", "alpha": .85, "pad": 1})
-
-
-def chart_training(snapshot: dict, panels: tuple[str, ...], references: dict[str, str], name: str) -> None:
-    """One column per run in *panels*, each next to the Monte Carlo 2 run *references* names for it (if any): validation
-    accuracy, training accuracy and parameters below each other."""
-    training = snapshot["training"]
-    is_tree_search = panels[0] in TREE_SEARCH_PANELS
-    color = TREE_SEARCH_COLOR if is_tree_search else BOLTZMANN_COLOR
-    fig, grid = plt.subplots(3, len(panels), figsize=(min(10, 3.4 * len(panels)), 6.6), sharex=True, sharey="row",
-                             squeeze=False, height_ratios=(3, 2, 1.4), gridspec_kw={"hspace": .1, "wspace": .32})
-    for column, key in enumerate(panels):
-        axes = grid[:, column]
-        endings = [plot_run(axes, training[key], color, key)]
-        reference = references.get(key)
-        if reference in training:
-            endings.append(plot_run(axes, training[reference], MONTE_CARLO_2_COLOR, f"{reference} (panel of {key})"))
-            print_epochs_ahead(key, training[key], training[reference])
-        label_line_ends(axes[0], endings)
-        name_of_panel = training[key]["search"].replace(" (Exp", "\n(Exp")
-        axes[0].set_title(f"{name_of_panel}, seed {training[key]['seed']}", fontsize=8.5, pad=26)
-        axes[2].set_xlabel("Epoch")
-        mark_generations(axes)
-    for axis, label in zip(grid[:, 0], ("Validation accuracy", "Training accuracy", "Parameters\n(thousands)")):
-        axis.set_ylabel(label)
-    grid[0, 0].set_ylim(.3, .9)
-    grid[1, 0].set_ylim(.3, 1)
-    grid[2, 0].set_ylim(bottom=0)
-    handles = [
-        Line2D([], [], color=color, lw=2.2, label="Boltzmann tree search" if is_tree_search else "Boltzmann search"),
-        Line2D([], [], color=MONTE_CARLO_2_COLOR, lw=2.2, label="Monte Carlo 2, same seed"),
-        Line2D([], [], color="gray", lw=1.8, label=f"validation: mean of the last {LAST_EPOCHS} epochs"),
-        Line2D([], [], color="gray", lw=.8, ls=":", label="validation: every epoch")]
-    fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(.5, .045), ncol=min(4, 2 * len(panels)),
-               fontsize=8.5)
-    save(fig, name)
-
-
-def chart_settings(snapshot: dict) -> None:
-    """Every finished Boltzmann search run by its setting (left) and by the size it reached (right), next to Monte Carlo
-    2. The color is the group of the setting, the marker says what the first action was."""
-    training = snapshot["training"]
-    fig, (by_setting, by_size) = plt.subplots(1, 2, figsize=(10, 4.9), sharey=True, width_ratios=(1.75, 1),
-                                              gridspec_kw={"wspace": .05})
-    columns = list(SETTING_COLUMNS)
-    for column, setting in enumerate(columns):
-        keys = sorted((key for key in SETTINGS if SETTINGS[key][:2] == setting),
-                      key=lambda key: accuracy_of_the_last_epochs(training[key]))
-        color = SETTING_GROUPS[SETTING_COLUMNS[setting]][1]
-        labels = []  # of each point: accuracy, x, temperature, seeds; two points with almost the same accuracy share one
-        for key in keys:
-            run = training[key]
-            accuracy = 100 * accuracy_of_the_last_epochs(run)
-            marker = "o" if widened_first(run) else "^"
-            if labels and accuracy - labels[-1]["accuracy"] < 1:
-                x = labels[-1]["x"] = column + .06
-                labels[-1]["seeds"].append(run["seed"])
-            else:
-                x = column - .12
-                labels.append({"accuracy": accuracy, "x": x, "temperature": SETTINGS[key][2], "seeds": [run["seed"]]})
-            by_setting.plot(x, accuracy, marker, color=color, ms=10, mec="white", zorder=3)
-            by_size.plot(run["parameters"][-1] / 1000, accuracy, marker, color=color, ms=10, mec="white", zorder=3)
-            reference = training.get(f"monte_carlo_2_seed_{run['seed']}")
-            difference = "no Monte Carlo 2 run" if reference is None else (
-                f"{accuracy - 100 * accuracy_of_the_last_epochs(reference):+.1f} points against Monte Carlo 2")
-            print(f"{SETTINGS[key]} {key}: {accuracy:.1f}%, {difference}, {run['parameters'][-1]:,} parameters, "
-                  f"{'widened' if widened_first(run) else 'small action'} first")
-        for label in labels:
-            seeds = f"seed{'s' if len(label['seeds']) > 1 else ''} {', '.join(map(str, label['seeds']))}"
-            by_setting.annotate(f"T {label['temperature']}\n{seeds}", (label["x"], label["accuracy"]), xytext=(8, 0),
-                                textcoords="offset points", va="center", fontsize=8, zorder=2,
-                                bbox={"facecolor": "white", "edgecolor": "none", "pad": 1})
-    references = [training[f"monte_carlo_2_seed_{seed}"] for seed in (1, 2)]
-    for reference in references:
-        accuracy = 100 * accuracy_of_the_last_epochs(reference)
-        for axis in (by_setting, by_size):
-            axis.axhline(accuracy, color=MONTE_CARLO_2_COLOR, lw=1.2, zorder=1)
-        by_size.plot(reference["parameters"][-1] / 1000, accuracy, "^", color=MONTE_CARLO_2_COLOR, ms=10, mec="white",
-                     zorder=3)
-    levels = " and ".join(f"{accuracy_of_the_last_epochs(reference):.1%}" for reference in references)
-    by_setting.text(-.42, 79.2, f"Monte Carlo 2: {levels} (seeds 1 and 2)", color="#b45309", fontsize=8.5)
-    by_setting.set_xticks(range(len(columns)), [f"{rollouts} rollout{'s' if rollouts > 1 else ''}\n{epochs} epochs"
-                                                for rollouts, epochs in columns])
-    by_setting.set_xlim(-.5, len(columns) - .35)
-    by_setting.set_ylim(67, 88)
-    by_setting.yaxis.set_major_locator(MultipleLocator(5))
-    by_setting.set_xlabel("Rollouts per action and scoring epochs of each (more measuring to the right)")
-    by_setting.set_ylabel(f"Validation accuracy (%), mean of the last {LAST_EPOCHS} epochs")
-    by_setting.set_title("a) By setting", fontsize=10)
-    by_size.set_xlabel("Parameters at the end (thousands)")
-    by_size.set_title("b) By size of the network", fontsize=10)
-    for axis in (by_setting, by_size):
-        axis.grid(True, axis="y", alpha=.3)
-        axis.set_axisbelow(True)
-    handles = [Line2D([], [], marker="s", ls="", color=color, ms=9, label=label)
-               for label, color in SETTING_GROUPS.values()]
-    handles += [Line2D([], [], marker="s", ls="", color=MONTE_CARLO_2_COLOR, ms=9, label="Monte Carlo 2"),
-                Line2D([], [], marker="o", ls="", color="#555555", ms=9, label="first action: widen to 32 channels"),
-                Line2D([], [], marker="^", ls="", color="#555555", ms=9, label="first action: a small one")]
-    fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(.5, -.03), ncol=3, fontsize=8.5)
-    save(fig, "022-settings.png")
-
-
-def best_mean_score(candidates: list[dict], large: bool) -> float | None:
-    """The best mean score of the large actions (widening to 32 channels) or of the small ones, among the actions
-    measured more than once; None when there is none."""
-    means = [statistics.fmean(candidate["scores"]) for candidate in candidates
-             if len(candidate["scores"]) > 1 and (candidate["parameters"] > WIDENED_FIRST) == large]
-    return max(means, default=None)
-
-
-def print_pooled_first_scores(first_searches: dict[str, dict]) -> None:
-    """The first searches of Experiment 033 with 10 scoring epochs measured the same actions on the same start
-    network, so their scores can be put together."""
-    scores_of_action: dict[tuple[str, int], list[float]] = {}
-    for key in SAME_NETWORK_AND_SCORING:
-        for candidate in first_searches[key]["candidates"]:
-            scores_of_action.setdefault((candidate["action"], candidate["parameters"]), []).extend(candidate["scores"])
-    spreads = [statistics.stdev(scores) for scores in scores_of_action.values() if len(scores) > 20]
-    print(f"first searches of {len(SAME_NETWORK_AND_SCORING)} runs together: one score of an action varies by "
-          f"{statistics.fmean(spreads):.4f} (standard deviation)")
-    for (action, parameters), scores in sorted(scores_of_action.items(), key=lambda item: -statistics.fmean(item[1])):
-        print(f"  {statistics.fmean(scores):.4f} of {len(scores)} scores, {parameters:,} parameters: "
-              f"{short_action_name(action)}")
-
-
-def print_first_searches(snapshot: dict) -> None:
-    """What the first search of every run chose, and how far the best widening to 32 channels was ahead of the best
-    small action in it, in accuracy points."""
-    for key in FIRST_SEARCHES:
-        candidates, run = snapshot["first_searches"][key]["candidates"], snapshot["training"][key]
-        chosen = next(candidate for candidate in candidates if candidate["chosen"])
-        lead = 100 * (best_mean_score(candidates, large=True) - best_mean_score(candidates, large=False))
-        print(f"first search of {key}: chose {short_action_name(chosen['action'])} ({chosen['parameters']:,}); widening "
-              f"ahead by {lead:+.2f} points; the run is at {accuracy_of_the_last_epochs(run):.1%} after "
-              f"{len(run['val_acc'])} epochs")
-    print_pooled_first_scores(snapshot["first_searches"])
-
-
-def chosen_and_runner_up(candidates: list[dict]) -> tuple[dict, dict]:
-    """The chosen action, and the other action with the best mean among those measured more than once."""
-    chosen = next(candidate for candidate in candidates if candidate["chosen"])
-    measured_again = [candidate for candidate in candidates if len(candidate["scores"]) > 1 and candidate is not chosen]
-    return chosen, max(measured_again, key=lambda candidate: statistics.fmean(candidate["scores"]))
-
-
-def measurements_until_the_choice_leads(candidates: list[dict]) -> int:
-    """After how many measurements of every action the chosen one has the best mean and keeps it to the end. An action
-    with fewer measurements counts with all it has; actions measured once cannot be chosen and are left out."""
-    chosen, _ = chosen_and_runner_up(candidates)
-    measured_again = [candidate for candidate in candidates if len(candidate["scores"]) > 1]
-    last_without_the_lead = 0
-    for count in range(1, max(len(candidate["scores"]) for candidate in candidates) + 1):
-        leader = max(measured_again, key=lambda candidate: statistics.fmean(candidate["scores"][:count]))
-        if leader is not chosen:
-            last_without_the_lead = count
-    return last_without_the_lead + 1
-
-
-def short_action_name(action: str) -> str:
-    """'( Widen Conv Action: ['conv1', 'channels', 32, 7] )' becomes 'Widen Conv conv1 channels'."""
-    name, _, arguments = action.strip(" ()").partition(":")
-    words = [word.strip(" '[]") for word in arguments.split(",")][:2]
-    return " ".join([name.replace(" Action", "").replace(" Layer", "").strip(), *words])
-
-
-def share_of_noise_from_the_shared_seed(candidates: list[dict]) -> float:
-    """How much of the spread of one action's scores around its mean comes from the training seed they share with the
-    other actions: the n-th score of every action is trained with the same seed. Actions with at least 4 scores."""
-    actions = [candidate["scores"] for candidate in candidates if len(candidate["scores"]) >= 4]
-    residuals = [[score - statistics.fmean(scores) for score in scores] for scores in actions]
-    offset_of_seed = {}
-    for position in range(max(len(scores) for scores in actions)):
-        at_position = [residual[position] for residual in residuals if len(residual) > position]
-        if len(at_position) >= 3:
-            offset_of_seed[position] = statistics.fmean(at_position)
-    every_residual = [value for residual in residuals for value in residual]
-    left_over = [value - offset_of_seed.get(position, 0.0) for residual in residuals
-                 for position, value in enumerate(residual)]
-    return 1 - statistics.pvariance(left_over) / statistics.pvariance(every_residual)
-
-
-def points_behind_the_chosen(candidate: dict, chosen: dict) -> float:
-    """The mean score of an action minus that of the chosen one, in accuracy points."""
-    return 100 * (statistics.fmean(candidate["scores"]) - statistics.fmean(chosen["scores"]))
-
-
-def draw_search_row(axis, row: int, search: dict) -> None:
-    """One search as one row: a dot per action at its distance to the chosen action, larger with more measurements."""
-    chosen, _ = chosen_and_runner_up(search["candidates"])
-    best_first = sorted(search["candidates"], key=lambda candidate: -statistics.fmean(candidate["scores"]))
-    others = [candidate for candidate in best_first if candidate is not chosen]
-    for position, candidate in enumerate(others):
-        behind, measurements = points_behind_the_chosen(candidate, chosen), len(candidate["scores"])
-        height = row + DOT_HEIGHTS[position % len(DOT_HEIGHTS)]
-        color, edge = (MEASURED_ONCE_COLOR, "#6b6a66") if measurements == 1 else (BOLTZMANN_COLOR, "white")
-        if behind < FURTHEST_BEHIND:
-            axis.scatter([FURTHEST_BEHIND + .12], [height], s=34, marker="<", color=color, edgecolor=edge, lw=.5)
-            axis.text(FURTHEST_BEHIND + .3, height, f"{behind:.1f}", va="center", fontsize=8, color="#6b6a66")
-        else:
-            axis.scatter([behind], [height], s=dot_size(measurements), color=color, edgecolor=edge, lw=.6, zorder=3)
-    axis.scatter([0], [row], s=dot_size(len(chosen["scores"])) + 60, color=CHOSEN_COLOR, edgecolor="white", lw=1,
-                 zorder=4)
-    kind = "Widen Conv Layer" if chosen["action"].startswith("( Widen Conv") else "+Seq Conv Layer"
-    axis.text(1.01, row, f"{len(best_first)} actions, {search['rollouts']} rollouts,\nchosen: {kind},\n"
-              f"measured {len(chosen['scores'])}×, mean score {statistics.fmean(chosen['scores']):.1%}",
-              transform=axis.get_yaxis_transform(), va="center", fontsize=8.5)
-
-
-def dot_size(measurements: int) -> float:
-    """The area of an action's dot."""
-    return 22 + 6 * measurements
-
-
-def print_search(search: dict) -> None:
-    """The numbers of one search that the report names."""
-    candidates = search["candidates"]
-    chosen, runner_up = chosen_and_runner_up(candidates)
-    best_first = sorted(candidates, key=lambda candidate: -statistics.fmean(candidate["scores"]))
-    best_third = best_first[:round(len(candidates) / 3)]
-    share = sum(len(candidate["scores"]) for candidate in best_third) / search["rollouts"]
-    within_a_point = sum(points_behind_the_chosen(candidate, chosen) > -1 for candidate in candidates) - 1
-    print(f"search after generation {search['generation']}: {len(candidates)} actions, "
-          f"{sum(len(candidate['scores']) == 1 for candidate in candidates)} measured once, {search['rollouts']} "
-          f"rollouts ({share:.0%} on the best third of the actions), {search['minutes']} min; chosen "
-          f"{short_action_name(chosen['action'])} mean {statistics.fmean(chosen['scores']):.4f} of "
-          f"{len(chosen['scores'])}; 2nd {short_action_name(runner_up['action'])} "
-          f"{points_behind_the_chosen(runner_up, chosen):+.2f} points, {within_a_point} others within one point; the "
-          f"shared seed explains {share_of_noise_from_the_shared_seed(candidates):.0%} of the spread of one score; the "
-          f"chosen action leads for good after {measurements_until_the_choice_leads(candidates)} measurements of every "
-          f"action")
-
-
-def chart_searches_of_one_run(snapshot: dict) -> None:
-    """Every search of the 7-rollout run as one row of dots, one dot per action."""
-    searches = snapshot["measurements"]
-    fig, axis = plt.subplots(figsize=(10, 7.4))
-    for row, search in enumerate(searches):
-        draw_search_row(axis, row, search)
-        print_search(search)
-    axis.set_yticks(range(len(searches)), [f"after\ngeneration {search['generation']}" for search in searches],
-                    fontsize=9)
-    axis.set_ylim(len(searches) - .5, -.5)
-    axis.set_xlim(FURTHEST_BEHIND, .4)
-    axis.tick_params(axis="y", length=0)
-    axis.grid(True, axis="x", alpha=.4)
-    axis.set_axisbelow(True)
-    axis.spines[["top", "right"]].set_visible(False)
-    axis.set_xlabel("Mean score of the action against the chosen one (accuracy points)          better →")
-    fig.legend(handles=[
-        Line2D([], [], color=MEASURED_ONCE_COLOR, marker="o", ms=6, ls="", mec="#6b6a66", mew=.5,
-               label="measured once"),
-        Line2D([], [], color=BOLTZMANN_COLOR, marker="o", ms=9, ls="", mec="white",
-               label="measured again (larger: more often)"),
-        Line2D([], [], color=CHOSEN_COLOR, marker="o", ms=12, ls="", mec="white", label="chosen")],
-        loc="upper center", bbox_to_anchor=(.45, .02), ncol=3, fontsize=9)
-    fig.tight_layout()
-    save(fig, "022-searches-of-one-run.png")
-
-
-# Experiment 035 ---------------------------------------------------------------------------------
-
-def experiment_035_runs(snapshot: dict) -> dict[int, dict]:
-    return {run["seed"]: run for key, run in snapshot["training"].items() if key.startswith("exp035_")}
-
-
-def experiment_035_section(snapshot: dict, chart: str | None) -> str:
-    """The results of Experiment 035 so far, as markdown."""
-    runs = experiment_035_runs(snapshot)
-    progress = snapshot.get("exp035_progress")
-    finished = {seed: run for seed, run in runs.items() if run["finished"]}
-    if progress is None or not runs:
-        return ("Pending: Experiment 035 has not trained a seed yet. Its results will be here, next to Monte Carlo 2 "
-                "on seeds 1 and 2.")
-    lines = []
-    if progress["status"] != "complete":
-        running = f", seed {progress['running_seed']} is running" if progress.get("running_seed") else ""
-        lines.append(f"Partial: {len(finished)} of {progress['total']} seeds finished{running}, updated "
-                     f"{progress['updated_at']}. The conclusion needs all seeds.\n")
-    lines += ["| Seed | Boltzmann search | Parameters | Monte Carlo 2 | Parameters | Difference |",
-              "| --- | ---: | ---: | ---: | ---: | ---: |"]
-    for seed, run in sorted(runs.items()):
-        accuracy = accuracy_of_the_last_epochs(run)
-        reference = snapshot["training"].get(f"monte_carlo_2_seed_{seed}")
-        state = "" if run["finished"] else " (so far)"
-        if reference is None:
-            mc2_cells, difference = "- | -", "-"
-        else:
-            mc2_accuracy = accuracy_of_the_last_epochs(reference)
-            mc2_cells = f"{mc2_accuracy:.1%} | {reference['parameters'][-1]:,}"
-            difference = f"{100 * (accuracy - mc2_accuracy):+.1f} points" if run["finished"] else "-"
-        lines.append(f"| {seed} | {accuracy:.1%}{state} | {run['parameters'][-1]:,} | {mc2_cells} | {difference} |")
-    lines.append(f"\n> [!CAPTION] Table 6. Validation accuracy as the mean of the last {LAST_EPOCHS} epochs, and "
-                 "parameters at the end. Monte Carlo 2 has no result for seed 3: that run of report 017 was stopped.")
-    if chart is not None:
-        lines.append(f"\n![Experiment 035 training](/assets/experiments/{chart})\n\n> [!CAPTION] Figure 9. Every "
-                     "seed of Experiment 035 (blue) next to Monte Carlo 2 on the same seed (orange). Top: validation "
-                     "accuracy of every epoch (dotted) and its mean over the last 10 epochs (solid), which ends at the "
-                     "number on the right. Middle: training accuracy. Bottom: parameters in thousands. Gray lines: "
-                     "generation boundaries (30 epochs each); one action is applied at each.")
-    return "\n".join(lines)
-
-
-def write_experiment_035_section(snapshot: dict) -> None:
-    runs = experiment_035_runs(snapshot)
-    chart = None
-    if runs:
-        keys = tuple(f"exp035_seed_{seed}" for seed in sorted(runs))
-        chart_training(snapshot, keys, {key: f"monte_carlo_2_seed_{key[-1]}" for key in keys},
-                       "022-regression.png")
-        chart = "022-regression.png"
-    report = REPORT.read_text(encoding="utf-8")
-    before, rest = report.split(EXP035_START)
-    _, after = rest.split(EXP035_END)
-    section = experiment_035_section(snapshot, chart)
-    REPORT.write_text(f"{before}{EXP035_START}\n{section}\n{EXP035_END}{after}", encoding="utf-8")
-    print(f"wrote the Experiment 035 part of {REPORT.relative_to(ROOT)}")
+    return output
+
+
+def chart_copying_a_neuron() -> None:
+    """A made-up network, with an exact copy of n1, and with a copy that is different by d = 0.5."""
+    (inputs, output), n2, n3 = COPY_NEURONS.values()
+    others = [("n2", *n2, MUTED), ("n3", *n3, MUTED)]
+    change = (0.5 * inputs[1], -0.5 * inputs[0])  # at a right angle to n1 and half as long
+    plus, minus = (tuple(round(weight + sign * part, 2) for weight, part in zip(inputs, change)) for sign in (1, -1))
+    figure, axes = plt.subplots(1, 3, figsize=(14, 4.6))
+    outputs = [draw_small_network(axis, [*first, *others], title) for axis, first, title in zip(axes, (
+        [("n1", inputs, output, EXACT_COPIES_COLOR)],
+        [("n1'", inputs, output / 2, MEASURED_BEST_COLOR), ("n1", inputs, output / 2, EXACT_COPIES_COLOR)],
+        [("n1'", plus, output / 2, MEASURED_BEST_COLOR), ("n1", minus, output / 2, EXACT_COPIES_COLOR)]),
+        ("Before adding neurons", "An exact copy, d = 0", "A changed copy, d = 0.5"))]
+    assert len(set(outputs)) == 1, "a straight line forgets nothing"
+    figure.tight_layout()
+    save_chart(figure, "022-copying-a-neuron.png")
+
+
+def draw_measured(axis, layer: Layer, largest: float, size: float = 4, unit: float = 1.0) -> None:
+    shown = (layer.differences > 0) & (layer.differences <= largest)
+    axis.plot(layer.differences[shown], unit * layer.learning()[shown], "o", ms=size, color=LEARNING_COLOR, label="learning, measured")
+    axis.plot(layer.differences[shown], unit * layer.forgetting[shown], "o", ms=size, color=FORGETTING_COLOR, label="forgetting, measured")
+
+
+def draw_best_places(axis, layer: Layer) -> None:
+    axis.axvline(measured_best(layer), color=MEASURED_BEST_COLOR, lw=3.5, zorder=1, label="best place, from the measurements")
+    axis.axvline(difference_before_training(layer), color=INK, lw=1.6, zorder=1, label="best place, from our formula")
+
+
+def measured_layers(layers: list[Layer], height: float) -> tuple:
+    """A figure with the measurements of 16 neurons that get 16 more, one picture for every task."""
+    figure, axes = plt.subplots(2, 2, figsize=(9, height))
+    pictures = list(zip(axes.flat, [named(layers, task, 16, 16) for task in TASKS]))
+    for axis, layer in pictures:
+        highest = layer.learning().max()
+        draw_measured(axis, layer, 1.0, 4.5)
+        axis.set(title=TASKS[layer.task], xlim=(-0.02, 1.02), ylim=(-0.07 * highest, 1.2 * highest))
+    plt.setp(axes[-1], xlabel="difference d")
+    plt.setp(axes[:, 0], ylabel=BOTH_FUNCTIONS)
+    return figure, pictures
+
+
+def chart_measurements(layers: list[Layer]) -> None:
+    """Only the dots, which the two functions have to describe."""
+    figure, pictures = measured_layers(layers, 6)
+    for axis, _ in pictures:
+        axis.plot(0, 0, "o", ms=7.5, color=EXACT_COPIES_COLOR, zorder=4, label="exact copies, d = 0")
+    legend_above(figure, pictures[0][0], 3)
+    save_chart(figure, "022-measurements.png")
+
+
+def chart_two_functions(layers: list[Layer]) -> None:
+    """The same dots with our two functions and their numbers."""
+    figure, pictures = measured_layers(layers, 6.4)
+    for axis, layer in pictures:
+        fit, forgetting = learning_fit(layer), layer.strength_of_forgetting()
+        rising, line = np.linspace(fit.second, layer.differences[layer.learning().argmax()], 300), np.linspace(0, 1, 300)
+        axis.plot(rising, fit.strength * logarithm(rising, fit.second), color=INK, lw=1.8, label="our two functions")
+        axis.plot(line, forgetting * line**4, color=INK, lw=1.8)
+        axis.set_title(f"{TASKS[layer.task]}\n$L$ = {number(fit.strength, 2)},  $d_0$ = {number(fit.second, 2)},  $F$ = {number(forgetting, 2)}", fontsize=10)
+    legend_above(figure, pictures[0][0], 3)
+    save_chart(figure, "022-two-functions.png")
+
+
+def chart_long_training(long: dict) -> None:
+    """A smaller difference learns the same, only later."""
+    figure, axes = plt.subplots(1, 2, figsize=(10.5, 3.8))
+    for axis, (task, end) in zip(axes, (("synthetic", 500), ("language", 5000))):
+        steps, learning, differences = np.array(long[task]["steps"]), np.array(long[task]["learning"]), np.array(long[task]["differences"])
+        shown = steps <= end
+        for difference, color in ((1e-2, SHADES[4]), (1e-4, SHADES[2]), (1e-6, SHADES[0]), (0, EXACT_COPIES_COLOR)):
+            axis.plot(steps[shown], learning[shown, np.abs(differences - difference).argmin()], lw=2.2, color=color,
+                      label=f"d = {np.format_float_positional(difference, trim='-')}" if difference else "exact copies, d = 0")
+        axis.set(title=TASKS[task], xlabel="training steps after adding the neurons", xlim=(0, end))
+    axes[0].set_ylabel("how much the loss fell\nsince the neurons were added")
+    legend_above(figure, axes[0], 4)
+    save_chart(figure, "022-long-training.png")
+
+
+def chart_derivation(layer: Layer) -> None:
+    """The derivation in two pictures below each other: the two functions and their net gain."""
+    fit, forgetting, best, meeting = learning_fit(layer), layer.strength_of_forgetting(), derived_difference(layer), meeting_of_the_functions(layer)
+    line = np.linspace(0.001, 0.68, 1000)
+    learned, forgotten = fit.strength * logarithm(line, fit.second), forgetting * line**4
+    top, bottom, height_of_meeting = np.interp(best, line, learned), np.interp(best, line, forgotten), np.interp(meeting, line, learned)
+    figure, (functions, net_gain) = plt.subplots(2, 1, figsize=(8.2, 5.8), sharex=True)
+    for axis in (functions, net_gain):
+        axis.axvline(best, color=MUTED, lw=1.3, ls="--", zorder=1)
+    words, white = {"color": INK, "fontsize": 10, "va": "center"}, {"facecolor": "white", "edgecolor": "none", "pad": 1.5}
+
+    functions.plot(line, learned, color=LEARNING_COLOR, lw=2.6)
+    functions.plot(line, forgotten, color=FORGETTING_COLOR, lw=2.6)
+    functions.annotate("", (best, top), (best, bottom), arrowprops={"arrowstyle": "<->", "color": INK, "lw": 1.6, "shrinkA": 0, "shrinkB": 0})
+    functions.text(best - 0.008, (top + bottom) / 2, "the largest\nnet gain", ha="right", **words)
+    functions.plot(meeting, height_of_meeting, "o", ms=7, color=INK, zorder=4)
+    functions.annotate("here both functions\nare equal: no net gain", (meeting, height_of_meeting), (0.52, 1.3 * height_of_meeting), ha="right", arrowprops={"arrowstyle": "->", "color": INK}, **words)
+    functions.text(0.04, 0.052, "learning$(d) = L \\cdot \\ln(d\\, /\\, d_0)$", **words)
+    functions.text(0.5, 0.013, "forgetting$(d) = F \\cdot d^{\\,4}$", **words)
+    functions.text(best, 0.085, "best difference", ha="center", bbox=white, **words)
+    functions.set(title="1. The two functions", ylabel=BOTH_FUNCTIONS, ylim=(0, 0.11))
+
+    net_gain.plot(line, learned - forgotten, color=INK, lw=2.6)
+    net_gain.plot([best - 0.06, best + 0.06], [top - bottom] * 2, color=MUTED, lw=2.2, zorder=4)
+    net_gain.plot([best, meeting], [top - bottom, 0], "o", ms=7, color=INK, clip_on=False, zorder=5)
+    net_gain.text(best, 0.6 * (top - bottom), "highest point: the curve is flat,\nits derivative is zero", ha="center", bbox=white, **words)
+    net_gain.set(title="2. The net gain: learning$(d)$ minus forgetting$(d)$", ylabel="net gain", xlabel="difference d", xlim=(0, 0.68), ylim=(0, 1.2 * (top - bottom)))
+
+    figure.align_ylabels()
+    figure.tight_layout()
+    save_chart(figure, "022-derivation.png")
+
+
+# Figure 5: every letter with its place, what it is, and its color; and what is calculated from what.
+LETTERS = {  # place, letter, words, color
+    "loss": ((0, 2), "loss", "how wrong the answers are", MUTED), "neurons": ((0, 1), "$n$ and $N$", "new and old neurons", MUTED),
+    "change": ((0, 0), "Change", "of the answers in a small test", MUTED),
+    "learning": ((1, 1.5), "$L$", "strength of learning", LEARNING_COLOR), "forgetting": ((1, 0), "$F$", "strength of forgetting", FORGETTING_COLOR),
+    "best": ((2, 0.75), "$d_{\\mathrm{best}}$", "the best difference", INK)}
+CALCULATED_FROM = {"learning": ("loss", "neurons"), "forgetting": ("change",), "best": ("learning", "forgetting")}
+LETTER_FILLS = {MUTED: "#f1f0ec", LEARNING_COLOR: "#e3eefb", FORGETTING_COLOR: "#fde9e0", INK: "white"}
+HALF_WIDTH, HALF_HEIGHT = 0.36, 0.36  # of a frame
+
+
+def chart_what_comes_from_what() -> None:
+    """All letters of the formula with arrows from what is known to what is calculated."""
+    figure, axis = plt.subplots(figsize=(9.6, 3.2))
+    for (x, y), letter, words, color in LETTERS.values():
+        axis.add_patch(matplotlib.patches.FancyBboxPatch((x - HALF_WIDTH, y - HALF_HEIGHT), 2 * HALF_WIDTH, 2 * HALF_HEIGHT, boxstyle="round,pad=0,rounding_size=0.06",
+                                                         facecolor=LETTER_FILLS[color], edgecolor=color, lw=1.5, zorder=3))
+        axis.text(x, y + 0.11, letter, ha="center", va="center", fontsize=13, color=INK, zorder=4)
+        axis.text(x, y - 0.19, words, ha="center", va="center", fontsize=8.5, color=INK, zorder=4)
+    for result, sources in CALCULATED_FROM.items():
+        (end_x, end_y), _, _, color = LETTERS[result]
+        for source in sources:
+            (start_x, start_y), *_ = LETTERS[source]
+            axis.annotate("", (end_x - HALF_WIDTH - 0.01, end_y), (start_x + HALF_WIDTH, start_y), zorder=2, arrowprops={"arrowstyle": "-|>", "color": color, "lw": 1.6, "shrinkA": 0, "shrinkB": 0})
+    for x, title in enumerate(("known or measured before", "calculated", "the result")):
+        axis.text(x, 2.62, title, ha="center", fontsize=10, color=MUTED)
+    axis.set(xlim=(-0.38, 2.38), ylim=(-0.42, 2.85))
+    axis.axis("off")
+    save_chart(figure, "022-what-comes-from-what.png")
+
+
+def chart_best_places(layers: list[Layer]) -> None:
+    """Twelve measured layers, everything in % of the highest learning of the layer."""
+    figure, axes = plt.subplots(len(SHOWN_SIZES), len(TASKS), figsize=(11.5, 7.6), sharex=True, sharey=True)
+    for row, neurons in zip(axes, SHOWN_SIZES):
+        for axis, (task, title) in zip(row, TASKS.items()):
+            layer = named(layers, task, neurons, neurons)
+            draw_best_places(axis, layer)
+            draw_measured(axis, layer, 0.8, 3.2, 100 / layer.learning().max())
+            places = f"measured {measured_best(layer):.2f}, formula {difference_before_training(layer):.2f}"
+            axis.set_title(f"{title}\n{places}" if neurons == SHOWN_SIZES[0] else places, fontsize=9)
+            axis.set(xlim=(0, 0.82), ylim=(-12, 112))
+        row[0].set_ylabel(f"{neurons} neurons\n\n% of the highest learning")
+    for axis in axes[-1]:
+        axis.set_xlabel("difference d")
+    legend_above(figure, axes[0, 0], 4)
+    save_chart(figure, "022-best-place-in-12-layers.png")
+
+
+def chart_how_many(layers: list[Layer]) -> None:
+    """What every new neuron brings, in % of what it brings when the layer is doubled."""
+    figure, axes = plt.subplots(1, len(TASKS), figsize=(11.5, 2.9), sharey=True)
+    for axis, (task, title) in zip(axes, TASKS.items()):
+        grown = by_growth(layers, task)
+        axis.axvline(1, color=MUTED, lw=1.2, ls="--")
+        axis.plot(list(grown), [mean_of(group, partial(gain_of_a_new_neuron, layers)) for group in grown.values()], "o-", ms=6, lw=1.8, color=INK)
+        axis.set(title=title, xlabel="new neurons for every old one", xlim=(0.2, 4.2), ylim=(0, 125))
+    axes[0].text(1.06, 10, "doubled", fontsize=9, color=MUTED)
+    axes[0].set_ylabel("net gain of every new neuron,\n% of that when doubled")
+    figure.tight_layout()
+    save_chart(figure, "022-how-many-neurons.png")
+
+
+def mark_generations(axis, generations: int, numbered: bool) -> None:
+    """Ticks and gray lines where a generation ends, and the numbers of the generations above."""
+    axis.set(xlim=(0, EPOCHS_PER_GENERATION * generations), xticks=range(0, EPOCHS_PER_GENERATION * generations + 1, EPOCHS_PER_GENERATION))
+    axis.grid(False, axis="x")
+    for end in range(EPOCHS_PER_GENERATION, EPOCHS_PER_GENERATION * generations, EPOCHS_PER_GENERATION):
+        axis.axvline(end + 0.5, color="#cccccc", lw=0.8, zorder=0)
+    if numbered:
+        above = axis.secondary_xaxis("top")
+        above.set_xticks([EPOCHS_PER_GENERATION * (generation + 0.5) for generation in range(generations)], range(1, generations + 1))
+        above.tick_params(length=0)
+        above.set_xlabel("generation")
+
+
+def chart_before_and_now(search: dict[str, dict]) -> None:
+    """The test accuracy of every seed that is finished in both versions, and the two means."""
+    figure, axis = plt.subplots(figsize=(8.6, 4.2))
+    before, now = (100 * np.array(list(of_version.values())) for of_version in test_accuracies(search))
+    axis.plot([0, 1], [before, now], color="#c9c8c3", lw=1.2, zorder=1)
+    for place, accuracies, color, side in ((0, before, BEFORE_COLOR, -1), (1, now, NOW_COLOR, 1)):
+        axis.plot([place] * len(accuracies), accuracies, "o", ms=8, color=color, mec="white", mew=1, zorder=3)
+        axis.plot([place - 0.14, place + 0.14], [accuracies.mean()] * 2, color=color, lw=6, solid_capstyle="butt", zorder=2)
+        axis.text(place + 0.19 * side, accuracies.mean(), f"{accuracies.mean():.1f}%", ha="right" if side < 0 else "left", va="center", fontsize=22, fontweight="bold", color=INK, bbox={"facecolor": "white", "edgecolor": "none", "pad": 3})
+    axis.set(xlim=(-0.7, 1.7), ylim=(math.floor(before.min()) - 1, math.ceil(now.max()) + 1), ylabel="test accuracy, %")
+    axis.set_xticks([0, 1], ["Before:\nold way to add neurons", "Now:\ncopies with the calculated difference"], fontsize=12, color=INK)
+    axis.tick_params(axis="x", length=0)
+    axis.grid(False, axis="x")
+    figure.tight_layout()
+    save_chart(figure, "022-before-and-now.png")
+
+
+def chart_growingnn(search: dict[str, dict]) -> None:
+    """Every whole training, one row for every seed that is finished in both versions. Dots under the curves: the search added neurons."""
+    seeds = list(search["now"])
+    figure, rows = plt.subplots(len(seeds), 2, figsize=(8.6, 0.9 + 1.95 * len(seeds)), sharex=True, sharey="col", squeeze=False, width_ratios=(3, 2))
+    for (left, right), seed in zip(rows, seeds):
+        for version, color, title, height in (("before", BEFORE_COLOR, "before: old way to add neurons", 21), ("now", NOW_COLOR, "now: copies with the calculated difference", 27)):
+            run = search[version][seed]
+            epochs, validation = np.arange(1, len(run["validation"]) + 1), 100 * np.array(run["validation"])
+            grown = [EPOCHS_PER_GENERATION * (generation + 1) for generation, (name, _) in enumerate(run["actions"]) if name == "AddNeurons"]
+            left.plot(epochs, validation, color=color, lw=1.5, label=title)
+            left.plot(grown, [height] * len(grown), "o", ms=7, color=color, zorder=3)
+            right.plot(epochs, np.array(run["parameters"]) / 1000, color=color, lw=1.8)
+        for axis in (left, right):
+            mark_generations(axis, len(epochs) // EPOCHS_PER_GENERATION, numbered=seed == seeds[0])
+        left.set_ylabel(f"seed {seed}", fontsize=12, fontweight="bold")
+    rows[0, 0].plot([], [], "o", ms=7, color=MUTED, label="neurons added here")
+    rows[0, 0].set(ylim=(17, 80), yticks=(40, 50, 60, 70, 80))
+    rows[0, 1].set_ylim(0, None)
+    rows[0, 1].set_xticks(epochs[2 * EPOCHS_PER_GENERATION - 1::2 * EPOCHS_PER_GENERATION])
+    for axis, title in zip(rows[0], ("validation accuracy, %", "parameters, thousands")):
+        axis.set_title(title, fontsize=12, pad=8)
+    for axis in rows[-1]:
+        axis.set_xlabel("epoch")
+    legend_above(figure, rows[0, 0], 3)
+    save_chart(figure, "022-growingnn-training.png")
+
+
+def draw_charts(results: Results) -> None:
+    layers, example = results.layers, named(results.layers, *EXAMPLE)
+    chart_copying_a_neuron()
+    chart_measurements(layers)
+    chart_two_functions(layers)
+    chart_long_training(results.long_training)
+    chart_what_comes_from_what()
+    chart_derivation(example)
+    chart_best_places(layers)
+    chart_before_and_now(results.growingnn["search"])
+    chart_growingnn(results.growingnn["search"])
+    chart_how_many(layers)
+
+
+# ---------------------------------------------------------------- the numbers and the tables of the text
+
+def number(value: float, digits: int = 3) -> str:
+    """With this many significant digits and never with an exponent."""
+    return np.format_float_positional(value, digits, fractional=False, trim="-")
+
+
+def span(values, digits: int = 2) -> str:
+    values = list(values)
+    return f"{number(min(values), digits)} to {number(max(values), digits)}"
+
+
+def listed(values) -> str:
+    *first, last = values
+    return f"{', '.join(first)} and {last}"
+
+
+def table(rows: list[tuple]) -> str:
+    return "\n".join("| " + " | ".join(map(str, row)) + " |" for row in rows)
+
+
+def task_rows(layers: list[Layer]) -> str:
+    return table([(title, *TASK_DESCRIPTIONS[task], " or ".join(map(str, sorted({layer.networks for layer in of_task(layers, task)})))) for task, title in TASKS.items()])
+
+
+SHAPE_NAMES = {"logarithm": ("**Logarithm**", "${[[L]] \\cdot \\ln(d / d_0)}$"), "power": ("Power", "${a \\cdot d^{\\,b}}$"),
+               "hyperbola": ("Hyperbola", "${a \\cdot d / (d + b)}$"), "exponential": ("Exponential", "${a \\cdot (1 - e^{-d / b})}$"),
+               "root": ("Square root", "${a \\cdot \\sqrt{d}}$")}  # with {} around it a formula stays on one line
+
+
+def rule_of_a_shape(shape: str) -> Rule:
+    return derived_difference if shape == "logarithm" else partial(derived_with_another_shape, shape=shape)
+
+
+def shape_rows(layers: list[Layer]) -> str:
+    errors = {shape: np.mean([learning_fit(layer, moment, shape).error for layer in layers for moment in layer.moments]) for shape in LEARNING_SHAPES}
+    return table([(*names, f"{100 * errors[shape]:.1f}%", f"{mean_score(layers, rule_of_a_shape(shape)):.1f}%") for shape, names in SHAPE_NAMES.items()])
+
+
+def example_calculation(layer: Layer) -> dict[str, str]:
+    """F, L and the best difference of one layer. Every step uses the rounded numbers of the steps before, like a reader with a calculator."""
+    loss, change = number(layer.loss_before, 4), number(layer.change_in_percent())
+    forgetting, learning = number(float(change) ** 2), number(layer.added * float(loss) / (LEARNING_CONSTANT * layer.neurons))
+    best = {f"{difference:.2f}" for difference in (best_difference(float(learning), float(forgetting)), difference_before_training(layer),
+                                                   (layer.added * float(loss) / (4 * LEARNING_CONSTANT * layer.neurons * float(change) ** 2)) ** (1 / 4))}
+    assert len(best) == 1, "the rounded numbers must lead to the same difference"
+    return {"example_loss": loss, "example_change": change, "example_forgetting": forgetting, "example_learning": learning, "example_best": best.pop()}
+
+
+def move_with_another_test(layer: Layer, test: float) -> float:
+    """How far our difference moves, in %, when the small test is made with another difference."""
+    return 100 * abs(difference_before_training(layer, test=test) / difference_before_training(layer) - 1)
+
+
+def score_rows(results: Results) -> str:
+    """Our formula, two fixed numbers, and two rules that need many trainings."""
+    layers = results.layers
+    fixed, for_all = best_fixed_number(layers), best_fixed_number_for_the_sets(results.sets_for_the_constant)
+    rules = {"**our formula**": difference_before_training, f"always {fixed:g}, the best fixed number for the {len(layers)} layers": partial(fixed_number, difference=fixed),
+             f"always {for_all:g}, the best fixed number for all sets together": partial(fixed_number, difference=for_all), "our formula with the measured $[[L]]$": derived_difference}
+    rows = [(name, *(f"{mean_score(group, rule):.1f}" for group in (layers, results.other_networks, results.new_sizes))) for name, rule in rules.items()]
+    rows[0] = (rows[0][0], *(f"**{value}**" for value in rows[0][1:]))
+    return table([*rows, ("the place where learning(d) = forgetting(d), with the measured $[[L]]$ and $d_0$", f"{mean_score(layers, meeting_of_the_functions):.1f}", "–", "–")])
+
+
+def grown_scores(grown: list[GrownLayer]) -> dict[str, np.ndarray]:
+    """For every task the mean score of every fixed difference, of the longer formula and, as the last one, of ours."""
+    return {task: np.mean([one.scores() for one in grown if one.layer.task == task], axis=0) for task in (TASKS | MORE_TASKS)}
+
+
+def scores_of_both_groups(results: Results) -> tuple[np.ndarray, np.ndarray]:
+    """The same for all tasks of the small networks together, where every task counts the same, and for the deeper networks."""
+    return np.mean(list(grown_scores(results.grown).values()), axis=0), np.nanmean([one.scores() for one in results.grown_deeper], axis=0)
+
+
+def scores_of_two_formulas(grown: list[GrownLayer], as_a_loss: bool) -> list[float]:
+    """The longer formula and ours, with both ways to count the forgetting."""
+    return np.nanmean([one.scores(one.layer.size_of_the_answers if as_a_loss else 1)[FIXED_DIFFERENCES:] for one in grown], axis=0).tolist()
+
+
+def two_lowest(deeper: list[GrownLayer]) -> list[GrownLayer]:
+    """The two kinds of deeper networks in which our formula has the lowest scores."""
+    return sorted(deeper, key=lambda one: one.scores()[-1])[:2]
+
+
+def scores_of_a_matrix(grown: list[GrownLayer], name: str, constants: np.ndarray) -> np.ndarray:
+    """The score when the Change of our formula is that of another matrix, or another norm of it: one row for every layer, one column for
+    every constant."""
+    reached = []
+    for one in grown:
+        difference = best_difference(strength_before_training(one.layer, constants), (100 * one.matrices[name]) ** 2)
+        reached.append(np.nanmean([score(one.layer, difference, moment) for moment in one.layer.moments], axis=0))
+    return np.array(reached)
+
+
+def best_constant(grown: list[GrownLayer], name: str) -> float:
+    """The constant with which this matrix gives the best mean score."""
+    tried = np.geomspace(1e-5, 1e5, 800)
+    return float(tried[np.nanmean(scores_of_a_matrix(grown, name, tried), axis=0).argmax()])
+
+
+def score_of_a_matrix(grown: list[GrownLayer], name: str, constant: float) -> float:
+    return float(np.nanmean(scores_of_a_matrix(grown, name, np.array([constant]))))
+
+
+def one_after_another(deeper: list[GrownLayer]) -> list[GrownLayer]:
+    """The deeper networks in which every layer sends its signal only to the next one."""
+    return [one for one in deeper if "sent_to_the_next_layer" in one.matrices]
+
+
+def gains_of_a_new_neuron(layers: list[Layer], growth: float) -> list[float]:
+    """One mean for every task."""
+    return [mean_of(by_growth(layers, task)[growth], partial(gain_of_a_new_neuron, layers)) for task in TASKS]
+
+
+def facts_about_the_choices(results: Results) -> dict[str, str]:
+    """Everything behind the four things in the formula, its one constant and the forgetting like the fourth power."""
+    sets, in_the_loss = results.sets_for_the_constant, scores_when_forgetting_counts_as_a_loss(results)
+    measured, near, without = sum(sets, []), constants_that_are_almost_as_good(results), constants_without_one_set(results)
+    powers = powers_of_the_best_difference(measured)
+    _, added, neurons, loss, change = powers
+    return {
+        "all_count": str(len(measured)), "earlier_count": str(sum(map(len, results.earlier))), "set_count": NUMBER_WORDS[len(sets)],
+        "power_added": f"{added:.2f}", "power_neurons": f"{-neurons:.2f}", "power_loss": f"{loss:.2f}", "power_change": f"{-change:.2f}",
+        "best_constant": f"{TRIED_CONSTANTS[scores_of_the_constants(results).mean(axis=0).argmax()]:.0f}", "constant_low": f"{near.min():.0f}", "constant_high": f"{near.max():.0f}",
+        "constants_without": f"{min(constant for constant, _ in without):.0f} to {max(constant for constant, _ in without):.0f}", "lost_without": f"{max(lost for _, lost in without):.0f}",
+        "real_power_score": f"{scores_of_the_constants(results, difference_with_the_real_power).mean(axis=0).max():.1f}",
+        "ours_all_sets": f"{mean_score_of_the_sets(sets, difference_before_training):.1f}",
+        "constant_in_the_loss": f"{TRIED_CONSTANTS[in_the_loss.argmax()]:.0f}", "score_in_the_loss": f"{in_the_loss.max():.1f}",
+        "smaller_in_the_loss": f"{(TRIED_CONSTANTS[in_the_loss.argmax()] / TRIED_CONSTANTS[scores_of_the_constants(results).mean(axis=0).argmax()]) ** (1 / 4):.1f}",
+        "free_score": f"{mean_score_of_the_sets(sets, partial(difference_with_free_powers, powers=powers)):.1f}", "longer_score": f"{score_of_the_longer_formula(results):.1f}",
+        **{name: " and ".join(f"{reached:.0f}" for reached in reversed(scores_of_two_formulas(results.grown, as_a_loss))) for name, as_a_loss in (("short_and_long", False), ("short_and_long_as_a_loss", True))},
+    }
+
+
+KINDS_OF_THE_SMALL_TEST = {"numbers": ("synthetic",), "pictures": ("images", "images_sgd"), "text": ("language",)}
+
+
+def difference_with_fewer_examples(networks: list[dict], kind: str, examples: str) -> np.ndarray:
+    """The best difference with *examples* ("first_100" or "random_100") as a multiple of the one with 2,000 examples. It
+    grows like Change^(-1/2)."""
+    return np.array([(network[examples] / network["examples_2000"]) ** -0.5 for network in networks if network["task"] in KINDS_OF_THE_SMALL_TEST[kind]])
+
+
+def facts_about_the_number_of_examples(networks: list[dict]) -> dict[str, str]:
+    """In 8 of 10 networks, and in all of them."""
+    middle, everything = {}, {}
+    for kind in KINDS_OF_THE_SMALL_TEST:
+        ratios = difference_with_fewer_examples(networks, kind, "first_100")
+        middle[kind], everything[kind] = span(np.quantile(ratios, [0.1, 0.9])), span(ratios)
+    random_pictures = difference_with_fewer_examples(networks, "pictures", "random_100")
+    return {"small_test_networks": str(len(networks)), "small_test_numbers": everything["numbers"], "small_test_text": everything["text"],
+            "small_test_pictures": middle["pictures"], "small_test_pictures_all": everything["pictures"], "random_pictures": span(random_pictures)}
+
+
+def facts_about_the_small_test(layers: list[Layer]) -> dict[str, str]:
+    """What another difference in the small test would change."""
+    with_a_corner, smooth = ([layer for layer in layers if (layer.activation == CORNER) == corner] for corner in (True, False))
+    return {
+        **{name: f"{max(move_with_another_test(layer, test) for layer in group for test in OTHER_TESTS):.0f}" for name, group in (("test_moves_corner", with_a_corner), ("test_moves_smooth", smooth))},
+        "score_other_tests": " and ".join(f"{mean_score(layers, partial(difference_before_training, test=test)):.0f}" for test in OTHER_TESTS),
+        "score_small_test": f"{mean_score(with_a_corner, partial(difference_before_training, test=SMALLEST_TEST)):.0f}",
+        "smooth_powers": f"{min(map(measured_power, smooth)):.2f} to {max(map(measured_power, smooth)):.2f}", "corner_powers": f"{min(map(measured_power, with_a_corner)):.2f} to {max(map(measured_power, with_a_corner)):.2f}",
+    }
+
+
+def with_its_error(values: list[float]) -> str:
+    """The mean of differences between accuracies in points, with its standard error."""
+    return f"{100 * statistics.mean(values):.1f} ± {standard_error(values):.1f}"
+
+
+def standard_error(values: list[float]) -> float:
+    return 100 * statistics.stdev(values) / math.sqrt(len(values))
+
+
+def verdict(differences: list[float]) -> str:
+    """Better or worse only when the mean difference is more than two standard errors away from zero, the rule of Experiment 036."""
+    if len(differences) < 3:
+        return "too early to say"
+    mean, error = 100 * statistics.mean(differences), standard_error(differences)
+    return "better" if mean > 2 * error else "worse" if mean < -2 * error else "no clear difference"
+
+
+def differences_of_the_seeds(before: dict[str, float], now: dict[str, float]) -> list[float]:
+    return [now[seed] - before[seed] for seed in now]
+
+
+def test_accuracies(search: dict[str, dict]) -> tuple[dict[str, float], dict[str, float]]:
+    """Of the seeds that are finished in both versions."""
+    return tuple({seed: search[version][seed]["test"] for seed in search["now"]} for version in ("before", "now"))
+
+
+def regression_is_good(regression: dict) -> bool:
+    return min(regression["now"].values()) >= min(regression["earlier"]) - ALLOWED_LOSS_OF_THE_REGRESSION
+
+
+def leads_of_the_generations(search: dict[str, dict], seed: str) -> np.ndarray:
+    """How much higher the validation accuracy is now, as the mean of the last epochs of every generation."""
+    difference = np.array(search["now"][seed]["validation"]) - np.array(search["before"][seed]["validation"])
+    return difference.reshape(-1, EPOCHS_PER_GENERATION)[:, -LAST_EPOCHS:].mean(axis=1)
+
+
+def sentence_about_the_usual_test(regression: dict) -> str:
+    """The test of the whole library on CIFAR-10. Its network never gets new neurons, so it only shows if the change broke something else."""
+    if not regression["now"]:
+        return "The usual CIFAR-10 test of growingnn, which shows if the change broke something else, is still training."
+    result = "is as good as before" if regression_is_good(regression) else "is worse than before"
+    return f"The usual CIFAR-10 test of growingnn, which shows if the change broke something else, {result}: {100 * regression['now']['1']:.1f}% instead of {100 * regression['earlier'][0]:.1f}%."
+
+
+def note_that_it_is_partial(runs: dict) -> str:
+    finished = len(runs["search"]["now"])
+    if finished == SEEDS:
+        return ""
+    return (f"> [!NOTE] **Not finished yet:** {finished} of {SEEDS} seeds are done ({runs['updated'].replace('T', ', ')}). On 20 December the same formula was already tested with {SEEDS} seeds. "
+            f"It was better with every seed, by {100 * statistics.mean(runs['search_on_20_december']):.1f} points on average.\n\n")
+
+
+def facts_about_growingnn(runs: dict) -> dict[str, str]:
+    before, now = test_accuracies(runs["search"])
+    actions = {version: [action for seed in now for action in runs["search"][version][seed]["actions"]] for version in ("before", "now")}
+    added = {version: [100 * change for name, change in of_version if name == "AddNeurons"] for version, of_version in actions.items()}
+    sizes = {version: statistics.mean(runs["search"][version][seed]["parameters"][-1] for seed in now) / 1000 for version in ("before", "now")}
+    same = runs["same_actions"]
+    return {
+        "partial": note_that_it_is_partial(runs), "seeds_so_far": "" if len(now) == SEEDS else f" ({len(now)} of {SEEDS} seeds so far)",
+        "usual_test": sentence_about_the_usual_test(runs["regression"]), "search_difference": with_its_error(differences_of_the_seeds(before, now)),
+        "same_size_before": f"{100 * statistics.mean(same['before'].values()):.1f}", "same_size_now": f"{100 * statistics.mean(same['now'].values()):.1f}",
+        "search_before": f"{100 * statistics.mean(before.values()):.1f}", "search_now": f"{100 * statistics.mean(now.values()):.1f}",
+        "size_before": f"{sizes['before']:.0f}", "size_now": f"{sizes['now']:.0f}",
+        "lost_before": f"{-statistics.mean(added['before']):.0f}", "changed_now": f"{max(map(abs, added['now'])):.1f}",
+        "chosen_before": f"{len(added['before'])} of {len(actions['before'])}", "chosen_now": f"{len(added['now'])} of {len(actions['now'])}",
+        "same_size_loss": f"{-100 * statistics.mean(differences_of_the_seeds(same['before'], same['now'])):.1f}",
+    }
+
+
+def check_claims_about_growingnn(runs: dict) -> None:
+    before, now = test_accuracies(runs["search"])
+    same = runs["same_actions"]
+    assert set(same["before"]) == set(same["now"]) and len(same["now"]) == SEEDS and verdict(differences_of_the_seeds(same["before"], same["now"])) == "worse"
+    assert all(difference > 0 for difference in differences_of_the_seeds(before, now))  # better with every seed
+    leads = np.array([leads_of_the_generations(runs["search"], seed) for seed in now])
+    assert np.abs(leads[:, :3].mean(axis=0)).max() < 0.02 and leads[:, 3:].min() > 0  # the same in three generations, then ahead in every run
+    assert all(difference > 0 for difference in runs["search_on_20_december"]) and len(runs["search_on_20_december"]) == SEEDS
+    assert len(now) < SEEDS or verdict(differences_of_the_seeds(before, now)) == "better"
+    assert not runs["regression"]["now"] or regression_is_good(runs["regression"])
+
+
+def facts(results: Results) -> dict[str, str]:
+    layers, others, new = results.layers, results.other_networks, results.new_sizes
+    example, fixed = named(layers, *EXAMPLE), best_fixed_number(layers)
+    always_best, all_scores = partial(fixed_number, difference=fixed), scores(layers, difference_before_training)
+    with_mistakes = {times: mean_score(layers, partial(difference_before_training, constant=LEARNING_CONSTANT / times)) for times in (1 / 10, 1 / 2, 2, 10)}
+    small, deeper = scores_of_both_groups(results)
+    fixed_in_the_new, both = results.grown[0].layer.differences, np.mean(scores_of_both_groups(results), axis=0)
+    best_small, best_deeper = (int(reached[:FIXED_DIFFERENCES].argmax()) for reached in (small, deeper))
+    each_layer = np.array([one.scores() for one in results.grown])
+    said = {kind: [part for one in results.grown if one.layer.kind == kind for part in one.forgetting_for_the_change] for kind in ("numbers", "classes")}
+    allowed = strength_before_training(example) / 4
+    return {
+        "layer_count": str(len(layers)), "other_count": str(len(others)), "new_count": str(len(new)),
+        "ours": f"{mean_score(layers, difference_before_training):.0f}", "number_score": f"{mean_score(layers, always_best):.0f}",
+        "ours_other": f"{mean_score(others, difference_before_training):.0f}", "number_other": f"{mean_score(others, always_best):.0f}",
+        "best_number_other_score": f"{mean_score(others, partial(fixed_number, difference=best_fixed_number(others))):.0f}",
+        "best_number": f"{fixed:g}", "best_number_other": f"{best_fixed_number(others):g}",
+        "fixed_tenth": f"{mean_score(layers, fixed_number):.0f}",
+        "example_networks": str(example.networks),
+        "example_learning_read": number(learning_fit(example).strength),
+        "example_best_read": f"{derived_difference(example):.2f}", **example_calculation(example),
+        "example_allowed": number(allowed, 2), "example_allowed_change": number(100 * math.sqrt(allowed), 2),
+        "main_networks": str(named(layers, "synthetic", 16, 16).networks), "difference_count": str(len(example.differences)), "task_rows": task_rows(layers),
+        "long_networks": str(results.long_training["synthetic"]["networks"]), "long_networks_text": str(results.long_training["language"]["networks"]),
+        **{f"waits_{task}": f"{waits(case).min():.0f} to {waits(case).max():.0f}" for task, case in results.long_training.items()},
+        "shape_rows": shape_rows(layers), "derived_score": f"{mean_score(layers, derived_difference):.0f}", "double": f"{2 ** (1 / 4):.2f}",
+        "grown_count": str(len(results.grown)), **facts_about_the_choices(results), **facts_about_the_small_test(layers),
+        **facts_about_the_number_of_examples(results.small_test),
+        **{name: f"{mean_score([layer for layer in results.hard_to_learn if layer.task == task], difference_before_training):.0f}" for name, task in zip(("noise_score", "chance_score"), HARD_TO_LEARN)},
+        **{name.replace("answers", "norm"): f"{score_of_a_matrix(results.grown, name, best_constant(results.grown, name)):.0f}"
+           for name in results.grown[0].matrices if name.startswith("answers_") and name != "answers_frobenius"},
+        "norm_ours": f"{score_of_a_matrix(results.grown, 'answers_frobenius', best_constant(results.grown, 'answers_frobenius')):.0f}",
+        "constant_of_the_answers": f"{best_constant(results.grown, 'answers_frobenius'):.0f}",
+        **{name: f"{np.mean([part_of_the_highest_learning(layer, difference_before_training(layer)) for layer in group]):.0f}"
+           for name, group in (("reached", layers), ("reached_images", of_task(layers, "images")), ("reached_images_sgd", of_task(layers, "images_sgd")))},
+        "reached_best": f"{np.mean([part_of_the_highest_learning(layer, measured_best(layer)) for layer in layers]):.0f}",
+        **{name: f"{np.median([real_forgetting(layer) for layer in layers if (layer.activation == CORNER) == corner]):.1f}" for name, corner in (("real_corner", True), ("real_smooth", False))},
+        "largest_test_change": f"{max(layer.change_in_percent() for layer in [*others, *(one.layer for one in results.grown_deeper)]):.0f}",
+        "big_tests": str(sum(layer.change_in_percent() > 10 for layer in others)),
+        "doubled_forgetting": span(layer.strength_of_forgetting() for layer in layers if layer.growth == 1),
+        "ours_exact": f"{mean_score(layers, difference_before_training):.1f}",
+        **{f"best_{when}{name}": f"{np.mean([measured_best(layer, moment) for layer in group]):.2f}" for name, group in (("", layers), ("_other", others)) for when, moment in (("early", 0), ("late", -1))},
+        "moments_other": span(np.round(np.nanmean(scores(others, difference_before_training), axis=0))),
+        "above_the_start": str(sum(measured_best(layer) > training_fit(layer).first_start for layer in layers)),
+        "score_rows": score_rows(results), "task_scores": listed(f"{mean_score(of_task(layers, task), difference_before_training):.0f}" for task in TASKS),
+        "deeper_count": str(len(results.grown_deeper)), "deeper_networks": str(sum(one.layer.networks for one in results.grown_deeper) + 1),
+        "dead_loss": f"{results.dead_network['loss_before']:.1f}", "revived_loss": f"{results.dead_network['loss'][-1][-1]:.2f}",
+        "grown_number": f"{fixed_in_the_new[best_small]:g}", "grown_ours": f"{small[-1]:.0f}", "grown_best_number": f"{small[best_small]:.0f}",
+        "lowest_ours": f"{each_layer[:, -1].min():.0f}", "lowest_fixed": f"{each_layer[:, best_small].min():.0f}",
+        "deeper_number": f"{fixed_in_the_new[best_deeper]:g}", "deeper_ours": f"{deeper[-1]:.0f}", "deeper_best_number": f"{deeper[best_deeper]:.0f}",
+        "both_best_number": f"{both[:FIXED_DIFFERENCES].max():.0f}", "both_ours": f"{both[-1]:.0f}",
+        "two_lowest": " and ".join(f"{one.scores()[-1]:.0f}" for one in two_lowest(results.grown_deeper)),
+        "deeper_number_in_small": f"{small[best_deeper]:.0f}", "grown_number_in_deeper": f"{deeper[best_small]:.0f}",
+        "gain_two": span(gains_of_a_new_neuron(layers, 2)), "gain_four": span(gains_of_a_new_neuron(layers, 4)),
+        "low_score": str(LOW_SCORE), "low_cases": str((all_scores < LOW_SCORE).sum()), "low_cases_early": str((all_scores[:, 0] < LOW_SCORE).sum()), "all_cases": str(all_scores.size),
+        "few_score": f"{mean_score(with_few_differences(layers), difference_before_training):.1f}",
+        "one_change": " and ".join(f"{mean_score(with_one_random_change(group), difference_before_training):.1f}% instead of {mean_score(group, difference_before_training):.1f}%"
+                                   for group in (others, new)),
+        "derived_other": f"{mean_score(others, derived_difference):.0f}", "derived_new": f"{mean_score(new, derived_difference):.0f}",
+        **{name: f"{with_mistakes[times]:.0f}" for name, times in (("half_wrong", 1 / 2), ("twice_wrong", 2), ("tenth", 1 / 10), ("ten_times", 10))},
+
+        **{f"said_{kind}": " to ".join(dict.fromkeys(f"{limit:.2f}" for limit in (min(parts), max(parts)))) for kind, parts in said.items()},
+        "range_best": span(map(difference_before_training, layers)), "range_learning": span(map(strength_before_training, layers)),
+        "range_forgetting": span(layer.strength_of_forgetting() for layer in layers), "range_loss": span(layer.loss_before for layer in layers),
+        "range_added": f"{min(layer.added for layer in layers)} to {max(layer.added for layer in layers)}", "range_change": span(layer.change_in_percent() for layer in layers),
+        "range_size": span(layer.size_of_the_answers for layer in sum(results.sets_for_the_constant, []) if layer.kind == "numbers"),
+        **facts_about_growingnn(results.growingnn),
+        "L": f"\\textcolor{{{LEARNING_COLOR}}}{{L}}", "F": f"\\textcolor{{{FORGETTING_COLOR}}}{{F}}",  # last, because other values contain them
+    }
+
+
+def filled(text: str, values: dict[str, str]) -> str:
+    unused = [name for name in values if f"[[{name}]]" not in text]
+    assert not unused, f"the text does not use {unused}"
+    for name, value in values.items():
+        text = text.replace(f"[[{name}]]", value)
+    assert "[[" not in text, text[text.index("[["):][:60]
+    return text
+
+
+# ---------------------------------------------------------------- claims that the text makes in words
+
+def check_claims(results: Results) -> None:
+    layers, others, new = results.layers, results.other_networks, results.new_sizes
+    assert all(len(of_task(layers, task)) == 35 for task in TASKS) and (min(map(neurons_of, layers)), max(map(neurons_of, layers))) == (2, 96)
+    assert {min(layer.growth for layer in layers), max(layer.growth for layer in layers)} == {0.25, 4} and max(layers[0].differences) == 2
+    assert EXAMPLE == ("language", 16, 16) and (TEST_DIFFERENCE, LEARNING_CONSTANT) == (0.1, 150)  # the text writes these numbers out
+    assert f"{600 ** (-1 / 4):.1f}" == "0.2" and f"{4 ** (1 / 4):.1f}" == "1.4" and f"{10 ** (2 / 4):.1f}" == "3.2" and f"{math.exp(1 / 4):.2f}" == "1.28"
+    check_claims_about_the_functions(layers)
+    check_claims_about_the_number_of_examples(results.small_test)
+    check_claims_about_the_strengths(results)
+    check_claims_about_the_choices(results)
+    check_claims_about_the_new_networks(results)
+    check_claims_about_growingnn(results.growingnn)
+    assert all(case["differences"][0] == 0 for case in results.long_training.values())
+    assert all(waits(results.long_training[task]).max() < 1.15 * waits(results.long_training[task]).min() for task in ("synthetic", "language"))
+    for layer in layers + others + new:
+        assert math.isclose(difference_in_one_line(layer), difference_before_training(layer))
+        assert math.isclose(layer.strength_of_forgetting() * difference_before_training(layer) ** 4, layer.growth * layer.loss_before / 600)  # the answers may change by a fixed part of the loss
+    for group in (layers, others, new):  # better than every fixed number, also than the one that is best there
+        assert mean_score(group, difference_before_training) > mean_score_of_each(group, partial(fixed_number, difference=FIXED_NUMBERS)).max()
+    assert mean_score(layers, difference_before_training) >= mean_score(layers, derived_difference)  # calculating L costs nothing there
+    assert {named(layers, task, 16, 16).networks for task in TASKS if task != "language"} == {100}
+    assert sum(layer.hidden_layers > 1 for layer in others) > 0.75 * len(others) and max(layer.hidden_layers for layer in others) == 8
+    assert all(layer.networks == 1 for layer in others + new)
+    assert all(np.allclose([difference for difference in layer.differences if difference >= 0.01], [0.01, 10**-1.5, 0.1, 10**-0.5, 1]) for layer in others)
+    assert all(len(layer.differences) == len(FEW_DIFFERENCES) for layer in with_few_differences(layers))
+    assert abs(mean_score(with_few_differences(layers), difference_before_training) - mean_score(layers, difference_before_training)) < 4
+    assert all(90 < gain < 110 for gain in gains_of_a_new_neuron(layers, 0.5)) and max(gains_of_a_new_neuron(layers, 2)) < 100
+
+
+def check_claims_about_the_number_of_examples(networks: list[dict]) -> None:
+    assert {(network["task"], network["neurons"], network["seed"]) for network in networks} == {
+        (task, neurons, seed) for tasks in KINDS_OF_THE_SMALL_TEST.values() for task in tasks for neurons in (4, 8, 16, 32, 64) for seed in (0, 1)}
+    for kind in ("numbers", "text"):  # 100 examples are almost as good as 2,000
+        assert all(0.85 < ratio < 1.1 for ratio in difference_with_fewer_examples(networks, kind, "first_100"))
+    assert max(difference_with_fewer_examples(networks, "pictures", "random_100")) < 0.8  # random pictures: always too small
+
+
+def check_claims_about_the_strengths(results: Results) -> None:
+    layers, others = results.layers, results.other_networks
+    for one in results.grown:  # what the formula says about the weights is what their matrices say
+        assert abs(one.matrices["weights"] - change_of_the_weights(one.layer)) < 0.02
+    assert f"{100 * math.sqrt(1 / 2):.0f}" == "71"
+    middle = [read_against_calculated(of_task(layers, task))[1] for task in TASKS]  # the read L is several times bigger or smaller
+    assert min(middle) < 0.5 and max(middle) > 2
+    early, late = (np.mean([measured_best(layer, moment) for layer in layers]) for moment in (0, -1))
+    assert PARTS_OF_THE_LONG_TRAININGS[0] == 0.1 and len(PARTS_OF_THE_LONG_TRAININGS) == 4
+    assert abs(late / early - 1) < 0.1 and np.mean([measured_best(layer) for layer in others]) < 0.7 * np.mean([measured_best(layer, 0) for layer in others])  # only a long training changes the best difference
+
+
+def check_claims_about_the_choices(results: Results) -> None:
+    layers, others, new = results.layers, results.other_networks, results.new_sizes
+    sets = results.sets_for_the_constant
+    powers = powers_of_the_best_difference(sum(sets, []))
+    assert all(abs(power - 0.25) < 0.1 for power in powers[1:] * (1, -1, 1, -1))
+    ours = mean_score_of_the_sets(sets, difference_before_training)
+    assert mean_score_of_the_sets(sets, partial(difference_with_free_powers, powers=powers)) < ours
+    assert scores_when_forgetting_counts_as_a_loss(results).max() > score_of_the_longer_formula(results) - 0.5  # both are equally good when both were chosen for this way to count
+    assert all(constant > 100 for constant, _ in constants_without_one_set(results)) and max(lost for _, lost in constants_without_one_set(results)) < 3
+    assert scores_of_the_constants(results, difference_with_the_real_power).mean(axis=0).max() < ours
+    for group in (others, new):  # one random change is enough
+        assert abs(mean_score(group, difference_before_training) - mean_score(with_one_random_change(group), difference_before_training)) < 1.5
+    assert all(abs(mean_score(layers, partial(difference_before_training, test=test)) - mean_score(layers, difference_before_training)) < 3 for test in OTHER_TESTS)
+    wrong = {times: mean_score(layers, partial(difference_before_training, constant=LEARNING_CONSTANT / times)) for times in (1 / 10, 1 / 2, 2, 10)}
+    assert max(wrong.values()) < mean_score(layers, difference_before_training) and min(wrong[1 / 2], wrong[2]) > 90 and wrong[10] < wrong[1 / 10] - 5  # a big mistake costs more when L is too big
+
+
+def check_claims_about_the_new_networks(results: Results) -> None:
+    assert {one.layer.task for one in results.grown} == set(TASKS | MORE_TASKS) and len(results.grown) == 30
+    assert {(one.layer.neurons, one.layer.added) for one in results.grown} == {(4, 4), (16, 8), (16, 16), (16, 32), (64, 64)}
+    assert all(np.allclose(one.layer.differences, [0, 0.01, 0.02, 0.04, 0.07, 0.1, 0.15, 0.2, 0.3, 0.45, 0.7]) for one in results.grown + results.grown_deeper)
+    assert {one.layer.name for one in results.grown_deeper} == {layer.name for layer in results.other_networks}
+    dead = results.dead_network  # all differences below 0.3 leave it dead, all others bring it back
+    assert [one.layer.name for one in results.grown_deeper if one.layer.networks == 1] == [dead["name"]] and {one.layer.networks for one in results.grown_deeper} == {1, 2}
+    assert dead["largest_difference_between_two_answers"] == 0 and dead["differences"][-1] == 1 and [loss < 0.7 for loss in dead["loss"][-1]] == [difference >= 0.3 for difference in dead["differences"]]
+    small, deeper = scores_of_both_groups(results)
+    fixed = slice(0, FIXED_DIFFERENCES)
+    assert all(reached[-1] > reached[fixed].max() for reached in (small, *grown_scores(results.grown).values()))  # better than the best fixed number, also in every task
+    assert abs(deeper[-1] - deeper[fixed].max()) < 5 and ((small + deeper) / 2)[-1] - ((small + deeper) / 2)[fixed].max() > 10  # this one only as good, but the same formula for both
+    assert small[fixed].argmax() != deeper[fixed].argmax()
+    (longer, ours), (longer_as_a_loss, ours_as_a_loss) = (scores_of_two_formulas(results.grown, as_a_loss) for as_a_loss in (False, True))
+    assert ours > longer and ours_as_a_loss < longer_as_a_loss  # each is better with the way to count for which it was made
+    for one in two_lowest(results.grown_deeper):  # their learning jumps up and down from one difference to the next
+        rises = np.diff(one.layer.learning()) > 0
+        assert (rises[1:] != rises[:-1]).sum() >= 4
+    assert sorted(one.scores()[-1] for one in results.grown_deeper)[2] > 50
+    ours = score_of_a_matrix(results.grown, "answers_frobenius", best_constant(results.grown, "answers_frobenius"))
+    norms = [name for name in results.grown[0].matrices if name.startswith("answers_")]
+    assert max(score_of_a_matrix(results.grown, name, best_constant(results.grown, name)) for name in norms) - ours < 2  # no other norm is clearly better
+    lined_up = one_after_another(results.grown_deeper)
+    for name, lost in (("weights", 20), ("sent_to_the_next_layer", 5)):  # good in the small networks, bad with the same constant in the deeper ones
+        constant = best_constant(results.grown, name)
+        assert score_of_a_matrix(results.grown, name, constant) > 80 and score_of_a_matrix(lined_up, "answers_frobenius", best_constant(results.grown, "answers_frobenius")) - score_of_a_matrix(lined_up, name, constant) > lost
+
+
+def check_claims_about_the_functions(layers: list[Layer]) -> None:
+    assert all(layer.learning()[-1] < layer.learning().max() for layer in layers)  # very different copies learn less again
+    assert all(layer.forgetting_at(big) < layer.strength_of_forgetting() * big**4 for layer in layers for big in (0.3, 0.5, 1.0))
+    with_two_numbers = [mean_score(layers, rule_of_a_shape(shape)) for shape in LEARNING_SHAPES if shape != "root"]
+    assert max(with_two_numbers) - min(with_two_numbers) < 2 and mean_score(layers, rule_of_a_shape("root")) < min(with_two_numbers)
+    for layer in layers:
+        for moment in layer.moments:  # at the highest place the network learns more than it forgets
+            assert derived_difference(layer, moment) > math.exp(1 / 4) * learning_fit(layer, moment).second
+    for layer in (named(layers, "images", 16, 16), named(layers, "images_sgd", 16, 16)):
+        assert 0.25 < layer.learning_at(learning_fit(layer).second) / layer.learning().max() < 0.35
+    tried = np.geomspace(0.02, 1, 100_000)  # the formula is the highest place of the two functions
+    assert abs(tried[(0.03 * np.log(tried / 0.01) - 1.5 * tried**4).argmax()] - best_difference(0.03, 1.5)) < 1e-4
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--runs", type=Path, default=RUNS, help="the folder that holds the runs")
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--collect", action="store_true", help="read the result files again and rewrite the snapshot")
+    parser.add_argument("--collect-growingnn", action="store_true", help="read only the runs of growingnn again")
     arguments = parser.parse_args()
-    snapshot = updated_snapshot(arguments.runs)
-    draw_tree_search_blocks()
-    draw_boltzmann_search_blocks()
-    chart_tree_search_first_actions(snapshot)
-    chart_replays(snapshot)
-    print_tree_search_next_to_monte_carlo_2(snapshot)
-    chart_training(snapshot, TREE_SEARCH_PANELS, dict.fromkeys(TREE_SEARCH_PANELS, "monte_carlo_2_seed_1"),
-                   "022-tree-search-training.png")
-    chart_settings(snapshot)
-    chart_training(snapshot, BETTER_PANELS, dict.fromkeys(BETTER_PANELS, "monte_carlo_2_seed_1"), "022-training.png")
-    print_first_searches(snapshot)
-    chart_searches_of_one_run(snapshot)
-    write_experiment_035_section(snapshot)
+    if arguments.collect:
+        collect()
+    elif arguments.collect_growingnn:
+        collect_growingnn()
+    results = read_results()
+    check_claims(results)
+    draw_charts(results)
+    REPORT.write_text(filled(TEXT.read_text(encoding="utf-8"), facts(results)), encoding="utf-8")
+    print(f"wrote {REPORT.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

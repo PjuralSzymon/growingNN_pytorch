@@ -1,4 +1,4 @@
-# Experiment 022: the Boltzmann search, from the tree search to the default search
+# Experiment 023: the Boltzmann search, from the tree search to the default search
 
 After every generation growingnn picks one growth action with a search; this report follows the way from the Boltzmann tree search to the simpler Boltzmann search, now the default search, and shows how well it grows a CIFAR-10 network so far.
 
@@ -35,7 +35,7 @@ The tree search trains only a part of the possible actions, and it also looks fu
 
 An action on the current network is a **root action**. A further action on top of it is its **child**. A **candidate** is either of them. Every **rollout** trains and scores exactly one new candidate.
 
-![Steps of the tree search and one rollout in the tree](/assets/experiments/022-tree-search-blocks.png)
+![Steps of the tree search and one rollout in the tree](/assets/experiments/023-tree-search-blocks.png)
 
 > [!CAPTION] Figure 1. The Boltzmann tree search. Top: its steps; the blue one trains a network. Bottom: a made-up example of one rollout. It draws a root action that is scored already, goes down, draws a new child and scores it.
 
@@ -92,7 +92,7 @@ function ScoreCandidate(c):
 
 **Answer: no setting could be shown to be best, because the seed changed a run more than any setting.** Eight settings were changed one after another on seeds 1 and 2. Two runs that differ only in the seed ended 8 points apart on average, and up to 26.
 
-![First action and final accuracy of the tree search runs](/assets/experiments/022-tree-search-first-action.png)
+![First action and final accuracy of the tree search runs](/assets/experiments/023-tree-search-first-action.png)
 
 > [!CAPTION] Figure 2. The 31 finished runs of Experiment 024 (of 34 planned), grouped by the action their first search chose. On the right: the score of this action in the first search (mean of the runs).
 
@@ -114,7 +114,7 @@ function ScoreCandidate(c):
 
 Experiment 028 trained all 140 possible actions of six networks for a whole generation: the validation accuracy after it is the value of an action. It also scored each action four times, as a search does. Experiment 029 replayed searches on these scores.
 
-![Replayed searches](/assets/experiments/022-replays.png)
+![Replayed searches](/assets/experiments/023-replays.png)
 
 > [!CAPTION] Figure 3. Gain over a random action, in accuracy points, of searches replayed on measured actions; the mean over the six networks. a) Experiment 029: the tree search with the best settings of Experiment 024 (gray) and with those proposed after Experiment 026 (brown), and the Boltzmann search of Part 2 at temperature 0.005 (blue), for 0.75 to 3 trainings per possible action; the bands are 95% intervals over the networks. b) Experiment 032: the Boltzmann search for 1 to 7 rollouts per possible action at four temperatures, with each action scored 20 times in advance; the black square is the setting of Experiment 031.
 
@@ -139,7 +139,7 @@ Experiment 028 trained all 140 possible actions of six networks for a whole gene
 
 Experiment 027 then trained three versions on seed 1 (Figure 4): the best settings of Experiment 024 again; the last version of the tree search, with the settings from Experiment 026 and more than twice as many trainings per search; and the last version with the scores of the children ignored.
 
-![Training of the last tree searches next to Monte Carlo 2](/assets/experiments/022-tree-search-training.png)
+![Training of the last tree searches next to Monte Carlo 2](/assets/experiments/023-tree-search-training.png)
 
 > [!CAPTION] Figure 4. The three finished runs of Experiment 027 (brown) next to Monte Carlo 2 on the same seed (orange). Top: validation accuracy of every epoch (dotted) and its mean over the last 10 epochs (solid), which ends at the number on the right. Middle: training accuracy. Bottom: parameters in thousands. Gray lines: generation boundaries (30 epochs each); one action is applied at each. The runs on seed 2 were stopped early.
 
@@ -156,7 +156,7 @@ The Boltzmann search is the tree search without the tree: it uses its rollouts t
 
 ### How the Boltzmann search works
 
-![Steps of the Boltzmann search and what it knows at the end](/assets/experiments/022-boltzmann-search-blocks.png)
+![Steps of the Boltzmann search and what it knows at the end](/assets/experiments/023-boltzmann-search-blocks.png)
 
 > [!CAPTION] Figure 5. The Boltzmann search. Top: its steps; the blue one trains a network. Compared with Figure 1, the question "scored already?" and the way down the tree are gone. Bottom: a made-up example of the scores at the end of a search.
 
@@ -216,7 +216,7 @@ Because of line 7, the first measurement of every action uses the same training 
 
 These experiments trained the same regression and changed how much a search measures: the rollouts per action, the scoring epochs of each and the temperature.
 
-![Every run by setting and by size](/assets/experiments/022-settings.png)
+![Every run by setting and by size](/assets/experiments/023-settings.png)
 
 > [!CAPTION] Figure 6. Every finished run of the Boltzmann search: validation accuracy as the mean of the last 10 epochs. a) By setting, from the least measuring to the most; T is the temperature. b) By the size of the network at the end. The colors are the same three groups of settings in both. Orange: Monte Carlo 2. Circle: the first action widened a convolution to 32 channels; triangle: it was a small action.
 
@@ -247,7 +247,7 @@ The rest of this part follows the first group. Its best run gives the defaults.
 
 ### How do the better settings train? (Experiment 033)
 
-![Training of the better settings](/assets/experiments/022-training.png)
+![Training of the better settings](/assets/experiments/023-training.png)
 
 > [!CAPTION] Figure 7. The four runs with at least 7 rollouts and 10 scoring epochs (blue) next to Monte Carlo 2 on the same seed (orange). Top: validation accuracy of every epoch (dotted) and its mean over the last 10 epochs (solid), which ends at the number on the right. Middle: training accuracy. Bottom: parameters in thousands. Gray lines: generation boundaries (30 epochs each); one action is applied at each.
 
@@ -269,7 +269,7 @@ Whether 7 rollouts also find it on seed 2 is open. With 4 rollouts a small layer
 
 ### How does a search choose?
 
-![Every search of one run](/assets/experiments/022-searches-of-one-run.png)
+![Every search of one run](/assets/experiments/023-searches-of-one-run.png)
 
 > [!CAPTION] Figure 8. The nine searches of the 7-rollout run of Experiment 033. Every dot is one possible action, at the distance of its mean score to the chosen action (green); further right is better. Blue: measured more than once, a larger dot more often. Gray: measured only once, so the search could not choose it. Arrows: two actions further left than the chart, with their distance. The height of a dot inside its row has no meaning.
 
@@ -287,7 +287,7 @@ Experiment 035 trains the regression with the default settings (Table 4) on seed
 
 It runs on the code of the main branch with the Boltzmann search added. The growth actions are the same as on `work/filtering-prescore`, where Experiment 033 ran; the tree search and the action filters of that branch are left out, and Experiment 033 did not use them. Script: `experiments/exp035_boltzmann_search_regression.py`, about 7 hours per seed.
 
-<!-- Experiment 035: written by documentation/website/scripts/generate_experiment_022_report.py -->
+<!-- Experiment 035: written by documentation/website/scripts/generate_experiment_023_report.py -->
 Pending: Experiment 035 has not trained a seed yet. Its results will be here, next to Monte Carlo 2 on seeds 1 and 2.
 <!-- end of Experiment 035 -->
 

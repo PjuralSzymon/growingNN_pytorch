@@ -33,7 +33,8 @@ small for its data needs less:
 
 ImageNet cannot be downloaded by a script. Get ``ILSVRC2012_img_train.tar``,
 ``ILSVRC2012_img_val.tar`` and ``ILSVRC2012_devkit_t12.tar.gz`` from image-net.org and put them in
-``experiments/data/imagenet``. The first start unpacks them and writes every image at 144 x 144
+``experiments/data/imagenet``. Unpacking them needs ``scipy`` (``pip install scipy``), which is not in
+``requirements.txt``. The first start unpacks them and writes every image at 144 x 144
 pixels into two files (83 GB together). Training reads only those two, so afterwards the archives and
 the unpacked images can be deleted. The official validation images are our test set, since the real
 test labels are not public; our own validation set is taken from the training images.
@@ -136,6 +137,8 @@ def load_imagenet(train: bool) -> tuple[ImageFile, torch.Tensor]:
     pixel_file = DATA_DIR / f"imagenet_{IMAGENET_STORED_SIZE}_{split}.bytes"
     label_file = DATA_DIR / f"imagenet_{IMAGENET_STORED_SIZE}_{split}_labels.pt"
     if not label_file.is_file():  # written last, so its presence says that the pixels are complete
+        if not (DATA_DIR / "imagenet").is_dir():  # asked here, because torchvision needs scipy before it looks for the files
+            raise FileNotFoundError(f"{DATA_DIR / 'imagenet'} does not exist; the top of this script says which files to put there")
         resize = transforms.Compose([transforms.Resize(IMAGENET_STORED_SIZE),
                                      transforms.CenterCrop(IMAGENET_STORED_SIZE), transforms.PILToTensor()])
         try:
