@@ -2,7 +2,7 @@
 
 The CIFAR-10 growth regression (tests/regression/training/cifar10_growth_regression.py) with the default search,
 ``gnn.BoltzmannSearch()``: 7 rollouts per action and temperature 0.0025, the settings of the best growth so far
-(report 025), with at most 1,000 rollouts per search (the searches of report 025 needed at most 315). Everything else is the regression, through its own ``train_seed``: CIFAR-10, the
+(report 025), with at most 1,000 rollouts per search (the searches of report 025 needed at most 540). Everything else is the regression, through its own ``train_seed``: CIFAR-10, the
 start network with 904 parameters, 10 generations of 30 epochs, the learning rate, the simulation set, and the score
 of an action (10 epochs on the simulation set, accuracy as the mean of the last 2). Seeds 1, 2 and 3.
 
