@@ -84,7 +84,7 @@ Open questions before any code:
 
 # Documentation website cleanup
 1. [ ] The docs (vault `documentation/obsydian/growingNN/`, every page is published) are getting messy: go over every page and keep only user documentation; move plans and notes to `documentation/notes/`.
-2. [ ] Pages out of date with the code: `Layer resize.md` (describes the removed `layer_resize.py`), `Node analysis.md`, and every page that still describes `fx.symbolic_trace`.
+2. [ ] Pages out of date with the code: `Layer resize.md` (describes the removed `layer_resize.py`), `Del neurons Action.md` (the same file), `Node analysis.md`, and every page that still describes `fx.symbolic_trace`.
 3. [ ] Decide if `Candidate Simulation Algorithms.md` and `Simulation Search Common Steps.md` are docs or notes (written from an experiment's point of view).
 4. [x] Decide if the `tests/regression/` pages belong on the website: removed with the old regression scripts.
 5. [ ] One clear structure and entry page (`General.md`): how to install, train with `import growingnn as gnn`, what the actions do.

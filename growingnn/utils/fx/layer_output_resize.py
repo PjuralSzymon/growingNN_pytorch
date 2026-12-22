@@ -7,7 +7,7 @@ them at once; ``AddNeurons``, ``DelNeurons`` and ``WidenConv`` use it.
 - ``layer_output_with_its_readers``: a layer's output and every parameter that changes with its
   size (a ``WidthGroup``);
 - ``can_resize_layer_output``: whether that output may change to a new size;
-- ``resize_layer_output``: rescale it to a new size with the quasi-identity (``DelNeurons``);
+- ``shrink_layer_output``: make it smaller with the quasi-identity (``DelNeurons``);
 - ``copy_features_of_layer_output``: grow it with copies of its features that differ a little, so the
   network computes almost what it did before (``AddNeurons``);
 - ``add_features_to_layer_output``: grow it with new random features that nothing reads yet
@@ -17,7 +17,7 @@ them at once; ``AddNeurons``, ``DelNeurons`` and ``WidenConv`` use it.
 How it is built:
 
 - ``LayerOutputResizer`` changes every parameter axis of one layer output, in place;
-- ``rescale_axis`` rescales one axis, growing or shrinking, with the quasi-identity reshaper
+- ``rescale_axis`` shrinks one axis with the quasi-identity reshaper
   (``reproject_axis``), so the new weights behave as close to the old ones as possible;
 - ``copy_axis`` copies the entries of one axis; a reader gets an equal part of the old weight for
   every copy;
@@ -49,10 +49,10 @@ if TYPE_CHECKING:
     from growingnn.core.traced_model import TracedModel
 
 
-def resize_layer_output(gm: fx.GraphModule, layer_output: WidthGroup, new_size: int) -> None:
-    """Rescale every parameter axis of *layer_output* to *new_size* in place with the
-    quasi-identity; see :meth:`LayerOutputResizer.resize`."""
-    LayerOutputResizer(gm).resize(layer_output, new_size)
+def shrink_layer_output(gm: fx.GraphModule, layer_output: WidthGroup, new_size: int) -> None:
+    """Shrink every parameter axis of *layer_output* to *new_size* in place with the
+    quasi-identity; see :meth:`LayerOutputResizer.shrink`."""
+    LayerOutputResizer(gm).shrink(layer_output, new_size)
 
 
 def copy_features_of_layer_output(gm: fx.GraphModule, layer_output: WidthGroup, new_size: int, difference: float,
@@ -107,20 +107,12 @@ def rescale_axis(tensor: torch.Tensor, param: ParamAxis, layer_output: WidthGrou
 
 
 def reproject_axis(tensor: torch.Tensor, axis: int, new_size: int, *, average: bool = False) -> torch.Tensor:
-    """*tensor* with *axis* rescaled to *new_size* by the quasi-identity reshaper (``get_reshsper``),
-    growing or shrinking, so the values stay as close to the old ones as possible. With *average*
-    (one value per feature, such as a BatchNorm scale or running variance) each new entry is a
-    weighted average of the old ones, so the values keep their size. Integer tensors take the
-    entry of the nearest old feature.
-
-    Growing more than twice, some new features get no old feature from the reshaper (an all-zero
-    column): their weights start at zero, and their per-feature values and integers are taken from
-    the nearest old feature, so nothing is divided by zero."""
-    old_size = tensor.shape[axis]
-    matrix = get_reshsper(old_size, new_size, device=tensor.device,
+    """*tensor* with *axis* shrunk to *new_size* by the quasi-identity reshaper (``get_reshsper``), so
+    the values stay as close to the old ones as possible. With *average* (one value per feature, such
+    as a BatchNorm scale or running variance) each new entry is a weighted average of the old ones, so
+    the values keep their size. Integer tensors take the entry of the nearest old feature."""
+    matrix = get_reshsper(tensor.shape[axis], new_size, device=tensor.device,
                           dtype=tensor.dtype if tensor.dtype.is_floating_point else None)
-    if average or not tensor.dtype.is_floating_point:
-        matrix = _nearest_old_feature_for_empty_columns(matrix, old_size, new_size)
     if not tensor.dtype.is_floating_point:
         return tensor.index_select(axis, matrix.argmax(dim=0)).contiguous()
     if average:
@@ -148,19 +140,6 @@ def choose_features_to_copy(old_size: int, new_size: int, generator: torch.Gener
     copies = torch.full((old_size,), new_size // old_size)
     copies[torch.randperm(old_size, generator=generator)[:new_size % old_size]] += 1
     return torch.repeat_interleave(torch.arange(old_size), copies)
-
-
-def _nearest_old_feature_for_empty_columns(matrix: torch.Tensor, old_size: int, new_size: int) -> torch.Tensor:
-    """*matrix* with each all-zero column (a new feature no old feature maps to) replaced by a one
-    at the old feature nearest to it in relative position."""
-    empty = matrix.sum(dim=0) == 0
-    if not empty.any():
-        return matrix
-    matrix = matrix.clone()
-    for column in torch.nonzero(empty).flatten().tolist():
-        nearest = min(old_size - 1, int((column + 0.5) * old_size / new_size))
-        matrix[nearest, column] = 1
-    return matrix
 
 
 def grow_axis(tensor: torch.Tensor, param: ParamAxis, layer_output: WidthGroup, new_size: int) -> torch.Tensor:
@@ -199,10 +178,12 @@ class LayerOutputResizer:
     def __init__(self, gm: fx.GraphModule):
         self.gm = gm
 
-    def resize(self, layer_output: WidthGroup, new_size: int) -> None:
-        """Resize every parameter axis of *layer_output* to *new_size*. Raises ValueError when it is
-        not resizable. Every axis is rescaled with the quasi-identity (see :func:`rescale_axis`);
-        size attributes such as ``out_features`` are kept in step with the parameters."""
+    def shrink(self, layer_output: WidthGroup, new_size: int) -> None:
+        """Shrink every parameter axis of *layer_output* to *new_size*. Raises ValueError when it is
+        not resizable or *new_size* is larger. Every axis is rescaled with the quasi-identity (see
+        :func:`rescale_axis`); size attributes such as ``out_features`` are kept in step with the parameters."""
+        if new_size > layer_output.size:
+            raise ValueError("shrinking must not make the layer output larger")
         self._replace_every_axis(layer_output, new_size, rescale_axis)
 
     def copy_features(self, layer_output: WidthGroup, new_size: int, difference: float, seed: int | None = None) -> None:

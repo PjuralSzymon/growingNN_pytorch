@@ -14,7 +14,7 @@ from growingnn.utils.fx.layer_output_resize import (
     copy_features_of_layer_output,
     new_entries_for_role,
     reproject_axis,
-    resize_layer_output,
+    shrink_layer_output,
 )
 from growingnn.utils.quaziIdentity import get_reshsper
 from growingnn.core import config
@@ -53,13 +53,20 @@ def test_pinned_group_cannot_be_resized():
     traced = TracedModel.create(ModelFactory.simple_chain_3(neurons=10), (1, 4))
 
     with pytest.raises(ValueError):
-        resize_layer_output(traced.gm, traced.layer_output_group("l3"), 20)
+        shrink_layer_output(traced.gm, traced.layer_output_group("l3"), 5)
+
+
+def test_shrinking_refuses_a_larger_size():
+    traced = TracedModel.create(ModelFactory.simple_chain_3(neurons=10), (1, 4))
+
+    with pytest.raises(ValueError):
+        shrink_layer_output(traced.gm, traced.layer_output_group("l2"), 11)
 
 
 def test_square_layer_resized_on_one_axis_keeps_the_other_attribute():
     traced = TracedModel.create(ModelFactory.simple_chain_3(neurons=10), (1, 4))
 
-    resize_layer_output(traced.gm, traced.layer_output_group("l2"), 7)
+    shrink_layer_output(traced.gm, traced.layer_output_group("l2"), 7)
 
     assert (traced.gm.l2.in_features, traced.gm.l2.out_features) == (10, 7)
     assert (traced.gm.l3.in_features, traced.gm.l3.out_features) == (7, 10)
@@ -82,32 +89,32 @@ def test_layer_with_an_unhashable_constructor_argument_is_resized():
     model = nn.Sequential(_OptionsLinear(4, 6, {"scale": 0.5}), nn.ReLU(), _OptionsLinear(6, 3, {"scale": 2.0}))
     traced = TracedModel.create(model, (1, 4))
 
-    resize_layer_output(traced.gm, traced.layer_output_group("0"), 9)
+    shrink_layer_output(traced.gm, traced.layer_output_group("0"), 4)
     raise_if_network_output_shapes_changed(traced)
 
     first, second = traced.gm.get_submodule("0"), traced.gm.get_submodule("2")
-    assert (first.out_features, second.in_features) == (9, 9)
+    assert (first.out_features, second.in_features) == (4, 4)
     assert traced.gm(torch.randn(2, 4)).shape == (2, 3)
 
 
-def test_growing_rescales_weights_with_the_quasi_identity():
+def test_shrinking_rescales_weights_with_the_quasi_identity():
     """
-    Growing a layer from 6 to 9 neurons re-projects its rows and the next layer's columns with
+    Shrinking a layer from 6 to 4 neurons re-projects its rows and the next layer's columns with
     get_reshsper, as before the width groups; per-feature values keep their size.
     """
     # Arrange
     traced = TracedModel.create(nn.Sequential(nn.Linear(4, 6), nn.BatchNorm1d(6), nn.Linear(6, 3)), (2, 4))
     old_rows = traced.gm.get_submodule("0").weight.detach().clone()
     old_columns = traced.gm.get_submodule("2").weight.detach().clone()
-    reshaper = get_reshsper(6, 9)
+    reshaper = get_reshsper(6, 4)
 
     # Act
-    resize_layer_output(traced.gm, traced.layer_output_group("0"), 9)
+    shrink_layer_output(traced.gm, traced.layer_output_group("0"), 4)
 
     # Assert
     assert torch.allclose(traced.gm.get_submodule("0").weight, reshaper.T @ old_rows)
     assert torch.allclose(traced.gm.get_submodule("2").weight, old_columns @ reshaper)
-    assert torch.allclose(traced.gm.get_submodule("1").running_var, torch.ones(9))
+    assert torch.allclose(traced.gm.get_submodule("1").running_var, torch.ones(4))
     assert traced.gm(torch.randn(2, 4)).shape == (2, 3)
 
 
@@ -169,31 +176,24 @@ def test_adding_features_refuses_a_size_that_is_not_larger():
         add_features_to_layer_output(traced.gm, traced.layer_output_group("l2"), 10)
 
 
-def test_reproject_axis_shrinks_and_grows_the_same_way():
-    """
-    Shrinking and growing use the same quasi-identity; integer entries take the nearest old feature.
-    """
+def test_reproject_axis_uses_the_quasi_identity_and_integers_take_the_nearest_old_feature():
     # Arrange
     tensor = torch.arange(12, dtype=torch.float32).reshape(2, 6)
 
     # Act
     shrunk = reproject_axis(tensor, 1, 4)
-    grown = reproject_axis(tensor, 1, 9)
-    integers = reproject_axis(torch.arange(6), 0, 9)
+    integers = reproject_axis(torch.arange(6), 0, 4)
 
     # Assert
     assert torch.allclose(shrunk, tensor @ get_reshsper(6, 4))
-    assert torch.allclose(grown, tensor @ get_reshsper(6, 9))
-    assert integers.tolist() == get_reshsper(6, 9).argmax(dim=0).tolist()
+    assert integers.tolist() == get_reshsper(6, 4).argmax(dim=0).tolist()
 
 
-def test_growing_more_than_twice_keeps_per_feature_values_and_integers_defined():
-    """Past 2x some new features get no old feature from the reshaper; they take the nearest one."""
-    running_variance = reproject_axis(torch.full((8,), 2.0), 0, 32, average=True)
-    indices = reproject_axis(torch.arange(8), 0, 32)
+@pytest.mark.parametrize("new_size", range(1, 9))
+def test_values_per_feature_keep_their_size_when_a_layer_shrinks(new_size):
+    running_variance = reproject_axis(torch.full((8,), 2.0), 0, new_size, average=True)
 
-    torch.testing.assert_close(running_variance, torch.full((32,), 2.0))
-    assert indices.tolist() == sorted(indices.tolist()) and set(indices.tolist()) == set(range(8))
+    torch.testing.assert_close(running_variance, torch.full((new_size,), 2.0))
 
 
 class _Residual(nn.Module):
