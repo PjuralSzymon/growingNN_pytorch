@@ -81,7 +81,8 @@ def train(seed: int, folder: Path) -> dict:
     shutil.rmtree(folder / "board", ignore_errors=True)  # what an interrupted run left
     folder.mkdir(parents=True, exist_ok=True)
     result = regression.train_seed(seed, folder, search=boltzmann_search(), name="Experiment 035 Boltzmann search",
-                                   experiment_id="exp035_boltzmann_search_regression")
+                                   experiment_id="exp035_boltzmann_search_regression",
+                                   save_graphs=False)  # the network drawings are not needed here
     validation = torch.load(folder / "history.pt", weights_only=False)["val_acc"]
     return {**result, "validation_accuracy_of_the_last_epochs": round(statistics.fmean(validation[-LAST_EPOCHS:]), 5),
             "seconds": round(time.time() - started)}

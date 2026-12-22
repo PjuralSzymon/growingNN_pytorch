@@ -57,8 +57,11 @@ class ExperimentBoard:
         experiment_name: str = "GrowingNN experiment",
         dataset: str = "",
         device: str = "",
+        save_graph_pdfs: bool = True,
     ) -> None:
         self.root = Path(experiment_dir)
+        # The network drawings are made by the Graphviz program; without them the board shows everything else.
+        self.save_graph_pdfs = save_graph_pdfs
         self.experiment_id = experiment_id or f"exp_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
         self.experiment_name = experiment_name
         self.dataset = dataset
@@ -233,7 +236,7 @@ class ExperimentBoard:
     def note_simulation_graph_saved(self, generation: int) -> None:
         """Call after gen_N_simulation PDFs are written so main.json can reference them."""
         sim_path = self.root / "simulations" / f"simulation_gen_{generation}.json"
-        if sim_path.is_file():
+        if self.save_graph_pdfs and sim_path.is_file():
             data = json.loads(sim_path.read_text(encoding="utf-8"))
             files = dict(data.get("files") or {})
             files.update(
@@ -257,6 +260,8 @@ class ExperimentBoard:
         generation: int,
         tag: str | None = None,
     ) -> None:
+        if not self.save_graph_pdfs:
+            return
         gm = model if isinstance(model, fx.GraphModule) else fx.symbolic_trace(model)
         suffix = f"gen_{generation}" if tag is None else tag
         full = self.root / "graphs" / f"{suffix}_full.pdf"
@@ -402,7 +407,7 @@ class ExperimentBoard:
             "structure": self.structure_summary(model) if model is not None else partial.get("structure"),
             "chosen": chosen,
         }
-        if model is not None:
+        if model is not None and self.save_graph_pdfs:
             row["graphPdf"] = self.save_candidate_graph(generation, index, model)
         return row
 

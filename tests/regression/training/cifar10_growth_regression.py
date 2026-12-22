@@ -124,9 +124,11 @@ def candidate_score() -> gnn.Score:
 
 
 def train_seed(seed: int, folder: Path, search: gnn.MonteCarlo | gnn.BoltzmannSearch | None = None,
-               name: str = "CIFAR-10 growth regression", experiment_id: str = "cifar10_growth_regression") -> dict:
+               name: str = "CIFAR-10 growth regression", experiment_id: str = "cifar10_growth_regression",
+               save_graphs: bool = True) -> dict:
     """Train one seed. An experiment that compares with the regression passes its own *search*; the
-    data, the network, the training and the simulation set stay those of the regression."""
+    data, the network, the training and the simulation set stay those of the regression. *save_graphs* False
+    leaves the network drawings out of the board (they need Graphviz)."""
     gnn.seed_all(seed)
     model = ResidualStarter()
     train, val, clean_train, test = cifar10_loaders()
@@ -144,7 +146,7 @@ def train_seed(seed: int, folder: Path, search: gnn.MonteCarlo | gnn.BoltzmannSe
         actions=gnn.Actions(shrink=False, dropout=False),
         stop=gnn.AccuracyStopper(target_accuracy=0.999),
         board=gnn.Board(folder / "board", name=name, dataset="cifar10",
-                        experiment_id=f"{experiment_id}_seed{seed}"),
+                        experiment_id=f"{experiment_id}_seed{seed}", save_graphs=save_graphs),
     )
     torch.save(history, folder / "history.pt")
     return {

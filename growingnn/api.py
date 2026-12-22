@@ -207,16 +207,21 @@ class Actions:
 
 @dataclass(frozen=True)
 class Board:
-    """The live experiment board, written to *folder* while the run trains."""
+    """The live experiment board, written to *folder* while the run trains.
+
+    *save_graphs* saves a drawing of the network (PDF) for every generation and every candidate the search tried.
+    The drawings need the Graphviz program (``dot``) on PATH; ``save_graphs=False`` leaves them out, and the board
+    shows everything else."""
 
     folder: Path | str
     name: str = "GrowingNN experiment"
     dataset: str = ""
     experiment_id: str | None = None
+    save_graphs: bool = True
 
     def create(self, device: str) -> ExperimentBoard:
         return ExperimentBoard(self.folder, experiment_id=self.experiment_id, experiment_name=self.name,
-                               dataset=self.dataset, device=device)
+                               dataset=self.dataset, device=device, save_graph_pdfs=self.save_graphs)
 
 
 def train_generations(
