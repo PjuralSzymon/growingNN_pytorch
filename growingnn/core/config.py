@@ -63,6 +63,26 @@ MCTS_ROLLOUT_LR = ActionLearningRateScheduler(ScheduleMode.CONSTANT, alpha=0.000
 MCTS_UCB1_USE_SQRT = False  # False: legacy sum + log(N)/n; True: mean + sqrt(log(N)/n)
 MCTS_PROPAGATE_ROLLOUT_VALUE = False  # montecarlo_alg only (False: return node.value; True: latest rollout); montecarlo_alg_2 always propagates the rollout
 
+# Boltzmann search (BS, growingnn/simulation/simulation_algorithms/boltzmann_search_alg.py), the default search.
+# The values are those of the best CIFAR-10 growth so far (report 023, Experiment 033).
+# A rollout measures one action. A search does BS_ROLLOUTS_PER_ACTION times as many as there are possible
+# actions, at most BS_MAX_ROLLOUTS; the CIFAR-10 searches of report 023 needed at most 540.
+BS_MAX_ROLLOUTS = 1000
+BS_ROLLOUTS_PER_ACTION = 7.0
+# A measured action keeps its full chance for BS_VISIT_PATIENCE measurements; every further one multiplies its
+# chance by BS_VISIT_DECAY. So the search moves on to other actions, but a good one can always be measured again.
+BS_VISIT_PATIENCE = 3
+BS_VISIT_DECAY = 0.5
+# How strongly a better action is preferred: the lower, the more strongly. It has to be well below the score
+# differences of the task; the mean scores of the ten best actions of a CIFAR-10 search lie within about 0.01.
+BS_TEMPERATURE = 0.0025
+# All actions that are not measured yet count together like this many measured ones of average score.
+BS_EXPLORE_WEIGHT = 30.0
+# How much the ranks of an action's type and layers in the previous search count; about the temperature.
+BS_PRESCORE_WEIGHT = 0.004
+# Epochs an action trains on the simulation set before it is scored.
+BS_SCORING_EPOCHS = 10
+
 # Minimum sequential simulation algorithm iteration runs after the first pass.
 # Complete these even if simulation_time is already gone.
 SIMULATION_MIN_ALGORITHM_ITERATION_RUNS = 3
