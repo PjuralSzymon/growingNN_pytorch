@@ -21,6 +21,13 @@ $$\boxed{\;\; d_{\text{best}} = \left(\frac{[[L]]}{4 \cdot [[F]]}\right)^{1/4} =
 
 > [!NOTE] **In words.** $[[L]]$ is the strength of learning of a layer, and $[[F]]$ is its strength of forgetting. The more the layer can learn, the bigger the best difference. The more it forgets, the smaller. Everything in the formula is known before the neurons are added: N old neurons get n new ones, the loss says how wrong the answers of the network are, and the Change says by how many percent its answers change in a small test. The 600 is the same for every network. $\ln$ is the natural logarithm, and $d_0$ is where the learning starts. The best difference does not need it. Step 1 explains every letter, Step 2 shows how to calculate $[[L]]$ and $[[F]]$, and Step 3 derives this formula.
 
+**What came out:**
+
+- **The formula works.** New networks that grew with it have a mean score of [[both_ours]]%, where 100% is the best of ten differences that we tried in each layer. One fixed difference for all of them reaches at most [[both_best_number]]%.
+- **growingnn grows better networks with it.** On CIFAR-10 they reach [[search_now]]% instead of [[search_before]]% test accuracy[[seeds_so_far]]. Adding neurons no longer hurts the network, so growingnn does it more often and the networks get bigger. At the same size they are [[same_size_loss]] points worse.
+
+> [!WARNING] **growingnn already does this by default, but it is not proven yet.** We tested it [on CIFAR-10 only](#does-growingnn-grow-better-networks-with-it). The same comparison on text is still missing.
+
 ## The problem
 
 ### How a neuron is copied
@@ -319,6 +326,55 @@ With the best difference for each case we can ask what every single new neuron b
 
 **Answer: doubling the layer is a reasonable limit.** Up to this point every new neuron brings about the same. With twice as many, each one brings [[gain_two]]% of it, depending on the task, and with four times as many only [[gain_four]]%. More neurons still bring more in total, but each one is less worth it. We did not test if two small steps are better than one big one.
 
+## Does growingnn grow better networks with it?
+
+**Answer: yes.** On CIFAR-10 (small color pictures of 10 kinds) the mean test accuracy went from **[[search_before]]% to [[search_now]]%**, and it is higher with every seed.
+
+**What we did.** Every run is a whole training from the start, not from a trained network. A small new network (two convolutions and two dense layers of 8 neurons, 10 thousand parameters) trains for 10 generations of 30 epochs. After each of the first 9 generations growingnn tries the possible actions in short trainings and keeps the best one. We did this once with the old way to add neurons and once with the new one. Everything else is the same.
+
+![Test accuracy with the old and the new way to add neurons](/assets/experiments/021-before-and-now.png)
+
+> [!CAPTION] Figure 9. Test accuracy at the end of the training. Every dot is one whole training of 300 epochs. A thin line connects two runs that started with the same weights (the same seed), and the thick lines are the means. The mean difference is [[search_difference]] points (± its standard error). The axis does not start at 0.
+
+[[partial]]**The whole trainings.** In the first three generations both versions are on average about the same. From the fourth generation on, the new version is ahead with every seed:
+
+![Validation accuracy and number of parameters of every run during the whole training](/assets/experiments/021-growingnn-training.png)
+
+> [!CAPTION] Figure 10. All runs of Figure 9 from the first to the last epoch: validation accuracy (left) and number of parameters (right). Every row is one seed. The dots under the curves show after which generations growingnn added neurons. The gray lines are the ends of the generations (30 epochs each).
+
+**Why it is better now:**
+
+- **Before**, growingnn rescaled the old weights to make room for new neurons. This cost the network [[lost_before]] points of accuracy at once, so growingnn avoided it: only [[chosen_before]] actions in these runs added neurons (gray dots).
+- **Now** it copies old neurons and makes the copies as different as the formula says. The accuracy changes by at most [[changed_now]] points, so growingnn does it often: [[chosen_now]] actions (purple dots). The networks grow to [[size_now]] thousand parameters instead of [[size_before]] thousand.
+
+**The gain comes from bigger networks, not from better neurons.** When both ways have to grow with the same list of actions, the networks have the same size, and the new way ends at [[same_size_now]]% instead of [[same_size_before]]% (5 seeds). We do not know why yet.
+
+[[usual_test]]
+
+## Where it is weak
+
+- **A network that has nothing left to learn.** Our $[[L]]$ grows with the whole loss, also when almost nothing of it can be learned. Then the difference is too big. We tried this with two kinds of made-up data: numbers with a lot of noise, where the score is [[noise_score]]%, and classes that are mostly drawn by chance, where it is only [[chance_score]]%. The damage is small, because the formula allows a doubled layer to forget only about 1/600 of the loss. But exact copies or a small fixed difference would be better there.
+- **Numbers in another unit.** When a network gives numbers, its loss depends on their unit. If all numbers were 10 times bigger, the loss would be 100 times bigger and the Change the same, so our difference would be 3.2 times bigger. In our networks the mean squared answer is [[range_size]]. Much bigger or smaller numbers should be scaled first, as it is usual for training anyway. Classes and words do not have this problem.
+- **The very beginning.** In [[low_cases]] of [[all_cases]] cases the score was below [[low_score]]%, and [[low_cases_early]] of them were right after the start, at 20% of the training.
+- **How much forgetting counts is our choice, and it has a price.** A bigger difference often leads to a lower loss at the end of the training. With our differences the [[layer_count]] layers reach on average [[reached]]% of their highest learning, and in the image tasks only [[reached_images]]% (Adam) and [[reached_images_sgd]]% (SGD). Even the best difference from the measurements reaches only [[reached_best]]%, because it also has to avoid the forgetting. Who cares only about the end of a long training can take a bigger difference. If forgetting counted twice, the best difference would be [[double]] times smaller.
+- **A small test that is not small.** In some deep networks the answers change a lot even with d = 0.1: by more than 10% in [[big_tests]] of the [[other_count]] other networks, and by up to [[largest_test_change]]%. There $[[F]]$ is only rough, and a smaller test could be better.
+- **Only a few runs of growingnn.** The networks behind the formula were trained by scripts that were written for this report. At that time growingnn took a fixed difference of 0.1 when it doubled a layer, and a fixed 0.1 has a score of [[fixed_tenth]]% on the [[layer_count]] layers. With the formula we grew networks only [on CIFAR-10](#does-growingnn-grow-better-networks-with-it), and not on text.
+
+## What was already known
+
+- Exact copies stay exact copies in any training with SGD ([Chen et al., 2023](https://arxiv.org/abs/2306.04251)).
+- Opposite changes are the best small way to split a neuron in two ([Liu et al., 2019](https://arxiv.org/abs/1910.02366)).
+- When neurons start almost alike, a smaller difference delays the learning like a logarithm. This was found in 1996 by Biehl, Riegler and Wöhler (quoted by [Worschech and Rosenow, 2024](https://arxiv.org/abs/2410.09005)).
+
+## Summary
+
+- **Two functions describe what a difference d does.** Learning grows like a logarithm of d, and forgetting like $d^4$.
+- **Every layer has its own strengths, and we get both before the training.** Forgetting comes from one small test: ${[[F]] = \text{Change}^{\,2}}$. Learning is estimated from the loss and the number of neurons: ${[[L]] = n \cdot \text{loss} \,/\, (150 \cdot N)}$.
+- **The best d is where both functions are equally steep:** ${\displaystyle d_{\text{best}} = \left(\frac{[[L]]}{4 \cdot [[F]]}\right)^{1/4} = \left(\frac{n \cdot \text{loss}}{600 \cdot N \cdot \text{Change}^{\,2}}\right)^{1/4}}$.
+- **It works in small and in deeper networks.** The formula has a score of [[both_ours]]% in both groups together. One fixed number for both reaches at most [[both_best_number]]%.
+- **Doubling a layer is a reasonable limit.** Up to there every new neuron brings about the same, and beyond it less.
+- **growingnn works better with it, because it grows bigger networks.** With the search it reaches [[search_now]]% on CIFAR-10 instead of [[search_before]]%[[seeds_so_far]]. At the same size the networks are [[same_size_loss]] points worse, and we do not know why yet.
+
 ## Are our choices right?
 
 Some parts of the formula were our choice. We checked each of them.
@@ -344,29 +400,6 @@ All shapes with two numbers lead to almost the same best difference. We take the
 - **The norm.** We also compared the two matrices of answers with four other norms, and again each of them got the number that suits it best in the new small networks. The largest singular value leads to a score of [[norm_largest_singular_value]]%, the sum of all singular values to [[norm_sum_of_singular_values]]%, the largest number to [[norm_largest_entry]]%, the sum of all numbers to [[norm_sum_of_entries]]%, and our Frobenius norm to [[norm_ours]]%. (Singular values say how much a matrix can stretch a list of numbers.) So no other norm is clearly better.
 - **The small test.** Our forgetting is the mean of 8 random changes. With only one of them the scores of the two other sets are almost the same: [[one_change]]. So one test is enough. Its size is not very important either. (With another test difference, $[[F]]$ is the squared Change, as a part, divided by the fourth power of this difference.) With a test at d = 0.05 or 0.2 the score of the [[layer_count]] layers is [[score_other_tests]]%. The best difference then moves by at most [[test_moves_smooth]]% with tanh and GELU and [[test_moves_corner]]% with ReLU. But a much smaller test is bad for ReLU, because there the real forgetting does not grow like $d^4$: with d = 0.01 the score is only [[score_small_test]]%.
 - **The few measured differences.** The [[other_count]] other networks were measured only at 0.01, 0.03, 0.1, 0.32 and 1. Between them we draw the learning as a straight line over ln d, and the forgetting as a power. With only so few differences the score of the [[layer_count]] layers would be [[few_score]]% instead of [[ours_exact]]%. So the scores of the other networks can be off by a few points.
-
-## Where it is weak
-
-- **A network that has nothing left to learn.** Our $[[L]]$ grows with the whole loss, also when almost nothing of it can be learned. Then the difference is too big. We tried this with two kinds of made-up data: numbers with a lot of noise, where the score is [[noise_score]]%, and classes that are mostly drawn by chance, where it is only [[chance_score]]%. The damage is small, because the formula allows a doubled layer to forget only about 1/600 of the loss. But exact copies or a small fixed difference would be better there.
-- **Numbers in another unit.** When a network gives numbers, its loss depends on their unit. If all numbers were 10 times bigger, the loss would be 100 times bigger and the Change the same, so our difference would be 3.2 times bigger. In our networks the mean squared answer is [[range_size]]. Much bigger or smaller numbers should be scaled first, as it is usual for training anyway. Classes and words do not have this problem.
-- **The very beginning.** In [[low_cases]] of [[all_cases]] cases the score was below [[low_score]]%, and [[low_cases_early]] of them were right after the start, at 20% of the training.
-- **How much forgetting counts is our choice, and it has a price.** A bigger difference often leads to a lower loss at the end of the training. With our differences the [[layer_count]] layers reach on average [[reached]]% of their highest learning, and in the image tasks only [[reached_images]]% (Adam) and [[reached_images_sgd]]% (SGD). Even the best difference from the measurements reaches only [[reached_best]]%, because it also has to avoid the forgetting. Who cares only about the end of a long training can take a bigger difference. If forgetting counted twice, the best difference would be [[double]] times smaller.
-- **A small test that is not small.** In some deep networks the answers change a lot even with d = 0.1: by more than 10% in [[big_tests]] of the [[other_count]] other networks, and by up to [[largest_test_change]]%. There $[[F]]$ is only rough, and a smaller test could be better.
-- **These are not runs of growingnn.** All networks here were trained by scripts that were written for this report. At that time the library took a fixed difference of 0.1, and a fixed 0.1 has a score of [[fixed_tenth]]% on the [[layer_count]] layers.
-
-## What was already known
-
-- Exact copies stay exact copies in any training with SGD ([Chen et al., 2023](https://arxiv.org/abs/2306.04251)).
-- Opposite changes are the best small way to split a neuron in two ([Liu et al., 2019](https://arxiv.org/abs/1910.02366)).
-- When neurons start almost alike, a smaller difference delays the learning like a logarithm. This was found in 1996 by Biehl, Riegler and Wöhler (quoted by [Worschech and Rosenow, 2024](https://arxiv.org/abs/2410.09005)).
-
-## Summary
-
-- **Two functions describe what a difference d does.** Learning grows like a logarithm of d, and forgetting like $d^4$. (With ReLU it is $d^3$ for small differences, but one function for all is as good.)
-- **Every layer has its own strengths, and we get both before the training.** $[[F]]$ is measured: it comes from how much the answers change in one small test: ${[[F]] = \text{Change}^{\,2}}$. $[[L]]$ is estimated from the loss and the number of neurons: ${[[L]] = n \cdot \text{loss} \,/\, (150 \cdot N)}$.
-- **The best d is where both functions are equally steep:** ${\displaystyle d_{\text{best}} = \left(\frac{[[L]]}{4 \cdot [[F]]}\right)^{1/4} = \left(\frac{n \cdot \text{loss}}{600 \cdot N \cdot \text{Change}^{\,2}}\right)^{1/4}}$.
-- **It works.** In new networks that really grew with it the score is [[grown_ours]]%, and the best fixed number has [[grown_best_number]]%. In deeper networks a fixed number can be as good, but it has to be another one. One number for both reaches [[both_best_number]]%, and the formula [[both_ours]]%.
-- **Doubling a layer is a reasonable limit.** Up to there every new neuron brings about the same, and beyond it less.
 
 ## Proofs
 

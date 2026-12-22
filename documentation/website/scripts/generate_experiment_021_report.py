@@ -2,10 +2,12 @@
 
 Trains nothing. ``--collect`` reads the result files of Experiments 024.1, 024.2, 024.5 and 024.6 and writes the snapshot (their
 scripts are in the commit c88ebf4; experiments/exp024_1_difference_of_copied_neurons.py is their short version);
-without it the report is built from the snapshot alone. The text is in experiment_021_report.md, where every [[name]] is filled in
+``--collect-growingnn`` reads only the runs of growingnn on CIFAR-10 again (Experiments 028 and 036), also while Experiment 036
+is running; without both the report is built from the snapshot alone. The text is in experiment_021_report.md, where every [[name]] is filled in
 from here:
 
     python documentation/website/scripts/generate_experiment_021_report.py --collect
+    python documentation/website/scripts/generate_experiment_021_report.py --collect-growingnn
     python documentation/website/scripts/generate_experiment_021_report.py
 """
 
@@ -14,8 +16,10 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import statistics
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from datetime import datetime
 from functools import cache, partial
 from pathlib import Path
 
@@ -56,12 +60,19 @@ PARTS_OF_THE_LONG_TRAININGS = (0.1, 0.2, 0.5, 1.0)  # when the 36 other networks
 LOW_SCORE = 70  # %
 FEW_DIFFERENCES = (0, 0.001, 0.01, 0.03, 0.1, 0.3, 1)  # about the ones at which the other networks were measured
 
+GROWN_BEFORE = RESULTS / "exp028_calculated_difference_cifar10"  # growingnn on CIFAR-10 before the change, and the runs with the same actions
+GROWN_NOW = RESULTS / "train_cifar10/runs/exp036_add_neurons_regression"
+REGRESSIONS_BEFORE = RESULTS / "train_cifar10/runs/exp019_export_regression/regression_after_widening_fix"
+SEEDS, EPOCHS_PER_GENERATION, LAST_EPOCHS = 5, 30, 10
+ALLOWED_LOSS_OF_THE_REGRESSION = 0.02  # below the lowest of the three earlier runs, the rule of Experiment 036
+
 EXAMPLE = ("language", 16, 16)
 SHOWN_SIZES = (4, 16, 64)
 SIZES_WITH_MANY_GROWTHS = (4, 8, 16, 32)
 
 LEARNING_COLOR, FORGETTING_COLOR, MEASURED_BEST_COLOR, EXACT_COPIES_COLOR = "#2a78d6", "#eb6834", "#1baf7a", "#d03b3b"
 INK, MUTED, GRID = "#0b0b0b", "#6b6a66", "#e4e3df"
+BEFORE_COLOR, NOW_COLOR = "#8a8983", "#4a3aa7"
 SHADES = ("#b9d4f5", "#86b5ee", "#5596e2", "#2a68bb", "#0d366b")  # from the start to the end of a training
 plt.rcParams.update({
     "axes.spines.top": False, "axes.spines.right": False, "axes.edgecolor": MUTED, "axes.labelcolor": INK, "xtick.color": MUTED,
@@ -165,6 +176,7 @@ class Results:
     dead_network: dict  # the one of them that gave the same answer for every example
     small_test: list[dict]  # the Change of trained networks with 2,000 examples, the first 100, and 100 random inputs
     long_training: dict
+    growingnn: dict  # the runs of growingnn on CIFAR-10
 
     @property
     def sets_for_the_constant(self) -> list[list[Layer]]:
@@ -279,6 +291,43 @@ def collected_long_training(summary: Path) -> dict:
             for task, case in cases.items()}
 
 
+def grown_run(file: Path) -> dict:
+    """A run of growingnn in which the search chose the actions, and how much each action changed the validation accuracy at once."""
+    run = json.loads(file.read_text(encoding="utf-8"))
+    actions = [[action["name"], action.get("validation_accuracy_right_after", action.get("validation_accuracy_after")) - action["validation_accuracy_before"]] for action in run["actions"]]
+    return {"test": run["final_test_accuracy"], "parameters": run["history"]["param_count"], "validation": run["history"]["val_acc"], "actions": actions}
+
+
+def grown_runs(folder: Path) -> dict[str, dict]:
+    return {file.parent.name.removeprefix("seed_"): grown_run(file) for file in sorted(folder.glob("seed_*/run.json"))}
+
+
+def accuracy_of_an_earlier_regression(run: Path) -> float:
+    epochs = json.loads((run / "board/metrics/training.json").read_text(encoding="utf-8"))["epochs"]
+    return statistics.mean(epoch["valAcc"] for epoch in epochs[-LAST_EPOCHS:])
+
+
+def collected_growingnn() -> dict:
+    """The finished runs. The regressions are judged by the validation accuracy, as the mean of the last epochs."""
+    same_actions = json.loads((GROWN_BEFORE / "same_actions/summary.json").read_text(encoding="utf-8"))["test_accuracy"]
+    on_20_december = json.loads((GROWN_BEFORE / "summary.json").read_text(encoding="utf-8"))["comparisons"]["short_formula against before"]
+    regressions = {file.parent.name.removeprefix("seed_"): json.loads(file.read_text(encoding="utf-8")) for file in (GROWN_NOW / "regression").glob("seed_*/run.json")}
+    return {
+        "search": {"before": grown_runs(GROWN_BEFORE / "before"), "now": grown_runs(GROWN_NOW / "add_neurons")},
+        "same_actions": {"before": same_actions["before"], "now": same_actions["short_formula"]},
+        "search_on_20_december": on_20_december["differences"],
+        "regression": {"earlier": [accuracy_of_an_earlier_regression(run) for run in (REGRESSIONS_BEFORE / "seed_1", REGRESSIONS_BEFORE / "seed_2", GROWN_BEFORE / "regression/seed_1")],
+                       "now": {seed: run["mean_validation_accuracy_of_last_epochs"] for seed, run in regressions.items()}},
+        "updated": datetime.now().isoformat(timespec="minutes"),
+    }
+
+
+def collect_growingnn() -> None:
+    """Only this part of the snapshot, because the other results are finished."""
+    saved = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+    SNAPSHOT.write_text(json.dumps(saved | {"growingnn": rounded(collected_growingnn())}), encoding="utf-8")
+
+
 def collect() -> None:
     grown = RESULTS / "exp024_6_grown_with_the_formula"
     right_answers = json.loads((grown / "mean_squared_answers.json").read_text(encoding="utf-8"))
@@ -293,6 +342,7 @@ def collect() -> None:
         "grown": collected_new_layers(grown / "short_formula/runs", grown_layer), "grown_deeper": collected_deeper_networks(grown / "short_formula/deeper_networks/runs", grown_layer),
         "dead_network": json.loads((grown / "short_formula/deeper_networks/dead_network.json").read_text(encoding="utf-8")),
         "small_test": json.loads((grown / "small_test_size.json").read_text(encoding="utf-8"))["networks"], "long_training": collected_long_training(RESULTS / "exp024_1_neuron_difference/summary.json"),
+        "growingnn": collected_growingnn(),
     })), encoding="utf-8")
 
 
@@ -307,7 +357,7 @@ def grown_layers_from_snapshot(saved: list[dict]) -> list[GrownLayer]:
 def read_results() -> Results:
     saved = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
     return Results(*(layers_from_snapshot(saved[group]) for group in ("layers", "other_networks", "new_sizes")), [layers_from_snapshot(group) for group in saved["earlier"]],
-                   layers_from_snapshot(saved["hard_to_learn"]), *(grown_layers_from_snapshot(saved[group]) for group in ("grown", "grown_deeper")), saved["dead_network"], saved["small_test"], saved["long_training"])
+                   layers_from_snapshot(saved["hard_to_learn"]), *(grown_layers_from_snapshot(saved[group]) for group in ("grown", "grown_deeper")), saved["dead_network"], saved["small_test"], saved["long_training"], saved["growingnn"])
 
 
 def neurons_of(layer: Layer) -> int:
@@ -871,6 +921,63 @@ def chart_how_many(layers: list[Layer]) -> None:
     save_chart(figure, "021-how-many-neurons.png")
 
 
+def mark_generations(axis, generations: int, numbered: bool) -> None:
+    """Ticks and gray lines where a generation ends, and the numbers of the generations above."""
+    axis.set(xlim=(0, EPOCHS_PER_GENERATION * generations), xticks=range(0, EPOCHS_PER_GENERATION * generations + 1, EPOCHS_PER_GENERATION))
+    axis.grid(False, axis="x")
+    for end in range(EPOCHS_PER_GENERATION, EPOCHS_PER_GENERATION * generations, EPOCHS_PER_GENERATION):
+        axis.axvline(end + 0.5, color="#cccccc", lw=0.8, zorder=0)
+    if numbered:
+        above = axis.secondary_xaxis("top")
+        above.set_xticks([EPOCHS_PER_GENERATION * (generation + 0.5) for generation in range(generations)], range(1, generations + 1))
+        above.tick_params(length=0)
+        above.set_xlabel("generation")
+
+
+def chart_before_and_now(search: dict[str, dict]) -> None:
+    """The test accuracy of every seed that is finished in both versions, and the two means."""
+    figure, axis = plt.subplots(figsize=(8.6, 4.2))
+    before, now = (100 * np.array(list(of_version.values())) for of_version in test_accuracies(search))
+    axis.plot([0, 1], [before, now], color="#c9c8c3", lw=1.2, zorder=1)
+    for place, accuracies, color, side in ((0, before, BEFORE_COLOR, -1), (1, now, NOW_COLOR, 1)):
+        axis.plot([place] * len(accuracies), accuracies, "o", ms=8, color=color, mec="white", mew=1, zorder=3)
+        axis.plot([place - 0.14, place + 0.14], [accuracies.mean()] * 2, color=color, lw=6, solid_capstyle="butt", zorder=2)
+        axis.text(place + 0.19 * side, accuracies.mean(), f"{accuracies.mean():.1f}%", ha="right" if side < 0 else "left", va="center", fontsize=22, fontweight="bold", color=INK, bbox={"facecolor": "white", "edgecolor": "none", "pad": 3})
+    axis.set(xlim=(-0.7, 1.7), ylim=(math.floor(before.min()) - 1, math.ceil(now.max()) + 1), ylabel="test accuracy, %")
+    axis.set_xticks([0, 1], ["Before:\nold way to add neurons", "Now:\ncopies with the calculated difference"], fontsize=12, color=INK)
+    axis.tick_params(axis="x", length=0)
+    axis.grid(False, axis="x")
+    figure.tight_layout()
+    save_chart(figure, "021-before-and-now.png")
+
+
+def chart_growingnn(search: dict[str, dict]) -> None:
+    """Every whole training, one row for every seed that is finished in both versions. Dots under the curves: the search added neurons."""
+    seeds = list(search["now"])
+    figure, rows = plt.subplots(len(seeds), 2, figsize=(8.6, 0.9 + 1.95 * len(seeds)), sharex=True, sharey="col", squeeze=False, width_ratios=(3, 2))
+    for (left, right), seed in zip(rows, seeds):
+        for version, color, title, height in (("before", BEFORE_COLOR, "before: old way to add neurons", 21), ("now", NOW_COLOR, "now: copies with the calculated difference", 27)):
+            run = search[version][seed]
+            epochs, validation = np.arange(1, len(run["validation"]) + 1), 100 * np.array(run["validation"])
+            grown = [EPOCHS_PER_GENERATION * (generation + 1) for generation, (name, _) in enumerate(run["actions"]) if name == "AddNeurons"]
+            left.plot(epochs, validation, color=color, lw=1.5, label=title)
+            left.plot(grown, [height] * len(grown), "o", ms=7, color=color, zorder=3)
+            right.plot(epochs, np.array(run["parameters"]) / 1000, color=color, lw=1.8)
+        for axis in (left, right):
+            mark_generations(axis, len(epochs) // EPOCHS_PER_GENERATION, numbered=seed == seeds[0])
+        left.set_ylabel(f"seed {seed}", fontsize=12, fontweight="bold")
+    rows[0, 0].plot([], [], "o", ms=7, color=MUTED, label="neurons added here")
+    rows[0, 0].set(ylim=(17, 80), yticks=(40, 50, 60, 70, 80))
+    rows[0, 1].set_ylim(0, None)
+    rows[0, 1].set_xticks(epochs[2 * EPOCHS_PER_GENERATION - 1::2 * EPOCHS_PER_GENERATION])
+    for axis, title in zip(rows[0], ("validation accuracy, %", "parameters, thousands")):
+        axis.set_title(title, fontsize=12, pad=8)
+    for axis in rows[-1]:
+        axis.set_xlabel("epoch")
+    legend_above(figure, rows[0, 0], 3)
+    save_chart(figure, "021-growingnn-training.png")
+
+
 def draw_charts(results: Results) -> None:
     layers, example = results.layers, named(results.layers, *EXAMPLE)
     chart_copying_a_neuron()
@@ -880,6 +987,8 @@ def draw_charts(results: Results) -> None:
     chart_what_comes_from_what()
     chart_derivation(example)
     chart_best_places(layers)
+    chart_before_and_now(results.growingnn["search"])
+    chart_growingnn(results.growingnn["search"])
     chart_how_many(layers)
 
 
@@ -1049,6 +1158,88 @@ def facts_about_the_small_test(layers: list[Layer]) -> dict[str, str]:
     }
 
 
+def with_its_error(values: list[float]) -> str:
+    """The mean of differences between accuracies in points, with its standard error."""
+    return f"{100 * statistics.mean(values):.1f} ± {standard_error(values):.1f}"
+
+
+def standard_error(values: list[float]) -> float:
+    return 100 * statistics.stdev(values) / math.sqrt(len(values))
+
+
+def verdict(differences: list[float]) -> str:
+    """Better or worse only when the mean difference is more than two standard errors away from zero, the rule of Experiment 036."""
+    if len(differences) < 3:
+        return "too early to say"
+    mean, error = 100 * statistics.mean(differences), standard_error(differences)
+    return "better" if mean > 2 * error else "worse" if mean < -2 * error else "no clear difference"
+
+
+def differences_of_the_seeds(before: dict[str, float], now: dict[str, float]) -> list[float]:
+    return [now[seed] - before[seed] for seed in now]
+
+
+def test_accuracies(search: dict[str, dict]) -> tuple[dict[str, float], dict[str, float]]:
+    """Of the seeds that are finished in both versions."""
+    return tuple({seed: search[version][seed]["test"] for seed in search["now"]} for version in ("before", "now"))
+
+
+def regression_is_good(regression: dict) -> bool:
+    return min(regression["now"].values()) >= min(regression["earlier"]) - ALLOWED_LOSS_OF_THE_REGRESSION
+
+
+def leads_of_the_generations(search: dict[str, dict], seed: str) -> np.ndarray:
+    """How much higher the validation accuracy is now, as the mean of the last epochs of every generation."""
+    difference = np.array(search["now"][seed]["validation"]) - np.array(search["before"][seed]["validation"])
+    return difference.reshape(-1, EPOCHS_PER_GENERATION)[:, -LAST_EPOCHS:].mean(axis=1)
+
+
+def sentence_about_the_usual_test(regression: dict) -> str:
+    """The test of the whole library on CIFAR-10. Its network never gets new neurons, so it only shows if the change broke something else."""
+    if not regression["now"]:
+        return "The usual CIFAR-10 test of growingnn, which shows if the change broke something else, is still training."
+    result = "is as good as before" if regression_is_good(regression) else "is worse than before"
+    return f"The usual CIFAR-10 test of growingnn, which shows if the change broke something else, {result}: {100 * regression['now']['1']:.1f}% instead of {100 * regression['earlier'][0]:.1f}%."
+
+
+def note_that_it_is_partial(runs: dict) -> str:
+    finished = len(runs["search"]["now"])
+    if finished == SEEDS:
+        return ""
+    return (f"> [!NOTE] **Not finished yet:** {finished} of {SEEDS} seeds are done ({runs['updated'].replace('T', ', ')}). On 20 December the same formula was already tested with {SEEDS} seeds. "
+            f"It was better with every seed, by {100 * statistics.mean(runs['search_on_20_december']):.1f} points on average.\n\n")
+
+
+def facts_about_growingnn(runs: dict) -> dict[str, str]:
+    before, now = test_accuracies(runs["search"])
+    actions = {version: [action for seed in now for action in runs["search"][version][seed]["actions"]] for version in ("before", "now")}
+    added = {version: [100 * change for name, change in of_version if name == "AddNeurons"] for version, of_version in actions.items()}
+    sizes = {version: statistics.mean(runs["search"][version][seed]["parameters"][-1] for seed in now) / 1000 for version in ("before", "now")}
+    same = runs["same_actions"]
+    return {
+        "partial": note_that_it_is_partial(runs), "seeds_so_far": "" if len(now) == SEEDS else f" ({len(now)} of {SEEDS} seeds so far)",
+        "usual_test": sentence_about_the_usual_test(runs["regression"]), "search_difference": with_its_error(differences_of_the_seeds(before, now)),
+        "same_size_before": f"{100 * statistics.mean(same['before'].values()):.1f}", "same_size_now": f"{100 * statistics.mean(same['now'].values()):.1f}",
+        "search_before": f"{100 * statistics.mean(before.values()):.1f}", "search_now": f"{100 * statistics.mean(now.values()):.1f}",
+        "size_before": f"{sizes['before']:.0f}", "size_now": f"{sizes['now']:.0f}",
+        "lost_before": f"{-statistics.mean(added['before']):.0f}", "changed_now": f"{max(map(abs, added['now'])):.1f}",
+        "chosen_before": f"{len(added['before'])} of {len(actions['before'])}", "chosen_now": f"{len(added['now'])} of {len(actions['now'])}",
+        "same_size_loss": f"{-100 * statistics.mean(differences_of_the_seeds(same['before'], same['now'])):.1f}",
+    }
+
+
+def check_claims_about_growingnn(runs: dict) -> None:
+    before, now = test_accuracies(runs["search"])
+    same = runs["same_actions"]
+    assert set(same["before"]) == set(same["now"]) and len(same["now"]) == SEEDS and verdict(differences_of_the_seeds(same["before"], same["now"])) == "worse"
+    assert all(difference > 0 for difference in differences_of_the_seeds(before, now))  # better with every seed
+    leads = np.array([leads_of_the_generations(runs["search"], seed) for seed in now])
+    assert np.abs(leads[:, :3].mean(axis=0)).max() < 0.02 and leads[:, 3:].min() > 0  # the same in three generations, then ahead in every run
+    assert all(difference > 0 for difference in runs["search_on_20_december"]) and len(runs["search_on_20_december"]) == SEEDS
+    assert len(now) < SEEDS or verdict(differences_of_the_seeds(before, now)) == "better"
+    assert not runs["regression"]["now"] or regression_is_good(runs["regression"])
+
+
 def facts(results: Results) -> dict[str, str]:
     layers, others, new = results.layers, results.other_networks, results.new_sizes
     example, fixed = named(layers, *EXAMPLE), best_fixed_number(layers)
@@ -1115,6 +1306,7 @@ def facts(results: Results) -> dict[str, str]:
         "range_forgetting": span(layer.strength_of_forgetting() for layer in layers), "range_loss": span(layer.loss_before for layer in layers),
         "range_added": f"{min(layer.added for layer in layers)} to {max(layer.added for layer in layers)}", "range_change": span(layer.change_in_percent() for layer in layers),
         "range_size": span(layer.size_of_the_answers for layer in sum(results.sets_for_the_constant, []) if layer.kind == "numbers"),
+        **facts_about_growingnn(results.growingnn),
         "L": f"\\textcolor{{{LEARNING_COLOR}}}{{L}}", "F": f"\\textcolor{{{FORGETTING_COLOR}}}{{F}}",  # last, because other values contain them
     }
 
@@ -1141,6 +1333,7 @@ def check_claims(results: Results) -> None:
     check_claims_about_the_strengths(results)
     check_claims_about_the_choices(results)
     check_claims_about_the_new_networks(results)
+    check_claims_about_growingnn(results.growingnn)
     assert all(case["differences"][0] == 0 for case in results.long_training.values())
     assert all(waits(results.long_training[task]).max() < 1.15 * waits(results.long_training[task]).min() for task in ("synthetic", "language"))
     for layer in layers + others + new:
@@ -1240,8 +1433,12 @@ def check_claims_about_the_functions(layers: list[Layer]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--collect", action="store_true", help="read the result files again and rewrite the snapshot")
-    if parser.parse_args().collect:
+    parser.add_argument("--collect-growingnn", action="store_true", help="read only the runs of growingnn again")
+    arguments = parser.parse_args()
+    if arguments.collect:
         collect()
+    elif arguments.collect_growingnn:
+        collect_growingnn()
     results = read_results()
     check_claims(results)
     draw_charts(results)
