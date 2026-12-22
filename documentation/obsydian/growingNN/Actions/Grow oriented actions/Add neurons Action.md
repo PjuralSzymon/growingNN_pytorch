@@ -34,7 +34,7 @@ The trainer puts what the formula needs from the training into the run's configu
 
 ## The best difference
 
-With a bigger difference the network learns more from its new neurons, but it also forgets more of what it knows. [Experiment 021](/experiments/experiment-021-learn-more-and-forget-less) derives the difference where learning minus forgetting is largest:
+With a bigger difference the network learns more from its new neurons, but it also forgets more of what it knows. [Experiment 022](/experiments/experiment-022-learn-more-and-forget-less) derives the difference where learning minus forgetting is largest:
 
 $$d_{\text{best}} = \left(\frac{n \cdot \text{loss}}{600 \cdot N \cdot \text{Change}^{\,2}}\right)^{1/4}$$
 

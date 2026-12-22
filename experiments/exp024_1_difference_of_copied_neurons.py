@@ -1,6 +1,6 @@
 """Experiment 024.1: how different should the copies be when a layer gets new neurons?
 
-This is the experiment behind report 021. A new neuron is a copy of an old one. The copies of a neuron with the weights w get
+This is the experiment behind report 022. A new neuron is a copy of an old one. The copies of a neuron with the weights w get
 the weights w + d v. The changes v are random, as long as w, and those of one neuron add up to zero. The next layer reads every
 copy with an equal part of the old weight, so with a difference of d = 0 the network computes exactly what it did.
 

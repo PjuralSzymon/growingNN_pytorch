@@ -43,7 +43,7 @@ def _answers_when_doubled(traced: TracedModel, difference: float, inputs: torch.
         return grown.gm(inputs)
 
 
-def test_the_formula_gives_the_difference_of_the_text_layer_of_report_021():
+def test_the_formula_gives_the_difference_of_the_text_layer_of_report_022():
     """16 neurons get 16 more, the loss is 3.305, and the answers change by 0.756% in the small test."""
     assert best_difference(16, 16, 3.305, 0.00756) == pytest.approx(0.313, abs=0.001)
     assert best_difference(32, 16, 3.305, 0.00756) == pytest.approx(0.313 * 2 ** (1 / 4), abs=0.001)  # twice as many new ones
@@ -67,7 +67,7 @@ def test_without_the_loss_or_the_examples_of_a_training_the_difference_is_fixed(
 
 @pytest.mark.parametrize("targets", [CLASSES, NUMBERS])
 @pytest.mark.parametrize("activation", [nn.Tanh(), nn.ReLU()])
-def test_the_difference_is_the_one_of_report_021(activation, targets):
+def test_the_difference_is_the_one_of_report_022(activation, targets):
     """
     d = (n loss / (600 N Change^2))^(1/4), with the loss of the training and the Change of the answers in percent, in
     the Frobenius norm. For classes the matrices hold the roots of the probabilities.
