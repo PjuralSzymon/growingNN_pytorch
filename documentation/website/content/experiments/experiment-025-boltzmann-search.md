@@ -4,7 +4,7 @@ After every generation growingnn picks one growth action with a search; this rep
 
 > [!WARNING] **Core change without an experiment that shows it is better.** `gnn.train_generations` now uses the Boltzmann search unless the user names another search; before, it used Monte Carlo 2. Evidence so far: whole trainings on one task (CIFAR-10), each setting on one to three seeds, and seed 1 is the only seed on which the chosen settings and Monte Carlo 2 both ran. If it is merged, a change to how growingnn grows networks reaches the main branch without proof that it helps. Needed: Experiment 035 (Part 3: the default settings on seeds 1, 2 and 3 next to Monte Carlo 2), and a run on a second task.
 
-> [!NOTE] Experiments 024 to 034 ran on the branch `work/filtering-prescore`, where their scripts, run folders and the earlier reports 022, 023 and 024 are. This report keeps their results. Experiments and reports are numbered separately: this is report 025, while Experiment 025 is one of the tree search tests in Part 1. That branch also changed other parts of growingnn (action filters for Monte Carlo 2, a fix that keeps the two copies of a doubled neuron apart, a fix for grouped convolutions in the width groups, a fix of BatchNorm names, a switch for the architecture PDFs); this branch has none of them. Experiment 035 therefore runs the Boltzmann search on the code of the main branch.
+> [!NOTE] Experiments and reports are numbered separately: this is report 025, while Experiment 025 is one of the tree search tests in Part 1. Experiments 024 to 034 ran on the branch `work/filtering-prescore`, which also has their scripts and the reports 022 to 024.
 
 ## Setup
 
@@ -29,125 +29,262 @@ Experiments 029 and 032 do not train whole runs. They first measure what the pos
 
 ## Part 1: the Boltzmann tree search
 
-The tree search measured only a part of the possible actions, chosen by their scores, and also tried further actions after an action (its children), whose scores changed the score of the action. On CIFAR-10 its runs were, on average, a little better than older Monte Carlo 2 runs with a third of the measurements. But no setting could be shown to be better than another, the first search decided much of a run by luck, and the children did not help to choose. The checks are below.
+The tree search trains only a part of the possible actions, and it also looks further ahead: it tries a second action on top of a first one. It was not worth it: looking ahead did not help to choose, and the networks it grew were not better than those of Monte Carlo 2.
 
-| Part of the tree search | What it does |
-| --- | --- |
-| Rollouts | a fixed number of measurements per search (1 to 2 per possible action, at most 30 to 100), instead of a time budget |
-| Draw | a measured action is measured again, or tried with a child, with a chance that grows as exp(score / temperature) |
-| New actions | all actions not measured yet together get a share (the explore weight); among them, those of action types and layers that did well in the previous search first (the prescore) |
-| Children | a further action after an action is measured too; its score raises or lowers the score of the action before it |
-| Choice | the action with the best score after all rollouts |
+### How the tree search works
 
-> [!CAPTION] Table 2. How the Boltzmann tree search works.
+An action on the current network is a **root action**. A further action on top of it is its **child**. A **candidate** is either of them. Every **rollout** trains and scores exactly one new candidate.
+
+![Steps of the tree search and one rollout in the tree](/assets/experiments/025-tree-search-blocks.png)
+
+> [!CAPTION] Figure 1. The Boltzmann tree search. Top: its steps; the blue one trains a network. Bottom: a made-up example of one rollout. It draws a root action that is scored already, goes down, draws a new child and scores it.
+
+```text
+Algorithm: one Boltzmann tree search
+Input:  the current network
+        rollouts             # 1 to 2 x root actions, at most 30 to 100
+        temperature          # high: almost an even draw
+                             # low: almost always the best candidate
+        explore_weight       # all candidates not scored yet count
+                             # together like this many scored ones
+        child_score_weight   # 0: scores below an action are ignored
+                             # 1: they replace its score
+Output: the root action with the highest score S
+
+Main:
+1:  repeat rollouts times
+2:      node <- the current network;  path <- empty
+3:      repeat                    # go down while c is already scored
+4:          c <- DrawCandidate(node)
+5:          if c is not scored yet then
+6:              S(c) <- ScoreCandidate(c)
+7:              leave this loop
+8:          add c to path;  node <- c
+9:      for each action a in path             # every action above c
+10:         w <- child_score_weight ^ (levels between a and c)
+11:         S(a) <- (1 - w) * S(a) + w * S(c)
+12: remember how each action type and layer scored, for the
+    prescores of the next search
+13: return the root action with the highest S
+
+function DrawCandidate(node):
+    mean_S <- mean S of the scored candidates of node
+    every scored candidate c:
+        P(c) ∝ exp((S(c) - mean_S) / temperature)
+    all candidates not scored yet, together:
+        P ∝ explore_weight,
+        shared among them by exp(prescore / temperature)
+    return a candidate drawn with these chances
+    # "∝": the chance is this number divided by the sum of
+    # these numbers over all candidates of node
+
+function ScoreCandidate(c):
+    copy the current network, apply the actions of path and then c
+    train the copy for 10 epochs on the simulation set
+    return its accuracy           # every candidate is scored once
+```
+
+- **Prescore:** it is higher for actions whose type and layers scored well in the previous search.
+- **Left out above:** after three visits every further one halves the chance of a candidate, and where scores are already high, new candidates count less.
+- **Lines 9 to 11** are the rule for children of Experiment 024. Experiments 025 to 027 tried other rules.
 
 ### Which settings are best? (Experiment 024, report 022)
 
-Eight settings were changed one after another on seeds 1 and 2: 31 of 34 planned runs finished. **Answer: no setting could be shown to be best, because the seed changed a run more than any setting.** Two runs that differ only in the seed ended 0.08 apart on average, and up to 0.26 apart. Only the temperature was changed (from 0.035 to 0.2). The final settings ended at 0.833 and 0.808 (accuracy as the mean of the last 3 epochs), but the other 23 runs at the same temperature ended at 0.748 on average.
+**Answer: no setting could be shown to be best, because the seed changed a run more than any setting.** Eight settings were changed one after another on seeds 1 and 2. Two runs that differ only in the seed ended 8 points apart on average, and up to 26.
 
-Much of a run was decided by its first search. The 11 runs whose first action widened the first convolution to 32 channels ended at 0.804 on average; the 3 runs that started with a small new convolution layer ended at 0.685, although the two actions had almost the same score in the first search (0.440 and 0.447). The parameters after three actions correlated 0.86 with the final accuracy. All 31 runs ended at 0.754 on average, four older Monte Carlo 2 runs at 0.739; the tree search measured about 27 candidates per search, Monte Carlo 2 about 83.
+![First action and final accuracy of the tree search runs](/assets/experiments/025-tree-search-first-action.png)
+
+> [!CAPTION] Figure 2. The 31 finished runs of Experiment 024 (of 34 planned), grouped by the action their first search chose. On the right: the score of this action in the first search (mean of the runs).
+
+**The first action went with the result, but its score did not show it** (Figure 2). Widening conv1 to 32 channels scored 0.440 and its runs ended at 80.4% on average; a new layer with BatchNorm between conv1 and block_conv scored 0.447 and its runs ended at 68.5%. All 11 runs that widened conv1 to 32 channels are runs of seed 1, so the action and the seed cannot be told apart here.
 
 ### Do the children help? (Experiments 025, 026 and 027; reports 023 and 024)
 
-**Answer: no.** In report 022 a child scored lower than the action before it in 64% of 304 cases, by 0.019 on average, and the children changed the choice in 12 of 18 searches. Three attempts to make them useful:
+**Answer: no.** A child mostly scored lower than the action before it (64% of 304 cases). Three attempts to make the children useful did not help:
 
-- **Only better children count (report 023).** Two runs on seeds 10 and 20 ended at 0.735 and 0.631. Replaying the old rule on the same scores gave the same first action, so the small start was not caused by the new rule. The rule was dropped.
-- **Generated trees (report 024).** Replays on 2,000 generated trees per setting, built like the 18 recorded searches: on the recorded searches, the own score of an action predicted the score of a child not used for it with a correlation of 0.41, its other children with 0.02. The report proposed a child rule with a limit for bad children and a much higher explore weight.
-- **Whole trainings with that rule (Experiment 027, seed 1 only, stopped after three runs).** With the children counted the run ended at 0.686 (19,488 parameters), with the children ignored at 0.812 (931,688 parameters), with the settings of report 022 at 0.806 (1,200,480 parameters). One seed proves nothing, but the children did not help here either.
+| Attempt | Result |
+| --- | --- |
+| Only better children count (Experiment 025, seeds 10 and 20) | The runs ended at 73.5% and 63.1%. The rule was dropped. |
+| Generated trees (Experiment 026, 2,000 per setting) | No network was trained. It led to a new rule: one bad child can lower a score only a little. |
+| Whole trainings with that rule (Experiment 027, seed 1 only) | Children counted: 68.6% with the new settings of report 024, 80.6% with those of report 022. Children ignored: 81.2%. One seed cannot decide it. |
+
+> [!CAPTION] Table 2. Three attempts to make the children useful. Validation accuracy at the end of a run.
 
 ### What is an action really worth? (Experiments 028 and 029)
 
-Experiment 028 measured the real value of every possible action on six networks: three tree search runs after their generations 1 and 4, 140 actions in all. The value of an action is the validation accuracy after a whole generation of training with it. Each action was also scored four times with different training seeds, as a search scores it, and eight of its children were scored. Experiment 029 replayed searches on these measurements.
+Experiment 028 trained all 140 possible actions of six networks for a whole generation: the validation accuracy after it is the value of an action. It also scored each action four times, as a search does. Experiment 029 replayed searches on these scores.
 
 ![Replayed searches](/assets/experiments/025-replays.png)
 
-> [!CAPTION] Figure 1. Gain over a random action, in accuracy points, of searches replayed on measured actions; the mean over the six networks. a) Experiment 029: the tree search with the settings of report 022 (gray) and with those proposed in report 024 (brown), and the Boltzmann search of Part 2 at temperature 0.005 (blue), for 0.75 to 3 trainings per possible action; the bands are 95% intervals over the networks. b) Experiment 032: the Boltzmann search for 1 to 7 rollouts per possible action at four temperatures, with each action scored 20 times in advance; the black square is the setting of Experiment 031.
+> [!CAPTION] Figure 3. Gain over a random action, in accuracy points, of searches replayed on measured actions; the mean over the six networks. a) Experiment 029: the tree search with the settings of report 022 (gray) and with those proposed in report 024 (brown), and the Boltzmann search of Part 2 at temperature 0.005 (blue), for 0.75 to 3 trainings per possible action; the bands are 95% intervals over the networks. b) Experiment 032: the Boltzmann search for 1 to 7 rollouts per possible action at four temperatures, with each action scored 20 times in advance; the black square is the setting of Experiment 031.
 
 **Answer: one short score says little, the children say nothing more, and measuring the good actions again is what helps.**
 
-- **One short score is mostly noise.** The rank correlation of one score with the value of the action was 0.27. The scores of one action under two training seeds differed by 0.026 on average, more than the actions differed from each other (0.016). The mean of four scores correlated 0.42 with the value.
-- **The children add nothing.** The mean score of the children correlated 0.25 with the value of the action, but once one own score of the action was known, only 0.06 more, and once the mean own score was known, 0.01.
-- **So a search without children, that measures good actions again, chooses better** (Figure 1a). At one training per possible action the tree search gained 0.58 points (settings of report 022) and 0.90 points (proposed settings); the same budget without the tree gained 1.75 points. At three trainings per action the tree search gained 0.53 and 0.72 points, the search without the tree 2.80. The tree search did not get better with more trainings.
+- **One score is mostly noise.** Its rank correlation with the value of the action was 0.27, that of the mean of four scores 0.42.
+- **The children add nothing.** Once the mean own score of an action was known, its children added 0.01 to the correlation.
+- **Without the tree the search chooses better** (Figure 3a). At one training per possible action the tree search gained 0.58 points (settings of report 022) and 0.90 (report 024), the search without the tree 1.75. At three trainings it was 0.53 and 0.72 against 2.80.
 
-This search without the tree became the Boltzmann search.
+### Is it better than Monte Carlo 2? (Experiments 024 and 027)
+
+**Answer: no. On the same seeds it ended lower on average, and its result was much less certain.**
+
+| | Seed 1 | Seed 2 |
+| --- | ---: | ---: |
+| Monte Carlo 2 (report 017) | 79.1% | 79.4% |
+| Tree search, mean of all runs of Experiment 024 | 77.0% | 73.2% |
+| Its lowest and highest run | 61.7% to 83.3% | 57.0% to 81.8% |
+| Its runs above Monte Carlo 2 | 8 of 16 | 3 of 15 |
+
+> [!CAPTION] Table 3. Validation accuracy as the mean of the last 3 epochs, the only one kept for Experiment 024. With the last 10 epochs, as in the rest of this report, Monte Carlo 2 is at 80.5% and 80.2%.
+
+Experiment 027 then trained three versions on seed 1 (Figure 4): the best settings of Experiment 024 again; the last version of the tree search, with the settings of report 024 and more than twice as many trainings per search; and the last version with the scores of the children ignored.
+
+![Training of the last tree searches next to Monte Carlo 2](/assets/experiments/025-tree-search-training.png)
+
+> [!CAPTION] Figure 4. The three finished runs of Experiment 027 (brown) next to Monte Carlo 2 on the same seed (orange). Top: validation accuracy of every epoch (dotted) and its mean over the last 10 epochs (solid), which ends at the number on the right. Middle: training accuracy. Bottom: parameters in thousands. Gray lines: generation boundaries (30 epochs each); one action is applied at each. The runs on seed 2 were stopped early.
+
+- **The last version ended 12 points below Monte Carlo 2.** It stayed small, with 19,488 parameters at the end.
+- **The two others only reached its level,** with three to four times as many parameters. The first one was ahead for most of the training, but not at the end.
+- **The best settings of Experiment 024 did not keep their lead.** There they beat Monte Carlo 2 on both seeds (83.3% and 80.8%), but as the best of 16 combinations. Trained again on seed 1 (Figure 4, left) they ended level with it.
+- **It was cheaper:** a search of Experiment 024 took about 3 minutes, one of Monte Carlo 2 takes 25. But more rollouts did not make it better (report 022).
+
+So the tree was dropped. The search without it became the Boltzmann search.
 
 ## Part 2: the Boltzmann search
 
-The Boltzmann search is the tree search without the tree: it lists the possible actions once, measures them, and measures the good ones again with new training seeds, so it compares means of several scores. With enough measurements it grew the best CIFAR-10 network so far (85.2% against 80.5% for Monte Carlo 2 on the same seed). But a run depends mostly on its first action, the searches take long once the network is large, and the evidence is one to three seeds per setting. The checks are below.
+The Boltzmann search is the tree search without the tree: it uses its rollouts to measure the good actions again. With enough measurements it grew the best CIFAR-10 network so far (85.2% against 80.5% for Monte Carlo 2 on the same seed). But a run depends mostly on its first action, the searches take long once the network is large, and the evidence is one to three seeds per setting.
+
+### How the Boltzmann search works
+
+![Steps of the Boltzmann search and what it knows at the end](/assets/experiments/025-boltzmann-search-blocks.png)
+
+> [!CAPTION] Figure 5. The Boltzmann search. Top: its steps; the blue one trains a network. Compared with Figure 1, the question "scored already?" and the way down the tree are gone. Bottom: a made-up example of the scores at the end of a search.
+
+```text
+Algorithm: one Boltzmann search
+Input:  the current network, and the settings of Table 4
+Output: the action with the best mean score
+
+Main:
+1:  actions <- all actions possible on the current network,
+               each with a prescore
+2:  rollouts <- rollouts_per_action * number of actions,
+                at most max_rollouts
+3:  first_seed <- a random number
+4:  repeat rollouts times
+5:      a <- DrawAction(actions)
+6:      n <- the number of scores a has so far
+7:      add MeasureAction(a, first_seed + n) to the scores of a
+8:  remember how each action type and layer scored, for the
+    prescores of the next search
+9:  return the action with the highest mean score among those
+    measured more than once
+
+function DrawAction(actions):
+    mean(a) <- mean of the scores of a
+    average <- mean of mean(a) over all measured actions
+    every measured action a:
+        P(a) ∝ exp((mean(a) - average) / temperature)
+               * visit_decay ^ (scores of a beyond visit_patience)
+    all actions not measured yet, together:
+        P ∝ explore_weight,
+        shared among them by exp(prescore / temperature)
+    return an action drawn with these chances
+
+function MeasureAction(a, seed):
+    copy the current network and apply a
+    train the copy for scoring_epochs on the simulation set,
+    with this seed
+    return its accuracy           # 0 when the training failed
+```
+
+Because of line 7, the first measurement of every action uses the same training seed, the second one the next seed, and so on. So the actions are compared under the same conditions.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `rollouts_per_action` | 7 | a search measures 7 times as often as there are possible actions |
 | `max_rollouts` | 1,000 | at most this many measurements per search (the searches of this report needed at most 540, with 10 rollouts per action) |
-| `temperature` | 0.0025 | a measured action is drawn with a weight exp((its mean score - the mean of all measured actions) / temperature) |
-| `visit_patience`, `visit_decay` | 3, 0.5 | every measurement of an action after its third halves its weight, so the search moves on, but there is no limit |
+| `temperature` | 0.0025 | low: almost always the best action is drawn; high: almost an even draw |
+| `visit_patience`, `visit_decay` | 3, 0.5 | every measurement of an action after its third halves its chance, so the search moves on, but there is no limit |
 | `explore_weight` | 30 | all actions not measured yet count together like 30 measured actions of average score |
-| `prescore_weight` | 0.004 | among the actions not measured yet, those whose type and layers ranked high in the previous search are drawn first |
+| `prescore_weight` | 0.004 | how much the previous search counts: actions whose type and layers ranked high there are drawn first |
 | `scoring_epochs` | 10 | an action trains 10 epochs on the simulation set before it is scored |
-| Seeds | | the first measurement of every action uses the same training seed, the second one the next seed, and so on |
-| Choice | | the best mean score among the actions measured more than once |
 
-> [!CAPTION] Table 3. How the Boltzmann search works (`gnn.BoltzmannSearch`), with its defaults: the settings of the best run so far.
+> [!CAPTION] Table 4. The settings of `gnn.BoltzmannSearch`. The defaults are the settings of the best run so far.
 
-### How many measurements does it need? (Experiments 030, 031 and 032)
+### Which settings are better than Monte Carlo 2? (Experiments 030, 031 and 033)
 
-**Answer: more than one per action; more help slowly, at least up to seven, and a lower temperature helps.** With one rollout per possible action and temperature 0.005 (Experiment 030), seed 1 ended at 70.7% with 75,536 parameters, 10 points below Monte Carlo 2. With four rollouts per action and every action measured at most four times (Experiment 031), seeds 1, 2 and 3 ended at 82.1%, 71.1% and 82.3%, with 483,200, 75,424 and 356,480 parameters.
+These experiments trained the same regression and changed how much a search measures: the rollouts per action, the scoring epochs of each and the temperature.
 
-The replays of Experiment 032 (Figure 1b) then measured how much more rollouts give. The gain rose from 1.16 points at one rollout per action to 1.71 at seven (temperature 0.005), and from 1.06 to 1.86 at temperature 0.0025. Seven rollouts at temperature 0.0025 gained 0.34 points more than four rollouts at temperature 0.005 (95% interval 0.02 to 0.68). Measuring an action at most four times, as Experiment 031 did, gained only 1.29 points, so the limit was replaced by `visit_patience` and `visit_decay`.
+![Every run by setting and by size](/assets/experiments/025-settings.png)
 
-### Which settings are best in whole trainings? (Experiment 033, seed 1)
+> [!CAPTION] Figure 6. Every finished run of the Boltzmann search: validation accuracy as the mean of the last 10 epochs. a) By setting, from the least measuring to the most; T is the temperature. b) By the size of the network at the end. The colors are the same three groups of settings in both. Orange: Monte Carlo 2. Circle: the first action widened a convolution to 32 channels; triangle: it was a small action.
 
-Experiment 033 trained the regression on seed 1 with 7 rollouts per action, temperature 0.0025 and 10 scoring epochs, and then changed one of these at a time. Six of its seven runs are finished; the run with 20 scoring epochs has trained 150 of its 300 epochs.
+**Answer: the settings that measure every action enough.**
 
-![Training of every setting](/assets/experiments/025-training.png)
+- **At least 7 rollouts with 10 scoring epochs: never below Monte Carlo 2.** The four runs ended 0.1 to 4.7 points above it. All four are on seed 1.
+- **4 rollouts: a matter of luck.** Two runs ended at 82%, the two others at 70% and 71%. Even seed 1 went both ways.
+- **1 rollout, or only 5 scoring epochs: 9 to 10 points below.**
 
-> [!CAPTION] Figure 2. Every run of Experiment 033 (blue) next to Monte Carlo 2 on the same seed (orange). Top of each panel: training accuracy (bold) and validation accuracy (thin dotted); the number at the end of a line is the validation accuracy as the mean of the last 10 epochs. Bottom: parameters in thousands. Gray lines: generation boundaries (30 epochs each); one action is applied at each.
+| Rollouts | Scoring epochs | T | Seed | Validation | Against Monte Carlo 2 | Parameters | Hours |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **7** (defaults) | **10** | **0.0025** | 1 | **85.2%** | **+4.7** | 1,008,448 | 6.7 |
+| 7 | 10 | 0.00125 | 1 | 82.2% | +1.7 | 620,928 | 6.9 |
+| 10 | 10 | 0.0025 | 1 | 81.8% | +1.2 | 178,464 | 8.4 |
+| 7 | 10 | 0.005 | 1 | 80.6% | +0.1 | 541,184 | 6.5 |
+| 4 | 10 | 0.005 | 3 | 82.3% | no run | 356,480 | 3.3 |
+| 4 | 10 | 0.005 | 1 | 82.1% | +1.6 | 483,200 | 3.5 |
+| 4 | 10 | 0.005 | 2 | 71.1% | -9.1 | 75,424 | 2.2 |
+| 4 | 10 | 0.0025 | 1 | 69.5% | -11.0 | 38,824 | 1.4 |
+| 7 | 5 | 0.0025 | 1 | 71.3% | -9.2 | 90,016 | 1.6 |
+| 1 | 10 | 0.005 | 1 | 70.7% | -9.8 | 75,536 | 0.6 |
 
-| Setting (seed 1) | Validation, last 10 epochs | Parameters | Hours | Of them searching |
-| --- | ---: | ---: | ---: | ---: |
-| Monte Carlo 2 (report 017) | 80.5% | 307,928 | about 5 | |
-| **7 rollouts, T 0.0025, 10 scoring epochs (the defaults)** | **85.2%** | **1,008,448** | 6.7 | 5.9 |
-| 4 rollouts | 69.5% | 38,824 | 1.4 | 1.1 |
-| 10 rollouts | 81.8% | 178,464 | 8.4 | 7.8 |
-| temperature 0.00125 | 82.2% | 620,928 | 6.9 | 6.3 |
-| temperature 0.005 | 80.6% | 541,184 | 6.5 | 5.6 |
-| 5 scoring epochs | 71.3% | 90,016 | 1.6 | 1.3 |
-| 20 scoring epochs, still running | 72.6% after 150 epochs | 38,464 | | |
+> [!CAPTION] Table 5. The runs of Figure 6, in its three groups. "Against Monte Carlo 2" is the difference in points on the same seed; a Monte Carlo 2 run took about 5 hours. The three runs with 4 rollouts at temperature 0.005 measured no action more than four times. Two runs were stopped and are not shown: 1 rollout on seed 2, and 7 rollouts with 20 scoring epochs, which was at 74.9% after 7 generations (the defaults: 75.8%).
 
-> [!CAPTION] Table 4. The runs of Experiment 033. Each row after the defaults changes only the setting it names. The test accuracy of the run with the defaults was 85.7%.
+**The replays of Experiment 032 agree** (Figure 3b): from one to seven rollouts per action the gain rose from 1.06 to 1.86 points at temperature 0.0025. Measuring an action at most four times gained less than no limit, so `visit_patience` and `visit_decay` replaced the limit.
 
-**Answer: the defaults gave the best run, and every finished change of one setting ended lower, but one seed per setting does not prove that they are best.** The four finished runs with at least 7 rollouts and 10 scoring epochs ended at 80.6% to 85.2%, none below Monte Carlo 2 on the same seed (80.5%). The runs with 4 rollouts and with 5 scoring epochs ended about 10 points lower. The next part shows where they were lost: in their first search.
+The rest of this part follows the first group. Its best run gives the defaults.
 
-### What decides a run?
+### How do the better settings train? (Experiment 033)
 
-![Size and accuracy](/assets/experiments/025-size-and-accuracy.png)
+![Training of the better settings](/assets/experiments/025-training.png)
 
-> [!CAPTION] Figure 3. Every finished run of this report, numbered from the smallest network to the largest: parameters at the end (thousands) against validation accuracy as the mean of the last 10 epochs. Blue: the Boltzmann search, orange: Monte Carlo 2. Circle: the first action widened a convolution to 32 channels (10,528 parameters after it); triangle: the first action was a small one (1,504 to 2,960 parameters after it).
+> [!CAPTION] Figure 7. The four runs with at least 7 rollouts and 10 scoring epochs (blue) next to Monte Carlo 2 on the same seed (orange). Top: validation accuracy of every epoch (dotted) and its mean over the last 10 epochs (solid), which ends at the number on the right. Middle: training accuracy. Bottom: parameters in thousands. Gray lines: generation boundaries (30 epochs each); one action is applied at each.
 
-**Answer: for the Boltzmann search, mostly the first action.** The six finished runs whose first action widened a convolution to 32 channels ended at 80.6% to 85.2%. The four that began with a small layer ended at 69.5% to 71.3%, with at most 90,016 parameters. Among the runs that widened first, the final size says little: networks of 178,464 to 620,928 parameters all ended between 80.6% and 82.3%, and only the one with a million parameters reached 85.2%. Monte Carlo 2 began with a small action on both seeds too, but grew quickly after its third search (seed 1: from 6,408 to 49,368 parameters in one action, then to 307,928). Why the Boltzmann search does not recover from a small start in the same way is not measured yet.
+**Answer: they are ahead of Monte Carlo 2 early, and only the best one keeps a clear lead.**
 
-![First searches](/assets/experiments/025-first-search.png)
+- **Ahead from generation 2 on:** the defaults in every epoch, the three others in 89% to 98% of them. Their first action already made the network more than ten times larger.
+- **The lead shrinks at the end,** when the Monte Carlo 2 network has grown too. Only the run with the defaults ends clearly above it.
+- **Training accuracy tells another story:** Monte Carlo 2 ends above two of the four runs there. What counts is the validation accuracy.
 
-> [!CAPTION] Figure 4. The first search of every Boltzmann search run: how far the mean score of the best widening to 32 channels was ahead of the best small action, in accuracy points, among the actions measured more than once. Blue: the search chose widening; gray: it chose a small action. On the right: where the run ended (validation accuracy as the mean of the last 10 epochs). Seed 2 of Experiment 030 was stopped after eight generations; its first search measured widening only once.
+### Why do the others stay behind?
 
-**Does the search find the better first action? More often when it measures enough** (Figure 4). With 7 or 10 rollouts per action and 10 or 20 scoring epochs it chose widening in 5 of 5 runs, with 1 or 4 rollouts in 2 of 6. But the five runs are all on seed 1, so this can still be a property of that seed.
+**Answer: mostly because of their first action** (Figure 6). All six runs that first widened a convolution to 32 channels ended at 80.6% to 85.2%. All four that began with a small action ended at 69.5% to 71.3%, with at most 90,016 parameters. After a good start the final size says little: networks of 178,464 to 620,928 parameters all ended between 80.6% and 82.3%.
 
-- **The lead is small and one score is noisy.** Five first searches of Experiment 033 measured the same actions with 10 scoring epochs. Taken together, widening scored 0.445 (62 and 58 scores for the two convolutions) and the best small layer 0.442 (55 scores). One score of an action varies by 0.013 (standard deviation), four times as much as this lead.
-- **Five scoring epochs are too few.** Widening was 0.9 points behind the best small layer there. A likely reason is that the new channels need more epochs before they help.
-- **Twenty scoring epochs did not make the choice clearer:** the two were practically equal (0.4538 and 0.4535), at twice the cost per measurement.
-- **Seed 2 is the open question.** With 4 rollouts (Experiment 031) a small layer was 1.3 points ahead there, and the run ended at 71.1%. Experiment 035 will show whether 7 rollouts choose differently.
+Monte Carlo 2 began with a small action too, but it grew quickly after its third search. Why the Boltzmann search does not recover in the same way is not measured yet.
+
+**Why does a search miss the widening?** Because it scores almost the same as a small layer: 0.445 against 0.442, over five first searches of Experiment 033. A single score varies by 0.013, so only many measurements can show the difference. The scoring epochs matter too: with 5 the widening was 0.9 points behind the best small layer, with 20 the two were equal.
+
+Whether 7 rollouts also find it on seed 2 is open. With 4 rollouts a small layer was 1.3 points ahead there. Experiment 035 will show it.
 
 ### What does a search see?
 
 ![Measurements of every search](/assets/experiments/025-measurements.png)
 
-> [!CAPTION] Figure 5. Every search of the 7-rollout run of Experiment 033: the mean score of every action after each of its measurements (1st, 2nd, ...), as the search saw it. Blue: the chosen action, with each of its scores as dots; green: the action with the second best mean at the end (among those measured more than once); gray: every other action, a dot when it was measured only once. The record keeps the order of each action's own measurements, not the order across actions.
+> [!CAPTION] Figure 8. Every search of the 7-rollout run of Experiment 033: the mean score of every action after each of its measurements (1st, 2nd, ...), as the search saw it. Blue: the chosen action, with each of its scores as dots; green: the action with the second best mean at the end; gray: every other action, a dot when it was measured only once.
 
-**Answer: a few actions close together at the top, which the search can rarely tell apart.** The first two or three measurements of an action move its mean a lot; after eight to ten the order at the top rarely changes. In four of the nine searches (after generations 1, 2, 5 and 8) the chosen action beat the second one by only 0.0004 to 0.0014. The lines move up and down together: the n-th measurement of every action uses the same training seed, and that shared seed explains 41% to 72% of the spread of one score. The searches took 4 minutes after generation 0 and 137 minutes after generation 8, when the network had a million parameters: 5.9 of the 6.7 hours of the run.
+**Answer: a few actions close together at the top, which the search can rarely tell apart.**
+
+- **The lead changes late.** In five of the nine searches another action was still ahead at some point after the tenth measurement.
+- **The winner is often a close call.** In four searches (after generations 1, 2, 5 and 8) it beat the second action by only 0.0004 to 0.0014.
+- **The lines move up and down together,** because the n-th measurement of every action uses the same training seed. This shared seed explains 41% to 72% of the spread of one score.
+- **Most of the time goes into the searches:** 5.9 of the 6.7 hours of the run, from 4 minutes after generation 0 to 137 minutes after generation 8, when the network had a million parameters.
 
 ## Part 3: the regression with the default settings (Experiment 035)
 
-Experiment 035 trains the regression with the Boltzmann search and its defaults (Table 3) on seeds 1, 2 and 3 and compares it with Monte Carlo 2 on seeds 1 and 2. It is the experiment the warning at the top asks for. Seed 2 matters most: both earlier Boltzmann searches on it, with 1 and 4 rollouts per action, began with a small layer. One seed takes about 7 hours on one GPU. Script: `experiments/exp035_boltzmann_search_regression.py`; results: `experiments/output/train_cifar10/runs/exp035_boltzmann_search_regression`.
+Experiment 035 trains the regression with the default settings (Table 4) on seeds 1, 2 and 3 and compares it with Monte Carlo 2 on seeds 1 and 2. It is the experiment the warning at the top asks for. Seed 2 matters most: both earlier Boltzmann searches on it began with a small layer.
+
+It runs on the code of the main branch, without the other changes of `work/filtering-prescore` (such as the action filters and the fix for doubled neurons), so seed 1 can end differently than in Experiment 033. Script: `experiments/exp035_boltzmann_search_regression.py`, about 7 hours per seed.
 
 <!-- Experiment 035: written by documentation/website/scripts/generate_experiment_025_report.py -->
 Pending: Experiment 035 has not trained a seed yet. Its results will be here, next to Monte Carlo 2 on seeds 1 and 2.
@@ -155,9 +292,10 @@ Pending: Experiment 035 has not trained a seed yet. Its results will be here, ne
 
 ## Summary
 
-- **The tree search:** its settings could not be told apart from the luck of the seed, and its children did not help to choose: on measured actions they said nothing that the action's own score did not, and the one whole training without them did better.
-- **The Boltzmann search** drops the tree and measures good actions again with new seeds. On replayed searches it gained 1.75 points over a random action where the tree search gained 0.58 to 0.90, with the same number of trainings. More rollouts help slowly; temperature 0.0025 was best.
-- **Whole trainings:** with 7 rollouts per action, temperature 0.0025 and 10 scoring epochs it grew the best CIFAR-10 network so far, 85.2% against 80.5% for Monte Carlo 2 on the same seed. Every finished change of one of these settings ended lower. Every setting ran on one to three seeds.
-- **The first action decides most of a run:** 80.6% to 85.2% when it widened the network, 69.5% to 71.3% when it added a small layer. With at least 7 rollouts and 10 scoring epochs the search chose widening every time, but only on seed 1; with 5 scoring epochs or fewer rollouts it often did not.
-- **Cost:** the search has no time budget; with 7 rollouts per action a search on a network of a million parameters took over two hours.
-- **The defaults are the settings of the best run.** Still missing: Experiment 035 on three seeds next to Monte Carlo 2, a second task (the temperature is set for accuracies; scores of a language model differ much less), and why a run of the Boltzmann search that starts small stays small.
+- **The tree search was not better than Monte Carlo 2.** On the same seeds 20 of its 31 runs ended lower, and its last version ended 12 points lower. The children said nothing about an action that its own score did not.
+- **The Boltzmann search drops the tree** and measures good actions again. On replayed searches it gained 1.75 points over a random action, the tree search 0.58 to 0.90 with the same number of trainings.
+- **It has to measure enough.** With at least 7 rollouts per action and 10 scoring epochs no run ended below Monte Carlo 2. With 4 rollouts it was luck, with less the runs ended 9 to 10 points lower.
+- **The defaults are the best run so far:** 7 rollouts, temperature 0.0025 and 10 scoring epochs gave 85.2% against 80.5% for Monte Carlo 2. It is one run on one seed.
+- **The first action decides most of a run:** 80.6% to 85.2% when it widened the network, 69.5% to 71.3% when it was a small one. The searches that measured enough always chose widening, but only on seed 1.
+- **The price is time:** on a network of a million parameters one search took over two hours.
+- **Still missing:** Experiment 035 on three seeds, a second task, and the reason why a run that starts small stays small.

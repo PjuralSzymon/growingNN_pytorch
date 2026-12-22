@@ -215,6 +215,8 @@ class MarkdownRenderer:
         if self.in_code:
             self.code_lines.append(line)
             return
+        if re.fullmatch(r"<!--.*-->", line.strip()):
+            return
         if not line.strip():
             self._handle_blank_line()
             return

@@ -4,9 +4,12 @@ The report text is written by hand, except the part between EXP035_START and EXP
 the results of Experiment 035 (experiments/exp035_boltzmann_search_regression.py), finished or still running.
 
 Everything is drawn from the snapshot SNAPSHOT. Every part of it whose run files are in the runs folder is first read
-again from them: the replays of Experiments 029 and 032, the training of every Boltzmann search run (Experiments 030,
-031, 033 and 035), and every search of the run with 7 rollouts per action. The Monte Carlo 2 runs of report 017 come
-only from the snapshot: their run files are not in this repository. The script only reads run files.
+again from them: the replays of Experiments 029 and 032, the training of the tree search runs of Experiment 027 and of
+every Boltzmann search run (Experiments 030, 031, 033 and 035), and every search of the run with 7 rollouts per action.
+Two parts come only from the snapshot, because their run files are not in this repository: the Monte Carlo 2 runs of
+report 017, and the tree search runs of Experiment 024 (copied from the snapshot of report 022 on the branch
+work/filtering-prescore). The script only reads run files. The two block diagrams (025-tree-search-blocks.png and
+025-boltzmann-search-blocks.png) hold no results.
 
     python documentation/website/scripts/generate_experiment_025_report.py
     python documentation/website/scripts/generate_experiment_025_report.py --runs <folder that holds the runs>
@@ -26,6 +29,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.lines import Line2D  # noqa: E402
+from matplotlib.patches import FancyBboxPatch  # noqa: E402
 from matplotlib.ticker import MaxNLocator, MultipleLocator  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -44,6 +48,12 @@ MONTE_CARLO_2 = "Monte Carlo 2 (report 017)"
 TRAINING_RUNS = {  # key: (the search, seed, run folder in the runs folder; None: the run is only in the snapshot)
     "monte_carlo_2_seed_1": (MONTE_CARLO_2, 1, None),
     "monte_carlo_2_seed_2": (MONTE_CARLO_2, 2, None),
+    "exp027_report_022_settings_seed_1": ("Tree search, settings of report 022 (Exp 027)", 1,
+                                          "exp027_tree_search_child_rule/report_022_settings/seed_1"),
+    "exp027_children_count_seed_1": ("Tree search, last version (Exp 027)", 1,
+                                     "exp027_tree_search_child_rule/children_count/seed_1"),
+    "exp027_children_ignored_seed_1": ("Last version, children ignored (Exp 027)", 1,
+                                       "exp027_tree_search_child_rule/children_ignored/seed_1"),
     "exp030_seed_1": ("1 rollout per action, T 0.005 (Exp 030)", 1, "exp030_boltzmann_search/seed_1"),
     "exp031_seed_1": ("4 rollouts per action, T 0.005 (Exp 031)", 1, "exp031_boltzmann_search_more_rollouts/seed_1"),
     "exp031_seed_2": ("4 rollouts per action, T 0.005 (Exp 031)", 2, "exp031_boltzmann_search_more_rollouts/seed_2"),
@@ -62,14 +72,25 @@ TRAINING_RUNS = {  # key: (the search, seed, run folder in the runs folder; None
     "exp033_scoring_20_seed_1": ("7 rollouts, T 0.0025, 20 scoring epochs (Exp 033)", 1,
                                  "exp033_boltzmann_search_settings/scoring_20_epochs/seed_1"),
 }
-SETTING_PANELS = ("exp033_rollouts_7_seed_1", "exp033_rollouts_4_seed_1", "exp033_rollouts_10_seed_1",
-                  "exp033_temperature_0.00125_seed_1", "exp033_temperature_0.005_seed_1", "exp033_scoring_5_seed_1",
-                  "exp033_scoring_20_seed_1")
-STOPPED_RUN = "exp030_seed_2"  # stopped after 8 generations: only its first search is used
-FIRST_SEARCHES = (  # from top to bottom in the chart: the searches that measured most first
+SETTINGS = {  # the setting of every finished Boltzmann search run: rollouts per action, scoring epochs, temperature
+    "exp030_seed_1": (1, 10, 0.005), "exp033_scoring_5_seed_1": (7, 5, 0.0025),
+    "exp031_seed_1": (4, 10, 0.005), "exp031_seed_2": (4, 10, 0.005), "exp031_seed_3": (4, 10, 0.005),
+    "exp033_rollouts_4_seed_1": (4, 10, 0.0025), "exp033_rollouts_7_seed_1": (7, 10, 0.0025),
+    "exp033_temperature_0.00125_seed_1": (7, 10, 0.00125), "exp033_temperature_0.005_seed_1": (7, 10, 0.005),
+    "exp033_rollouts_10_seed_1": (10, 10, 0.0025),
+}
+SETTING_COLUMNS = {  # the columns of the settings chart, from the least to the most measuring, with their group
+    (1, 10): "little", (7, 5): "little", (4, 10): "some", (7, 10): "enough", (10, 10): "enough"}
+SETTING_GROUPS = {"enough": ("at least 7 rollouts with 10 scoring epochs", "#08519c"),
+                  "some": ("4 rollouts", "#4a98c9"), "little": ("1 rollout, or 5 scoring epochs", "#8a8f98")}
+BETTER_PANELS = ("exp033_rollouts_7_seed_1", "exp033_temperature_0.00125_seed_1", "exp033_rollouts_10_seed_1",
+                 "exp033_temperature_0.005_seed_1")
+TREE_SEARCH_PANELS = ("exp027_report_022_settings_seed_1", "exp027_children_count_seed_1",
+                      "exp027_children_ignored_seed_1")
+FIRST_SEARCHES = (  # the searches that measured most first; the run with 20 scoring epochs was stopped
     "exp033_rollouts_10_seed_1", "exp033_rollouts_7_seed_1", "exp033_temperature_0.00125_seed_1",
     "exp033_temperature_0.005_seed_1", "exp033_scoring_20_seed_1", "exp033_scoring_5_seed_1",
-    "exp033_rollouts_4_seed_1", "exp031_seed_1", "exp031_seed_2", "exp031_seed_3", "exp030_seed_1", STOPPED_RUN)
+    "exp033_rollouts_4_seed_1", "exp031_seed_1", "exp031_seed_2", "exp031_seed_3", "exp030_seed_1")
 SAME_NETWORK_AND_SCORING = FIRST_SEARCHES[:4] + ("exp033_rollouts_4_seed_1",)  # Exp 033 with 10 scoring epochs
 REPLAYED_SEARCHES = {  # Experiment 029: the search, and its name in the chart
     "Tree search: Today": "tree search, settings of report 022",
@@ -81,10 +102,14 @@ EXP031_REPLAY = "4 rollouts per action, at most 4 for one (031)"
 
 EPOCHS_PER_GENERATION, GENERATIONS = 30, 10
 LAST_EPOCHS = 10
+LAST_EPOCHS_OF_EXP024 = 3  # Experiment 024 kept only the mean of the last 3 epochs of a run
 WIDENED_FIRST = 5_000  # parameters after the first action: widening to 32 channels gives 10,528, others at most 2,960
 BOLTZMANN_COLOR, MONTE_CARLO_2_COLOR, RUNNER_UP_COLOR, OTHER_COLOR = "tab:blue", "tab:orange", "tab:green", "#bbbbbb"
+TREE_SEARCH_COLOR = "tab:brown"
 TEMPERATURE_COLOR = dict(zip(TEMPERATURES_032, ("tab:blue", "tab:purple", "tab:brown", "tab:gray")))
 REPLAY_COLOR = dict(zip(REPLAYED_SEARCHES.values(), ("tab:gray", "tab:brown", "tab:blue")))
+BLOCK_COLORS = {"step": ("#f3f4f6", "#6b7280"), "training": ("#dbeafe", "tab:blue"), "result": ("#dcfce7", "tab:green")}
+DIAGRAM_INK, NOT_MEASURED_COLOR = "#374151", "#9ca3af"
 
 
 # Reading the runs -------------------------------------------------------------------------------
@@ -161,11 +186,10 @@ def updated_snapshot(runs: Path) -> dict:
         snapshot["replays_032"] = replays_032(read_json(runs / REPLAYS_032))
     if (runs / MEASURED_RUN / "board/simulations").is_dir():
         snapshot["measurements"] = searches_of_run(runs / MEASURED_RUN)
-    folders = {key: folder for key, (_, _, folder) in TRAINING_RUNS.items()}
-    folders[STOPPED_RUN] = "exp030_boltzmann_search/seed_2"
     for key in FIRST_SEARCHES:
-        if (runs / folders[key] / "board/simulations/simulation_gen_0.json").is_file():
-            snapshot.setdefault("first_searches", {})[key] = searches_of_run(runs / folders[key])[0]
+        folder = runs / TRAINING_RUNS[key][2]
+        if (folder / "board/simulations/simulation_gen_0.json").is_file():
+            snapshot.setdefault("first_searches", {})[key] = searches_of_run(folder)[0]
     SNAPSHOT.parent.mkdir(parents=True, exist_ok=True)
     SNAPSHOT.write_text(json.dumps(snapshot, indent=1), encoding="utf-8")
     return snapshot
@@ -189,12 +213,199 @@ def save(fig, name: str) -> None:
     print(f"drawn: {ASSETS / name}")
 
 
+# Block diagrams ---------------------------------------------------------------------------------
+
+def diagram_axis(width: float, height: float):
+    """An empty drawing area measured in inches."""
+    fig, axis = plt.subplots(figsize=(width, height))
+    axis.set_xlim(0, width)
+    axis.set_ylim(0, height)
+    axis.set_aspect("equal")
+    axis.axis("off")
+    return fig, axis
+
+
+def draw_arrow(axis, start: tuple[float, float], end: tuple[float, float], color: str = DIAGRAM_INK,
+               style: str = "-") -> None:
+    axis.annotate("", xy=end, xytext=start, arrowprops={"arrowstyle": "-|>", "color": color, "lw": 1.5, "ls": style,
+                                                        "shrinkA": 0, "shrinkB": 0, "mutation_scale": 13})
+
+
+def draw_block_chain(axis, blocks: list[tuple[str, str]], bottom: float, width: float, height: float,
+                     gap: float) -> list[float]:
+    """Blocks (text, kind) from left to right with arrows between them; returns the middle of each block."""
+    middles = []
+    for position, (text, kind) in enumerate(blocks):
+        left = .1 + position * (width + gap)
+        face, edge = BLOCK_COLORS[kind]
+        axis.add_patch(FancyBboxPatch((left, bottom), width, height, boxstyle="round,pad=0,rounding_size=.1",
+                                      facecolor=face, edgecolor=edge, lw=1.5))
+        axis.text(left + width / 2, bottom + height / 2, text, ha="center", va="center", fontsize=11, linespacing=1.4)
+        if position:
+            draw_arrow(axis, (left - gap, bottom + height / 2), (left, bottom + height / 2))
+        middles.append(left + width / 2)
+    return middles
+
+
+def draw_way_back(axis, start_x: float, end_x: float, edge_y: float, turn_y: float, text: str) -> None:
+    """An arrow that leaves the chain at start_x, runs along turn_y and comes back to the chain at end_x."""
+    axis.plot([start_x, start_x, end_x], [edge_y, turn_y, turn_y], color=DIAGRAM_INK, lw=1.5)
+    draw_arrow(axis, (end_x, turn_y), (end_x, edge_y))
+    axis.text((start_x + end_x) / 2, turn_y + (.08 if turn_y > edge_y else -.08), text, ha="center",
+              va="bottom" if turn_y > edge_y else "top", fontsize=11.5, color=DIAGRAM_INK)
+
+
+def draw_tree_example(axis) -> None:
+    """A made-up search tree in which one rollout goes down to a new child."""
+    network = (3.6, 2.55)
+    root_actions = [(1.6, 1.55), (2.6, 1.55), (3.6, 1.55), (4.6, 1.55), (5.6, 1.55)]
+    children = [(1.9, .5), (2.6, .5), (3.3, .5)]  # of the second root action
+    for x, y in root_actions:
+        axis.plot([network[0], x], [network[1], y], color="#d1d5db", lw=1.3, zorder=1)
+    for x, y in children:
+        axis.plot([root_actions[1][0], x], [root_actions[1][1], y], color="#d1d5db", lw=1.3, zorder=1)
+    axis.plot([network[0], root_actions[1][0], children[2][0]], [network[1], root_actions[1][1], children[2][1]],
+              color=BOLTZMANN_COLOR, lw=3, zorder=2)
+    axis.plot(*network, "s", color="black", ms=15, zorder=3)
+    for position, (x, y) in enumerate(root_actions):
+        scored = position < 3
+        axis.plot(x, y, "o", ms=16, zorder=3, mfc="#6b7280" if scored else "white",
+                  mec="#6b7280" if scored else NOT_MEASURED_COLOR)
+    for x, y in children[:2]:
+        axis.plot(x, y, "o", ms=16, color="#6b7280", zorder=3)
+    axis.plot(*children[2], "o", ms=16, color=BOLTZMANN_COLOR, zorder=3)
+    axis.annotate("", xy=(2.8, 1.48), xytext=(3.42, .66), zorder=4,
+                  arrowprops={"arrowstyle": "-|>", "color": "tab:red", "lw": 1.6, "ls": "--", "mutation_scale": 13,
+                              "connectionstyle": "arc3,rad=.45"})
+    for y, name in ((network[1], "network now"), (1.55, "root actions"), (.5, "children")):
+        axis.text(.1, y, name, va="center", fontsize=11.5, color=DIAGRAM_INK)
+
+
+def draw_legend_column(axis, left: float, top: float, rows: list[tuple[dict, str]]) -> None:
+    """A marker or a line, and its meaning, one below the other."""
+    for position, (style, meaning) in enumerate(rows):
+        y = top - .43 * position
+        if style.get("marker"):
+            axis.plot(left, y, **style)
+        else:
+            axis.plot([left - .15, left + .15], [y, y], **style)
+        axis.text(left + .32, y, meaning, va="center", fontsize=11.5, color=DIAGRAM_INK)
+
+
+def draw_tree_search_blocks() -> None:
+    """How one Boltzmann tree search works: its steps as a chain, and one rollout in a small tree."""
+    fig, axis = diagram_axis(11.2, 6)
+    bottom, height = 4.15, 1.05
+    middles = draw_block_chain(axis, [
+        ("List the\nroot actions", "step"), ("Draw one:\nbetter score,\nhigher chance", "step"),
+        ("Scored\nalready?", "step"), ("Apply, train\n10 epochs,\nscore", "training"),
+        ("Mix it into\nthe scores\nabove it", "step"), ("Return the\nbest root\naction", "result"),
+    ], bottom, 1.53, height, .36)
+    draw_way_back(axis, middles[2], middles[1], bottom + height, bottom + height + .35,
+                  "yes: go down, draw among its children")
+    axis.text((middles[2] + middles[3]) / 2, bottom + height / 2 + .08, "no", ha="center", fontsize=11.5,
+              color=DIAGRAM_INK)
+    draw_way_back(axis, middles[4], middles[1], bottom, bottom - .35,
+                  "next rollout, until the budget is used (1 to 2 rollouts per root action)")
+    axis.text(.1, 3.05, "One rollout in the tree (example)", fontsize=12, fontweight="bold")
+    draw_tree_example(axis)
+    draw_legend_column(axis, 6.75, 2.55, [
+        ({"marker": "o", "ms": 11, "color": "#6b7280"}, "scored: trained once"),
+        ({"marker": "o", "ms": 11, "mfc": "white", "mec": NOT_MEASURED_COLOR}, "not scored yet: only a prescore"),
+        ({"color": BOLTZMANN_COLOR, "lw": 3}, "the way of this rollout"),
+        ({"marker": "o", "ms": 11, "color": BOLTZMANN_COLOR}, "new child: trained and scored now"),
+        ({"color": "tab:red", "lw": 1.6, "ls": "--"}, "its score changes the score above it")])
+    save(fig, "025-tree-search-blocks.png")
+
+
+def draw_boltzmann_search_blocks() -> None:
+    """How one Boltzmann search works: its steps as a chain, and what it knows of the actions at the end."""
+    fig, axis = diagram_axis(11.2, 5.75)
+    bottom, height = 4.3, 1.05
+    middles = draw_block_chain(axis, [
+        ("List the\nactions, once", "step"), ("Draw one:\nbetter mean,\nhigher chance", "step"),
+        ("Apply, train\n10 epochs,\nscore", "training"), ("Add the score\nto this action's\nscores", "step"),
+        ("Return the\naction with the\nbest mean", "result"),
+    ], bottom, 1.75, height, .55)
+    draw_way_back(axis, middles[3], middles[1], bottom, bottom - .35, "next rollout (7 per possible action)")
+    axis.text(.1, 3.2, "What the search knows at the end (example)", fontsize=12, fontweight="bold")
+    rows = [  # name, the places of its scores (made up), what the row shows
+        ("action A", (4.2, 4.45, 4.6, 4.75, 4.9, 5.05), "chosen"), ("action B", (4.0, 4.2, 4.45, 4.6, 4.8), "measured"),
+        ("action C", (5.2,), "measured"), ("action D", (2.6, 3.0), "measured"), ("action E", (), "not measured")]
+    for position, (name, scores, state) in enumerate(rows):
+        y = 2.7 - .46 * position
+        color = "tab:green" if state == "chosen" else "#6b7280"
+        axis.text(.1, y, name, va="center", fontsize=11.5, color=DIAGRAM_INK)
+        axis.plot([1.2, 5.7], [y, y], color="#e5e7eb", lw=1, zorder=1)
+        axis.plot(scores, [y] * len(scores), "o", color=color, ms=8, alpha=.55, mec="none", zorder=2)
+        if scores:
+            mean = statistics.fmean(scores)
+            axis.plot([mean, mean], [y - .17, y + .17], color=color, lw=3, zorder=3)
+        else:
+            axis.text(3.45, y, "not measured yet, only a prescore", ha="center", va="center", fontsize=11.5,
+                      color="#6b7280", backgroundcolor="white")
+    draw_arrow(axis, (1.2, .45), (5.7, .45), color=NOT_MEASURED_COLOR)
+    axis.text(3.45, .36, "score", ha="center", va="top", fontsize=11.5, color=DIAGRAM_INK)
+    draw_legend_column(axis, 6.45, 2.7, [
+        ({"marker": "o", "ms": 8, "color": "#6b7280", "alpha": .55}, "one score, each with a new training seed"),
+        ({"marker": "|", "ms": 13, "mew": 3, "color": "#6b7280"}, "mean score"),
+        ({"marker": "o", "ms": 8, "color": "tab:green"}, "chosen: best mean score")])
+    axis.text(6.3, 1.2, "Action C was measured only once: its high\nscore can be luck, so it cannot win.",
+              va="center", fontsize=11.5, color=DIAGRAM_INK, linespacing=1.4)
+    save(fig, "025-boltzmann-search-blocks.png")
+
+
 # Charts -----------------------------------------------------------------------------------------
+
+def chart_tree_search_first_actions(snapshot: dict) -> None:
+    """Every run of Experiment 024: which action its first search chose, and where the run ended."""
+    runs_of_action: dict[str, list[dict]] = {}
+    for run in snapshot["tree_search_runs"]:
+        runs_of_action.setdefault(run["first_action"], []).append(run)
+    best_first = sorted(runs_of_action.items(),
+                        key=lambda item: -statistics.fmean(run["validation_accuracy"] for run in item[1]))
+    fig, axis = plt.subplots(figsize=(5.6, 4.6))
+    for position, (action, runs) in enumerate(best_first):
+        for run in runs:
+            axis.plot(100 * run["validation_accuracy"], position, "o", ms=8, mec="#4b5563", alpha=.8,
+                      mfc="#4b5563" if run["seed"] == 1 else "white")
+        mean = statistics.fmean(run["validation_accuracy"] for run in runs)
+        first_score = statistics.fmean(run["score_in_first_search"] for run in runs)
+        axis.plot([100 * mean] * 2, [position - .32, position + .32], color="black", lw=2, zorder=3)
+        axis.text(1.03, position, f"{first_score:.3f}", transform=axis.get_yaxis_transform(), va="center", fontsize=9)
+        print(f"Experiment 024, first action {action}: {len(runs)} runs (seeds {sorted(run['seed'] for run in runs)}), "
+              f"mean {mean:.3f}, score in the first search {first_score:.3f}")
+    axis.text(1.03, -1, "score in the\nfirst search", transform=axis.get_yaxis_transform(), va="center", fontsize=8.5,
+              color="gray")
+    axis.set_yticks(range(len(best_first)),
+                    [f"{action} ({len(runs)} run{'s' if len(runs) > 1 else ''})" for action, runs in best_first],
+                    fontsize=9)
+    axis.set_ylim(len(best_first) - .4, -.6)
+    axis.set_xlabel("Validation accuracy (%), mean of the last 3 epochs")
+    axis.grid(True, axis="x", alpha=.3)
+    axis.legend(handles=[
+        Line2D([], [], marker="o", ls="", ms=8, color="#4b5563", label="run of seed 1"),
+        Line2D([], [], marker="o", ls="", ms=8, mfc="white", mec="#4b5563", label="run of seed 2"),
+        Line2D([], [], color="black", lw=2, label="mean of the runs")], fontsize=8.5, ncol=3, columnspacing=1,
+        loc="lower center", bbox_to_anchor=(.3, 1))
+    save(fig, "025-tree-search-first-action.png")
+
+
+def print_tree_search_next_to_monte_carlo_2(snapshot: dict) -> None:
+    """The runs of Experiment 024 next to Monte Carlo 2 on the same seed, both with the measure of Experiment 024."""
+    for seed in (1, 2):
+        reference = statistics.fmean(
+            snapshot["training"][f"monte_carlo_2_seed_{seed}"]["val_acc"][-LAST_EPOCHS_OF_EXP024:])
+        accuracies = [run["validation_accuracy"] for run in snapshot["tree_search_runs"] if run["seed"] == seed]
+        better = sum(accuracy > reference for accuracy in accuracies)
+        print(f"Experiment 024, seed {seed}: mean {statistics.fmean(accuracies):.1%}, {min(accuracies):.1%} to "
+              f"{max(accuracies):.1%}; Monte Carlo 2 {reference:.1%}, {better} of {len(accuracies)} runs above it")
+
 
 def chart_replays(snapshot: dict) -> None:
     """Left: tree searches and the Boltzmann search replayed on measured actions (Experiment 029). Right: the
     Boltzmann search with more rollouts and other temperatures (Experiment 032)."""
-    fig, (left, right) = plt.subplots(1, 2, figsize=(12, 4.4))
+    fig, (left, right) = plt.subplots(1, 2, figsize=(9.6, 4.4))
     for name, points in snapshot["replays_029"]["gains"].items():
         points = sorted(points, key=lambda point: point["trainings_per_action"])
         budget = [point["trainings_per_action"] for point in points]
@@ -206,7 +417,8 @@ def chart_replays(snapshot: dict) -> None:
     left.set_xlabel("Trainings per possible action")
     left.set_ylabel("Gain over a random action (accuracy points)")
     left.set_title("a) Tree search and Boltzmann search (Exp 029)", fontsize=10)
-    left.legend(fontsize=8, loc="upper left")
+    left.set_ylim(top=6.4)
+    left.legend(fontsize=8.5, loc="upper left")
     for temperature in TEMPERATURES_032:
         points = sorted((search for search in snapshot["replays_032"]
                          if search["temperature"] == temperature and search["setting"] != EXP031_REPLAY),
@@ -217,12 +429,13 @@ def chart_replays(snapshot: dict) -> None:
               + ", ".join(f"{point['rollouts_per_action']} {100 * point['mean']:.2f}" for point in points))
     [exp031] = [search for search in snapshot["replays_032"] if search["setting"] == EXP031_REPLAY]
     right.plot([4], [100 * exp031["mean"]], "s", color="black", ms=7,
-               label="4 rollouts, an action measured at most 4 times (Exp 031)")
+               label="4 rollouts, at most 4 per action (Exp 031)")
     print(f"Experiment 032, Exp 031 settings: {100 * exp031['mean']:.2f}")
     right.set_xlabel("Rollouts per possible action")
     right.set_ylabel("Gain over a random action (accuracy points)")
-    right.set_title("b) Boltzmann search: rollouts and temperature (Exp 032)", fontsize=10)
-    right.legend(fontsize=8, loc="lower right")
+    right.set_title("b) Rollouts and temperature (Exp 032)", fontsize=10)
+    right.set_ylim(bottom=.55)
+    right.legend(fontsize=8.5, loc="lower right")
     for axis in (left, right):
         axis.grid(True, alpha=.3)
     fig.tight_layout()
@@ -230,11 +443,11 @@ def chart_replays(snapshot: dict) -> None:
 
 
 def mark_generations(axes) -> None:
-    """Ticks and gray lines at every generation boundary, generation numbers on top of the first axis."""
+    """A gray line at every generation boundary, a tick at every second one, generation numbers on top."""
     total = EPOCHS_PER_GENERATION * GENERATIONS
     for axis in axes:
         axis.set_xlim(0, total)
-        axis.xaxis.set_major_locator(MultipleLocator(EPOCHS_PER_GENERATION))
+        axis.xaxis.set_major_locator(MultipleLocator(2 * EPOCHS_PER_GENERATION))
         axis.grid(False, axis="x")
         axis.grid(True, axis="y", alpha=.3)
         for boundary in range(EPOCHS_PER_GENERATION, total, EPOCHS_PER_GENERATION):
@@ -242,25 +455,41 @@ def mark_generations(axes) -> None:
     top = axes[0].secondary_xaxis("top")
     top.set_xticks([EPOCHS_PER_GENERATION * (generation + .5) for generation in range(GENERATIONS)],
                    [str(generation) for generation in range(GENERATIONS)])
-    top.tick_params(length=0, labelsize=7)
+    top.tick_params(length=0, labelsize=8)
     top.set_xlabel("Generation", fontsize=8)
 
 
-def plot_run(accuracy, size, run: dict, color: str, name: str) -> tuple[int, float, str, str]:
-    """Training accuracy bold, validation accuracy dotted, parameters (thousands) below. Returns where the line ends,
-    its last-epochs accuracy, its color and the label for its end."""
+def mean_of_the_last_epochs(values: list[float]) -> list[float]:
+    """At every epoch the mean of the last LAST_EPOCHS values, fewer at the start."""
+    return [statistics.fmean(values[max(0, end - LAST_EPOCHS):end]) for end in range(1, len(values) + 1)]
+
+
+def plot_run(axes, run: dict, color: str, name: str) -> tuple[int, float, str, str]:
+    """Validation accuracy (every epoch dotted, its running mean solid), training accuracy and parameters (thousands),
+    one axis each. Returns where the line ends, its last-epochs accuracy, its color and the label for its end."""
+    validation, training, size = axes
     epochs = range(1, len(run["val_acc"]) + 1)
-    accuracy.plot(epochs, run["train_acc"], color=color, lw=2.2, zorder=4)
-    accuracy.plot(epochs, run["val_acc"], color=color, lw=1, ls=":", alpha=.7, zorder=3)
+    validation.plot(epochs, run["val_acc"], color=color, lw=.8, ls=":", alpha=.55, zorder=3)
+    validation.plot(epochs, mean_of_the_last_epochs(run["val_acc"]), color=color, lw=1.8, zorder=4)
+    training.plot(epochs, run["train_acc"], color=color, lw=2.2, zorder=4)
     size.plot(epochs, [parameters / 1000 for parameters in run["parameters"]], color=color, lw=2.2,
               drawstyle="steps-mid")
     last = accuracy_of_the_last_epochs(run)
-    label = f"{last:.1%}" if run["finished"] else f"{last:.1%} so far"
+    label = f"{last:.1%}{'' if run['finished'] else ' so far'}"
     ends = [round(value, 3) for value in run["val_acc"][EPOCHS_PER_GENERATION - 1::EPOCHS_PER_GENERATION]]
-    print(f"{name}: {len(run['val_acc'])} epochs, validation of the last {LAST_EPOCHS} epochs {last:.4f}, "
-          f"{run['parameters'][-1]:,} parameters{'' if run['finished'] else ' (not finished)'}; validation at the "
-          f"end of each generation {ends}; parameters per generation {run['parameters'][::EPOCHS_PER_GENERATION]}")
+    print(f"{name}: {len(run['val_acc'])} epochs, last {LAST_EPOCHS} epochs: validation {last:.4f}, training "
+          f"{statistics.fmean(run['train_acc'][-LAST_EPOCHS:]):.4f}; {run['parameters'][-1]:,} parameters"
+          f"{'' if run['finished'] else ' (not finished)'}; validation at the end of each generation {ends}; "
+          f"parameters per generation {run['parameters'][::EPOCHS_PER_GENERATION]}")
     return len(run["val_acc"]), last, color, label
+
+
+def print_epochs_ahead(name: str, run: dict, reference: dict) -> None:
+    """In how many epochs of each generation the running mean of the validation accuracy is above the reference."""
+    pairs = list(zip(mean_of_the_last_epochs(run["val_acc"]), mean_of_the_last_epochs(reference["val_acc"])))
+    ahead = [sum(own > other for own, other in pairs[start:start + EPOCHS_PER_GENERATION])
+             for start in range(0, len(pairs), EPOCHS_PER_GENERATION)]
+    print(f"{name}: epochs ahead of Monte Carlo 2 in each generation {ahead}, from generation 2 on {sum(ahead[2:])}")
 
 
 def label_line_ends(axis, endings: list[tuple[int, float, str, str]]) -> None:
@@ -270,78 +499,107 @@ def label_line_ends(axis, endings: list[tuple[int, float, str, str]]) -> None:
     for position, (epoch, last, color, label) in enumerate(best_first):
         shift = (6 if position == 0 else -6) if close else 0
         axis.annotate(label, (epoch, last), xytext=(4, shift), textcoords="offset points", color=color, fontsize=8,
-                      va="center")
+                      va="center", zorder=5, bbox={"facecolor": "white", "edgecolor": "none", "alpha": .85, "pad": 1})
 
 
 def chart_training(snapshot: dict, panels: tuple[str, ...], references: dict[str, str], name: str) -> None:
-    """One panel per run in *panels*, each next to the Monte Carlo 2 run *references* names for it (if any)."""
+    """One column per run in *panels*, each next to the Monte Carlo 2 run *references* names for it (if any): validation
+    accuracy, training accuracy and parameters below each other."""
     training = snapshot["training"]
-    columns = 3
-    rows = math.ceil((len(panels) + 1) / columns)
-    fig = plt.figure(figsize=(14, 5.6 * rows))
-    grid = fig.add_gridspec(rows, columns, hspace=.4, wspace=.22)
-    for position, key in enumerate(panels):
-        panel = grid[position // columns, position % columns].subgridspec(2, 1, height_ratios=(3, 1.4), hspace=.08)
-        accuracy = fig.add_subplot(panel[0])
-        size = fig.add_subplot(panel[1], sharex=accuracy)
+    is_tree_search = panels[0] in TREE_SEARCH_PANELS
+    color = TREE_SEARCH_COLOR if is_tree_search else BOLTZMANN_COLOR
+    fig, grid = plt.subplots(3, len(panels), figsize=(min(10, 3.4 * len(panels)), 6.6), sharex=True, sharey="row",
+                             squeeze=False, height_ratios=(3, 2, 1.4), gridspec_kw={"hspace": .1, "wspace": .32})
+    for column, key in enumerate(panels):
+        axes = grid[:, column]
+        endings = [plot_run(axes, training[key], color, key)]
         reference = references.get(key)
-        endings = [plot_run(accuracy, size, training[key], BOLTZMANN_COLOR, key)]
         if reference in training:
-            endings.append(plot_run(accuracy, size, training[reference], MONTE_CARLO_2_COLOR,
-                                    f"{reference} (panel of {key})"))
-        label_line_ends(accuracy, endings)
-        accuracy.set_title(f"{training[key]['search']}, seed {training[key]['seed']}", fontsize=9.5, pad=24)
-        accuracy.set_ylim(.25, .97)
-        accuracy.tick_params(labelbottom=False)
-        size.set_ylim(0, 1100)
-        size.set_xlabel(f"Epoch ({EPOCHS_PER_GENERATION} per generation)")
-        if position % columns == 0:
-            accuracy.set_ylabel("Accuracy")
-            size.set_ylabel("Parameters\n(thousands)")
-        else:
-            accuracy.tick_params(labelleft=False)
-            size.tick_params(labelleft=False)
-        mark_generations([accuracy, size])
-    legend = fig.add_subplot(grid[(len(panels)) // columns, len(panels) % columns])
-    legend.axis("off")
-    legend.legend(handles=[
-        Line2D([], [], color=BOLTZMANN_COLOR, lw=2.2, label="Boltzmann search, the run of the panel"),
-        Line2D([], [], color=MONTE_CARLO_2_COLOR, lw=2.2, label=f"{MONTE_CARLO_2}, the same seed"),
-        Line2D([], [], color="gray", lw=2.2, label="training accuracy"),
-        Line2D([], [], color="gray", lw=1, ls=":", label="validation accuracy")], loc="upper left", fontsize=9)
-    legend.text(0, .35, f"Numbers at the line ends: validation accuracy,\nmean of the last {LAST_EPOCHS} epochs.",
-                transform=legend.transAxes, fontsize=9, color="gray", va="top")
+            endings.append(plot_run(axes, training[reference], MONTE_CARLO_2_COLOR, f"{reference} (panel of {key})"))
+            print_epochs_ahead(key, training[key], training[reference])
+        label_line_ends(axes[0], endings)
+        name_of_panel = training[key]["search"].replace(" (Exp", "\n(Exp")
+        axes[0].set_title(f"{name_of_panel}, seed {training[key]['seed']}", fontsize=8.5, pad=26)
+        axes[2].set_xlabel("Epoch")
+        mark_generations(axes)
+    for axis, label in zip(grid[:, 0], ("Validation accuracy", "Training accuracy", "Parameters\n(thousands)")):
+        axis.set_ylabel(label)
+    grid[0, 0].set_ylim(.3, .9)
+    grid[1, 0].set_ylim(.3, 1)
+    grid[2, 0].set_ylim(bottom=0)
+    handles = [
+        Line2D([], [], color=color, lw=2.2, label="Boltzmann tree search" if is_tree_search else "Boltzmann search"),
+        Line2D([], [], color=MONTE_CARLO_2_COLOR, lw=2.2, label="Monte Carlo 2, same seed"),
+        Line2D([], [], color="gray", lw=1.8, label=f"validation: mean of the last {LAST_EPOCHS} epochs"),
+        Line2D([], [], color="gray", lw=.8, ls=":", label="validation: every epoch")]
+    fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(.5, .045), ncol=min(4, 2 * len(panels)),
+               fontsize=8.5)
     save(fig, name)
 
 
-def chart_size_and_accuracy(snapshot: dict) -> None:
-    """Final size against final accuracy of every finished run, numbered from small to large with a key at the side;
-    the marker says what the first action was."""
-    fig, axis = plt.subplots(figsize=(8, 5))
-    finished = sorted((run for run in snapshot["training"].values() if run["finished"]),
-                      key=lambda run: run["parameters"][-1])
-    points = [(run["parameters"][-1] / 1000, accuracy_of_the_last_epochs(run)) for run in finished]
-    key = []
-    for number, (run, (x, y)) in enumerate(zip(finished, points), start=1):
-        color = MONTE_CARLO_2_COLOR if run["search"] == MONTE_CARLO_2 else BOLTZMANN_COLOR
-        axis.plot(x, y, "o" if widened_first(run) else "^", color=color, ms=9, mec="white")
-        neighbour_on_the_right = any(0 < other_x - x < 60 and abs(other_y - y) < .01 for other_x, other_y in points)
-        axis.annotate(str(number), (x, y), xytext=(-7 if neighbour_on_the_right else 7, 0), textcoords="offset points",
-                      ha="right" if neighbour_on_the_right else "left", va="center", fontsize=8)
-        key.append(f"{number}  {run['search']}, seed {run['seed']}: {y:.1%}")
-        print(f"{key[-1]}; {run['parameters'][-1]:,} parameters, {'widened' if widened_first(run) else 'small action'} "
-              f"first ({run['parameters'][EPOCHS_PER_GENERATION]:,} parameters after it)")
-    axis.text(1.03, 1, "\n".join(key), transform=axis.transAxes, va="top", fontsize=8, linespacing=1.7)
-    axis.legend(handles=[
-        Line2D([], [], marker="o", ls="", color=BOLTZMANN_COLOR, ms=8, label="Boltzmann search"),
-        Line2D([], [], marker="o", ls="", color=MONTE_CARLO_2_COLOR, ms=8, label=MONTE_CARLO_2),
-        Line2D([], [], marker="o", ls="", color="gray", ms=8, label="first action: widen to 32 channels (10,528 parameters)"),
-        Line2D([], [], marker="^", ls="", color="gray", ms=8, label="first action: a small one (1,504 to 2,960)")],
-        fontsize=8, loc="lower right")
-    axis.set_xlabel("Parameters at the end (thousands)")
-    axis.set_ylabel(f"Validation accuracy, mean of the last {LAST_EPOCHS} epochs")
-    axis.grid(True, alpha=.3)
-    save(fig, "025-size-and-accuracy.png")
+def chart_settings(snapshot: dict) -> None:
+    """Every finished Boltzmann search run by its setting (left) and by the size it reached (right), next to Monte Carlo
+    2. The color is the group of the setting, the marker says what the first action was."""
+    training = snapshot["training"]
+    fig, (by_setting, by_size) = plt.subplots(1, 2, figsize=(10, 4.9), sharey=True, width_ratios=(1.75, 1),
+                                              gridspec_kw={"wspace": .05})
+    columns = list(SETTING_COLUMNS)
+    for column, setting in enumerate(columns):
+        keys = sorted((key for key in SETTINGS if SETTINGS[key][:2] == setting),
+                      key=lambda key: accuracy_of_the_last_epochs(training[key]))
+        color = SETTING_GROUPS[SETTING_COLUMNS[setting]][1]
+        labels = []  # of each point: accuracy, x, temperature, seeds; two points with almost the same accuracy share one
+        for key in keys:
+            run = training[key]
+            accuracy = 100 * accuracy_of_the_last_epochs(run)
+            marker = "o" if widened_first(run) else "^"
+            if labels and accuracy - labels[-1]["accuracy"] < 1:
+                x = labels[-1]["x"] = column + .06
+                labels[-1]["seeds"].append(run["seed"])
+            else:
+                x = column - .12
+                labels.append({"accuracy": accuracy, "x": x, "temperature": SETTINGS[key][2], "seeds": [run["seed"]]})
+            by_setting.plot(x, accuracy, marker, color=color, ms=10, mec="white", zorder=3)
+            by_size.plot(run["parameters"][-1] / 1000, accuracy, marker, color=color, ms=10, mec="white", zorder=3)
+            reference = training.get(f"monte_carlo_2_seed_{run['seed']}")
+            difference = "no Monte Carlo 2 run" if reference is None else (
+                f"{accuracy - 100 * accuracy_of_the_last_epochs(reference):+.1f} points against Monte Carlo 2")
+            print(f"{SETTINGS[key]} {key}: {accuracy:.1f}%, {difference}, {run['parameters'][-1]:,} parameters, "
+                  f"{'widened' if widened_first(run) else 'small action'} first")
+        for label in labels:
+            seeds = f"seed{'s' if len(label['seeds']) > 1 else ''} {', '.join(map(str, label['seeds']))}"
+            by_setting.annotate(f"T {label['temperature']}\n{seeds}", (label["x"], label["accuracy"]), xytext=(8, 0),
+                                textcoords="offset points", va="center", fontsize=8, zorder=2,
+                                bbox={"facecolor": "white", "edgecolor": "none", "pad": 1})
+    references = [training[f"monte_carlo_2_seed_{seed}"] for seed in (1, 2)]
+    for reference in references:
+        accuracy = 100 * accuracy_of_the_last_epochs(reference)
+        for axis in (by_setting, by_size):
+            axis.axhline(accuracy, color=MONTE_CARLO_2_COLOR, lw=1.2, zorder=1)
+        by_size.plot(reference["parameters"][-1] / 1000, accuracy, "^", color=MONTE_CARLO_2_COLOR, ms=10, mec="white",
+                     zorder=3)
+    levels = " and ".join(f"{accuracy_of_the_last_epochs(reference):.1%}" for reference in references)
+    by_setting.text(-.42, 79.2, f"Monte Carlo 2: {levels} (seeds 1 and 2)", color="#b45309", fontsize=8.5)
+    by_setting.set_xticks(range(len(columns)), [f"{rollouts} rollout{'s' if rollouts > 1 else ''}\n{epochs} epochs"
+                                                for rollouts, epochs in columns])
+    by_setting.set_xlim(-.5, len(columns) - .35)
+    by_setting.set_ylim(67, 88)
+    by_setting.yaxis.set_major_locator(MultipleLocator(5))
+    by_setting.set_xlabel("Rollouts per action and scoring epochs of each (more measuring to the right)")
+    by_setting.set_ylabel(f"Validation accuracy (%), mean of the last {LAST_EPOCHS} epochs")
+    by_setting.set_title("a) By setting", fontsize=10)
+    by_size.set_xlabel("Parameters at the end (thousands)")
+    by_size.set_title("b) By size of the network", fontsize=10)
+    for axis in (by_setting, by_size):
+        axis.grid(True, axis="y", alpha=.3)
+        axis.set_axisbelow(True)
+    handles = [Line2D([], [], marker="s", ls="", color=color, ms=9, label=label)
+               for label, color in SETTING_GROUPS.values()]
+    handles += [Line2D([], [], marker="s", ls="", color=MONTE_CARLO_2_COLOR, ms=9, label="Monte Carlo 2"),
+                Line2D([], [], marker="o", ls="", color="#555555", ms=9, label="first action: widen to 32 channels"),
+                Line2D([], [], marker="^", ls="", color="#555555", ms=9, label="first action: a small one")]
+    fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(.5, -.03), ncol=3, fontsize=8.5)
+    save(fig, "025-settings.png")
 
 
 def best_mean_score(candidates: list[dict], large: bool) -> float | None:
@@ -367,41 +625,16 @@ def print_pooled_first_scores(first_searches: dict[str, dict]) -> None:
               f"{short_action_name(action)}")
 
 
-def chart_first_searches(snapshot: dict) -> None:
-    """How far widening was ahead of the best small action in the first search of every run, which of the two the
-    search chose, and where the run ended."""
-    fig, axis = plt.subplots(figsize=(11, 5.6))
-    labels = []
-    for position, key in enumerate(FIRST_SEARCHES):
-        candidates = snapshot["first_searches"][key]["candidates"]
+def print_first_searches(snapshot: dict) -> None:
+    """What the first search of every run chose, and how far the best widening to 32 channels was ahead of the best
+    small action in it, in accuracy points."""
+    for key in FIRST_SEARCHES:
+        candidates, run = snapshot["first_searches"][key]["candidates"], snapshot["training"][key]
         chosen = next(candidate for candidate in candidates if candidate["chosen"])
-        chose_widening = chosen["parameters"] > WIDENED_FIRST
-        widening, small = best_mean_score(candidates, large=True), best_mean_score(candidates, large=False)
-        run = snapshot["training"].get(key)
-        if run is None:
-            labels.append("1 rollout per action, T 0.005 (Exp 030), seed 2")
-            ending = "stopped"
-        else:
-            labels.append(f"{run['search']}, seed {run['seed']}")
-            ending = f"{accuracy_of_the_last_epochs(run):.1%}" + ("" if run["finished"] else " so far")
-        lead = None if widening is None or small is None else 100 * (widening - small)
-        if lead is None:
-            axis.text(.03, position, "widening was not measured twice", va="center", fontsize=8, color="gray")
-        else:
-            axis.barh(position, lead, color=BOLTZMANN_COLOR if chose_widening else "gray", height=.6)
-        axis.text(1.02, position, ending, transform=axis.get_yaxis_transform(), va="center", fontsize=9)
-        print(f"first search of {key}: chose {short_action_name(chosen['action'])} ({chosen['parameters']:,}); best "
-              f"widening {widening}, best small action {small}; run: {ending}")
-    axis.text(1.02, -1, "end of the run", transform=axis.get_yaxis_transform(), va="center", fontsize=8, color="gray")
-    axis.set_yticks(range(len(labels)), labels, fontsize=8)
-    axis.set_ylim(len(labels) - .4, -1.4)
-    axis.axvline(0, color="black", lw=.8)
-    axis.set_xlabel("Lead of widening to 32 channels over the best small action in the first search (accuracy points)")
-    axis.grid(True, axis="x", alpha=.3)
-    axis.legend(handles=[
-        Line2D([], [], color=BOLTZMANN_COLOR, lw=7, label="the search chose widening"),
-        Line2D([], [], color="gray", lw=7, label="the search chose a small action")], fontsize=8, loc="lower left")
-    save(fig, "025-first-search.png")
+        lead = 100 * (best_mean_score(candidates, large=True) - best_mean_score(candidates, large=False))
+        print(f"first search of {key}: chose {short_action_name(chosen['action'])} ({chosen['parameters']:,}); widening "
+              f"ahead by {lead:+.2f} points; the run is at {accuracy_of_the_last_epochs(run):.1%} after "
+              f"{len(run['val_acc'])} epochs")
     print_pooled_first_scores(snapshot["first_searches"])
 
 
@@ -415,6 +648,19 @@ def chosen_and_runner_up(candidates: list[dict]) -> tuple[dict, dict]:
     chosen = next(candidate for candidate in candidates if candidate["chosen"])
     measured_again = [candidate for candidate in candidates if len(candidate["scores"]) > 1 and candidate is not chosen]
     return chosen, max(measured_again, key=lambda candidate: statistics.fmean(candidate["scores"]))
+
+
+def measurements_until_the_choice_leads(candidates: list[dict]) -> int:
+    """After how many measurements of every action the chosen one has the best mean and keeps it to the end. An action
+    with fewer measurements counts with all it has; actions measured once cannot be chosen and are left out."""
+    chosen, _ = chosen_and_runner_up(candidates)
+    measured_again = [candidate for candidate in candidates if len(candidate["scores"]) > 1]
+    last_without_the_lead = 0
+    for count in range(1, max(len(candidate["scores"]) for candidate in candidates) + 1):
+        leader = max(measured_again, key=lambda candidate: statistics.fmean(candidate["scores"][:count]))
+        if leader is not chosen:
+            last_without_the_lead = count
+    return last_without_the_lead + 1
 
 
 def short_action_name(action: str) -> str:
@@ -456,14 +702,9 @@ def draw_search_measurements(axis, search: dict) -> None:
               lw=2, zorder=3)
     axis.plot(measurements, running_means(chosen["scores"]), color=BOLTZMANN_COLOR, lw=2.2, zorder=4)
     chosen_mean, runner_up_mean = statistics.fmean(chosen["scores"]), statistics.fmean(runner_up["scores"])
-    axis.set_title(f"After generation {search['generation']}: {len(candidates)} actions, {search['rollouts']} "
-                   f"rollouts, {search['minutes']:.0f} min", fontsize=9.5)
-    axis.text(.98, .03, f"chosen: {short_action_name(chosen['action'])}, {chosen['parameters']:,} p., "
-                        f"mean {chosen_mean:.4f} (n={len(chosen['scores'])})\n"
-                        f"2nd: {short_action_name(runner_up['action'])}, {runner_up['parameters']:,} p., "
-                        f"mean {runner_up_mean:.4f} (n={len(runner_up['scores'])})",
-              transform=axis.transAxes, ha="right", va="bottom", fontsize=7.5, zorder=1.5,
-              bbox={"facecolor": "white", "edgecolor": "none", "alpha": .85, "pad": 2})
+    axis.set_title(f"After generation {search['generation']}: {len(candidates)} actions,\n{search['rollouts']} "
+                   f"rollouts, {search['minutes']:.0f} min", fontsize=9)
+    axis.tick_params(labelsize=8.5)
     axis.grid(True, axis="y", alpha=.3)
     axis.set_xlim(.5, max(len(candidate["scores"]) for candidate in candidates) + .5)
     axis.xaxis.set_major_locator(MaxNLocator(integer=True))
@@ -471,29 +712,30 @@ def draw_search_measurements(axis, search: dict) -> None:
           f"rollouts, {search['minutes']} min; chosen {short_action_name(chosen['action'])} mean {chosen_mean:.4f} "
           f"of {len(chosen['scores'])}; 2nd {short_action_name(runner_up['action'])} mean {runner_up_mean:.4f} of "
           f"{len(runner_up['scores'])}; difference {chosen_mean - runner_up_mean:+.4f}; the shared seed explains "
-          f"{share_of_noise_from_the_shared_seed(candidates):.0%} of the spread of one score")
+          f"{share_of_noise_from_the_shared_seed(candidates):.0%} of the spread of one score; the chosen action leads "
+          f"for good after {measurements_until_the_choice_leads(candidates)} measurements of every action")
 
 
 def chart_measurements(snapshot: dict) -> None:
     """One panel per search of the 7-rollout run: the mean score of every action after each of its measurements."""
     searches = snapshot["measurements"]
     rows = math.ceil(len(searches) / 3)
-    fig, axes = plt.subplots(rows, 3, figsize=(16, 4.3 * rows), squeeze=False)
+    fig, axes = plt.subplots(rows, 3, figsize=(10, 2.9 * rows), squeeze=False)
     for axis, search in zip(axes.flat, searches):
         draw_search_measurements(axis, search)
     for axis in axes.flat[len(searches):]:
         axis.axis("off")
     for axis in axes[:, 0]:
-        axis.set_ylabel("Score (accuracy after 10 epochs)")
+        axis.set_ylabel("Mean score")
     for axis in axes[-1]:
-        axis.set_xlabel("Measurement of the action (1st, 2nd, ...)")
+        axis.set_xlabel("Measurements of the action")
     fig.legend(handles=[
         Line2D([], [], color=BOLTZMANN_COLOR, lw=2.2, label="chosen action: mean of its scores so far"),
         Line2D([], [], color=BOLTZMANN_COLOR, marker="o", ms=4, ls="", alpha=.45, label="chosen action: each score"),
         Line2D([], [], color=RUNNER_UP_COLOR, lw=2.2, label="second best mean at the end: mean so far"),
         Line2D([], [], color=OTHER_COLOR, lw=1, label="every other action: mean so far"),
         Line2D([], [], color=OTHER_COLOR, marker="o", ms=4, ls="", label="action measured only once")],
-        loc="upper center", bbox_to_anchor=(.5, .015), ncol=3, fontsize=9)
+        loc="upper center", bbox_to_anchor=(.5, .015), ncol=2, fontsize=9)
     fig.tight_layout(h_pad=1.6)
     save(fig, "025-measurements.png")
 
@@ -530,13 +772,14 @@ def experiment_035_section(snapshot: dict, chart: str | None) -> str:
             mc2_cells = f"{mc2_accuracy:.1%} | {reference['parameters'][-1]:,}"
             difference = f"{100 * (accuracy - mc2_accuracy):+.1f} points" if run["finished"] else "-"
         lines.append(f"| {seed} | {accuracy:.1%}{state} | {run['parameters'][-1]:,} | {mc2_cells} | {difference} |")
-    lines.append(f"\n> [!CAPTION] Table 5. Validation accuracy as the mean of the last {LAST_EPOCHS} epochs, and "
+    lines.append(f"\n> [!CAPTION] Table 6. Validation accuracy as the mean of the last {LAST_EPOCHS} epochs, and "
                  "parameters at the end. Monte Carlo 2 has no result for seed 3: that run of report 017 was stopped.")
     if chart is not None:
-        lines.append(f"\n![Experiment 035 training](/assets/experiments/{chart})\n\n> [!CAPTION] Figure 6. Every "
-                     "seed of Experiment 035 (blue) next to Monte Carlo 2 on the same seed (orange). Top: training "
-                     "accuracy (bold) and validation accuracy (thin dotted). Bottom: parameters in thousands. Gray "
-                     "lines: generation boundaries (30 epochs each); one action is applied at each.")
+        lines.append(f"\n![Experiment 035 training](/assets/experiments/{chart})\n\n> [!CAPTION] Figure 9. Every "
+                     "seed of Experiment 035 (blue) next to Monte Carlo 2 on the same seed (orange). Top: validation "
+                     "accuracy of every epoch (dotted) and its mean over the last 10 epochs (solid), which ends at the "
+                     "number on the right. Middle: training accuracy. Bottom: parameters in thousands. Gray lines: "
+                     "generation boundaries (30 epochs each); one action is applied at each.")
     return "\n".join(lines)
 
 
@@ -561,11 +804,16 @@ def main() -> None:
     parser.add_argument("--runs", type=Path, default=RUNS, help="the folder that holds the runs")
     arguments = parser.parse_args()
     snapshot = updated_snapshot(arguments.runs)
+    draw_tree_search_blocks()
+    draw_boltzmann_search_blocks()
+    chart_tree_search_first_actions(snapshot)
     chart_replays(snapshot)
-    chart_training(snapshot, SETTING_PANELS, dict.fromkeys(SETTING_PANELS, "monte_carlo_2_seed_1"),
-                   "025-training.png")
-    chart_size_and_accuracy(snapshot)
-    chart_first_searches(snapshot)
+    print_tree_search_next_to_monte_carlo_2(snapshot)
+    chart_training(snapshot, TREE_SEARCH_PANELS, dict.fromkeys(TREE_SEARCH_PANELS, "monte_carlo_2_seed_1"),
+                   "025-tree-search-training.png")
+    chart_settings(snapshot)
+    chart_training(snapshot, BETTER_PANELS, dict.fromkeys(BETTER_PANELS, "monte_carlo_2_seed_1"), "025-training.png")
+    print_first_searches(snapshot)
     chart_measurements(snapshot)
     write_experiment_035_section(snapshot)
 
