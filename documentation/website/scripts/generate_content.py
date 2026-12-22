@@ -156,6 +156,10 @@ def inline_markup(value: str, pages: list[Page]) -> str:
         value = value.replace(f"\x00CODE{index}\x00", code)
     # Table-friendly green plus marker used in experiment summary matrices.
     value = value.replace(":g+:", '<span class="green-plus">+</span>')
+    # A highlighted value, for example the best one in a table row: :g[98.4]:
+    value = re.sub(r":g\[([^\]]+)\]:", r'<span class="green-value">\1</span>', value)
+    # An image that is wider than the page scrolls sideways instead of being shrunk: :wide[![alt](source)]:
+    value = re.sub(r":wide\[(<img [^>]*>)\]:", r'<span class="wide-image" tabindex="0">\1</span>', value)
     return value
 
 
@@ -172,6 +176,7 @@ class MarkdownRenderer:
         self.code_lines: list[str] = []
         self.callout: list[str] = []
         self.callout_kind = "NOTE"
+        self.next_table_scrolls = False
 
     def render(self, markdown: str) -> tuple[str, list[dict[str, str | int]]]:
         """Render Markdown and return HTML with heading metadata."""
@@ -209,6 +214,9 @@ class MarkdownRenderer:
     def _render_line(self, raw_line: str) -> None:
         """Route one source line to the matching block handler."""
         line = raw_line.rstrip()
+        if line == ":scroll-table:" and not self.in_code:  # the table below gets a frame of fixed height that scrolls
+            self.next_table_scrolls = True
+            return
         if line.startswith("```"):
             self._toggle_code_block()
             return
@@ -285,7 +293,9 @@ class MarkdownRenderer:
         self._close_list()
         self._flush_callout()
         headers = [cell.strip() for cell in header.strip().strip("|").split("|")]
-        self.output.append('<div class="table-wrap"><table><thead><tr>')
+        frame = '<div class="table-wrap scroll-table" tabindex="0">' if self.next_table_scrolls else '<div class="table-wrap">'
+        self.next_table_scrolls = False
+        self.output.append(f"{frame}<table><thead><tr>")
         self.output.extend(f"<th>{inline_markup(cell, self.pages)}</th>" for cell in headers)
         self.output.append("</tr></thead><tbody>")
         for row in rows:

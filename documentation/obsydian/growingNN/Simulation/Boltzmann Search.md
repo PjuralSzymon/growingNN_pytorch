@@ -1,6 +1,6 @@
 [[Simulation]]
 
-The default search of `gnn.train_generations`: `gnn.BoltzmannSearch`, in `growingnn/simulation/simulation_algorithms/boltzmann_search_alg.py`. It measures the possible actions, the good ones several times, and returns the best one. It does not look further ahead than one action. How it came to be, and how it grew CIFAR-10 networks: report 025 (Boltzmann search).
+The default search of `gnn.train_generations`: `gnn.BoltzmannSearch`, in `growingnn/simulation/simulation_algorithms/boltzmann_search_alg.py`. It measures the possible actions, the good ones several times, and returns the best one. It does not look further ahead than one action. How it came to be, and how it grew CIFAR-10 networks: report 022 (Boltzmann search).
 
 ## Use
 
@@ -16,7 +16,7 @@ model, history = gnn.train_generations(model, train, val, generations=10, epochs
 
 ## Why measure an action again
 
-The score of an action comes from a short training, and another training seed gives another score. On CIFAR-10 the scores of one action under two seeds differ more than the scores of different actions (Experiment 029 in report 025). A search that measures every action once and takes the highest score often takes the luckiest action. The mean of several measurements is closer to the truth.
+The score of an action comes from a short training, and another training seed gives another score. On CIFAR-10 the scores of one action under two seeds differ more than the scores of different actions (Experiment 029 in report 022). A search that measures every action once and takes the highest score often takes the luckiest action. The mean of several measurements is closer to the truth.
 
 ## Algorithm
 

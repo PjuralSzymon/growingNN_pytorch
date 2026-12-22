@@ -14,7 +14,7 @@ The other searches of this folder are modules with a ``get_action`` function. Th
 so it is a class: ``RunningConfig.simulation_alg`` holds one object of it for the whole run, and its ``get_action`` has
 the same arguments and result as theirs.
 
-How the search came to be, and how it did on CIFAR-10: report 025 (Boltzmann search).
+How the search came to be, and how it did on CIFAR-10: report 022 (Boltzmann search).
 """
 
 from __future__ import annotations

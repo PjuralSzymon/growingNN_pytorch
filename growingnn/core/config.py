@@ -34,6 +34,7 @@ MAX_ADD_SEQ_LAYER_WEIGHT_MATRIX_SIZE = 1_000_000
 WIDEN_CONV_MAX_KERNEL_SIZE = 7  # the largest kernel side WidenConv grows a kernel to
 DEFAULT_NEURONS_SHRINK_RATIO = 0.5
 DEFAULT_NEURONS_GROW_RATIO = 1.5
+DOUBLED_NEURONS_DIFFERENCE = 0.1  # how much of the next neuron the two copies of a doubled neuron differ by
 DEFAULT_DROPOUT_RATE = 0.2
 
 TIME_EFFICIENCY_WEIGHT = 1.0
@@ -57,9 +58,9 @@ MCTS_UCB1_USE_SQRT = False  # False: legacy sum + log(N)/n; True: mean + sqrt(lo
 MCTS_PROPAGATE_ROLLOUT_VALUE = False  # montecarlo_alg only (False: return node.value; True: latest rollout); montecarlo_alg_2 always propagates the rollout
 
 # Boltzmann search (BS, growingnn/simulation/simulation_algorithms/boltzmann_search_alg.py), the default search.
-# The values are those of the best CIFAR-10 growth so far (report 025, Experiment 033).
+# The values are those of the best CIFAR-10 growth so far (report 022, Experiment 033).
 # A rollout measures one action. A search does BS_ROLLOUTS_PER_ACTION times as many as there are possible
-# actions, at most BS_MAX_ROLLOUTS; the CIFAR-10 searches of report 025 needed at most 540.
+# actions, at most BS_MAX_ROLLOUTS; the CIFAR-10 searches of report 022 needed at most 540.
 BS_MAX_ROLLOUTS = 1000
 BS_ROLLOUTS_PER_ACTION = 7.0
 # A measured action keeps its full chance for BS_VISIT_PATIENCE measurements; every further one multiplies its
@@ -82,6 +83,10 @@ SIMULATION_MIN_ALGORITHM_ITERATION_RUNS = 3
 
 # Training examples in the simulation set when no size is given.
 SIMULATION_SET_SIZE = 32
+
+# Architecture PDFs drawn by the experiment board and experiment scripts. Drawing takes time and needs
+# the Graphviz program `dot`; a run that does not want them sets this to False.
+DRAW_ARCHITECTURE_PDFS = True
 
 # LOGGING
 ENABLE_LOGGING = True

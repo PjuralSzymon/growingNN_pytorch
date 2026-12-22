@@ -1,16 +1,17 @@
-"""Draw the four networks of Experiment 018's stage 2 with the project's own graph drawer.
+"""Draw the networks of Experiment 018 with the project's own graph drawer.
 
 The networks are built by the experiment script itself (``experiments/exp021_tinystories_growth_settings.py``)
 and read as ``train_generations`` reads them, so the drawings show exactly what was trained. The step
 that reads earlier tokens is colored: blue for a convolution with kernel 3, orange for kernel 7, green
 for causal attention, yellow for the learned positions.
 
-Two kinds of images:
+The images:
 
 * ``018-stage2-network-<name>.png``: each whole network (six blocks, about 110 nodes, a very tall image).
 * ``018-stage2-architectures.png``: the report's figure, the three kinds of block the four networks are
   made of, each drawn as a network with that one block.
 * ``018-stage1-fixed-network-block.png``: the first of those alone, the block of stage 1's fixed network.
+* ``018-stage3-starting-networks.png``: the three whole networks that the growth runs start from.
 
 It needs torch and graphviz, so it is separate from the report generator, which reads only run files.
 The drawer is not in the public API yet, so it is imported from ``growingnn.utils``.
@@ -40,6 +41,12 @@ BLOCK_KINDS = {
     "Convolution block, kernel 3": {**SIX_BLOCKS, "steps": BLOCK},
     "Convolution block, kernel 7": {**SIX_BLOCKS, "steps": BLOCK, "kernel_size": 7},
     "Attention block, learned positions": {**SIX_BLOCKS, "steps": ATTENTION_BLOCK, "positions": True},
+}
+# The starting networks of the growth runs, drawn whole: title -> name in the experiment script.
+STARTING_NETWORKS = {
+    "Width 4, convolution": "width4",
+    "Width 4, with attention": "width4_attention_positions",
+    "Width 8, convolution": "width8",
 }
 TITLE_HEIGHT, GAP = 70, 60
 
@@ -86,12 +93,14 @@ def main() -> None:
     for name in STAGE_2_NETWORKS:
         image = draw(NETWORKS[name], ASSETS / f"018-stage2-network-{name}.png")
         print(f"{name}: {image.width} x {image.height}")
-    part = ASSETS / "018-stage2-architectures-part.png"
+    part = ASSETS / "018-architectures-part.png"
     blocks = {title: draw(network, part) for title, network in BLOCK_KINDS.items()}
+    starts = {title: draw(NETWORKS[name], part) for title, name in STARTING_NETWORKS.items()}
     part.unlink()
-    figure = side_by_side(blocks)
-    figure.save(ASSETS / "018-stage2-architectures.png")
-    print(f"018-stage2-architectures.png: {figure.width} x {figure.height}")
+    for name, images in (("018-stage2-architectures.png", blocks), ("018-stage3-starting-networks.png", starts)):
+        figure = side_by_side(images)
+        figure.save(ASSETS / name)
+        print(f"{name}: {figure.width} x {figure.height}")
     # Stage 1's fixed network is six of the first kind of block.
     blocks[next(iter(blocks))].save(ASSETS / "018-stage1-fixed-network-block.png")
 

@@ -102,3 +102,39 @@ def test_width_through_an_operation_with_values_and_indices_is_resizable():
 
         assert group.resizable and group.size == 8
         assert _names(group.absorbers) == {"head.weight"}
+
+
+class _GateTimesConvolution(nn.Module):
+    """head(gate(x) * conv(inner(x))): the gate's width is also the convolution's channel count."""
+
+    def __init__(self, groups: int):
+        super().__init__()
+        self.inner = nn.Linear(4, 8)
+        self.gate = nn.Linear(4, 8)
+        self.conv = nn.Conv1d(8, 8, 3, padding=1, groups=groups)
+        self.head = nn.Linear(8, 5)
+
+    def forward(self, x):
+        mixed = self.conv(self.inner(x).transpose(1, 2)).transpose(1, 2)
+        return self.head(self.gate(x) * mixed)
+
+
+def test_width_multiplied_by_a_depthwise_convolution_is_resizable_with_it():
+    traced = TracedModel.create(_GateTimesConvolution(groups=8), (1, 6, 4))
+
+    group = traced.layer_output_group("gate")
+
+    assert group.resizable and group.size == 8
+    assert {"gate.weight", "inner.weight"} <= _names(group.producer_params)
+    assert "conv.weight" in _names(group.features)
+
+
+def test_width_multiplied_by_a_grouped_convolution_is_blocked():
+    # A convolution with 4 groups keeps its 8 output channels whatever the gate does (they grow
+    # only in whole groups), so a wider gate alone would no longer fit the multiplication.
+    traced = TracedModel.create(_GateTimesConvolution(groups=4), (1, 6, 4))
+
+    group = traced.layer_output_group("gate")
+
+    assert group.blocked and not group.resizable
+    assert "gate" not in traced.resizable_layers()

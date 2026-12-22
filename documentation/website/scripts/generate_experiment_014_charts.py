@@ -116,27 +116,32 @@ def actions(runs):
 
 
 def search(runs):
-    figure, axes = plt.subplots(1, 3, figsize=(14, 4.4), layout='constrained')
+    figure, axes = plt.subplots(2, 2, figsize=(11, 8), layout='constrained')
+    axes = axes.flatten()
     total = close = 0
     for run, marker in zip(runs.values(), 'os^'):
-        margin, candidates, once = [], [], []
+        margin, candidates, once, measurements = [], [], [], []
         for data in run.searches.values():
             scores = sorted((c.get('selectionScore') or c['score'] for c in data['candidates']), reverse=True)
             margin.append(100 * (scores[0] - scores[1]))
             candidates.append(len(scores))
             once.append(100 * sum(c['visits'] == 1 for c in data['candidates']) / len(scores))
+            measurements.append(sum(c['visits'] for c in data['candidates']) / len(scores))
         total, close = total + len(margin), close + sum(m < 1 for m in margin)
         print(run.name, 'margins', [round(m, 2) for m in margin], 'candidates', candidates,
-              'once %', [round(o) for o in once],
+              'once %', [round(o) for o in once], 'measurements', [round(m, 2) for m in measurements],
               'minutes', [round(s['durationSec'] / 60) for s in run.searches.values()])
-        for axis, values in zip(axes, (margin, candidates, once)):
+        for axis, values in zip(axes, (margin, candidates, once, measurements)):
             axis.plot(list(run.searches), values, marker=marker, label=run.name)
     print('close', close, 'of', total)
     axes[0].axhline(1, color='black', ls='--', lw=1)
-    for axis, label in zip(axes, ('Lead of the best over the second (pp)', 'Candidates in the search',
-                                  'Candidates measured only once (%)')):
+    axes[3].axhline(1, color='black', ls='--', lw=1)
+    for axis, label in zip(axes, ('Lead of the best over the second\n(pp of validation accuracy)',
+                                  'Candidates in the search', 'Candidates measured only once (%)',
+                                  'Mean measurements per candidate')):
         axis.set_ylabel(label)
         axis.set_xlabel('Search after generation')
+        axis.set_xticks(range(GENERATIONS - 1))
         axis.set_ylim(bottom=0)
         axis.grid(alpha=.25)
         axis.legend(fontsize=8)

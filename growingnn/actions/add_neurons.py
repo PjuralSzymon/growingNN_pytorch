@@ -20,7 +20,8 @@ class AddNeurons(Action):
     *layer* is any layer whose weight is a matrix (``nn.Linear``, GPT-2's ``Conv1D``, a home-made
     dense layer). Every layer that reads the output grows with it. The weights are rescaled with
     the quasi-identity (see ``layer_output_resize.reproject_axis``), so the network computes almost
-    what it did before.
+    what it did before. Ratio 2.0 makes two copies of every neuron, told apart by a small difference
+    so that both can learn (see ``layer_output_resize.tell_copies_apart``).
     """
 
     def _execute(self, traced: TracedModel):

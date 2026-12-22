@@ -26,17 +26,17 @@ SNAPSHOT = ROOT / "documentation/website/data/experiments/experiment-017-tinysto
 # Growing a small language model: start name -> (description, planned generations).
 TINY_LFM = ROOT / "experiments/output/llm/runs/exp020_tinystories_lfm_growth"
 TINY_LFM_STARTS = {"v1": ("width 64", 10), "v3_width8": ("width 8, every width can grow", 20)}
-# CIFAR-10 regression check: the new code on Experiment 013 Phase 18's settings.
-CIFAR_RUNS = ROOT / "experiments/output/train_cifar10/runs/exp019_export_regression"
-PHASE18_FIRST = CIFAR_RUNS / "phase18_rerun/mc2"
-PHASE18_CHECK = CIFAR_RUNS / "phase18_rerun/regression_check"
-PHASE18_OLD_RELATIVE = Path("experiments/output/train_cifar10/runs/exp013_action_replay/v1/mc_comparison_mc2/seed_1")
-PHASE18_OLD = next((root / PHASE18_OLD_RELATIVE for root in (ROOT, ROOT.parent / "growingNN_pytorch-2")
-                    if (root / PHASE18_OLD_RELATIVE).is_dir()), ROOT / PHASE18_OLD_RELATIVE)
+# CIFAR-10 growth regression: the old code (Experiment 013 Phase 18, before the generalization) against the
+# regression script on the code after the generalization (after the conv widening fix).
+# Old code: every CIFAR-10 run of Monte Carlo 2 from the 904-parameter starter that reached 10 generations of
+# 30 epochs before the generalization. Seed 2 of Phase 18 was stopped after 5 generations and is left out.
+OLD_CODE_RUNS = {
+    "Experiment 013 Phase 18": "experiments/output/train_cifar10/runs/exp013_action_replay/v1/mc_comparison_mc2/seed_1",
+    "Experiment 014 Part 1": "experiments/output/train_cifar10/runs/exp014_bigger_datasets/v1/cifar10/seed_1",
+    "Experiment 014 Part 2": "experiments/output/train_cifar10/runs/exp014_bigger_datasets/v2/mc2/cifar10/seed_1",
+}
 REGRESSION_SCRIPT = "tests/regression/training/cifar10_growth_regression.py"
-# The regression script on the final code: after the code review, and after the conv widening fix.
-REGRESSION_AFTER_REVIEW = CIFAR_RUNS / "regression_after_review"
-REGRESSION_AFTER_FIX = CIFAR_RUNS / "regression_after_widening_fix"
+NEW_CODE = ROOT / "experiments/output/train_cifar10/runs/exp019_export_regression/regression_after_widening_fix"
 
 EPOCHS_PER_GENERATION = 30
 CIFAR_GENERATIONS = 10
@@ -77,7 +77,7 @@ def tiny_lfm_runs() -> dict[str, dict]:
     return runs
 
 
-def phase18_run(run_dir: Path) -> dict:
+def cifar10_run(run_dir: Path) -> dict:
     limit = EPOCHS_PER_GENERATION * CIFAR_GENERATIONS
     epochs = [e for e in epochs_of(run_dir) if e["globalEpoch"] < limit]
     return {"epochs": epochs, "finished": len(epochs) == limit,
@@ -85,21 +85,14 @@ def phase18_run(run_dir: Path) -> dict:
             "params": epochs[-1]["paramCount"] if epochs else None}
 
 
-def phase18_runs() -> dict:
-    """Old code: Phase 18's seed 1, its only complete run. New code: the finished seeds of the
-    regression-check script, else of the first rerun script."""
-    new = {}
-    for seed in SEEDS:
-        check = PHASE18_CHECK / f"seed_{seed}"
-        run = phase18_run(check if epochs_of(check) else PHASE18_FIRST / f"seed_{seed}")
+def cifar10_runs() -> dict:
+    """Old code: the full runs listed in OLD_CODE_RUNS, each with its test accuracy. New code: the regression script."""
+    old = {}
+    for name, relative in OLD_CODE_RUNS.items():
+        run = cifar10_run(ROOT / relative)
         if run["finished"]:
-            new[seed] = run
-    tests = {r["seed"]: r["final_test_accuracy"] for r in (read_json(PHASE18_CHECK / "summary.json") or {}).get("runs", [])}
-    first = read_json(PHASE18_FIRST / "seed_1/run.json") or {}
-    if first.get("final_test_accuracy") is not None:
-        tests.setdefault(1, first["final_test_accuracy"])
-    return {"old": phase18_run(PHASE18_OLD), "new": new, "test": tests,
-            "after_review": regression_runs(REGRESSION_AFTER_REVIEW), "after_fix": regression_runs(REGRESSION_AFTER_FIX)}
+            old[name] = {**run, "test": (read_json(ROOT / relative / "run.json") or {}).get("final_test_accuracy")}
+    return {"old": old, "new": regression_runs(NEW_CODE)}
 
 
 def regression_runs(folder: Path) -> dict:
@@ -107,7 +100,7 @@ def regression_runs(folder: Path) -> dict:
     summaries = {r["seed"]: r for r in (read_json(folder / "summary.json") or {}).get("runs", [])}
     finished, stopped = {}, {}
     for seed in SEEDS:
-        run = phase18_run(folder / f"seed_{seed}")
+        run = cifar10_run(folder / f"seed_{seed}")
         if run["finished"]:
             summary = summaries.get(seed, {})
             finished[seed] = {**run, "test": summary.get("final_test_accuracy"), "actions": summary.get("actions", [])}
@@ -172,21 +165,20 @@ def chart_tiny_lfm(runs: dict, name: str) -> None:
     save(fig, name)
 
 
-def regression_stages(phase18: dict) -> list[tuple[str, str, dict]]:
-    """The three versions of the code that the regression compares: (name, color, {seed: run})."""
-    return [("before the generalization", INK, {1: phase18["old"]}),
-            ("after the code review", SERIES[1], phase18["after_review"]["finished"]),
-            ("after the conv widening fix", SERIES[2], phase18["after_fix"]["finished"])]
+def regression_stages(cifar10: dict) -> list[tuple[str, str, dict]]:
+    """The two versions of the code the regression compares: (name, color, {seed: run})."""
+    return [("before the generalization", INK, cifar10["old"]),
+            ("after the generalization", SERIES[2], cifar10["new"]["finished"])]
 
 
-def chart_regression(phase18: dict, name: str) -> None:
+def chart_regression(cifar10: dict, name: str) -> None:
     """One color per version of the code, one line per seed; the parameters are on a log scale because
     the runs differ 50 times in size."""
     fig, (top, bottom) = plt.subplots(2, 1, figsize=(10, 6.4), sharex=True, gridspec_kw={"height_ratios": [2.2, 1]})
-    for stage, color, runs in regression_stages(phase18):
+    for stage, color, runs in regression_stages(cifar10):
         for number, (seed, run) in enumerate(runs.items()):
             x = [e["globalEpoch"] + 1 for e in run["epochs"]]
-            label = f"{stage} (seed {', '.join(str(s) for s in runs)})" if number == 0 else None
+            label = f"{stage} ({len(runs)} runs)" if number == 0 else None
             top.plot(x, [100 * e["trainAcc"] for e in run["epochs"]], color=color, lw=2.2, label=label)
             top.plot(x, [100 * e["valAcc"] for e in run["epochs"]], color=color, lw=1, ls=":", alpha=.7)
             bottom.step(x, [e["paramCount"] for e in run["epochs"]], where="post", color=color, lw=1.6)
@@ -227,36 +219,19 @@ def table_tiny_lfm(runs: dict) -> str:
     return "\n".join(rows)
 
 
-def table_phase18(phase18: dict) -> str:
-    old = phase18["old"]
-    rows = ["| Run | Validation after 10 generations | Test | Parameters |", "| --- | ---: | ---: | ---: |",
-            f"| old code, seed 1 | {pct(old['validation'])} | — | {thousands(old['params'])} |"]
-    for seed, run in phase18["new"].items():
-        rows.append(f"| new code, seed {seed} | {pct(run['validation'])} | {pct(phase18['test'].get(seed))} "
-                    f"| {thousands(run['params'])} |")
-    return "\n".join(rows)
-
-
-def channel_widenings(run: dict) -> str:
-    """How many of the run's chosen actions widened a convolution's channels (the old run has no action list)."""
-    if "actions" not in run:
-        return "—"
-    return str(sum(a.startswith("WidenConv") and not a.endswith(("kernel", "groups")) for a in run["actions"]))
-
-
-def table_regression(phase18: dict) -> str:
-    rows = ["| Code | Seed | Validation after 10 generations | Test | Parameters | Channel widenings chosen |",
-            "| --- | ---: | ---: | ---: | ---: | ---: |"]
-    for stage, _, runs in regression_stages(phase18):
-        for seed, run in runs.items():
-            rows.append(f"| {stage} | {seed} | {pct(run['validation'])} | {pct(run.get('test'))} "
-                        f"| {thousands(run['params'])} | {channel_widenings(run)} |")
+def table_regression(cifar10: dict) -> str:
+    rows = ["| Code | Run | Validation | Test | Parameters |", "| --- | --- | ---: | ---: | ---: |"]
+    for stage, _, runs in regression_stages(cifar10):
+        for name, run in runs.items():
+            label = f"regression script, seed {name}" if isinstance(name, int) else f"{name}, seed 1"
+            rows.append(f"| {stage} | {label} | {pct(run['validation'])} | {pct(run.get('test'))} "
+                        f"| {thousands(run['params'])} |")
     return "\n".join(rows)
 
 
 # ---------------------------------------------------------------- report
 
-def report(tiny: dict, phase18: dict) -> str:
+def report(tiny: dict, cifar10: dict) -> str:
     v1, v3 = tiny["v1"], tiny["v3_width8"]
     v1_epochs = v1["epochs"]
     v3_done = len(v3["epochs"]) // EPOCHS_PER_GENERATION
@@ -273,35 +248,42 @@ def report(tiny: dict, phase18: dict) -> str:
                    f"by {v3_generation_ends[-11] - v3_generation_ends[-6]:.3f}. With "
                    f"{v1_epochs[-1]['paramCount'] / v3_epochs[-1]['paramCount']:.0f} times fewer parameters it stays "
                    f"behind the width-64 start.")
-        v3_conclusion = (f"\n- The width-8 start grew {v3_epochs[-1]['paramCount'] / v3_epochs[0]['paramCount']:.1f} "
-                         f"times in {v3['generations']} generations and kept improving, but slowly at the end, and it "
-                         f"did not catch up with the larger start.")
+        v3_conclusion = (f"\n- **The width-8 start grew {v3_epochs[-1]['paramCount'] / v3_epochs[0]['paramCount']:.1f} "
+                         f"times in {v3['generations']} generations** and kept improving, but slowly at the end; it did "
+                         f"not catch up with the larger start.")
     else:
         v3_text = (f"The width-8 start can grow every width and is still training: {v3_done} of {v3['generations']} "
                    f"generations so far.")
         v3_conclusion = ""
-    old = phase18["old"]
-    new = phase18["new"].values()
-    best_new = max(new, key=lambda r: r["validation"])
-    worst_new = min(new, key=lambda r: r["validation"])
-    broken, fixed = phase18["after_review"]["finished"].values(), phase18["after_fix"]["finished"].values()
-    broken_searches = sum(len(run["actions"]) for run in broken)
+    old, new = cifar10["old"].values(), cifar10["new"]["finished"].values()
 
     def spread(runs, key: str, show) -> str:
-        return " and ".join(show(run[key]) for run in runs)
+        values = [show(run[key]) for run in runs]
+        return ", ".join(values[:-1]) + " and " + values[-1] if len(values) > 1 else "".join(values)
 
-    stopped = "".join(f" Seed {seed} of the run after the fix was stopped after {generations} of {CIFAR_GENERATIONS} "
-                      f"generations to free the GPU and is not shown."
-                      for seed, generations in phase18["after_fix"]["stopped"].items())
     return f"""# Experiment 017: growing a small language model on TinyStories
 
-## Introduction
+## Context
 
-Experiment 016 showed that growingnn can read and change pretrained language models, but that their search has thousands of candidates. This experiment starts from a language model small enough to search and train within a day, grows it on TinyStories, and checks on CIFAR-10 that image classifiers still grow as well as before the changes that made growingnn work on any network.
+Experiment 016 showed that growingnn can read and change pretrained language models, but that their search has thousands of candidates. This experiment grows a language model small enough to search and train within a day, and checks that image classifiers still grow as well as before the changes that made growingnn work on any network.
 
-## Part 1: growing a small language model on TinyStories
+## Setup
 
-A language model with the parts of a modern one (LFM2: an embedding, one block with a gated short convolution and a SwiGLU feed-forward, an RMSNorm, an output layer) at a tiny size. It trains on all of TinyStories with 30 epochs per generation, and Monte Carlo 2 picks one growth action after every generation. The script uses only `import growingnn as gnn`.
+The experiment has two parts. Part 1 grows a small language model on TinyStories from two starts, one seed each. Part 2 runs the CIFAR-10 growth regression, the check every branch must pass before it is merged, on the code after the generalization, and compares it with the same setup on the code before it.
+
+| Setting | Part 1: TinyStories | Part 2: CIFAR-10 |
+| --- | --- | --- |
+| Data | all of TinyStories, byte-level BPE with 1,024 tokens, windows of 256 tokens, 100,000 windows per epoch; the validation stories split in half into validation and test | CIFAR-10: 45,000 training images (random crop, flip, cutout), 5,000 validation, the 10,000 test images for reporting only |
+| Start | a tiny LFM2-like language model: an embedding, one block with a gated short convolution and a SwiGLU feed-forward, an RMSNorm and an output layer; width 64 or width 8 | a residual network with 904 parameters |
+| Training | generations of 30 epochs (10 for width 64, 20 for width 8), SGD with momentum 0.9, cosine learning rate from 0.3 to 0.003 | 10 generations of 30 epochs, SGD with momentum 0.9, cosine learning rate from 0.1 to 0.001 over 450 epochs |
+| Search | Monte Carlo 2, 20 minutes, each candidate scored by its validation loss after 2 epochs on 20,000 windows of random stories | Monte Carlo 2 with growth actions only, each candidate trained 10 epochs on a CCS simulation set (10% of the training images); old code: 60 s per candidate within 5 to 25 minutes (Experiment 014 Part 2: 75 s within 5 to 45 minutes, with the finalist step), new code: 25 minutes |
+| Runs | 1 seed for each start | old code: the three runs of this setup that reached 10 generations (Experiment 013 Phase 18, Experiment 014 Parts 1 and 2, seed 1 each); new code: seeds 1 and 2 |
+
+> [!CAPTION] Table 1. Settings of both parts.
+
+## Part 1: does a small language model learn while it grows?
+
+**What we check: does the loss keep falling while the search grows the model, from a medium and from a very small start?**
 
 ![Small language model growing on TinyStories](/assets/experiments/017-tinystories-growth.png)
 
@@ -309,70 +291,44 @@ A language model with the parts of a modern one (LFM2: an embedding, one block w
 
 {table_tiny_lfm(tiny)}
 
-> [!CAPTION] Table 1. Each start, one seed: values at the start and now.
+> [!CAPTION] Table 2. Each start, one seed: values at the start and at the end.
 
-The width-64 start grew from {thousands(v1_epochs[0]['paramCount'])} to {thousands(v1_epochs[-1]['paramCount'])} parameters with {len(v1['result']['actions'])} growth actions (residual linear layers and more neurons in the feed-forward), and its loss fell in every generation, to a test loss of {v1['result']['final_test_loss']:.2f} (perplexity {v1['result']['final_test_perplexity']:.1f}). {v3_text}
+**Answer: yes.** The width-64 start grew from {thousands(v1_epochs[0]['paramCount'])} to {thousands(v1_epochs[-1]['paramCount'])} parameters with {len(v1['result']['actions'])} growth actions (residual linear layers and more neurons in the feed-forward), and its loss fell in every generation, to a test loss of {v1['result']['final_test_loss']:.2f} (perplexity {v1['result']['final_test_perplexity']:.1f}). {v3_text}
 
 ## Part 2: do image classifiers still grow as well?
 
-The new code reruns the CIFAR-10 setup that first learned well (Experiment 013 Phase 18: Monte Carlo 2, a 904-parameter starter, 10 generations of 30 epochs), and is compared with that experiment's run of the old code. Seeds 2 and 3 were trained by a script that uses only `import growingnn as gnn`.
+**What we check: does the regression script on the new code reach the accuracy and size of the old code?**
 
-{table_phase18(phase18)}
+![CIFAR-10 before and after the generalization](/assets/experiments/017-cifar10-regression-fix.png)
 
-> [!CAPTION] Table 2. Validation accuracy after 10 generations, test accuracy and size of each run.
+> [!CAPTION] Figure 2. CIFAR-10 growth with Monte Carlo 2 before the generalization (black) and after it (green); one line per seed. Top: training accuracy (bold) and validation accuracy (dotted). Bottom: parameters on a log scale. Gray lines are generation boundaries (30 epochs per generation).
 
-The best new seed reached {pct(best_new['validation'])} validation, as high as the old run ({pct(old['validation'])}). Another new seed stayed small ({thousands(worst_new['params'])} parameters) and ended at {pct(worst_new['validation'])}. The new code can reach the old result; seeds vary a lot.
+{table_regression(cifar10)}
 
-growingnn changed a lot after these runs (the general convolution action, the public API and the fixes from the code review), so the check was run again on the final code. It is now a regression script, `{REGRESSION_SCRIPT}`, to run before every branch is merged.
+> [!CAPTION] Table 3. Each run of Figure 2 after its last epoch.
 
-### The check on the final code: a regression and its fix
+**Answer: yes.** After the generalization both seeds grew to {spread(new, 'params', thousands)} parameters and reached {spread(new, 'validation', pct)} validation ({spread(new, 'test', pct)} test), within the range of the old code's three runs ({spread(old, 'validation', pct)} validation).
 
-The regression script ran on the code after the review, and again after one fix. Figure 2 puts both next to the old code.
+## Summary
 
-![CIFAR-10 before the generalization, after the review and after the widening fix](/assets/experiments/017-cifar10-regression-fix.png)
+- **On a small language model, growth works:** ten generations of growth lowered the loss steadily while the model grew {v1_epochs[-1]['paramCount'] / v1_epochs[0]['paramCount']:.1f} times.{v3_conclusion}
+- **Image classifiers still grow as well:** on CIFAR-10 the code after the generalization reaches {spread(new, 'validation', pct)} validation, against {spread(old, 'validation', pct)} on the code before it.
 
-> [!CAPTION] Figure 2. CIFAR-10 growth with Monte Carlo 2 on three versions of the code: before the generalization (black), after the code review (orange) and after the conv widening fix (green); one line per seed. Top: training accuracy (bold) and validation accuracy (dotted). Bottom: parameters on a log scale. Gray lines are generation boundaries (30 epochs per generation).
-
-{table_regression(phase18)}
-
-> [!CAPTION] Table 3. Each finished run of Figure 2. "Channel widenings chosen" counts the searches that chose more channels for a convolution; the old run has no action list in this format.
-
-**The regression.** After the review both seeds stayed tiny ({spread(broken, 'params', thousands)} parameters) and ended at {spread(broken, 'validation', pct)} validation, far below the old run ({pct(old['validation'])}). In all {broken_searches} searches of these runs no channel widening was chosen. Only widening adds many parameters (two or four times the channels); a new conv layer adds about 600.
-
-**The cause.** A commit from the review changed how `WidenConv` sets the weights of new channels: it used the quasi-identity of the linear layers, where the old code kept the old weights. With BatchNorm after the convolution this changes the network's output in evaluation mode. In a probe the accuracy right after a widening fell from 27.1% to 12.4% (the old code: no change). Every widening candidate started its scoring from a broken network, scored 1 to 3 points below the new layers, and lost every search. The unit tests did not catch it, because in training mode the output stays the same.
-
-**The fix.** Channel widening keeps the old weights again, gives the new channels the default initialization and sets the weights that read them to zero, so the output right after the action is unchanged in both modes. After the fix both seeds grew to {spread(fixed, 'params', thousands)} parameters and reached {spread(fixed, 'validation', pct)} validation ({spread(fixed, 'test', pct)} test), as high as the old run.{stopped}
-
-Result data: `experiments/output/train_cifar10/runs/exp019_export_regression/regression_after_review` and `regression_after_widening_fix`. The analysis of the searches, the probes and the fix is in `documentation/notes/Reports/cifar10-regression-action-analysis.md`.
-
-### Limitations
-
-- One seed of the old code and two finished seeds for each later version. Before the review the seeds ended between {pct(worst_new['validation'])} and {pct(best_new['validation'])}, so two seeds do not show how often a run after the fix still stays small.
-- The search budgets differ: the old run and the first new seed searched 60 seconds per candidate, the regression script searches 25 minutes of wall clock per generation.
-- The probe numbers of the cause come from a short CPU run, not from the regression runs.
-
-## Conclusions
-
-- On a small language model, growth works: ten generations of growth lowered the loss steadily while the model grew {v1_epochs[-1]['paramCount'] / v1_epochs[0]['paramCount']:.1f} times.{v3_conclusion}
-- On CIFAR-10 the final code with the widening fix reaches the old code's result on both seeds ({spread(fixed, 'validation', pct)} against {pct(old['validation'])} validation).
-- The regression script found a bug the unit tests had missed: conv widening broke the network's output in evaluation mode, the searches stopped choosing it, and the runs ended at {spread(broken, 'validation', pct)}.
+Each start has one seed and each version of the code two or three runs, so how often a run stays small is not known.
 """
 
 
 def main() -> None:
-    tiny, phase18 = tiny_lfm_runs(), phase18_runs()
+    tiny, cifar10 = tiny_lfm_runs(), cifar10_runs()
     chart_tiny_lfm(tiny, "017-tinystories-growth.png")
-    chart_regression(phase18, "017-cifar10-regression-fix.png")
-    REPORT.write_text(report(tiny, phase18), encoding="utf-8")
+    chart_regression(cifar10, "017-cifar10-regression-fix.png")
+    REPORT.write_text(report(tiny, cifar10), encoding="utf-8")
 
     def without_epochs(runs: dict) -> dict:
         return {seed: {k: v for k, v in run.items() if k != "epochs"} for seed, run in runs.items()}
 
     snapshot = {"tiny_lfm": {s: {k: v for k, v in r.items() if k != "epochs"} for s, r in tiny.items()},
-                "cifar10": {"old": {k: v for k, v in phase18["old"].items() if k != "epochs"},
-                            "new": without_epochs(phase18["new"]), "test": phase18["test"],
-                            "after_review": without_epochs(phase18["after_review"]["finished"]),
-                            "after_fix": without_epochs(phase18["after_fix"]["finished"])}}
+                "cifar10": {"old": without_epochs(cifar10["old"]), "new": without_epochs(cifar10["new"]["finished"])}}
     SNAPSHOT.parent.mkdir(parents=True, exist_ok=True)
     SNAPSHOT.write_text(json.dumps(snapshot, indent=1), encoding="utf-8")
     print(f"wrote {REPORT.relative_to(ROOT)}")

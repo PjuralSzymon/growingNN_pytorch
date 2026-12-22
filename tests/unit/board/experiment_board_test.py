@@ -7,6 +7,7 @@ from pathlib import Path
 
 import torch.nn as nn
 
+import growingnn.core.config as project_config
 from growingnn.board import ExperimentBoard
 from growingnn.core.config import RunningConfig
 from growingnn.training.lr_scheduler_action import ActionLearningRateScheduler, LearningRateScheduler, ScheduleMode
@@ -59,6 +60,35 @@ def test_experiment_board_writes_main_and_metrics(tmp_path: Path):
     metrics = json.loads((tmp_path / "metrics" / "training.json").read_text(encoding="utf-8"))
     assert len(metrics["epochs"]) == 1
     assert metrics["epochs"][0]["valAcc"] == 0.6
+
+
+def test_experiment_board_writes_no_pdfs_when_architecture_pdfs_are_off(tmp_path: Path, monkeypatch):
+    """
+    With DRAW_ARCHITECTURE_PDFS off, the board still writes its JSON files but no architecture PDFs.
+    """
+    # Arrange
+    monkeypatch.setattr(project_config, "DRAW_ARCHITECTURE_PDFS", False)
+    board = ExperimentBoard(tmp_path, experiment_name="no-pdfs")
+    cfg = RunningConfig(
+        generations=1,
+        epochs=1,
+        lr_scheduler=ActionLearningRateScheduler(ScheduleMode.CONSTANT, alpha=0.01),
+        enable_experiment_board=True,
+        experiment_board=board,
+    )
+    model = _TinyNet()
+
+    # Act
+    board.on_run_start(model, cfg)
+    board.on_generation_end(0, model, {"train_loss": [1.0], "train_acc": [0.5], "val_loss": [0.9],
+                                       "val_acc": [0.6]}, param_count=30)
+    candidate_pdf = board.save_candidate_graph(0, 0, model)
+
+    # Assert
+    assert (tmp_path / "main.json").is_file()
+    assert (tmp_path / "generations" / "generation_0.json").is_file()
+    assert candidate_pdf is None
+    assert list(tmp_path.rglob("*.pdf")) == []
 
 
 def test_resolve_architecture_graphs_prefers_existing_pdf(tmp_path: Path):

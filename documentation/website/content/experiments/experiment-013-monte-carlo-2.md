@@ -86,43 +86,11 @@ Finally we combined everything: the BatchNorm-and-residual starter, a new action
 
 **Answer: Monte Carlo 2 is clearly ahead: 80.0% test after 300 epochs against at most 68.3% for Monte Carlo 1, with a network of about 485,000 parameters against 21,000.** After every generation boundary training accuracy jumps a little: each change the search makes lets the network learn more.
 
-### What Monte Carlo 2 does differently from Monte Carlo 1
-
-How candidates are searched:
-
-- **Every candidate is scored at least once** before the search spends extra time on the best ones. Monte Carlo 1 could run out of time with candidates never scored.
-- **The starting network is not scored again** at the start of each search; that score was never used.
-- **Candidates are tried in an order that cycles through action types**, so many variants of one action type cannot crowd out the others.
-- **Candidate networks are built only when the search first visits them**, not all at once when a node is expanded. This made searches much cheaper.
-- **The time budget grows with the number of candidates**, so large networks with many possible actions still get enough measurements.
-
-How a candidate is scored:
-
-- **The candidate itself is scored, without random follow-up actions** (rollout depth 0). In Monte Carlo 1 a score mixed the candidate with up to two random later changes.
-- **Each candidate is measured at least twice**, with a different training seed each time, and the measurements are averaged. One measurement was too noisy.
-- **All candidates in one search use the same training seeds**, so differences between them come from the architecture, not from luck in training.
-- **Each scoring run restarts the learning rate** instead of using the main run's current, already decayed learning rate, so candidates late in the run still train enough to show a difference.
-- **The score is the average of the last two scoring epochs**, which is steadier than the last epoch alone.
-- **Follow-up actions are scored on a trained copy** of the candidate, the way the real run trains after each change, instead of on untrained weights.
-
-How the values are added up and the winner chosen (bug fixes):
-
-- **Each node's value is a true average of its measurements.** Monte Carlo 1 passed accumulated sums up the tree, so a parent ended up adding sums of sums.
-- **The exploration formula (UCB1) uses that average**, not the raw sum.
-- **The final choice is the candidate with the highest average score.** Monte Carlo 1 picked by the UCB1 value, which includes the exploration bonus, so a rarely visited candidate could win just for being rarely visited.
-- **Scores are remembered correctly** for reuse, and the board records the score that was actually used for the decision.
-
-**The most important change is what a score measures.** In Monte Carlo 1 the search built and trained a copy of every candidate at once, then picked one, added one or two random actions to it, trained after each, and scored only the final network. The score therefore described the candidate plus random changes, and half the training went into actions that were never going to be applied. Monte Carlo 2 trains the candidate itself, scores it directly, repeats this with a second seed and averages; when it looks one step further, it continues from the candidate's already trained copy, the same way the real run trains after each change.
-
-![How one candidate is trained and scored in Monte Carlo 1 and Monte Carlo 2](/assets/experiments/013-search-chains.png)
-
-> [!CAPTION] Figure 8. The chain of work behind one candidate's score. Top: Monte Carlo 1 trains every candidate up front, then scores candidate A only after random extra changes. Middle: Monte Carlo 2 trains and scores A itself, twice, and averages. Bottom: when Monte Carlo 2 looks one step deeper, the next action B continues from the trained copy of A. Blue: a change to the network; orange: training; green: a score; red: wasted or random work.
-
 ### What each action did
 
 ![Each selected action of the Monte Carlo 2 run and the change that followed](/assets/experiments/013-mc2-actions.png)
 
-> [!CAPTION] Figure 9. Monte Carlo 2 seed 1: the action selected after each generation, the parameters it added, and the change in training (blue) and validation (orange) accuracy from the end of that generation to the end of the next one. The change also includes ordinary continued training.
+> [!CAPTION] Figure 8. Monte Carlo 2 seed 1: the action selected after each generation, the parameters it added, and the change in training (blue) and validation (orange) accuracy from the end of that generation to the end of the next one. The change also includes ordinary continued training.
 
 **Answer: the search first added a convolution, then widened the network five times in a row, then added two more convolutions.** Every action was followed by higher training accuracy, and all but the last by higher validation accuracy. The biggest gain came from the first widening (+14.2 pp validation).
 
@@ -130,7 +98,7 @@ How the values are added up and the winner chosen (bug fixes):
 
 ![Candidates scored per search and search time in Phase 18](/assets/experiments/013-phase18-search.png)
 
-> [!CAPTION] Figure 10. Phase 18, the two surviving runs. Top: candidates per search, split into scored once and scored two or more times (red would be never scored; there were none). Bottom: time of each search; the dashed line is the nominal 25-minute cap.
+> [!CAPTION] Figure 9. Phase 18, the two surviving runs. Top: candidates per search, split into scored once and scored two or more times (red would be never scored; there were none). Bottom: time of each search; the dashed line is the nominal 25-minute cap.
 
 **Answer: yes for the basic grading, no for repeated measurements.** Every candidate of every search was scored at least once, so no root action was skipped. But only the first searches (up to generation 3) had time to score some candidates twice; from generation 4 on, Monte Carlo 2 scored each of its 15–28 candidates exactly once. Because every candidate must be scored, the searches ran well past the 25-minute cap as the network grew: Monte Carlo 2 took 15–25 minutes per search up to generation 4 and then 60–112 minutes, Monte Carlo 1 up to 129 minutes with up to 40 candidates. Scoring a larger network simply takes longer, so later searches cost more time but not more measurements.
 
@@ -157,7 +125,7 @@ The five actions and the original simulation scores are from the recorded decisi
 
 ![Held-out validation accuracy for all replay arms](/assets/experiments/013-action-replay-validation.png)
 
-> [!CAPTION] Figure 11. Phase 1: Held-out validation accuracy for all replay arms.
+> [!CAPTION] Figure 10. Phase 1: Held-out validation accuracy for all replay arms.
 
 Full validation includes the original simulation-validation subset; held-out validation is the primary comparison. No test-set scores were used. The original run followed a different random trajectory, so its subsequent accuracy need not be reproduced exactly.
 
@@ -177,7 +145,7 @@ Each cell is validation accuracy after scoring a fresh copy of the same action, 
 
 ![Simulation accuracy by scoring epochs and action](/assets/experiments/013-scoring-epochs.png)
 
-> [!CAPTION] Figure 12. Phase 2: Simulation accuracy by scoring epochs and action.
+> [!CAPTION] Figure 11. Phase 2: Simulation accuracy by scoring epochs and action.
 
 These simulation scores use different data and training budgets than the full-training results above.
 
@@ -197,7 +165,7 @@ Each row runs the complete Monte Carlo 2 search from the same checkpoint with th
 
 ![Monte Carlo 2 search values by scoring epochs](/assets/experiments/013-montecarlo2-epochs.png)
 
-> [!CAPTION] Figure 13. Phase 3: Monte Carlo 2 search values by scoring epochs.
+> [!CAPTION] Figure 12. Phase 3: Monte Carlo 2 search values by scoring epochs.
 
 A run uses one nominal seed; differences may reflect search order, randomness and unequal visit counts as well as scoring epochs.
 
@@ -234,7 +202,7 @@ Cells show the root search value and visit count; **bold** marks the selected ac
 
 ![Monte Carlo 2 search values by time budget](/assets/experiments/013-montecarlo2-time.png)
 
-> [!CAPTION] Figure 14. Phase 4: Monte Carlo 2 search values by time budget.
+> [!CAPTION] Figure 13. Phase 4: Monte Carlo 2 search values by time budget.
 
 Each setting uses one nominal seed. Greater budgets may allow deeper exploration, but do not guarantee equal visits or identical random trajectories.
 
@@ -259,7 +227,7 @@ Experiment 010 selected settings in sequential sweeps; its report does not provi
 
 ![Seed 1 training accuracy and model parameters](/assets/experiments/013-full-seed1-training.png)
 
-> [!CAPTION] Figure 15. Phase 5: Seed 1 training accuracy and model parameters.
+> [!CAPTION] Figure 14. Phase 5: Seed 1 training accuracy and model parameters.
 
 The dotted lines mark generation boundaries. The change after 20 epochs includes the selected action **and continued training**; it is not an isolated causal effect.
 
@@ -283,7 +251,7 @@ Each dot is one recorded candidate; the black-edged star is the chosen action. F
 
 ![Seed 1 candidate score distributions](/assets/experiments/013-full-seed1-scores-overview.png)
 
-> [!CAPTION] Figure 16. Phase 5: Seed 1 candidate score distributions.
+> [!CAPTION] Figure 15. Phase 5: Seed 1 candidate score distributions.
 
 Individual action charts: [generation 0](/assets/experiments/013-full-seed1-scores-gen-0.png), [generation 1](/assets/experiments/013-full-seed1-scores-gen-1.png), [generation 2](/assets/experiments/013-full-seed1-scores-gen-2.png), [generation 3](/assets/experiments/013-full-seed1-scores-gen-3.png), [generation 4](/assets/experiments/013-full-seed1-scores-gen-4.png), [generation 5](/assets/experiments/013-full-seed1-scores-gen-5.png), [generation 6](/assets/experiments/013-full-seed1-scores-gen-6.png), [generation 7](/assets/experiments/013-full-seed1-scores-gen-7.png), [generation 8](/assets/experiments/013-full-seed1-scores-gen-8.png).
 
@@ -355,7 +323,7 @@ The Phase 5 recipe repeated with the fixed algorithm and the Phase 6 settings: c
 
 ![Phase 7 and Phase 5 seed 1 validation accuracy and parameters](/assets/experiments/013-phase7-seed1-vs-phase5.png)
 
-> [!CAPTION] Figure 17. Phase 7: Phase 7 and Phase 5 seed 1 validation accuracy and parameters.
+> [!CAPTION] Figure 16. Phase 7: Phase 7 and Phase 5 seed 1 validation accuracy and parameters.
 
 #### Seed 1 decisions
 
@@ -504,17 +472,17 @@ Solid lines are validation accuracy, dashed lines training accuracy. The best ce
 
 ![UCB C compared](/assets/experiments/013-grid-training-ucb.png)
 
-> [!CAPTION] Figure 18. Phase 10: UCB C compared.
+> [!CAPTION] Figure 17. Phase 10: UCB C compared.
 
 ![Simulation set compared](/assets/experiments/013-grid-training-simset.png)
 
-> [!CAPTION] Figure 19. Phase 10: Simulation set compared.
+> [!CAPTION] Figure 18. Phase 10: Simulation set compared.
 
 #### Factor means
 
 ![Phase 10 mean final validation per factor level](/assets/experiments/013-grid-factor-means.png)
 
-> [!CAPTION] Figure 20. Phase 10: Phase 10 mean final validation per factor level.
+> [!CAPTION] Figure 19. Phase 10: Phase 10 mean final validation per factor level.
 
 Each bar averages the two runs at that level (one per level of the other factor); dots are the individual runs.
 
@@ -522,7 +490,7 @@ Each bar averages the two runs at that level (one per level of the other factor)
 
 ![How clearly each search separated its candidates](/assets/experiments/013-grid-separation.png)
 
-> [!CAPTION] Figure 21. Phase 10: How clearly each search separated its candidates.
+> [!CAPTION] Figure 20. Phase 10: How clearly each search separated its candidates.
 
 Each dot is one candidate, placed by how far its score was below the best candidate of that search. The grey band is the 1 pp noise level of one scoring run; the number above each generation counts the candidates inside it. A search that knows what is best has one dot at 0 and the rest well below; many dots inside the band mean the choice was effectively a coin toss among near-ties.
 
@@ -530,7 +498,7 @@ Each dot is one candidate, placed by how far its score was below the best candid
 
 ![What each selected action delivered](/assets/experiments/013-grid-action-gains.png)
 
-> [!CAPTION] Figure 22. Phase 10: What each selected action delivered.
+> [!CAPTION] Figure 21. Phase 10: What each selected action delivered.
 
 Validation change over the generation after each decision, for every decision in the four cells, by kind of action. The grey line is the origin run for contrast: its generation-3 action (A08, 64 → 64 convolution after widening to 64 channels) gave the +20.8 pp jump.
 
@@ -538,7 +506,7 @@ Validation change over the generation after each decision, for every decision in
 
 ![Candidate scores, C=1.0, CCS](/assets/experiments/013-grid-c1p0_ccs-scores.png)
 
-> [!CAPTION] Figure 23. Phase 10: Candidate scores, C=1.0, CCS.
+> [!CAPTION] Figure 22. Phase 10: Candidate scores, C=1.0, CCS.
 
 Each row is one generation and each dot one candidate, grouped by action type; the black-edged star is the selected action.
 
@@ -651,7 +619,7 @@ The origin run's search time is not shown: its simulation files record only part
 
 ![Phase 12 against the best Phase 10 cell](/assets/experiments/013-sim-fixes-training.png)
 
-> [!CAPTION] Figure 24. Phase 12: Phase 12 against the best Phase 10 cell.
+> [!CAPTION] Figure 23. Phase 12: Phase 12 against the best Phase 10 cell.
 
 Solid lines are validation accuracy, dashed lines training accuracy.
 
@@ -757,7 +725,7 @@ The rebuilt model reached 53.08% validation at the end of generation 3 (Phase 12
 
 ![Phase 13 training histories](/assets/experiments/013-decision-replay-training.png)
 
-> [!CAPTION] Figure 25. Phase 13: Phase 13 training histories.
+> [!CAPTION] Figure 24. Phase 13: Phase 13 training histories.
 
 Every line starts from the same model and training seed and differs only in the action applied before epoch 1. The dashed black line is the control without an action. The middle panel subtracts the control, so a line above zero is ahead of it at that epoch. One candidate holds more than one role.
 
@@ -785,7 +753,7 @@ Phase 12 repeated after the widening refactor (`91085d0`). Before it, widening w
 
 ![Phase 14 training history](/assets/experiments/013-widening-training.png)
 
-> [!CAPTION] Figure 26. Phase 14: Phase 14 training history.
+> [!CAPTION] Figure 25. Phase 14: Phase 14 training history.
 
 Solid lines are validation accuracy, dashed lines training accuracy; dotted vertical lines mark generation boundaries, where the selected action is applied. The letters at the bottom name the action applied at each boundary (W widen convolution, SC sequential convolution with BN + ReLU, SC- without them, RC residual convolution, SL sequential linear, N add neurons, O other, e.g. a residual linear layer). Parameters are in thousands.
 
@@ -860,7 +828,7 @@ The residual starter of the other branch (conv 16 → BatchNorm → ReLU, then r
 
 ![Phase 16a candidate scores](/assets/experiments/013-normalization-16a-scores.png)
 
-> [!CAPTION] Figure 27. Phase 16: Phase 16a candidate scores.
+> [!CAPTION] Figure 26. Phase 16: Phase 16a candidate scores.
 
 Each dot is one measured candidate of one search; normalization candidates are magenta and the selected candidate has a black ring.
 
@@ -877,7 +845,7 @@ Each dot is one measured candidate of one search; normalization candidates are m
 
 ![Phase 16b candidate scores](/assets/experiments/013-normalization-16b-scores.png)
 
-> [!CAPTION] Figure 28. Phase 16: Phase 16b candidate scores.
+> [!CAPTION] Figure 27. Phase 16: Phase 16b candidate scores.
 
 Each dot is one measured candidate of one search; normalization candidates are magenta and the selected candidate has a black ring.
 
@@ -894,7 +862,7 @@ Each dot is one measured candidate of one search; normalization candidates are m
 
 ![Phase 16c candidate scores](/assets/experiments/013-normalization-16c-scores.png)
 
-> [!CAPTION] Figure 29. Phase 16: Phase 16c candidate scores.
+> [!CAPTION] Figure 28. Phase 16: Phase 16c candidate scores.
 
 Each dot is one measured candidate of one search; normalization candidates are magenta and the selected candidate has a black ring.
 
@@ -902,7 +870,7 @@ Each dot is one measured candidate of one search; normalization candidates are m
 
 ![Phase 16 training history](/assets/experiments/013-normalization-training.png)
 
-> [!CAPTION] Figure 30. Phase 16: Phase 16 training history.
+> [!CAPTION] Figure 29. Phase 16: Phase 16 training history.
 
 Solid lines are validation accuracy, dashed lines training accuracy.
 
@@ -938,7 +906,7 @@ No experiment so far compared the search with random choice. If 17a does not bea
 
 ![Phase 17 training history](/assets/experiments/013-long-run-training.png)
 
-> [!CAPTION] Figure 31. Phase 17: Phase 17 training history.
+> [!CAPTION] Figure 30. Phase 17: Phase 17 training history.
 
 Solid lines are seed 1, dotted lines seed 2.
 
@@ -976,31 +944,31 @@ Both algorithms measure every candidate at least once before they stop, so a sea
 
 ![Phase 18 training history](/assets/experiments/013-mc-comparison-training.png)
 
-> [!CAPTION] Figure 32. Phase 18: training accuracy (top), validation accuracy (middle) and parameters in thousands (bottom) per epoch, first 300 epochs; solid lines are seed 1, dotted lines seed 2. Gray lines mark the generations (30 epochs). Monte Carlo 1 seed 1 and Monte Carlo 2 seed 2 crashed at epoch 150; the other two runs are still running.
+> [!CAPTION] Figure 31. Phase 18: training accuracy (top), validation accuracy (middle) and parameters in thousands (bottom) per epoch, first 300 epochs; solid lines are seed 1, dotted lines seed 2. Gray lines mark the generations (30 epochs). Monte Carlo 1 seed 1 and Monte Carlo 2 seed 2 crashed at epoch 150; the other two runs are still running.
 
 For the best run, Monte Carlo 2 seed 1, the chart below groups its selected actions by type and shows how training and validation accuracy changed over the generation after each one.
 
 ![Accuracy change by action type, Monte Carlo 2 seed 1](/assets/experiments/013-mc2-action-types.png)
 
-> [!CAPTION] Figure 33. Phase 18, Monte Carlo 2 seed 1: mean training and validation change over the next generation by action type (bars), and every single action (dots). The number of times each type was selected is in brackets. Drawn by generate_experiment_013_phase18_details.py.
+> [!CAPTION] Figure 32. Phase 18, Monte Carlo 2 seed 1: mean training and validation change over the next generation by action type (bars), and every single action (dots). The number of times each type was selected is in brackets. Drawn by generate_experiment_013_phase18_details.py.
 
 The network of this run at four points: the starter, two generations in between, and generation 9, the last one in the charts. These are the drawings the run saved after each generation.
 
 ![Monte Carlo 2 seed 1, starting network](/assets/experiments/013-mc2-structure-gen0.png)
 
-> [!CAPTION] Figure 34. Generation 0, the starter: 904 parameters. An 8-channel convolution with BatchNorm, one residual block, pooling and a linear classifier.
+> [!CAPTION] Figure 33. Generation 0, the starter: 904 parameters. An 8-channel convolution with BatchNorm, one residual block, pooling and a linear classifier.
 
 ![Monte Carlo 2 seed 1, network in generation 3](/assets/experiments/013-mc2-structure-gen3.png)
 
-> [!CAPTION] Figure 35. Generation 3: 19,840 parameters. A convolution with BatchNorm has been added after the residual block, and all convolutions are widened from 8 to 32 channels.
+> [!CAPTION] Figure 34. Generation 3: 19,840 parameters. A convolution with BatchNorm has been added after the residual block, and all convolutions are widened from 8 to 32 channels.
 
 ![Monte Carlo 2 seed 1, network in generation 6](/assets/experiments/013-mc2-structure-gen6.png)
 
-> [!CAPTION] Figure 36. Generation 6: 189,632 parameters. The stem and block are widened to 64 channels and the added convolution to 256.
+> [!CAPTION] Figure 35. Generation 6: 189,632 parameters. The stem and block are widened to 64 channels and the added convolution to 256.
 
 ![Monte Carlo 2 seed 1, network in generation 9](/assets/experiments/013-mc2-structure-gen9.png)
 
-> [!CAPTION] Figure 37. Generation 9: 485,504 parameters. Two more convolutions with BatchNorm were inserted inside the residual block branch (64 -> 256 -> 64 channels), so the block itself became deeper.
+> [!CAPTION] Figure 36. Generation 9: 485,504 parameters. Two more convolutions with BatchNorm were inserted inside the residual block branch (64 -> 256 -> 64 channels), so the block itself became deeper.
 
 ## Summary
 
@@ -1008,7 +976,7 @@ The network of this run at four points: the starter, two generations in between,
 
 > [!CAPTION] Final figure. Left: A08's lead over the next-best candidate in each replay of the epoch-80 decision (mean of three seeds), with the number of seeds in which A08 was strictly ahead. Right, from top: Phase 18 training accuracy per epoch, test accuracy after each generation and parameters in thousands, Monte Carlo 1 against Monte Carlo 2 (the surviving seed of each; still running). Gray lines are generation boundaries (30 epochs).
 
-**The main result: Monte Carlo 2 learns CIFAR-10 starting from an almost empty network.** The run starts from 904 parameters: one 8-channel convolution, one small residual block and a linear classifier, a network that reaches only about 53% on its own. Monte Carlo 2 grew it, one change per generation, into a network of about 485,000 parameters that reaches 80.0% test after 300 epochs (Figures 7 and 9). Our earlier good CIFAR-10 results (86–91% in Experiments 008–009) started from a hand-built network of 187,000 parameters; here almost the whole network was built by the search itself.
+**The main result: Monte Carlo 2 learns CIFAR-10 starting from an almost empty network.** The run starts from 904 parameters: one 8-channel convolution, one small residual block and a linear classifier, a network that reaches only about 53% on its own. Monte Carlo 2 grew it, one change per generation, into a network of about 485,000 parameters that reaches 80.0% test after 300 epochs (Figures 7 and 8). Our earlier good CIFAR-10 results (86–91% in Experiments 008–009) started from a hand-built network of 187,000 parameters; here almost the whole network was built by the search itself.
 
 **Monte Carlo 2 now finds the action that really helps.** After the scoring fixes it is ahead with A08 in every seed, by +6.1 pp on average, against +3.5 pp and a tie in one seed for the first version. In the long Phase 18 run it is ahead of the original Monte Carlo search after every generation from the third on, 80.0% against 65.9% test, and it grows a much larger network. With the better starter, growth with Monte Carlo 2 reached 82.3% test after 300 epochs, against 53% without growth.
 
@@ -1018,3 +986,29 @@ The network of this run at four points: the starter, two generations in between,
 - **Part 4:** with everything combined, growth beats no growth by about 30 pp, and Monte Carlo 2 leads the original search in the long run.
 
 **Room for improvement:** the evidence is still thin. Most growing runs have one or two seeds, and the score's link to real training was checked on only two decisions, one of which it got wrong. Random growth reached 85.7% with a network 44 times larger, so the search has not yet been shown to beat random growth at the same size. Phase 18 has one surviving seed per algorithm and is not finished. Next: finish Phase 18 and rerun the two crashed runs, then compare search and random growth at matched network size with at least three seeds.
+
+## What is new in Monte Carlo 2
+
+Monte Carlo 2 is the search this experiment built from the original Monte Carlo search (Monte Carlo 1). Both grow a tree of candidate actions under a time budget and score a candidate by training a copy of the network on the simulation set; they differ in what a score measures, how candidates are visited and how the winner is chosen.
+
+**What a score measures.** Monte Carlo 1 built and trained a copy of every candidate at once, then picked one, added one or two random actions to it, trained after each, and scored only that final network. The score described the candidate plus random changes, and most of the training went into actions that were never applied. Monte Carlo 2 trains and scores the candidate itself (rollout depth 0 in this experiment); when it looks one step further, it continues from the candidate's trained copy, the way the real run trains after each change.
+
+![How one candidate is trained and scored in Monte Carlo 1 and Monte Carlo 2](/assets/experiments/013-search-chains.png)
+
+> [!CAPTION] Figure 37. The chain of work behind one candidate's score. Top: Monte Carlo 1 trains every candidate up front, then scores candidate A only after random extra changes. Middle: Monte Carlo 2 trains and scores A itself, twice, and averages. Bottom: when Monte Carlo 2 looks one step deeper, the next action B continues from the trained copy of A. Blue: a change to the network; orange: training; green: a score; red: wasted or random work.
+
+| | Monte Carlo 1 | Monte Carlo 2 |
+| --- | --- | --- |
+| Candidates scored | could run out of time with some candidates never scored | every candidate is scored at least once before extra time goes to the best ones |
+| Order of candidates | the order the actions were generated | cycles through action types, so many variants of one type cannot crowd out the others |
+| Building candidates | all candidate networks built and trained when a node is expanded | a candidate network is built only when the search first visits it, which makes searches much cheaper |
+| The starting network | scored again at the start of every search, a score never used | not scored |
+| What is scored | the candidate after one or two random follow-up actions | the candidate itself |
+| Measurements | one | a candidate is measured a second time, with a new training seed, before the search looks a step deeper from it; its measurements are averaged |
+| Training seeds | random for each measurement | the same seeds for every candidate of one search, so differences come from the architecture, not from training luck |
+| Learning rate of a scoring run | the main run's current, already decayed rate | restarted for every scoring run, so late candidates still train enough to differ |
+| Score | the last scoring epoch | the mean of the last two scoring epochs, which is steadier |
+| Values in the tree | sums passed up the tree, so a parent added sums of sums | each node's value is the true average of its measurements, and the exploration formula (UCB1) uses that average |
+| Winner | the highest UCB1 value, which includes the exploration bonus, so a rarely visited candidate could win for being rarely visited | the highest average score |
+
+> [!CAPTION] Table 38. Monte Carlo 1 against Monte Carlo 2, as they were run in this experiment. The time budget that grows with the number of candidates is a setting of the runs, not of the search.

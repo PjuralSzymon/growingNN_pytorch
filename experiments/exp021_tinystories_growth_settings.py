@@ -13,10 +13,10 @@ one seed, the final setting runs two.
 2. Context, on the same fixed size with the best optimizer and learning rate: convolution kernel 3
    (the network sees 13 tokens), kernel 7 (37 tokens), and the last two blocks as causal attention
    (the whole 256-token window), without and with learned positions.
-3. Starting network of a growth run of 300 epochs: width 4 with one convolution block (8,328
+3. Starting network of a growth run of 100 epochs: width 4 with one convolution block (8,328
    parameters), and the same with one attention step (8,396; 9,420 with positions). The attention
    start runs only when attention gained at least 0.03 in stage 2. Width 8 (16,880 parameters, the
-   start of Experiment 020) runs the first 100 epochs as a reference.
+   start of Experiment 020) runs as a reference.
 4. Learning rate over the run: one cosine over all epochs, or constant while the network grows and
    then one final training on a cosine without growth (the last fifth of the epochs).
 5. Weight of the parameter count in the search's score: 0, 0.1 and 0.5.
@@ -34,7 +34,7 @@ Rules, fixed before any run:
   from growing past it. Only the algorithm controls the size (stage 5 tests its setting for that).
 * Time: the experiment should end within 72 hours of training. A final run is estimated from the
   longest growth run so far. A stage 5 run starts only when the time left covers it and both final
-  runs; when the time left does not cover two final runs of 550 epochs, the final is the 300-epoch
+  runs; when the time left does not cover two final runs of 550 epochs, the final is the 100-epoch
   setting, whose seed 1 already exists.
 
 Fixed in every run, as in Experiment 020: the data (all of TinyStories; the validation split's
@@ -102,8 +102,7 @@ EPOCH_WINDOWS = 100_000  # a new, non-overlapping slice of the training windows 
 BATCH_SIZE = 128
 FIXED_NETWORK_EPOCHS = 30  # stages 1 and 2: one training without growth
 GENERATION_EPOCHS = 10
-GROWTH_EPOCHS = 300  # stages 3 to 5
-REFERENCE_EPOCHS = 100  # the width-8 reference stops here
+GROWTH_EPOCHS = 100  # stages 3 to 5
 FINAL_EPOCHS = 550  # stage 6
 FINAL_TRAINING_SHARE = 0.2  # "constant then cosine": this share of the epochs is the final training
 LEARNING_RATE_FALL = 100  # a cosine ends at its start divided by this
@@ -634,7 +633,7 @@ def run_stages(experiment: Experiment, seeds: list[int]) -> None:
         attention_run = experiment.run(stage, with_attention)
         if clearly_better(attention_run, start):
             start = attention_run
-    experiment.run(stage, replace(growth, network="width8", stops_after=REFERENCE_EPOCHS))
+    experiment.run(stage, replace(growth, network="width8"))
     experiment.decide(stage, f"start from {start['setting']['network']}")
 
     # 4. Learning rate over the run.

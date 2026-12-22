@@ -85,7 +85,7 @@ def test_no_run_is_limited_to_the_parameter_goal_and_a_missed_goal_is_reported(m
 
 def test_stage_5_gives_way_to_the_final_when_time_is_short(monkeypatch, tmp_path):
     _FakeTraining(monkeypatch, _outcome, hours=7.0)  # stages 1 to 4 take 91 hours
-    monkeypatch.setattr(experiment, "BUDGET_HOURS", 120)  # 29 left: a stage 5 run and the final need 32.7
+    monkeypatch.setattr(experiment, "BUDGET_HOURS", 170)  # 79 left: a stage 5 run and the final need 84
 
     _, summary = _run(tmp_path)
 
@@ -118,7 +118,7 @@ def test_the_attention_start_is_skipped_when_attention_gained_too_little(monkeyp
     _, summary = _run(tmp_path)
 
     assert [skipped["run"] for skipped in summary["stages"]["3 starting network"]["skipped"]] == [
-        "width4_attention_positions_adamw_lr0.003_300ep_cosine_weight0_seed1"]
+        "width4_attention_positions_adamw_lr0.003_100ep_cosine_weight0_seed1"]
     assert not any("attention" in setting.network and setting.grows for setting in training.trained)
     assert summary["stages"]["3 starting network"]["decision"] == "start from width4"
 
@@ -137,7 +137,7 @@ def test_a_restarted_experiment_reuses_finished_runs_and_shows_progress_while_ru
     with pytest.raises(KeyboardInterrupt):
         _run(tmp_path)
     assert (seen[0]["status"], seen[0]["done"], seen[0]["total"]) == ("running", 9, 17)
-    assert seen[0]["running"] == "width4_adamw_lr0.003_300ep_cosine_weight0_seed1"
+    assert seen[0]["running"] == "width4_adamw_lr0.003_100ep_cosine_weight0_seed1"
 
     second = _FakeTraining(monkeypatch, _outcome)
     _, summary = _run(tmp_path)
