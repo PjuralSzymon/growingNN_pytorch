@@ -475,6 +475,8 @@ class BoltzmannTreeSearchAlgorithm:
         with torch.random.fork_rng(devices=range(torch.cuda.device_count())):
             torch.manual_seed(self._search_seed)
             score = float(running_config.simulation_score.score(model.gm, running_config))
+        if not math.isfinite(score):  # a training that failed is the worst
+            score = 0.0
         candidate.score = score
         candidate.own_score = score
         candidate.visits = 1
@@ -546,7 +548,7 @@ class BoltzmannTreeSearchAlgorithm:
         running_config = self._running_config
         board = running_config.experiment_board
         board.on_simulation_finished(
-            getattr(board, "_current_generation", 0),
+            board.current_generation,
             action=best_root_action.action if best_root_action is not None else None,
             max_depth=max_depth,
             rollouts=rollouts,

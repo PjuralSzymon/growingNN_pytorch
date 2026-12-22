@@ -165,6 +165,15 @@ def test_a_tiny_temperature_and_a_failed_training_are_no_problem(monkeypatch):
     assert action.name != "a"
 
 
+def test_an_action_filter_is_refused(monkeypatch):
+    monkeypatch.setattr(search, "generate_all_actions", lambda model, config: [Action("a")])
+    config = SimpleNamespace(simulation_score=Scores({"a": [0.5]}), experiment_board=None,
+                             simulation_action_filter=object())
+
+    with pytest.raises(ValueError, match="action filter"):
+        _algorithm().get_action(Model(), config)
+
+
 def test_the_next_search_prefers_the_types_and_layers_that_did_well(monkeypatch):
     actions = [WidenAction("good", ["conv1"]), Action("bad", ["conv2"])]
     _, _, algorithm = _run(monkeypatch, {"good": [0.9], "bad": [0.1]}, actions, rollouts_per_action=4,

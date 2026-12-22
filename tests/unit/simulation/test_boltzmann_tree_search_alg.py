@@ -321,6 +321,20 @@ def test_the_result_is_the_scored_root_action_with_the_highest_score(monkeypatch
     assert rollouts == 6 and action.name == "action5"
 
 
+def test_a_root_action_whose_training_failed_is_the_worst(monkeypatch):
+    names = ["failed", "good", "bad"]
+    monkeypatch.setattr(search, "generate_all_actions",
+                        lambda model, config: [Action(name) for name in names] if not model.gm else [])
+    random.seed(0)
+    score = FakeScore(lambda gm: {"failed": float("nan"), "good": 0.6, "bad": 0.1}[gm[0]])
+    algorithm = _search(max_rollouts=3)
+
+    action, _, rollouts = algorithm.get_action(Model(), _config(score))
+
+    assert rollouts == 3 and action.name == "good"
+    assert algorithm.previous_search_scores.rank_of_action_type  # the failed one did not empty the memory
+
+
 def test_no_actions_returns_no_action(monkeypatch):
     monkeypatch.setattr(search, "generate_all_actions", lambda model, config: [])
 

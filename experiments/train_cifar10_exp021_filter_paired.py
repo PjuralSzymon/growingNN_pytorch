@@ -68,6 +68,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+import growingnn.core.config as growingnn_config
 import growingnn.simulation.simulation_algorithms.montecarlo_alg_2 as montecarlo_alg_2
 from experiments import train_cifar10_exp010_mcts_meta as exp010
 from experiments import train_cifar10_exp013_action_replay as exp013
@@ -86,6 +87,8 @@ from growingnn.simulation.simulation_sets import CcsSimulationSet
 from growingnn.training.gradient_descent import _evaluate, gradient_descent
 from growingnn.training.stoppers import AccuracyStopper
 from growingnn.utils.seed import seed_all
+
+growingnn_config.DRAW_ARCHITECTURE_PDFS = False  # no architecture PDFs: they take time and need Graphviz's `dot`
 
 OUTPUT = _REPO_ROOT / "experiments/output/train_cifar10/runs/exp021_filter_paired/v1_cpu"
 SMOKE_OUTPUT = _REPO_ROOT / "experiments/output/train_cifar10/runs/exp021_filter_paired/smoke"

@@ -70,6 +70,8 @@ from growingnn.board.experiment_board import ExperimentBoard
 from growingnn.training.gradient_descent import _evaluate, gradient_descent
 from growingnn.utils.seed import seed_all
 
+project_config.DRAW_ARCHITECTURE_PDFS = False  # no architecture PDFs: they take time and need Graphviz's `dot`
+
 RUNS = _REPO_ROOT / "experiments/output/train_cifar10/runs"
 STATES = RUNS / "exp021_filter_paired/v1_cpu"
 OUTPUT = RUNS / "exp022_filter_proof/v1_cpu"

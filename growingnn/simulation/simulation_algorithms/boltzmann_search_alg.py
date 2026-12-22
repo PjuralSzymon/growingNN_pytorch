@@ -79,6 +79,9 @@ class BoltzmannSearchAlgorithm:
 
     def get_action(self, traced: TracedModel, running_config: RunningConfig) -> tuple[object | None, int, int]:
         """Search from *traced* and return (chosen action, depth of the search, rollouts)."""
+        if getattr(running_config, "simulation_action_filter", None) is not None:
+            raise ValueError("The Boltzmann search cannot use an action filter: it chooses itself which actions it "
+                             "measures. Remove the filter, or use the Monte Carlo search with it.")
         started = time.time()
         candidates = self._list_candidates(traced, running_config)
         if not candidates:
@@ -166,9 +169,9 @@ class BoltzmannSearchAlgorithm:
             row = board.format_candidate_row(
                 {"action": str(candidate.action), "score": candidate.mean_score, "visits": len(candidate.scores),
                  "paramCount": candidate.parameter_count, "simulationMetrics": candidate.metrics_for_board},
-                running_config, generation=board._current_generation, index=index, chosen=candidate is best)
+                running_config, generation=board.current_generation, index=index, chosen=candidate is best)
             rows.append({**row, "compositeScore": candidate.mean_score, "measuredScores": candidate.scores,
                          "prescore": candidate.prescore})
         board.on_simulation_finished(
-            board._current_generation, action=best.action, max_depth=1, rollouts=rollouts, duration_sec=seconds,
+            board.current_generation, action=best.action, max_depth=1, rollouts=rollouts, duration_sec=seconds,
             param_count_before=traced.param_count(), candidates=rows)

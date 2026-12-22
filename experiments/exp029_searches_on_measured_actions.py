@@ -46,6 +46,8 @@ from growingnn.simulation.simulation_algorithms.boltzmann_search_alg import (  #
     Candidate,
 )
 
+growingnn_config.DRAW_ARCHITECTURE_PDFS = False  # no architecture PDFs: they take time and need Graphviz's `dot`
+
 MEASUREMENTS = ROOT / "experiments/output/train_cifar10/runs/exp028_value_of_every_action"
 OUTPUT = ROOT / "experiments/output/train_cifar10/runs/exp029_searches_on_measured_actions"
 LAST_EPOCHS_OF_VALUE = 10

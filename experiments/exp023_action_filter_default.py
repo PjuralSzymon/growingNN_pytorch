@@ -114,6 +114,9 @@ from torch.utils.data import DataLoader, Dataset, Sampler, Subset, random_split
 from torchvision import datasets, transforms
 
 import growingnn as gnn
+import growingnn.core.config as growingnn_config
+
+growingnn_config.DRAW_ARCHITECTURE_PDFS = False  # no architecture PDFs: they take time and need Graphviz's `dot`
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "experiments/data"
