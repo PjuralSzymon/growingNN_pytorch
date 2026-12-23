@@ -132,6 +132,27 @@ def test_later_rollouts_train_longer_in_equal_parts(monkeypatch):
     assert scores.epochs == [7] * 4
 
 
+def test_scoring_epochs_from_3_to_17_train_at_most_7_epochs_less_than_10_in_every_rollout(monkeypatch):
+    from_3_to_17 = tuple(range(3, 18))  # 15 lengths, 10 on average
+    # (possible actions, max_rollouts, rollouts of the search, epochs it trains less than 10 in every rollout)
+    searches = ((15, 1000, 105, 0), (30, 1000, 210, 0),  # the rollouts divide by 15: the same training
+                (20, 1000, 140, 5), (9, 1000, 63, 6), (4, 1000, 28, 7), (22, 1000, 154, 7),
+                (30, 100, 100, 5),  # cut by max_rollouts
+                (1, 1000, 7, 7))  # fewer rollouts than lengths: 3, 5, ..., 15
+
+    for possible_actions, max_rollouts, expected_rollouts, epochs_less in searches:
+        equal_scores = {str(number): [0.5] for number in range(possible_actions)}
+
+        (_, _, rollouts), scores, _ = _run(monkeypatch, equal_scores, scoring_epochs=from_3_to_17,
+                                           max_rollouts=max_rollouts)
+
+        rollouts_of_length = Counter(scores.epochs).values()
+        assert rollouts == len(scores.epochs) == expected_rollouts
+        assert scores.epochs == sorted(scores.epochs) and scores.epochs[0] == 3
+        assert max(rollouts_of_length) - min(rollouts_of_length) <= 1
+        assert 10 * rollouts - sum(scores.epochs) == epochs_less == (15 - math.gcd(15, rollouts)) / 2
+
+
 def test_the_final_choice_does_not_favour_an_action_that_was_measured_late():
     # 20 epochs add 0.10 to every score. The plain means would be 0.55 (early) and 0.59 (late).
     early = _measured("early", [0.53, 0.53, 0.53, 0.63], [5, 5, 5, 20])
