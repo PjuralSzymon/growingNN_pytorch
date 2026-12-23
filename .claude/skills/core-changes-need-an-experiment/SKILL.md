@@ -43,9 +43,19 @@ The evidence is missing or too weak when any one of these is true:
 - **no experiment** compares the algorithm with and without the change;
 - **one seed**;
 - the change came **together with other changes**, so no run shows its effect alone;
-- only **one dataset or one task**, while the change affects all of them;
+- only **one dataset or one task**, while the change affects all of them, unless the result is as clear
+  as described below;
 - the result was **worse or unclear**, and the change stayed anyway;
-- the **regression reference already contains it**, so the regression cannot show its effect.
+- the **regression reference already contains it**, so the regression cannot show its effect, and no
+  other experiment does.
+
+**A clear before/after report is enough.** When a report shows the same setup before and after the
+change, nothing else differs, and the result is better in every seed by much more than the seeds differ
+from each other, the change is shown to be good: do not show the warning. What was not tested (another
+task, the search choosing the actions) goes into one plain sentence in the report, not into a warning
+box. Example: report 021, where doubling a layer was broken, was fixed, and every list that doubles got
+much better. When it is not clear whether the result is that strong, warn: a warning too many is better
+than silence.
 
 ## The rule: say it loudly, and say it many times
 
@@ -87,8 +97,8 @@ experiment that settles it.
 ## When the warning can stop
 
 - An experiment compared the setup with and without the change on several seeds (at least as many as
-  the reference has, never one), and its report shows the result. Then say once what it showed, and
-  close the entry. If the change turned out worse, say so as loudly as the warning.
+  the reference has, never one), and its report shows the result clearly (see "A clear before/after
+  report is enough"). Then say once what it showed, and close the entry. If the change turned out worse, say so as loudly as the warning.
 - Or the user **explicitly accepts the risk** for this change. Then record that decision in the list,
   and still name the change once in the commit message and the pull request.
 

@@ -37,7 +37,13 @@ ATTENTION_WIDTH_RATIO = 0.25  # width of a new query and key, as a part of the f
 MIN_ATTENTION_WIDTH = 2  # the width analysis never enlarges an axis of size one
 DEFAULT_NEURONS_SHRINK_RATIO = 0.5
 DEFAULT_NEURONS_GROW_RATIO = 1.5
-DOUBLED_NEURONS_DIFFERENCE = 0.1  # how much of the next neuron the two copies of a doubled neuron differ by
+# AddNeurons copies neurons and gives every copy a random change. The difference is the length of this change as a part
+# of the neuron. It is calculated for every layer from a small test on validation data (actions/utils/best_difference.py).
+ADD_NEURONS_TEST_DIFFERENCE = 0.1  # the difference of the small test
+ADD_NEURONS_TEST_ANSWERS = 100  # the small test compares the answers to the first examples of the first validation batch, this many at least
+ADD_NEURONS_LEARNING_CONSTANT = 150  # how much new neurons learn: the loss x new neurons / old neurons, divided by this
+ADD_NEURONS_LARGEST_DIFFERENCE = 1.0  # a change is never longer than the neuron itself
+ADD_NEURONS_DIFFERENCE_WITHOUT_DATA = 0.1  # for an action made without validation data
 DEFAULT_DROPOUT_RATE = 0.2
 
 TIME_EFFICIENCY_WEIGHT = 1.0
@@ -171,6 +177,13 @@ class RunningConfig:
         self.ACTIONS_ENABLE_ADD_ATTENTION_WEIGHTS = True
 
         self.finalist_val_loader: DataLoader | None = None  # None: finalists use the simulation validation set
+        # AddNeurons calculates how different the copies of a neuron should be from two separate things
+        # (actions/utils/best_difference.py). Without them: ADD_NEURONS_DIFFERENCE_WITHOUT_DATA.
+        # 1. The loss: the last validation loss of the training. It is not measured again.
+        self.loss_before_search: float | None = None
+        # 2. The Change: how much the answers of the network to these examples (model inputs and targets) change
+        #    in a small test. No loss is calculated on them.
+        self.examples_to_measure_change: tuple | None = None
 
     def optimizer_built_for(self, model: nn.Module) -> torch.optim.Optimizer | None:
         """The optimizer the user sent, built again for *model*: the same class with the same settings.

@@ -1,14 +1,14 @@
 from typing import List
 
-from growingnn.actions.utils.layer_output_resize import (
-    can_resize_layer_output,
-    layer_output_with_its_readers,
-    resize_layer_output,
-    size_scaled_by_ratio,
-)
 from growingnn.core import config
 from growingnn.core.traced_model import TracedModel
 from growingnn.utils.fx.dry_run import raise_if_network_output_shapes_changed
+from growingnn.utils.fx.layer_output_resize import (
+    can_resize_layer_output,
+    layer_output_with_its_readers,
+    shrink_layer_output,
+    size_scaled_by_ratio,
+)
 from growingnn.utils.fx.node_analysis import acts_as_dense_layer
 from .action import Action
 
@@ -21,7 +21,7 @@ class DelNeurons(Action):
         ratio = self.params[1] if len(self.params) > 1 else config.DEFAULT_NEURONS_SHRINK_RATIO
         layer_output = layer_output_with_its_readers(traced, layer_id)
         new_size = size_scaled_by_ratio(layer_output.size, ratio)
-        resize_layer_output(traced.gm, layer_output, new_size)
+        shrink_layer_output(traced.gm, layer_output, new_size)
         raise_if_network_output_shapes_changed(traced)
 
     @staticmethod

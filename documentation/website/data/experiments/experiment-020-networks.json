@@ -1,0 +1,683 @@
+{
+ "layers": {
+  "mnist_seed1": {
+   "convs.0": {
+    "image_size": 28,
+    "parameters": 144
+   },
+   "seq_conv_0": {
+    "image_size": 28,
+    "parameters": 2320
+   },
+   "res_conv__0": {
+    "image_size": 28,
+    "parameters": 2320
+   },
+   "blocks.0.conv": {
+    "image_size": 28,
+    "parameters": 2304
+   },
+   "convs.1": {
+    "image_size": 14,
+    "parameters": 4608
+   },
+   "blocks.1.conv": {
+    "image_size": 14,
+    "parameters": 50176
+   },
+   "conv_block_0": {
+    "image_size": 14,
+    "parameters": 50176
+   },
+   "head": {
+    "image_size": 0,
+    "parameters": 330
+   }
+  },
+  "mnist_seed2": {
+   "convs.0": {
+    "image_size": 28,
+    "parameters": 144
+   },
+   "blocks.0.conv": {
+    "image_size": 28,
+    "parameters": 2304
+   },
+   "seq_conv_1": {
+    "image_size": 28,
+    "parameters": 2320
+   },
+   "convs.1": {
+    "image_size": 14,
+    "parameters": 9216
+   },
+   "blocks.1.conv": {
+    "image_size": 14,
+    "parameters": 36864
+   },
+   "conv_block_0": {
+    "image_size": 14,
+    "parameters": 36864
+   },
+   "seq_conv_0": {
+    "image_size": 14,
+    "parameters": 18464
+   },
+   "head": {
+    "image_size": 0,
+    "parameters": 330
+   }
+  },
+  "mnist_seed3": {
+   "convs.0": {
+    "image_size": 28,
+    "parameters": 144
+   },
+   "blocks.0.conv": {
+    "image_size": 28,
+    "parameters": 2304
+   },
+   "conv_block_0": {
+    "image_size": 28,
+    "parameters": 2304
+   },
+   "convs.1": {
+    "image_size": 14,
+    "parameters": 12800
+   },
+   "seq_conv_1": {
+    "image_size": 14,
+    "parameters": 25632
+   },
+   "seq_conv_0": {
+    "image_size": 14,
+    "parameters": 9248
+   },
+   "blocks.1.conv": {
+    "image_size": 14,
+    "parameters": 9216
+   },
+   "head": {
+    "image_size": 0,
+    "parameters": 330
+   }
+  },
+  "fashion_mnist_seed1": {
+   "convs.0": {
+    "image_size": 28,
+    "parameters": 144
+   },
+   "blocks.0.conv": {
+    "image_size": 28,
+    "parameters": 6400
+   },
+   "seq_conv_1": {
+    "image_size": 28,
+    "parameters": 2320
+   },
+   "seq_conv_2": {
+    "image_size": 28,
+    "parameters": 2320
+   },
+   "convs.1": {
+    "image_size": 14,
+    "parameters": 4608
+   },
+   "blocks.1.conv": {
+    "image_size": 14,
+    "parameters": 9216
+   },
+   "convs.2": {
+    "image_size": 7,
+    "parameters": 18432
+   },
+   "seq_conv_0": {
+    "image_size": 7,
+    "parameters": 102464
+   },
+   "blocks.2.conv": {
+    "image_size": 7,
+    "parameters": 36864
+   },
+   "seq_linear_0": {
+    "image_size": 0,
+    "parameters": 4160
+   },
+   "res_conv__0.0": {
+    "image_size": 28,
+    "parameters": 9280
+   },
+   "seq_linear_1": {
+    "image_size": 0,
+    "parameters": 4160
+   },
+   "res_conv__1.0": {
+    "image_size": 28,
+    "parameters": 9280
+   },
+   "head": {
+    "image_size": 0,
+    "parameters": 650
+   }
+  },
+  "fashion_mnist_seed2": {
+   "convs.0": {
+    "image_size": 28,
+    "parameters": 400
+   },
+   "blocks.0.conv": {
+    "image_size": 28,
+    "parameters": 2304
+   },
+   "convs.1": {
+    "image_size": 14,
+    "parameters": 4608
+   },
+   "blocks.1.conv": {
+    "image_size": 14,
+    "parameters": 25600
+   },
+   "conv_block_0": {
+    "image_size": 14,
+    "parameters": 25600
+   },
+   "seq_conv_2": {
+    "image_size": 14,
+    "parameters": 36992
+   },
+   "seq_conv_1": {
+    "image_size": 14,
+    "parameters": 102432
+   },
+   "convs.2": {
+    "image_size": 7,
+    "parameters": 18432
+   },
+   "blocks.2.conv": {
+    "image_size": 7,
+    "parameters": 102400
+   },
+   "seq_conv_0": {
+    "image_size": 7,
+    "parameters": 36928
+   },
+   "seq_conv_3": {
+    "image_size": 7,
+    "parameters": 36928
+   },
+   "head": {
+    "image_size": 0,
+    "parameters": 650
+   }
+  },
+  "fashion_mnist_seed3": {
+   "convs.0": {
+    "image_size": 28,
+    "parameters": 144
+   },
+   "blocks.0.conv": {
+    "image_size": 28,
+    "parameters": 2304
+   },
+   "seq_conv_1": {
+    "image_size": 28,
+    "parameters": 2320
+   },
+   "convs.1": {
+    "image_size": 14,
+    "parameters": 4608
+   },
+   "blocks.1.conv": {
+    "image_size": 14,
+    "parameters": 25600
+   },
+   "seq_conv_0": {
+    "image_size": 14,
+    "parameters": 102528
+   },
+   "convs.2": {
+    "image_size": 7,
+    "parameters": 802816
+   },
+   "blocks.2.conv": {
+    "image_size": 7,
+    "parameters": 147456
+   },
+   "seq_conv_2": {
+    "image_size": 7,
+    "parameters": 147584
+   },
+   "head": {
+    "image_size": 0,
+    "parameters": 1290
+   }
+  },
+  "cifar10_seed1": {
+   "convs.0": {
+    "image_size": 32,
+    "parameters": 864
+   },
+   "seq_conv_2": {
+    "image_size": 32,
+    "parameters": 25632
+   },
+   "res_conv__3": {
+    "image_size": 32,
+    "parameters": 9248
+   },
+   "blocks.0.conv": {
+    "image_size": 32,
+    "parameters": 25600
+   },
+   "conv_block_0": {
+    "image_size": 32,
+    "parameters": 25600
+   },
+   "res_conv__0": {
+    "image_size": 32,
+    "parameters": 25632
+   },
+   "res_conv__1": {
+    "image_size": 32,
+    "parameters": 25632
+   },
+   "res_conv__2": {
+    "image_size": 32,
+    "parameters": 9248
+   },
+   "convs.1": {
+    "image_size": 16,
+    "parameters": 18432
+   },
+   "blocks.1.conv": {
+    "image_size": 16,
+    "parameters": 36864
+   },
+   "convs.2": {
+    "image_size": 8,
+    "parameters": 73728
+   },
+   "blocks.2.conv": {
+    "image_size": 8,
+    "parameters": 409600
+   },
+   "seq_conv_0": {
+    "image_size": 8,
+    "parameters": 295168
+   },
+   "seq_conv_1": {
+    "image_size": 8,
+    "parameters": 1638656
+   },
+   "head": {
+    "image_size": 0,
+    "parameters": 2570
+   }
+  },
+  "cifar10_seed2": {
+   "convs.0": {
+    "image_size": 32,
+    "parameters": 864
+   },
+   "blocks.0.conv": {
+    "image_size": 32,
+    "parameters": 9216
+   },
+   "convs.1": {
+    "image_size": 16,
+    "parameters": 200704
+   },
+   "blocks.1.conv": {
+    "image_size": 16,
+    "parameters": 147456
+   },
+   "convs.2": {
+    "image_size": 8,
+    "parameters": 802816
+   },
+   "seq_conv_2": {
+    "image_size": 8,
+    "parameters": 147584
+   },
+   "blocks.2.conv": {
+    "image_size": 8,
+    "parameters": 147456
+   },
+   "seq_conv_0": {
+    "image_size": 8,
+    "parameters": 1605888
+   },
+   "seq_conv_1": {
+    "image_size": 8,
+    "parameters": 3211520
+   },
+   "head": {
+    "image_size": 0,
+    "parameters": 2570
+   }
+  },
+  "cifar10_seed3": {
+   "convs.0": {
+    "image_size": 32,
+    "parameters": 864
+   },
+   "blocks.0.conv": {
+    "image_size": 32,
+    "parameters": 9216
+   },
+   "conv_block_1": {
+    "image_size": 32,
+    "parameters": 25600
+   },
+   "convs.1": {
+    "image_size": 16,
+    "parameters": 18432
+   },
+   "blocks.1.conv": {
+    "image_size": 16,
+    "parameters": 36864
+   },
+   "conv_block_0": {
+    "image_size": 16,
+    "parameters": 36864
+   },
+   "convs.2": {
+    "image_size": 8,
+    "parameters": 73728
+   },
+   "blocks.2.conv": {
+    "image_size": 8,
+    "parameters": 147456
+   },
+   "seq_conv_2": {
+    "image_size": 8,
+    "parameters": 147584
+   },
+   "seq_conv_1": {
+    "image_size": 8,
+    "parameters": 295168
+   },
+   "seq_conv_0": {
+    "image_size": 8,
+    "parameters": 819328
+   },
+   "seq_conv_3": {
+    "image_size": 8,
+    "parameters": 295168
+   },
+   "res_conv__0": {
+    "image_size": 8,
+    "parameters": 295168
+   },
+   "res_conv__2": {
+    "image_size": 8,
+    "parameters": 295168
+   },
+   "seq_linear_0": {
+    "image_size": 0,
+    "parameters": 32896
+   },
+   "res_conv__1.0": {
+    "image_size": 32,
+    "parameters": 102528
+   },
+   "head": {
+    "image_size": 0,
+    "parameters": 1290
+   }
+  },
+  "cifar100_seed1": {
+   "convs.0": {
+    "image_size": 32,
+    "parameters": 1728
+   },
+   "blocks.0.conv": {
+    "image_size": 32,
+    "parameters": 36864
+   },
+   "seq_conv_0": {
+    "image_size": 32,
+    "parameters": 36928
+   },
+   "conv_block_0": {
+    "image_size": 32,
+    "parameters": 102400
+   },
+   "convs.1": {
+    "image_size": 16,
+    "parameters": 36864
+   },
+   "blocks.1.conv": {
+    "image_size": 16,
+    "parameters": 36864
+   },
+   "seq_conv_8": {
+    "image_size": 16,
+    "parameters": 36928
+   },
+   "conv_block_5": {
+    "image_size": 16,
+    "parameters": 36864
+   },
+   "seq_conv_10": {
+    "image_size": 16,
+    "parameters": 36928
+   },
+   "seq_conv_6": {
+    "image_size": 16,
+    "parameters": 36928
+   },
+   "res_conv__3": {
+    "image_size": 16,
+    "parameters": 36928
+   },
+   "conv_block_4": {
+    "image_size": 16,
+    "parameters": 36864
+   },
+   "conv_block_1": {
+    "image_size": 16,
+    "parameters": 36864
+   },
+   "conv_block_1_block_1": {
+    "image_size": 16,
+    "parameters": 36864
+   },
+   "seq_conv_7": {
+    "image_size": 16,
+    "parameters": 36928
+   },
+   "res_conv__4": {
+    "image_size": 16,
+    "parameters": 36928
+   },
+   "seq_conv_9": {
+    "image_size": 16,
+    "parameters": 36928
+   },
+   "seq_conv_4": {
+    "image_size": 16,
+    "parameters": 36928
+   },
+   "seq_conv_2": {
+    "image_size": 16,
+    "parameters": 36928
+   },
+   "res_conv__2": {
+    "image_size": 16,
+    "parameters": 36928
+   },
+   "seq_conv_5": {
+    "image_size": 16,
+    "parameters": 36928
+   },
+   "conv_block_1_block_0": {
+    "image_size": 16,
+    "parameters": 36864
+   },
+   "convs.2": {
+    "image_size": 8,
+    "parameters": 73728
+   },
+   "blocks.2.conv": {
+    "image_size": 8,
+    "parameters": 147456
+   },
+   "seq_conv_1": {
+    "image_size": 8,
+    "parameters": 147584
+   },
+   "seq_conv_3": {
+    "image_size": 8,
+    "parameters": 147584
+   },
+   "conv_block_3": {
+    "image_size": 8,
+    "parameters": 147456
+   },
+   "conv_block_2": {
+    "image_size": 8,
+    "parameters": 409600
+   },
+   "conv_block_2_block_1": {
+    "image_size": 8,
+    "parameters": 409600
+   },
+   "conv_block_2_block_0": {
+    "image_size": 8,
+    "parameters": 409600
+   },
+   "res_conv__0": {
+    "image_size": 8,
+    "parameters": 147584
+   },
+   "res_conv__1": {
+    "image_size": 8,
+    "parameters": 147584
+   },
+   "head": {
+    "image_size": 0,
+    "parameters": 12900
+   }
+  },
+  "cifar100_seed2": {
+   "convs.0": {
+    "image_size": 32,
+    "parameters": 864
+   },
+   "seq_conv_4": {
+    "image_size": 32,
+    "parameters": 9248
+   },
+   "seq_conv_6": {
+    "image_size": 32,
+    "parameters": 9248
+   },
+   "seq_conv_9": {
+    "image_size": 32,
+    "parameters": 9248
+   },
+   "seq_conv_3": {
+    "image_size": 32,
+    "parameters": 18496
+   },
+   "seq_conv_0": {
+    "image_size": 32,
+    "parameters": 18496
+   },
+   "blocks.0.conv": {
+    "image_size": 32,
+    "parameters": 18432
+   },
+   "seq_conv_7": {
+    "image_size": 32,
+    "parameters": 9248
+   },
+   "seq_conv_0_block_0": {
+    "image_size": 32,
+    "parameters": 9248
+   },
+   "res_conv__0": {
+    "image_size": 32,
+    "parameters": 9248
+   },
+   "res_conv__1": {
+    "image_size": 32,
+    "parameters": 18464
+   },
+   "res_conv__2": {
+    "image_size": 32,
+    "parameters": 9248
+   },
+   "res_conv__5": {
+    "image_size": 32,
+    "parameters": 25632
+   },
+   "res_conv__7": {
+    "image_size": 32,
+    "parameters": 9248
+   },
+   "res_conv__8": {
+    "image_size": 32,
+    "parameters": 9248
+   },
+   "seq_conv_5": {
+    "image_size": 32,
+    "parameters": 36992
+   },
+   "res_conv__4": {
+    "image_size": 32,
+    "parameters": 36992
+   },
+   "seq_conv_2": {
+    "image_size": 32,
+    "parameters": 36896
+   },
+   "seq_conv_8": {
+    "image_size": 32,
+    "parameters": 9248
+   },
+   "seq_conv_1": {
+    "image_size": 32,
+    "parameters": 205056
+   },
+   "res_conv__3": {
+    "image_size": 32,
+    "parameters": 73984
+   },
+   "conv_block_0": {
+    "image_size": 32,
+    "parameters": 73728
+   },
+   "res_conv__6": {
+    "image_size": 32,
+    "parameters": 9248
+   },
+   "convs.1": {
+    "image_size": 16,
+    "parameters": 18432
+   },
+   "blocks.1.conv": {
+    "image_size": 16,
+    "parameters": 36864
+   },
+   "convs.2": {
+    "image_size": 8,
+    "parameters": 73728
+   },
+   "blocks.2.conv": {
+    "image_size": 8,
+    "parameters": 147456
+   },
+   "head": {
+    "image_size": 0,
+    "parameters": 12900
+   }
+  }
+ },
+ "pictures": {
+  "Earthquakes_seed9": "020-network-earthquakes.svg",
+  "ToeSegmentation2_seed1": "020-network-toesegmentation2.svg",
+  "Strawberry_seed3": "020-network-strawberry.svg"
+ }
+}

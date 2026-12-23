@@ -5,15 +5,15 @@ import torch
 import torch.fx as fx
 import torch.nn.functional as F
 
-from growingnn.actions.utils.layer_output_resize import (
-    add_features_to_layer_output,
-    can_resize_layer_output,
-    layer_output_with_its_readers,
-)
 from growingnn.core import config
 from growingnn.core.traced_model import TracedModel
 from growingnn.utils.fx import ModelStructureEditor
 from growingnn.utils.fx.dry_run import raise_if_network_output_shapes_changed
+from growingnn.utils.fx.layer_output_resize import (
+    add_features_to_layer_output,
+    can_resize_layer_output,
+    layer_output_with_its_readers,
+)
 from growingnn.utils.fx.node_analysis import (
     acts_as_convolution,
     convolution_nodes,

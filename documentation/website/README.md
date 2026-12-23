@@ -44,6 +44,10 @@ Use these sections:
 4. Finding
 5. Next step
 
+Write formulas in LaTeX: `$d_{\text{edge}} = 1$` inside a sentence, or between two lines with `$$` for a formula of its own. KaTeX shows them in the browser. Do not draw formulas as images.
+
+Link to another heading of the same page with `[Proof 1](#proof-1-forgetting-is-a-power)`: the heading in small letters, with a dash for everything that is not a letter or a number.
+
 The next Angular build adds the page, route, navigation, search result, and prerendered HTML automatically.
 
 ## Production build

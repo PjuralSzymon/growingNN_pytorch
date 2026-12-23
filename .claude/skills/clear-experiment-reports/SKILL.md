@@ -16,9 +16,25 @@ Good examples to read before writing: Experiments 014, 015 and 016 in
 shape below is a starting point; an experiment that needs something else gets it, as long as it
 stays a clear story.
 
+## Who reads it
+
+Every report has two readers, and one text serves both:
+
+- **A person with very little background** understands it after some time.
+- **An expert**, such as a professor, finds the answer or checks a number in a short time.
+
+Aim for **efficient** text: the fewest words that still work for both. Say a thing once, where it is
+needed. The headings, figures and bold answers carry the expert. A short explanation at the first use
+of a term carries the beginner.
+
+This is a rule for the writer, not content. Never write a "How to read this report" section, and never
+say in the report who should read which part.
+
 ## The shape
 
-1. **Context**: a few sentences. The problem and what this experiment checks. If the reader must
+1. **Context**: a few sentences. The first one says which situation the report is about, so that a new
+   reader knows where they are. Then what earlier experiments showed, and what this experiment checks.
+   Results, scores and details come later, at most the main formula with a note in words. If the reader must
    know one thing before trusting the numbers (for example a single seed), add one short note.
 2. **Setup**: first what *this* experiment does (what is compared, on what data, how many runs),
    and only then the background from earlier experiments that explains why. Settings go in a table.
@@ -66,7 +82,32 @@ In an experiment with stages, the links between them matter as much as the resul
 - After a figure, say what it *means*, not only which numbers are in it: "widening early was the
   best action the search could choose, and Moderate led the search to it most often".
 - Keep one color per compared thing through the whole report.
+- **Bring in one thing at a time**: first a picture with only the measurements, then our function on the
+  same dots, then what follows from it. The picture that shows everything at once comes at the end.
+- **Explain a quantity before it is on an axis**, with what a small and a big value mean.
+- **A definition gets one short note**: what is zero, what each part of a fraction is for, and one
+  example with easy numbers.
+- **A baseline gets a strong color and a label on the line.** A gray line at zero looks like the axis.
+- **Two things with similar names** (the largest sensible value and the best one) each get their own
+  place in the story, and one sentence that says how they differ.
+- When the user or a reader does not understand a figure, replace it with a simpler one or remove it.
+  A longer caption does not help.
 - Compare runs fairly: several finished runs on both sides where they exist, not one that stopped early.
+
+## When the result is a formula
+
+- **Explain every letter directly below the formula where it first appears**: what it is, what a bigger
+  value does, and how to get it. A reader who does not know what a letter is cannot follow the rest.
+- **Derive it in one chain.** Start from the formulas that the measurements decided, and say so. Each
+  step says what we have, what we look for and why, also the steps that look easy (the function, its
+  derivative, why we set something equal). The last line is the result, so nothing comes out of thin air.
+  One picture shows the same steps.
+- Calculate the same real example next to every step, instead of a separate example section.
+- **Explain every fitted number**: what it means, how it was found, and how much the result changes
+  with another one.
+- One table lists every letter and where it comes from.
+- Proofs come last, and only for what is not obvious. The text links to a proof and says in one
+  sentence what it shows.
 
 ## Stay honest
 

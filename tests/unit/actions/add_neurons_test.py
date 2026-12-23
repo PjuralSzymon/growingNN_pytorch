@@ -1,5 +1,6 @@
 """Unit tests for ``growingnn.actions.add_neurons``: grow the width a layer produces."""
 
+import copy
 import sys
 from pathlib import Path
 
@@ -12,10 +13,11 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+import growingnn.actions.add_neurons as add_neurons_module
 from growingnn.actions.add_neurons import AddNeurons
 from growingnn.core import config
+from growingnn.core.config import RunningConfig
 from growingnn.core.traced_model import TracedModel
-from growingnn.utils.quaziIdentity import get_reshsper
 from tests.model_factory import ModelFactory
 
 
@@ -84,8 +86,7 @@ class SequenceMlp(nn.Module):
 
 def _grow_and_check_the_network_still_runs(model, input_shape, layer_id):
     """Grow *layer_id* by 1.5: the network still gives finite outputs of the same shape and has
-    more parameters. The quasi-identity rescaling changes the outputs a little, so values are not
-    compared."""
+    more parameters. The copies differ a little, so values are not compared."""
     torch.manual_seed(0)
     traced = TracedModel.create(model, input_shape)
     traced.gm.eval()
@@ -155,25 +156,80 @@ def test_grow_residual_branch_updates_skip_and_fork_inputs():
     assert traced.gm.head.in_features == 16
 
 
-def test_new_neurons_are_quasi_identity_rescaled_and_learn():
+@pytest.mark.parametrize("ratio", [1.1, 1.5, 2.0, 3.0])
+@pytest.mark.parametrize("model, input_shape, layer_id", [
+    (ModelFactory.simple_chain_3(neurons=10), (1, 4), "l2"), (LinearConvAdd(), (1, 3, 8, 8), "linear_hidden"),
+    (HomeMadeMlp(), (1, 8), "first"), (TimeSeriesConv(), (1, 4, 32), "c1"), (SequenceMlp(), (1, 6, 8), "up"),
+    (ModelFactory.complex_residual_many_widths(), (1, 4), "r4_b"),
+])
+def test_exact_copies_do_not_change_the_answers(model, input_shape, layer_id, ratio):
+    traced = TracedModel.create(copy.deepcopy(model), input_shape)
+    inputs = torch.randn(8, *input_shape[1:])
+    with torch.no_grad():
+        before = traced.gm(inputs)
+
+    AddNeurons([layer_id, ratio, 0.0]).execute(traced)
+
+    with torch.no_grad():
+        torch.testing.assert_close(traced.gm(inputs), before, rtol=1e-4, atol=1e-5)
+
+
+def test_new_neurons_are_different_copies_that_learn():
     """
-    The grown layer's rows and the next layer's columns are the old ones rescaled by get_reshsper,
-    and every new weight gets a gradient.
+    15 neurons from 10: half of the old ones get a second copy. The two copies of a neuron move away from
+    it in opposite directions by a tenth of its length, the others keep their weights, and every new
+    weight gets a gradient.
     """
     # Arrange
     model = ModelFactory.simple_chain_3(neurons=10)
-    old_rows, old_columns = model.l2.weight.detach().clone(), model.l3.weight.detach().clone()
-    reshaper = get_reshsper(10, 15)
+    old_rows, old_bias, old_columns = (model.l2.weight.detach().clone(), model.l2.bias.detach().clone(), model.l3.weight.detach().clone())
+    traced = TracedModel.create(model, (1, 4))
 
     # Act
-    traced = _grow_and_check_the_network_still_runs(model, (1, 4), "l2")
+    AddNeurons(["l2", 1.5, 0.1, 7]).execute(traced)
     traced.gm(torch.randn(4, 4)).square().mean().backward()
 
     # Assert
-    torch.testing.assert_close(traced.gm.l2.weight.detach(), reshaper.T @ old_rows)
-    torch.testing.assert_close(traced.gm.l3.weight.detach(), old_columns @ reshaper)
-    assert torch.count_nonzero(traced.gm.l2.weight.grad[10:]) > 0
-    assert torch.count_nonzero(traced.gm.l3.weight.grad[:, 10:]) > 0
+    rows, columns = traced.gm.l2.weight.detach(), traced.gm.l3.weight.detach()
+    copied_from = torch.cdist(rows, old_rows).argmin(1)
+    copies = torch.bincount(copied_from, minlength=10)
+    assert sorted(copies.tolist()) == [1] * 5 + [2] * 5
+    distances = (rows - old_rows[copied_from]).norm(dim=1) / old_rows[copied_from].norm(dim=1)
+    torch.testing.assert_close(distances, 0.1 * (copies[copied_from] == 2).float())
+    sums = torch.zeros_like(old_rows).index_add_(0, copied_from, rows)
+    torch.testing.assert_close(sums / copies[:, None], old_rows)
+    torch.testing.assert_close(columns * copies[copied_from], old_columns[:, copied_from])
+    torch.testing.assert_close(traced.gm.l2.bias.detach(), old_bias[copied_from])
+    assert (traced.gm.l2.weight.grad.norm(dim=1) > 0).all()
+    assert (traced.gm.l3.weight.grad.norm(dim=0) > 0).all()
+
+
+def test_the_same_seed_gives_the_same_network():
+    traced = TracedModel.create(ModelFactory.simple_chain_3(neurons=10), (1, 4))
+    action, again, other = copy.deepcopy(traced), copy.deepcopy(traced), copy.deepcopy(traced)
+
+    AddNeurons(["l2", 1.5, 0.1, 7]).execute(action)
+    AddNeurons(["l2", 1.5, 0.1, 7]).execute(again)
+    AddNeurons(["l2", 1.5, 0.1, 8]).execute(other)
+
+    assert torch.equal(action.gm.l2.weight, again.gm.l2.weight) and torch.equal(action.gm.l3.weight, again.gm.l3.weight)
+    assert not torch.equal(action.gm.l2.weight, other.gm.l2.weight)
+
+
+def _difference_from_the_new_size(gm, layer_output, new_size, seed, running_config):
+    return new_size / 1000 if running_config is not None else 0.1
+
+
+def test_every_candidate_gets_the_difference_that_is_calculated_for_its_layer(monkeypatch):
+    """Executing the candidate later needs no data: its difference and seed are in its parameters."""
+    monkeypatch.setattr(add_neurons_module, "best_difference_for", _difference_from_the_new_size)
+    traced = TracedModel.create(ModelFactory.simple_chain_3(neurons=10), (1, 4))
+
+    with_data = AddNeurons.generate_all_actions(traced, ratio=1.5, running_config=RunningConfig(generations=1, epochs=1))
+    without_data = AddNeurons.generate_all_actions(traced, ratio=1.5)
+
+    assert [action.params[:3] for action in with_data] == [["l2", 1.5, 0.015]]
+    assert [action.params[:3] for action in without_data] == [["l2", 1.5, config.ADD_NEURONS_DIFFERENCE_WITHOUT_DATA]]
 
 
 def test_doubled_neurons_keep_the_output_and_learn_to_differ():
