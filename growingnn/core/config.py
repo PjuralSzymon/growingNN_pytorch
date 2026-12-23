@@ -44,7 +44,10 @@ ADD_NEURONS_DIFFERENCE_WITHOUT_DATA = 0.1  # for an action made without validati
 DEFAULT_DROPOUT_RATE = 0.2
 
 TIME_EFFICIENCY_WEIGHT = 1.0
-WEIGHT_COUNT_WEIGHT = 1e-6
+# score_accuracy_difference_log: the change d of the accuracy during the scoring training becomes
+# 0.5 + 0.5 x sign(d) x log(1 + SCALE x |d|) / log(1 + SCALE). With 100 a rise of 1 point scores 0.575, 2 points 0.619,
+# 5 points 0.694, 10 points 0.760, and no change 0.5. A larger scale spreads the small changes further apart.
+ACCURACY_DIFFERENCE_LOGARITHM_SCALE = 100.0
 
 # Monte Carlo tree search (architecture simulation)
 MCTS_UCB1_C = 2
@@ -62,6 +65,26 @@ MCTS_ROLLOUT_LR = ActionLearningRateScheduler(ScheduleMode.CONSTANT, alpha=0.000
 #TODO: To be reaserched:
 MCTS_UCB1_USE_SQRT = False  # False: legacy sum + log(N)/n; True: mean + sqrt(log(N)/n)
 MCTS_PROPAGATE_ROLLOUT_VALUE = False  # montecarlo_alg only (False: return node.value; True: latest rollout); montecarlo_alg_2 always propagates the rollout
+
+# Boltzmann search (BS, growingnn/simulation/simulation_algorithms/boltzmann_search_alg.py), the default search.
+# The values are those of the best CIFAR-10 growth so far (report 023, Experiment 033).
+# A rollout measures one action. A search does BS_ROLLOUTS_PER_ACTION times as many as there are possible
+# actions, at most BS_MAX_ROLLOUTS; the CIFAR-10 searches of report 023 needed at most 540.
+BS_MAX_ROLLOUTS = 1000
+BS_ROLLOUTS_PER_ACTION = 7.0
+# A measured action keeps its full chance for BS_VISIT_PATIENCE measurements; every further one multiplies its
+# chance by BS_VISIT_DECAY. So the search moves on to other actions, but a good one can always be measured again.
+BS_VISIT_PATIENCE = 3
+BS_VISIT_DECAY = 0.5
+# How strongly a better action is preferred: the lower, the more strongly. It has to be well below the score
+# differences of the task; the mean scores of the ten best actions of a CIFAR-10 search lie within about 0.01.
+BS_TEMPERATURE = 0.0025
+# All actions that are not measured yet count together like this many measured ones of average score.
+BS_EXPLORE_WEIGHT = 30.0
+# How much the ranks of an action's type and layers in the previous search count; about the temperature.
+BS_PRESCORE_WEIGHT = 0.004
+# Epochs an action trains on the simulation set before it is scored.
+BS_SCORING_EPOCHS = 10
 
 # Minimum sequential simulation algorithm iteration runs after the first pass.
 # Complete these even if simulation_time is already gone.
@@ -178,6 +201,9 @@ class RunningConfig:
         # 2. The Change: how much the answers of the network to these examples (model inputs and targets) change
         #    in a small test. No loss is calculated on them.
         self.examples_to_measure_change: tuple | None = None
+        # The parameters of the network a search starts from. The parameter score of every candidate of the search
+        # compares the candidate's parameters with these (score_efficiency.score_count_weights).
+        self.parameters_before_search: int | None = None
 
     def optimizer_built_for(self, model: nn.Module) -> torch.optim.Optimizer | None:
         """The optimizer the user sent, built again for *model*: the same class with the same settings.

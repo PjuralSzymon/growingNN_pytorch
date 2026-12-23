@@ -144,3 +144,22 @@ def test_score_and_train_uses_the_time_term_when_it_is_the_only_one_that_trains(
     _, trained = scorer.score_and_train(torch.nn.Linear(2, 2), SimpleNamespace(experiment_board=None))
 
     assert torch.equal(trained.weight, torch.full((2, 2), 2.0))
+
+
+@pytest.mark.parametrize("weight", ["weight_acc_difference", "weight_acc_difference_log"])
+def test_score_and_train_uses_an_accuracy_difference_term_when_it_is_the_only_one_that_trains(monkeypatch, weight):
+    import torch
+    from types import SimpleNamespace
+
+    def fake_accuracy_difference(model, cfg):
+        with torch.no_grad():
+            model.weight.fill_(3.0)  # stands in for the scoring training of the accuracy difference
+        return 0.6
+
+    monkeypatch.setitem(SimulationScore._SCORE_FUNCTIONS, weight, fake_accuracy_difference)
+    scorer = SimulationScore(weight_acc=0.0, weight_countW=0.0, **{weight: 1.0})
+
+    score, trained = scorer.score_and_train(torch.nn.Linear(2, 2), SimpleNamespace(experiment_board=None))
+
+    assert score == 0.6
+    assert torch.equal(trained.weight, torch.full((2, 2), 3.0))

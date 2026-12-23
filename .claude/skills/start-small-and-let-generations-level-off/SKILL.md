@@ -17,6 +17,26 @@ growingnn grows a **small network into a big one**. A run can only show that whe
 This is a rule of the user (22 December 2026). Do not break it to reach a better final accuracy or to
 save time. If an experiment seems to need a big start network or short generations, ask the user first.
 
+## The picture to aim for
+
+The Summary figure of report 013 (Phase 18, Monte Carlo 2): after every gray line, which is the end of a
+generation, the training accuracy steps up, and the parameter count rises with it. A reader sees in one
+look that every action brought something. A growing run should give this picture. When you design a
+run, ask whether its training history will look like that one (the user, 23 December 2026).
+
+Start networks whose saved runs show these jumps (training gain in the last epochs before an action →
+in the first epochs after it, median over the runs):
+
+| Task | Start network | Epochs per generation | Before → after an action |
+| --- | ---: | ---: | --- |
+| CIFAR-10 | 904 parameters | 30 | +0.4 → +1.1 to +1.5 points (5 epochs) |
+| CIFAR-100 | 1,624 | 30 | +0.7 → +1.2 to +1.5 points (5 epochs) |
+| Tiny ImageNet | 2,424 | 15 | +0.5 → +1.0 points (3 epochs) |
+| TinyStories | 8,328 | 10 | loss 0.00 → 0.06 lower (3 epochs) |
+
+On TinyStories the curve is flat before the action, but a typical action makes the network only 1%
+larger, so the step is small. A small start network is not enough when the actions are tiny.
+
 ## Why: the mistake of Experiment 025 (report 020)
 
 Experiment 025 started with networks that were already big and trained only 10 epochs per generation.
@@ -70,8 +90,12 @@ Train only the first generation (minutes on a GPU) and answer:
 1. Is the accuracy still far below what the task allows? If not, the start network is too big.
 2. Would growing end before the first action, because the target is already reached? Then it is much too big.
 3. Is the curve almost flat at the end? If not, the generation is too short.
+4. Then try a few actions from the list, each on a copy of the trained network, and train every copy
+   for a few epochs. Does at least one gain clearly more than the last epochs of the generation did?
+   If none does, the long run will show no jumps.
 
-Say the answers to the user with the numbers, before the long run starts.
+This check is short (one generation and a few actions), so it may run on the user's PC before a long run
+goes to the server. Say the answers to the user with the numbers, before the long run starts.
 
 ## Check after the run
 

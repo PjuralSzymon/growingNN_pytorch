@@ -103,3 +103,33 @@ def test_greedy_alg_returns_action_after_scoring_remaining_roots():
     # Assert
     assert action is not None
     assert rollouts >= 1
+
+
+def test_boltzmann_search_grows_a_network_through_the_public_api(tmp_path):
+    """The default search, with short trainings: it picks an action in every search, the network grows, and the
+    board holds every measurement."""
+    import json
+
+    import growingnn as gnn
+
+    gnn.seed_all(0)
+    x = torch.randn(48, 3, 8, 8)
+    y = torch.randint(0, 2, (48,))
+    train = DataLoader(TensorDataset(x[:32], y[:32]), batch_size=8, shuffle=True)
+    val = DataLoader(TensorDataset(x[32:], y[32:]), batch_size=8)
+
+    grown, history = gnn.train_generations(
+        _TinyNet(), train, val, generations=3, epochs=1, device="cpu", quiet=True, learning_rate=0.01,
+        search=gnn.BoltzmannSearch(rollouts_per_action=2.0, scoring_epochs=1),
+        simulation_set=gnn.SimulationSet("stratified_random", size=16),
+        actions=gnn.Actions(shrink=False, dropout=False),
+        board=gnn.Board(tmp_path / "board"),
+    )
+
+    assert len(history["action_name"]) == 2
+    assert history["param_count"][-1] > history["param_count"][0]
+    assert grown(torch.randn(3, 3, 8, 8)).shape == (3, 2)
+    first_search = json.loads((tmp_path / "board" / "simulations" / "simulation_gen_0.json").read_text())
+    assert first_search["rollouts"] == 10  # the network allows 5 actions
+    assert sum(len(row["measuredScores"]) for row in first_search["candidates"]) == 10
+    assert [row["chosen"] for row in first_search["candidates"]].count(True) == 1

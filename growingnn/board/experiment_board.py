@@ -23,14 +23,6 @@ def _utc_now() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
-_SCORE_TERM_LABELS = {
-    "weight_acc": "accuracy",
-    "weight_loss": "loss",
-    "weight_time": "time",
-    "weight_countW": "paramCount",
-}
-
-
 def _safe_write_json(path: Path, payload: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
@@ -57,8 +49,11 @@ class ExperimentBoard:
         experiment_name: str = "GrowingNN experiment",
         dataset: str = "",
         device: str = "",
+        save_graph_pdfs: bool = True,
     ) -> None:
         self.root = Path(experiment_dir)
+        # The network drawings are made by the Graphviz program; without them the board shows everything else.
+        self.save_graph_pdfs = save_graph_pdfs
         self.experiment_id = experiment_id or f"exp_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
         self.experiment_name = experiment_name
         self.dataset = dataset
@@ -78,10 +73,16 @@ class ExperimentBoard:
         for sub in ("graphs", "generations", "simulations", "metrics"):
             (self.root / sub).mkdir(parents=True, exist_ok=True)
 
+    @property
+    def current_generation(self) -> int:
+        """The generation the run is in; a search reports its result for this generation."""
+        return self._current_generation
+
     def bind_config(self, config: RunningConfig) -> None:
         sched = config.simulation_scheduler
         sim_alg = config.simulation_alg
-        sim_alg_name = getattr(sim_alg, "__name__", "none") if sim_alg is not None else "none"
+        # A search is a module (its __name__) or an object that keeps state for the run (its class name).
+        sim_alg_name = getattr(sim_alg, "__name__", type(sim_alg).__name__) if sim_alg is not None else "none"
         learning_rate_mode, learning_rate_alpha = (
             config.lr_scheduler.learning_rate_config_board_labels()
         )
@@ -227,7 +228,7 @@ class ExperimentBoard:
     def note_simulation_graph_saved(self, generation: int) -> None:
         """Call after gen_N_simulation PDFs are written so main.json can reference them."""
         sim_path = self.root / "simulations" / f"simulation_gen_{generation}.json"
-        if sim_path.is_file():
+        if self.save_graph_pdfs and sim_path.is_file():
             data = json.loads(sim_path.read_text(encoding="utf-8"))
             files = dict(data.get("files") or {})
             files.update(
@@ -251,7 +252,7 @@ class ExperimentBoard:
         generation: int,
         tag: str | None = None,
     ) -> None:
-        if not project_config.DRAW_ARCHITECTURE_PDFS:
+        if not (self.save_graph_pdfs and project_config.DRAW_ARCHITECTURE_PDFS):
             return
         gm = model if isinstance(model, fx.GraphModule) else fx.symbolic_trace(model)
         suffix = f"gen_{generation}" if tag is None else tag
@@ -278,64 +279,6 @@ class ExperimentBoard:
         draw_filtered_fx_graph(gm, str(out.with_suffix("")), fmt="pdf")
         return rel
 
-    @staticmethod
-    def _raw_score_terms(
-        *,
-        val_acc: float,
-        val_loss: float,
-        param_count: int,
-        train_time_sec: float = 0.0,
-    ) -> dict[str, float]:
-        return {
-            "weight_acc": val_acc,
-            "weight_loss": min(1.0 / (max(val_loss, 1e-8) + 1), 1.0),
-            "weight_time": 1.0 / (project_config.TIME_EFFICIENCY_WEIGHT * train_time_sec + 1.0),
-            "weight_countW": 1.0 / (float(param_count) * project_config.WEIGHT_COUNT_WEIGHT + 1.0),
-        }
-
-    def build_score_breakdown(
-        self,
-        config: RunningConfig,
-        *,
-        val_acc: float,
-        val_loss: float,
-        param_count: int,
-        train_time_sec: float = 0.0,
-    ) -> dict[str, Any] | None:
-        """Per-term score breakdown for board export (uses config.simulation_score weights)."""
-        score_fn = config.simulation_score
-        if score_fn is None:
-            return None
-        raw = self._raw_score_terms(
-            val_acc=val_acc,
-            val_loss=val_loss,
-            param_count=param_count,
-            train_time_sec=train_time_sec,
-        )
-        terms: dict[str, Any] = {}
-        total = 0.0
-        for key, weight in score_fn.weights.items():
-            if weight <= 0.0:
-                continue
-            value = raw[key]
-            terms[_SCORE_TERM_LABELS[key]] = {
-                "weight": weight,
-                "raw": round(value, 6),
-                "weighted": round(weight * value, 6),
-            }
-            total += weight * value
-        divisor = score_fn.weight_sum()
-        composite = total / divisor if divisor else 0.0
-        return {
-            "composite": round(composite, 6),
-            "valAcc": round(val_acc, 6),
-            "valLoss": round(val_loss, 6),
-            "paramCount": param_count,
-            "trainTimeSec": round(train_time_sec, 3),
-            "terms": terms,
-            "weights": dict(score_fn.weights),
-        }
-
     def score_breakdown_from_metrics(
         self,
         metrics: dict[str, Any],
@@ -348,6 +291,8 @@ class ExperimentBoard:
         labels = {
             "weight_acc": "accuracy",
             "weight_loss": "loss",
+            "weight_acc_difference": "accuracyDifference",
+            "weight_acc_difference_log": "accuracyDifferenceLog",
             "weight_time": "time",
             "weight_countW": "paramCount",
         }
@@ -401,7 +346,7 @@ class ExperimentBoard:
             "structure": self.structure_summary(model) if model is not None else partial.get("structure"),
             "chosen": chosen,
         }
-        if model is not None:
+        if model is not None and self.save_graph_pdfs:
             row["graphPdf"] = self.save_candidate_graph(generation, index, model)
         return row
 

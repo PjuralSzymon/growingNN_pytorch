@@ -111,36 +111,6 @@ def test_resolve_architecture_graphs_prefers_existing_pdf(tmp_path: Path):
     assert full == "graphs/gen_0_simulation_full.pdf"
 
 
-def test_build_score_breakdown_uses_config_weights(tmp_path: Path):
-    """
-    build_score_breakdown should compute composite and per-term values from rollout metrics.
-    """
-    # Arrange
-    from growingnn.simulation.score_functions.simulation_score import SimulationScore
-
-    board = ExperimentBoard(tmp_path)
-    cfg = RunningConfig(
-        generations=1,
-        epochs=1,
-        simulation_score=SimulationScore(weight_acc=1.0, weight_countW=0.5),
-    )
-
-    # Act
-    breakdown = board.build_score_breakdown(
-        cfg,
-        val_acc=0.42,
-        val_loss=1.2,
-        param_count=1000,
-        train_time_sec=2.0,
-    )
-
-    # Assert
-    assert breakdown is not None
-    assert breakdown["valAcc"] == 0.42
-    assert "accuracy" in breakdown["terms"]
-    assert breakdown["terms"]["accuracy"]["weighted"] == 0.42
-
-
 def test_search_tree_from_candidates_builds_root_and_children(tmp_path: Path):
     """
     search_tree_from_candidates should expose one root node and per-action child scores.
@@ -245,3 +215,28 @@ def test_action_short_label_extracts_action_name():
 
     # Assert
     assert label == "Delete Neurons Action"
+
+
+def test_experiment_board_without_graph_pdfs_saves_no_drawings(tmp_path: Path):
+    """
+    With save_graph_pdfs=False the board writes its JSON but draws no network, so it runs without Graphviz.
+    """
+    # Arrange
+    board = ExperimentBoard(tmp_path, experiment_name="test-run", save_graph_pdfs=False)
+    cfg = RunningConfig(
+        generations=2,
+        epochs=1,
+        lr_scheduler=ActionLearningRateScheduler(ScheduleMode.CONSTANT, alpha=0.01),
+        enable_experiment_board=True,
+        experiment_board=board,
+    )
+    model = _TinyNet()
+
+    # Act
+    board.on_run_start(model, cfg)
+    board.on_generation_start(1, model)
+    board.on_run_finished()
+
+    # Assert
+    assert json.loads((tmp_path / "main.json").read_text(encoding="utf-8"))["status"] == "completed"
+    assert list(tmp_path.rglob("*.pdf")) == []
