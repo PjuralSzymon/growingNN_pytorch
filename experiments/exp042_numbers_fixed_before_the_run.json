@@ -1,0 +1,146 @@
+{
+  "made_from": "the 230 saved networks of Experiment 040 (learning and forgetting against the number of new neurons)",
+  "points": 2760,
+  "layers": 20,
+  "networks_that_trained_the_same_again": 230,
+  "learning": {
+    "L1": {
+      "formula": "a x",
+      "numbers": {
+        "a": 0.024194040935967068
+      },
+      "mean_error_in_percent_of_the_loss": 3.3925651757072885
+    },
+    "L2": {
+      "formula": "a (1 - e^(-k x))",
+      "numbers": {
+        "a": 0.0926472351231909,
+        "k": 0.5011872336272725
+      },
+      "mean_error_in_percent_of_the_loss": 3.483839431854559
+    },
+    "L3": {
+      "formula": "a ln(1 + k x)",
+      "numbers": {
+        "a": 0.05157399559279313,
+        "k": 1.0
+      },
+      "mean_error_in_percent_of_the_loss": 3.4843093067255833
+    },
+    "L4": {
+      "formula": "a k x / (1 + k x)",
+      "numbers": {
+        "a": 0.13060936292811942,
+        "k": 0.3981071705534973
+      },
+      "mean_error_in_percent_of_the_loss": 3.4970126557248173
+    },
+    "L5": {
+      "formula": "a x^p",
+      "numbers": {
+        "a": 0.03309260137152889,
+        "p": 0.7
+      },
+      "mean_error_in_percent_of_the_loss": 3.4880883012083452
+    },
+    "L6": {
+      "formula": "a (s(k (x - x0)) - s(-k x0)) / (1 - s(-k x0))",
+      "numbers": {
+        "a": 0.08082101748834161,
+        "k": 1.0,
+        "x0": 0.08452446223003214
+      },
+      "mean_error_in_percent_of_the_loss": 3.473629963220747
+    },
+    "L7": {
+      "formula": "a min(x / x0, 1)",
+      "numbers": {
+        "a": 0.07614646875979025,
+        "x0": 2.3499630068790465
+      },
+      "mean_error_in_percent_of_the_loss": 3.4465394983343454
+    },
+    "L8": {
+      "formula": "a x - b x^2",
+      "numbers": {
+        "a": 0.04046696854226246,
+        "b": 0.005205124481229931
+      },
+      "mean_error_in_percent_of_the_loss": 3.4679242197086193
+    },
+    "L9": {
+      "formula": "a (x - (1 - e^(-k x)) / k)",
+      "numbers": {
+        "a": 0.024277493478277252,
+        "k": 100.0
+      },
+      "mean_error_in_percent_of_the_loss": 3.391102999690431
+    },
+    "L10": {
+      "formula": "a max(0, x - x0)^p",
+      "numbers": {
+        "a": 0.03752172668719816,
+        "x0": 0.10069004933968619,
+        "p": 0.6
+      },
+      "mean_error_in_percent_of_the_loss": 3.474151667802152
+    }
+  },
+  "forgetting": {
+    "F1": {
+      "formula": "x / 600",
+      "numbers": {},
+      "times_away": 1.6026172361237192
+    },
+    "F2": {
+      "formula": "x / 600 (1 + alpha q_r)",
+      "numbers": {
+        "alpha": -4.112254044967123
+      },
+      "times_away": 3.152433176605061
+    },
+    "F3": {
+      "formula": "a x + b x^2",
+      "numbers": {
+        "a": 0.0011572069523198745,
+        "b": -8.535809093724616e-05
+      },
+      "times_away": 1.4679396387496007
+    },
+    "F5": {
+      "formula": "x (a + c C)",
+      "numbers": {
+        "a": 0.0011295529572875758,
+        "c": -0.004519741376095216
+      },
+      "times_away": 1.4671912119636832
+    },
+    "F6": {
+      "formula": "x (a + c q_kappa)",
+      "numbers": {
+        "a": 0.0009605231836165296,
+        "c": 0.00016837895687170216
+      },
+      "times_away": 1.4716392223232746
+    },
+    "F7": {
+      "formula": "x (a + c d_r)",
+      "numbers": {
+        "a": 0.0011096374141267322,
+        "c": -0.0002596797504652933
+      },
+      "times_away": 1.4689099672828931
+    },
+    "F10": {
+      "formula": "x (a + b q_r + c q_kappa + d C + e d_r)",
+      "numbers": {
+        "a": 0.001625701304513092,
+        "b": 0.004777162255046281,
+        "c": -0.001071256377496482,
+        "d": -0.006898063910344566,
+        "e": -0.00023715829164701785
+      },
+      "times_away": 1.416737605503996
+    }
+  }
+}
