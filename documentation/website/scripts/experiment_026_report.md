@@ -1,79 +1,303 @@
-# Experiment 026: adding neurons, their learning and their forgetting
+# Experiment 026: forgetting calculated from the weights of the network
 
 ## Context
 
-growingnn makes a layer bigger with the action `AddNeurons`. The new neurons are copies of old ones, and every copy is changed by a small difference d. [Experiment 022](/experiments/experiment-022-learn-more-and-forget-less) found which d is the best for a given number of new neurons. This report brings together what we found after it about the **number** of new neurons: how much a network learns and forgets when a layer of $N$ neurons gets $n$ new ones, and why adding neurons sometimes makes a network worse.
+When growingnn adds neurons to a layer, the new neurons are copies of old ones, and every copy is changed a little. The size of this change is the **difference d**. With a bigger difference the network learns more, but it also forgets more. [Experiment 022](/experiments/experiment-022-learn-more-and-forget-less) (how to add neurons that learn more and forget less) found how both depend on d. But to get the forgetting, growingnn has to run the whole network on examples of the data set, for every layer that could grow. This is slow in big networks.
 
-> [!WARNING] **growingnn already adds neurons with the calculated difference of Experiment 022 by default, but it is not proven that this is better.** It was compared with the earlier way only on CIFAR-10, and not on text. This report uses that way and does not compare it with the earlier one.
+A user of growingnn has some network that we do not know. We want to look at this network and say at once how to grow it. So we ask: **can we calculate the forgetting from the weights alone, without data, without training and without running the network?**
 
-We count two things, both in % of the loss before the neurons are added:
+**Yes.** [The best formula we found](#the-best-formula-we-found) needs only the weights of the network.
 
-- **Learning** is the loss of the same network trained on without new neurons, minus the loss of the network with new neurons, after the same training: the same batches and the same number of steps. Above zero means that adding the neurons paid.
-- **Forgetting** is the squared Change of the answers right after the neurons are added, before any training, as in [Experiment 022](/experiments/experiment-022-learn-more-and-forget-less#learning-and-forgetting). A Change of 10% counts as $0.1^2 = 0.01$.
+**What came out:**
 
-## What we measured
+- **The formula is almost as good as running the network.** Its differences have a mean score of **[[chosen_mean]]%**, where 100% is the best difference of every network. Running the whole network on examples gives [[whole_mean]]%, and measuring nothing gives [[nothing_mean]]%.
+- **It is the last of many ideas.** We tried [[version_count]] versions of four simpler ideas, then runs on random inputs, [[strength_count]] strengths of forgetting and [[weight_version_count]] ways to calculate the change from the weights ([what we tried](#what-did-we-try)).
+- **It has limits.** It is weak for pictures, and it does not work for a network with one output ([where is it weak?](#where-is-it-weak)).
 
-We trained the small networks of Experiment 022: one hidden layer of 4, 8, 16, 32 or 64 neurons. Then every network got 1, 2, 3, 4, 6, 8, ... new neurons in this layer, up to four times as many as it has, each number in its own copy of the network. Every copy got the difference d that the formula of Experiment 022 calculates, as growingnn does. All copies, and the network without new neurons, trained on in the same way. [[networks]] networks in all.
+> [!WARNING] **Core change without an experiment that shows it is better.** growingnn already adds neurons with a calculated difference by default, with the formula of Experiment 022, which runs the whole network on 100 examples. This was compared with the earlier way only on CIFAR-10: better when the search chooses the actions, but worse with the same actions. On text there was only one quick check, without a clear difference. The new formula of this report is **not in growingnn yet**, and no growing run has tested it. Evidence so far: only the saved small networks of Experiment 022. Needed before it replaces the old one: the same growing runs with both formulas, on CIFAR-10 and on text, with several seeds.
 
-| Task | What the network does | Activation | Trained with | Steps after adding | Networks for each layer |
-| --- | --- | --- | --- | --- | --- |
-[[task_rows]]
+## The best formula we found
 
-> [!CAPTION] Table 1. The four tasks of Experiment 022. The pictures are Fashion-MNIST, the texts are TinyStories. The loss is always measured on data that the network does not train on.
+We tried several options for the strength of forgetting F ([all of them](#what-did-we-try)). **This is the best one we have found so far:**
 
-## What is learning compared with?
+$$\boxed{\;\; F = \frac{D}{4} \cdot \frac{\text{loss}}{\ln K} \;\;}$$
 
-**Background.** Experiment 022 counted learning against exact copies, the new neurons with d = 0. Its saved networks were also trained without new neurons, so we could count it both ways there.
+The strength of learning L stays as in Experiment 022:
 
-**Answer: against no new neurons, because exact copies are already worse.** Exact copies end worse than no new neurons in [[copies_worse]] of the [[copies_layers]] layers of Experiment 022, by up to [[copies_cost]]% of the loss. This takes the same amount from every difference, so the best d of Experiment 022 stays the same. But at this best d, only [[copies_gain]] of the [[copies_layers]] layers end better than no new neurons ([Figure 11 of Experiment 022](/experiments/experiment-022-learn-more-and-forget-less#are-our-choices-right)). In this report learning is always counted against no new neurons.
+$$L = \frac{n \cdot \text{loss}}{150 \cdot N}$$
 
-## How do learning and forgetting change with the number of new neurons?
+Together they give the best difference, the one that every new copy should get. The loss is in both, so it cancels out:
 
-![Learning and forgetting against the number of new neurons, for five layer sizes in four tasks](/assets/experiments/026-learning-and-forgetting-by-number.png)
+$$\boxed{\;\; d_{\text{best}} = \left(\frac{L}{4 \cdot F}\right)^{1/4} = \left(\frac{n \cdot \ln K}{150 \cdot N \cdot D}\right)^{1/4} \;\;}$$
 
-> [!CAPTION] Figure 1. Learning (blue) and forgetting (orange) against the number of new neurons n, at the end of the training, in % of the loss before. Rows: the four tasks. Columns: layers of 4 to 64 neurons. Every dot is the mean over the networks of the layer (Table 1); the short lines are the standard errors of the learning. Black line: no new neurons. Grey line: as many new neurons as the layer has. Every picture has its own scale.
+### Why this formula?
 
-| Task | Neurons $N$ | Learning, 1 new neuron | Learning, $n = N$ | Learning, $n = 4N$ | Forgetting, $n = 4N$ | Best number |
-| --- | --- | --- | --- | --- | --- | --- |
-[[number_rows]]
+The simplest option was $F = C^2$, where C says by how many percent the outputs change. We compared both on the two types of tasks:
 
-> [!CAPTION] Table 2. Learning and forgetting in % of the loss before, as the means of Figure 1. The best number is the one with the highest learning minus forgetting, and 0 means that adding nothing was the best.
+| Mean score | $F = C^2$ | $F = \frac{D}{4} \cdot \frac{\text{loss}}{\ln K}$ |
+| --- | --- | --- |
+| Regression tasks | **[[squared_regression]]%** | [[chosen_regression]]% |
+| Classification tasks | [[squared_classification]]% | **[[chosen_classification]]%** |
+| **Mean** | [[squared_mean]]% | **[[chosen_mean]]%** |
 
-**Answer: forgetting always grows in a straight line and stays small. Learning rises with the number in small layers and falls in big layers of images and text.**
+> [!CAPTION] Table 1. The mean score of the two formulas for F. 100% is the best difference of every network. The better one of each row is bold.
 
-- **Forgetting** grows in proportion to $n$ in every layer and stays below [[most_forgetting]]% of the loss, also with four times as many new neurons.
-- **Learning rises with the number, first fast and then more slowly,** in [[rising]] of the [[layer_count]] layers: on made-up data in every layer, and in the smaller layers of images and text. There the most new neurons were the best. On made-up data even one new neuron brings [[made_up_one]]%.
-- **With images and SGD there is a best number,** one copy for every neuron in the layers of 16 to 64. More neurons than that bring less, and four times as many end worse than no new neurons.
-- **Learning falls with the number** in [[falling]] layers: in the layers of 32 and 64 neurons of images with Adam and of text. A few new neurons change little, and then every further neuron makes the network worse, down to [[text_64_most]]% in text and [[images_64_most]]% in images with 256 new neurons in a layer of 64.
+**We use the formula on the right for all tasks.** In regression it is only [[squared_better]] points worse, but in classification it is [[squared_worse]] points better. So one formula is enough, and we do not need a separate one for each type of task.
 
-## Can the forgetting be calculated before?
+### What the letters mean
 
-**Background.** The formula of Experiment 022 chooses d so that the network forgets $n \cdot \text{loss} / (600 \cdot N)$, where the loss is the one before the neurons are added. If this holds, forgetting is known before the action. For every case (one number of new neurons in one network) we divide the measured forgetting by it, so 1 is exactly right.
-
-| Task | Cases | Measured divided by the formula, middle case | Cases within 2 times |
+| Letter | What it is | Where it comes from | When it is bigger |
 | --- | --- | --- | --- |
-[[forgetting_rows]]
+| $n$ | how many neurons we add | we choose it | the best difference is bigger |
+| $N$ | how many neurons the layer has now | the network | the best difference is smaller |
+| $K$ | how many outputs the network has: the number of classes, or of words. $\ln K$ is the loss of a network that only guesses | the network | the best difference is bigger |
+| $D$ | how much the outputs change in a small test, where the copies differ by 0.1 | [calculated from the weights](#how-d-is-calculated) | the best difference is smaller |
+| loss | how wrong the answers of the network are | the training so far | no effect, it cancels out |
+| 150 | a fixed number for how much new neurons learn | Experiment 022, the same for every network | |
 
-> [!CAPTION] Table 3. The forgetting formula against all cases of Figure 1. The middle case is the median: half of the cases are above it, half below.
+> [!CAPTION] Table 2. Every letter of the formulas. All of them are known before the layer grows.
 
-**Answer: yes on made-up data and in text. With images the networks forget less than the formula says.** The middle case is [[median_synthetic]] times the formula on made-up data and [[median_language]] in text, and almost every case is within 2 times. With images the middle case is [[median_images]] (Adam) and [[median_images_sgd]] (SGD), and 80% of the cases are [[images_middle]] times the formula. No case forgets more than 2 times what the formula says. The formula holds only for copies with the calculated d, and calculating d needs a small test: growingnn compares the answers to 100 examples with and without a difference.
+> [!NOTE] **In words.** The formula weighs two things. New neurons **learn** more when there are many of them for every old one: this is $n / (150 \cdot N)$. And the network **forgets** more when a change of the copies moves its outputs a lot: this is $D / \ln K$. The best difference is where learning minus forgetting is largest.
 
-## Why does learning fall in big layers?
+### How to use it
 
-**Background.** A neuron with c copies is read by the next layer through c weights instead of one. Adam moves every weight by about the same step, so the sum of the c weights moves c times as far as the old one would. With SGD the next layer also moves c times as far, and the copies c times less. We tested this on [[step_networks]] networks for each layer of Experiment 039 (number of neurons, two hidden layers, the second one grows, the same tasks): the same networks trained on once as usual and once with steps that are corrected for the copies.
+1. Read N and K from the network, and choose n.
+2. Calculate D from the weights ([four steps](#how-d-is-calculated)).
+3. Put them into the formula. The result is d.
+4. Copy the neurons, and change every copy by a random amount, d times as long as its weights.
 
-| Task | Layer and new neurons | Exact copies | Exact copies, corrected steps | Calculated d | Calculated d, corrected steps |
-| --- | --- | --- | --- | --- | --- |
-[[step_rows]]
+**An example.** A text network has a layer with N = [[example_neurons]] neurons and gets n = [[example_added]] more. It chooses between K = 1,024 words, so ln K = [[example_ln]]. Its weights give D = [[example_change]]:
 
-> [!CAPTION] Table 4. Learning against no new neurons, in % of the loss before, as the mean over the networks. With corrected steps the weights of the layer and of the next layer get their own learning rate: with Adam the next layer gets the rate divided by c, with SGD the layer gets it times c and the next layer divided by c.
+$$d_{\text{best}} = \left(\frac{[[example_added]] \cdot [[example_ln]]}{150 \cdot [[example_neurons]] \cdot [[example_change]]}\right)^{1/4} = [[example_difference]]$$
 
-**Answer: very likely the step size of the copies.** With corrected steps exact copies train like no new neurons ([[exact_corrected_range]]% of the loss). With the calculated d, [[of_losses]] cases ended worse than no new neurons. With corrected steps [[shrunk]] of them lose less, and [[turned]] of them now gain. This was a test outside growingnn, with [[step_networks]] networks per layer. Building it into growingnn would be a core change of how a grown network trains, and it needs its own experiment.
+So every copy is changed by [[example_percent]]% of the length of its weights.
+
+The formula needs no data, no training and no run of the network, and still its score is close to that of running the whole network ([[whole_mean]]%). [Where the formula comes from](#where-does-the-formula-come-from) is shown after what we tried.
+
+## Setup
+
+### What the formula may use
+
+| What | Used |
+| --- | --- |
+| N, n and K | yes |
+| Weights, biases and activations of the network as it is now | yes |
+| The loss so far | allowed, but it cancels out |
+| Examples of the data set, or their means and spreads | **no** |
+| Any run of the network, also on random numbers | **no** |
+| Any training or measurement after the change | **no** |
+
+> [!CAPTION] Table 3. The inputs of the formula. All of them are known before the layer grows.
+
+### The networks and the score
+
+We trained nothing new. We use [[network_count]] saved networks of Experiment 022, where many differences were tried in every network and each one was trained on.
+
+| | Regression | Classification |
+| --- | --- | --- |
+| The answer is | [[regression_outputs]] numbers | one of 10 classes or 1,024 words |
+| Data | made-up numbers | pictures (Fashion-MNIST) and text (TinyStories) |
+| Small networks, one hidden layer | [[regression_small]] layers | [[classification_small]] layers |
+| Deeper networks, up to 8 hidden layers | [[regression_deeper]] kinds | [[classification_deeper]] kinds, among them residual, convolutional and transformer networks |
+
+> [!CAPTION] Table 4. The networks that the formula is checked on.
+
+The **score** of a difference is its gain (learning minus forgetting) in % of the best gain in that network. As in Experiment 022, learning is counted from exact copies in the score. In a mean score small and deeper networks count the same, and so do regression and classification.
+
+## What did we try?
+
+We kept the learning of Experiment 022 and looked only for a better way to get the forgetting. This took four steps.
+
+### 1. Where can we see the forgetting?
+
+First we looked at places before the end of the network: at the layer that grows, and at the layers after it.
+
+![Bars with the scores of all ways to see the forgetting, in small and in deeper networks](/assets/experiments/026-what-we-tried.png)
+
+> [!CAPTION] Figure 1. The mean score of every idea in the small (left) and in the deeper networks (right). Gray: ways that need examples. Light purple: ways that need no data. Dark purple: the final formula. Every way but the last one got one fitted number, the best one for the small networks. So the right side shows if it still works in bigger networks.
+
+[[table_of_the_ideas]]
+
+> [!CAPTION] Table 5. The ideas of Figure 1. Where we tried several versions of an idea, this is the best one, so its score is a bit too friendly.
+
+**Answer: at the layer that grows we see only a part of the forgetting.** No idea that stays there is as good in deeper networks as the whole network.
+
+- **Looking further into the network helps in classification.** Right after the growing layer the score is [[look_0]]%, one layer later [[look_1]]%, two layers later [[look_2]]%, and at the answers [[look_end]]%. In regression one layer is enough ([[look_numbers_1]]%, the same as at the answers).
+- **The weights alone, without the bend of the activation,** are good enough in small networks, but clearly worse in deeper ones.
+- **Random inputs can replace the examples.** When the whole network runs once on random inputs, the score in deeper networks is [[random_deeper]]%, as good as with examples. But the whole network still has to run.
+- **The small run** was our first formula without data: only the growing layer and the next one run, on 100 random inputs.
+
+### 2. How strong is the forgetting?
+
+The small run gives C, the change of the output of the next layer in percent. To get the strength of forgetting F from it, we compared [[strength_count]] formulas:
+
+[[table_of_the_strengths]]
+
+> [!CAPTION] Table 6. The mean score of every formula for F, with the change C of the small run. A letter k is a fitted number: the best one for all networks, given in the last column.
+
+**Answer: the network forgets a part of its loss, and this part grows with C².** Without the loss the score falls, and without C it falls much more in deeper networks. The best formulas need a fitted number (5/3 or 2). This was still a weak point: we could not explain this number.
+
+### 3. Can we calculate the change without any run?
+
+The small run adds the neurons and runs two layers. For a formula we want only the weights. So we replaced the random inputs by bell curves, whose middle and spread we calculate from the weights. We tried [[weight_version_count]] versions. These show what matters, all with F = 5/3 · loss · C²:
+
+[[table_of_the_weights]]
+
+> [!CAPTION] Table 7. The mean score when the change C is calculated from the weights. The last three calculations are simpler ones, in which the neurons also move independently. The small run is here for comparison. Its score is not exactly that of Table 6, because here the ten draws of random inputs are averaged first.
+
+**Answer: yes, when we follow the change through all later layers.** This is almost as good as the small run. It matters that every neuron is counted for itself, that neurons with the same inputs move together, and that the inputs come from the weights of the layer before.
+
+### 4. Can we get rid of the fitted number?
+
+Yes. A classifier turns its outputs into probabilities, and mathematics says how much these move. This gives the 1/4 and the ln K of the final formula, and the 5/3 is gone. The next sections show where this formula comes from, how to calculate D, and [how it compares with the earlier ones](#is-it-as-good-as-running-the-network).
+
+## Where does the formula come from?
+
+### Learning and forgetting
+
+Experiment 022 found these two functions of d:
+
+$$\begin{aligned}
+\text{learning}(d) &= L \cdot \ln\frac{d}{d_0} \\[8pt]
+\text{forgetting}(d) &= F \cdot d^{\,4}
+\end{aligned}$$
+
+**L** is the strength of learning and **F** the strength of forgetting. $d_0$ is the difference where the learning starts. We do not need it. We keep the learning exactly as it was:
+
+$$L = \frac{n \cdot \text{loss}}{150 \cdot N}$$
+
+The strength of forgetting is new:
+
+$$F = \frac{D}{4} \cdot \frac{\text{loss}}{\ln K}$$
+
+- **D / 4:** a classifier turns its outputs into probabilities. When the outputs change a little, the (square roots of the) probabilities change by a quarter of it, both squared. This is mathematics, not a fitted number.
+- **loss / ln K** says how unsure the network is. Near 0 it is sure: a small change of the outputs hardly moves the probabilities. At 1 it only guesses, and the probabilities move a lot. This part is an estimate, because the exact value would need examples.
+
+### The best difference
+
+Learning minus forgetting is largest where both rise equally fast, so where their derivatives are equal:
+
+$$\begin{aligned}
+\frac{L}{d} &= 4 \cdot F \cdot d^{\,3} \\[8pt]
+d^{\,4} &= \frac{L}{4 \cdot F} = \frac{n \cdot \text{loss}}{150 \cdot N} \cdot \frac{\ln K}{D \cdot \text{loss}} \\[8pt]
+d_{\text{best}} &= \left(\frac{n \cdot \ln K}{150 \cdot N \cdot D}\right)^{1/4}
+\end{aligned}$$
+
+The loss stands above and below the line, so it cancels out.
+
+## How D is calculated
+
+The small test asks: how much would the outputs change if every neuron got copies that differ by d = 0.1? We do not make these copies. We calculate what they would do.
+
+### Step 1: what comes into a neuron
+
+The activation f gets a sum z in every neuron. For different inputs z is different, and its values form a bell curve. For neuron i its middle $m_i$ and its spread $s_i$ are
+
+$$m_i = b_i + \sum_j w_{ij} \cdot \mu_j \qquad\qquad s_i^{\,2} = \sum_j w_{ij}^{\,2} \cdot \sigma_j^{\,2}$$
+
+- $w_{ij}$ are the weights of the neuron and $b_i$ is its bias.
+- $\mu_j$ and $\sigma_j$ are the middle and the spread of input j. They come from the weights of the layer before.
+- For the first layer we do not know the data. There we assume a middle of 0 and a spread of 1, or equally likely words.
+
+### Step 2: what two copies do
+
+One copy moves z up by δ, the other one down by δ. The size of δ is 0.1 times the length of the weights of the neuron, times the size of its inputs. Most of the two moves cancels. What is left is
+
+$$g_i = \frac{f(z + \delta) + f(z - \delta)}{2} - f(z)$$
+
+This is 0 where the activation is a straight line. Copies forget only where the activation bends.
+
+### Step 3: what reaches the outputs
+
+$$\Delta_k = \sum_i v_{ki} \cdot g_i$$
+
+$\Delta_k$ is the change of output k, and $v_{ki}$ is the weight from neuron i to output k. With more layers in between, the change is passed on through their weights and activations in the same way.
+
+### Step 4: D
+
+$$D = 100^2 \cdot \frac{1}{K} \sum_k E\big[(\Delta_k - \bar\Delta)^2\big]$$
+
+- $\bar\Delta$ is the mean change of all outputs. We take it away, because it does not matter: when all outputs rise by the same amount, the probabilities stay the same.
+- E is the mean over the bell curves of Step 1. It is calculated, not measured.
+- $100^2$ turns parts into percent.
+
+In residual, convolutional and transformer networks we follow the change only to the next layer. There D is the relative change of that layer times the size of the outputs, which comes from the weights of the last layer.
+
+## Does the forgetting fit the measurements?
+
+We take 12 small layers of Experiment 022: 4, 16 and 64 neurons that are doubled, in all four tasks. The dots are its measurements. The formula knows nothing about them.
+
+![Measured learning and forgetting in 12 layers, with the learning function of Experiment 022 and the new forgetting](/assets/experiments/026-new-lines-in-12-layers.png)
+
+> [!CAPTION] Figure 2. Layers of 4, 16 and 64 neurons (rows) in four tasks (columns), at the end of the training. Blue dots: how much lower the loss is than that of the same network without new neurons. Orange dots: the forgetting. Black: the learning function of Experiment 022. It starts at the loss of exact copies, which is often a bit worse than no new neurons. Thin black line at 0: no new neurons. Dashed: its forgetting, which needs the whole network. Purple: the new forgetting, from the weights. Above every picture is F before and now. The dots are the mean of 100 networks (30 for text). These networks were not saved, so D comes from [[fewest_networks]] to [[most_networks]] other networks of the same kind.
+
+**Answer: the shape is right, the height only in part.** In [[fits]] of the 12 layers F is less than 2 times away from the measured one. For made-up data and text with 4 and 16 neurons the purple line lies close to the dashed one. For pictures it is too high, up to [[highest]] times. For made-up data with 64 neurons it is [[lowest]] times too low.
+
+A likely reason for the pictures: neighbouring pixels change together, and the formula assumes that all inputs are independent. In these networks the real spread inside the neurons is about twice the calculated one.
+
+## Is the best difference right?
+
+![Measured learning and forgetting in 12 layers, with the best difference from the measurements, from the formula before and from the new formula](/assets/experiments/026-best-place-in-12-layers.png)
+
+> [!CAPTION] Figure 3. The layers of Figure 2, with the same dots. Green line: the best difference from the measurements. Dashed black line: the formula of Experiment 022, with the whole network. Purple line: the new formula, from the weights. The numbers above each picture are the places of the three lines.
+
+**Answer: close enough.** The purple lines reach a score of [[twelve_low]]% to [[twelve_high]]%, [[twelve_mean]]% in the mean ([[twelve_before]]% with the whole network). Errors in F count little, because the best difference takes the fourth root: with an F that is 16 times too high, d is only 2 times too small. But the error has a direction: in [[too_small]] of the 12 layers the difference is more than a fifth too small.
+
+**The best difference does not mean that adding neurons pays.** In [[not_paying]] of the 12 layers, with 64 neurons for images (Adam) and text, the blue dots at the green line are below the black line: the network ends worse than without new neurons. [Experiment 025](/experiments/experiment-025-adding-neurons-learning-and-forgetting) (adding neurons, their learning and their forgetting) looks at why.
+
+## Is it as good as running the network?
+
+Now all networks, over their whole training.
+
+![Bars with the mean score of six ways to get the forgetting, for regression and for classification](/assets/experiments/026-scores.png)
+
+> [!CAPTION] Figure 4. The mean score in regression (left) and in classification (right). Purple: the new formula. Gray: the whole network, which needs examples. Light: other ways that need no data.
+
+[[table_of_the_versions]]
+
+> [!CAPTION] Table 8. The mean score of the most important ways to get F, in %. C is the relative change of all outputs in percent, from the same steps without taking the mean change away. Small run: the first formula without data, 5/3 · loss · C² with the C of the small run. Nothing measured: the same F for all layers. The last column is a check on the older networks of Experiment 022, on which nothing was chosen.
+
+**Answer: almost.** The new formula loses [[behind_whole]] points against the whole network, and of the ways in Table 8 that need no data it has the best mean score. Only one run of the whole network on random inputs was a bit better in deeper networks ([Table 5](#1-where-can-we-see-the-forgetting)).
+
+- **It works for both kinds of tasks.** $C^2$ alone is [[squared_better]] points better in regression, but [[squared_worse]] points worse in classification.
+- **It needs no fitted factor in F.** The same calculation with 5/3 · loss · C² is [[before_behind]] points behind. This lead could still be chance: with other layers of the same kinds it would be between [[lead_low]] and [[lead_high]] points.
+- **loss / ln K helps in classification** ([[unsure_helps]] points). In regression it costs [[unsure_costs]] points.
+
+## Where is it weak?
+
+[[table_of_errors]]
+
+> [!CAPTION] Table 9. How many times F is too high or too low against the measured one, in the middle network. The third seed was trained only for this check, so it has no score.
+
+- **Deeper regression networks:** F is too low in all [[deeper_regression_count]] of them, so the difference is too big. Their score is still good ([[deeper_regression_score]]%), because the gain is flat around the best difference.
+- **The unit of the answers in regression:** D depends on it. With answers in centimeters in place of meters D is 10,000 times bigger, and the best difference 10 times smaller. We see it in our networks: the answers have a spread of about 3 in the small ones and about 1 in the deeper ones, so D is about 9 times smaller there. This is why F fits in the small networks and is too low in the deeper ones. In classification there is no such unit.
+- **Regression with one output does not work.** Then ln K = 0 and there is no mean change to take away. Our regression networks have [[regression_outputs]] outputs. In regression ln K also has no meaning of its own, so there the formula gives good differences, but we cannot explain it.
+- **Inputs that are very different** from a middle of 0 and a spread of 1 give a wrong D in the first layer.
 
 ## Summary
 
-- **Learning has to be counted against no new neurons.** Exact copies are not the zero: they end worse than no new neurons in [[copies_worse]] of the [[copies_layers]] layers of Experiment 022. The best d of Experiment 022 does not change.
-- **Forgetting grows in proportion to the number of new neurons and stays small.** The formula $n \cdot \text{loss} / (600 \cdot N)$ calculates it before the action on made-up data and in text. With images the networks forget less than it says.
-- **Learning rises with the number in small layers,** first fast and then more slowly, so there more new neurons are better in the whole measured range.
-- **In big layers of images and text, adding neurons makes the network worse,** and more so the more neurons are added. The likely reason is the step size of copied neurons: with corrected steps [[shrunk]] of [[of_losses]] such losses shrink, and [[turned]] become gains.
-- **Still open:** how much a layer will learn can not be calculated before the action yet, so there is no rule for how many neurons to add. The correction of the steps is not in growingnn, and nothing here was measured on CIFAR-10.
+### What did not work?
+
+Looking only at the growing layer, or only at the weights without the bend of the activation. Both miss a part of the forgetting in deeper networks. In classification it helps to follow the change through the later layers.
+
+### What does it cost to leave out the data?
+
+[[behind_whole]] points of score: [[chosen_mean]]% in place of [[whole_mean]]%.
+
+### Is one formula enough?
+
+For classification, yes. For regression it gives good differences in our networks, but it depends on the unit of the answers, and with one output it does not work.
+
+### What is missing?
+
+The formula still has to go into growingnn, for every kind of network a user can bring, with a rule for one output. Then it has to be tested against the formula of Experiment 022 in growing runs.
+
+### The best formulas we found so far
+
+$$\begin{aligned}
+\text{strength of learning:} \quad & L = \frac{n \cdot \text{loss}}{150 \cdot N} \\[10pt]
+\text{strength of forgetting:} \quad & F = \frac{D}{4} \cdot \frac{\text{loss}}{\ln K} \\[10pt]
+\text{best difference:} \quad & \boxed{\; d_{\text{best}} = \left(\frac{n \cdot \ln K}{150 \cdot N \cdot D}\right)^{1/4} \;}
+\end{aligned}$$
+
+We use them for all tasks. They need only the weights, N, n and K: no data, no training and no run of the network. Their mean score is [[chosen_mean]]% ([what every letter means](#what-the-letters-mean)).

@@ -1,4 +1,4 @@
-# Experiment 026: adding neurons, their learning and their forgetting
+# Experiment 025: adding neurons, their learning and their forgetting
 
 ## Context
 
@@ -32,7 +32,7 @@ We trained the small networks of Experiment 022: one hidden layer of 4, 8, 16, 3
 
 ## How do learning and forgetting change with the number of new neurons?
 
-![Learning and forgetting against the number of new neurons, for five layer sizes in four tasks](/assets/experiments/026-learning-and-forgetting-by-number.png)
+![Learning and forgetting against the number of new neurons, for five layer sizes in four tasks](/assets/experiments/025-learning-and-forgetting-by-number.png)
 
 > [!CAPTION] Figure 1. Learning (blue) and forgetting (orange) against the number of new neurons n, at the end of the training, in % of the loss before. Rows: the four tasks. Columns: layers of 4 to 64 neurons. Every dot is the mean over the networks of the layer (Table 1); the short lines are the standard errors of the learning. Black line: no new neurons. Grey line: as many new neurons as the layer has. Every picture has its own scale.
 
