@@ -53,7 +53,7 @@ $$\begin{aligned}
 \text{forgetting}(d) &= \text{Change}(d)^{\,2}
 \end{aligned}$$
 
-**Learning** compares two networks after the same training: one got its new neurons with the difference d, and the other one got exact copies. Exact copies bring nothing new, so they are the zero. When the loss is 2.0 with exact copies and 1.8 with the difference d, the learning is 0.2.
+**Learning** compares two networks after the same training: one got its new neurons with the difference d, and the other one got exact copies. Exact copies bring nothing new, so they are the zero. (They are not the same as no new neurons at all, but this does not change the best difference: [see below](#are-our-choices-right).) When the loss is 2.0 with exact copies and 1.8 with the difference d, the learning is 0.2.
 
 **Forgetting** is measured right after the neurons are added, before any training. A network that forgets gives other answers than before. So we look how much its answers have changed:
 
@@ -373,6 +373,7 @@ With the best difference for each case we can ask what every single new neuron b
 - **The best d is where both functions are equally steep:** ${\displaystyle d_{\text{best}} = \left(\frac{[[L]]}{4 \cdot [[F]]}\right)^{1/4} = \left(\frac{n \cdot \text{loss}}{600 \cdot N \cdot \text{Change}^{\,2}}\right)^{1/4}}$.
 - **It works in small and in deeper networks.** The formula has a score of [[both_ours]]% in both groups together. One fixed number for both reaches at most [[both_best_number]]%.
 - **Doubling a layer is a reasonable limit.** Up to there every new neuron brings about the same, and beyond it less.
+- **Exact copies end worse than no new neurons.** This does not change the best difference. But measured against the network that got no new neurons, [[losing]] of the [[layer_count]] layers, all with [[losing_neurons]] neurons or more in the tasks with images and text, end worse than without new neurons ([see why](#are-our-choices-right)).
 - **growingnn works better with it, because it grows bigger networks.** With the search it reaches [[search_now]]% on CIFAR-10 instead of [[search_before]]%[[seeds_so_far]]. At the same size the networks are [[same_size_loss]] points worse, and we do not know why yet.
 
 ## Are our choices right?
@@ -388,6 +389,20 @@ Some parts of the formula were our choice. We checked each of them.
 > [!CAPTION] Table 5. Five shapes for the learning. Each was fitted to every layer at all five moments. The distance is in % of the highest learning of the layer. For the last column each shape took the place of the logarithm in Step 3. Both are means of all layers and moments.
 
 All shapes with two numbers lead to almost the same best difference. We take the logarithm because for small differences we know where it comes from, and because it gives the simplest formula.
+
+**What learning is compared with.** Learning compares a network that got new neurons with one that got exact copies ([see above](#learning-and-forgetting)). We can also compare it with the same network that got no new neurons, trained on the same batches for as many steps. Every network of the [[layer_count]] layers was also trained like this, but its loss was measured only at the end of the training.
+
+![Learning against the network that got no new neurons, for the layers of Figure 2](/assets/experiments/022-learning-against-no-new-neurons.png)
+
+> [!CAPTION] Figure 11. The layers of Figure 2 at the end of the training, with learning measured in two ways. Filled blue: learning against the same network that got no new neurons. Empty blue: learning against exact copies, as in Figure 2. Orange: forgetting, as in Figure 2. Red: exact copies against no new neurons. Black line: the network that got no new neurons. Every picture has its own scale, and the orange dots go on above it.
+
+**Answer: the best difference stays the same, but exact copies are not the same as no new neurons.**
+
+- **Exact copies end worse than no new neurons** in [[copies_worse]] of the [[layer_count]] layers, by up to [[copies_cost_most]]% of the loss before. In Figure 11 they are [[cost_synthetic]]% worse on made-up data, [[cost_images]]% with images and Adam and [[cost_language]]% in text, and [[cost_images_sgd]]% better with images and SGD.
+- **This cost is the same for every difference.** Learning against no new neurons is learning against exact copies minus the cost, so all blue dots move down by the same amount. The best difference, $[[L]]$ and the formula do not change. What changes is where learning starts: in the text layer of Figure 11 the network beats no new neurons only from d = [[text_learns_from]] on, and exact copies already from d = [[text_learned_from]] on.
+- **Some bigger layers do not pay.** At the best difference from the measurements, [[still_gain]] of the [[layer_count]] layers end better than with no new neurons. The other [[losing]] end up to [[losing_most]]% of the loss worse. All of them are in the tasks with images and text, and have [[losing_neurons]] neurons or more. On made-up data every layer gains.
+
+A likely reason for the cost: a neuron with c copies is read by the next layer through c weights instead of one. Adam moves every weight by about the same step, so their sum moves c times as far. This report does not test it.
 
 **The other choices:**
 

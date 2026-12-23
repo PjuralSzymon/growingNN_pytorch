@@ -99,6 +99,7 @@ class Layer:
     forgetting: np.ndarray  # the squared Change of the answers before this training, for every difference; the mean of several random changes
     size_of_the_answers: float  # turns the squared Change into the unit of the loss (Proof 2)
     forgetting_of_the_trained_change: np.ndarray | None = None  # the same with only the change that was then trained
+    loss_without_new_neurons: float | None = None  # at the end, of the same network trained on the same batches without new neurons
     hidden_layers: int = 1
 
     @property
@@ -124,6 +125,10 @@ class Layer:
 
     def learning(self, moment: int = -1) -> np.ndarray:
         return self.loss[moment][0] - self.loss[moment]
+
+    def learning_against_no_new_neurons(self) -> np.ndarray:
+        """At the end of the training: how much lower the loss is than that of the network that got no new neurons."""
+        return self.loss_without_new_neurons - self.loss[-1]
 
     def learning_at(self, difference: float | np.ndarray, moment: int = -1) -> float | np.ndarray:
         """Measured. Between two measured differences it is a straight line over ln(d), like our function."""
@@ -223,6 +228,7 @@ def collected_layers(runs: Path, forgetting_of: Callable[[list[dict]], dict[str,
                       "added": round(int(neurons) * float(factor)) - int(neurons), "networks": len(networks), "differences": networks[0]["gaps"],
                       "loss_before": np.mean([network["loss_before"] for network in networks]), "size_of_the_answers": sizes.mean(),
                       "loss": np.mean([network["loss"] for network in networks], axis=0)[1:],
+                      "loss_without_new_neurons": np.mean([network["loss_without_growth"] for network in networks]) if "loss_without_growth" in networks[0] else None,
                       **{name: np.mean(np.array(forgetting) / sizes[:, None], axis=0) for name, forgetting in forgetting_of(networks).items()}})
     return saved
 
@@ -797,6 +803,28 @@ def chart_measurements(layers: list[Layer]) -> None:
     save_chart(figure, "022-measurements.png")
 
 
+def chart_learning_against_no_new_neurons(layers: list[Layer]) -> None:
+    """The layers of Figure 2, with the learning measured against the same network that got no new neurons. Only at the end of the
+    training: the network without new neurons was measured only there."""
+    figure, axes = plt.subplots(2, 2, figsize=(9, 6.4))
+    pictures = list(zip(axes.flat, [named(layers, task, 16, 16) for task in TASKS]))
+    for axis, layer in pictures:
+        shown = (layer.differences > 0) & (layer.differences <= 1.0)
+        against_copies, against_nothing = layer.learning(), layer.learning_against_no_new_neurons()
+        axis.axhline(0, color=INK, lw=1.4, zorder=1)
+        axis.text(0.95, 0, "no new neurons ", color=INK, fontsize=8, ha="right", va="top")
+        axis.plot(layer.differences[shown], against_copies[shown], "o", ms=4.5, mfc="white", mec=SHADES[1], mew=1.2, label="learning against exact copies (Figure 2)")
+        axis.plot(layer.differences[shown], against_nothing[shown], "o", ms=4.5, color=LEARNING_COLOR, label="learning against no new neurons")
+        axis.plot(layer.differences[shown], layer.forgetting[shown], "o", ms=4.5, color=FORGETTING_COLOR, label="forgetting, measured")
+        axis.plot(0, against_nothing[0], "o", ms=7.5, color=EXACT_COPIES_COLOR, zorder=4, label="exact copies against no new neurons")
+        lowest, highest = min(0.0, against_nothing[0], against_nothing[shown].min()), max(against_copies[shown].max(), against_nothing[shown].max())
+        axis.set(title=TASKS[layer.task], xlim=(-0.02, 1.02), ylim=(lowest - 0.1 * (highest - lowest), highest + 0.15 * (highest - lowest)))
+    plt.setp(axes[-1], xlabel="difference d")
+    plt.setp(axes[:, 0], ylabel=BOTH_FUNCTIONS)
+    legend_above(figure, pictures[0][0], 2)
+    save_chart(figure, "022-learning-against-no-new-neurons.png")
+
+
 def chart_two_functions(layers: list[Layer]) -> None:
     """The same dots with our two functions and their numbers."""
     figure, pictures = measured_layers(layers, 6.4)
@@ -990,6 +1018,7 @@ def draw_charts(results: Results) -> None:
     chart_before_and_now(results.growingnn["search"])
     chart_growingnn(results.growingnn["search"])
     chart_how_many(layers)
+    chart_learning_against_no_new_neurons(layers)
 
 
 # ---------------------------------------------------------------- the numbers and the tables of the text
@@ -1240,6 +1269,33 @@ def check_claims_about_growingnn(runs: dict) -> None:
     assert not runs["regression"]["now"] or regression_is_good(runs["regression"])
 
 
+def cost_of_exact_copies(layer: Layer) -> float:
+    """How much worse exact copies end than no new neurons, in % of the loss before."""
+    return -100 * layer.learning_against_no_new_neurons()[0] / layer.loss_before
+
+
+def net_gain_against_no_new_neurons(layer: Layer) -> float:
+    """At the best difference from the measurements, in % of the loss before."""
+    return 100 * layer.net_gain(measured_best(layer)) / layer.loss_before - cost_of_exact_copies(layer)
+
+
+def smallest_difference_that_learns(learning: np.ndarray, differences: np.ndarray) -> float:
+    return float(differences[1:][learning[1:] > 0].min())
+
+
+def facts_about_no_new_neurons(layers: list[Layer]) -> dict[str, str]:
+    """What changes when learning is measured against the network that got no new neurons, and not against exact copies."""
+    text, losing = named(layers, "language", 16, 16), [layer for layer in layers if net_gain_against_no_new_neurons(layer) <= 0]
+    return {
+        "copies_worse": str(sum(cost_of_exact_copies(layer) > 0 for layer in layers)), "copies_cost_most": f"{max(map(cost_of_exact_copies, layers)):.1f}",
+        **{f"cost_{task}": f"{abs(cost_of_exact_copies(named(layers, task, 16, 16))):.1f}" for task in TASKS},
+        "text_learns_from": f"{smallest_difference_that_learns(text.learning_against_no_new_neurons(), text.differences):g}",
+        "text_learned_from": f"{smallest_difference_that_learns(text.learning(), text.differences):g}",
+        "still_gain": str(len(layers) - len(losing)), "losing": str(len(losing)), "losing_most": f"{-min(map(net_gain_against_no_new_neurons, losing)):.1f}",
+        "losing_neurons": str(min(map(neurons_of, losing))),
+    }
+
+
 def facts(results: Results) -> dict[str, str]:
     layers, others, new = results.layers, results.other_networks, results.new_sizes
     example, fixed = named(layers, *EXAMPLE), best_fixed_number(layers)
@@ -1306,7 +1362,7 @@ def facts(results: Results) -> dict[str, str]:
         "range_forgetting": span(layer.strength_of_forgetting() for layer in layers), "range_loss": span(layer.loss_before for layer in layers),
         "range_added": f"{min(layer.added for layer in layers)} to {max(layer.added for layer in layers)}", "range_change": span(layer.change_in_percent() for layer in layers),
         "range_size": span(layer.size_of_the_answers for layer in sum(results.sets_for_the_constant, []) if layer.kind == "numbers"),
-        **facts_about_growingnn(results.growingnn),
+        **facts_about_growingnn(results.growingnn), **facts_about_no_new_neurons(layers),
         "L": f"\\textcolor{{{LEARNING_COLOR}}}{{L}}", "F": f"\\textcolor{{{FORGETTING_COLOR}}}{{F}}",  # last, because other values contain them
     }
 
@@ -1322,8 +1378,19 @@ def filled(text: str, values: dict[str, str]) -> str:
 
 # ---------------------------------------------------------------- claims that the text makes in words
 
+def check_claims_about_no_new_neurons(layers: list[Layer]) -> None:
+    for layer in layers:  # the best measured difference does not depend on what learning is compared with
+        assert (layer.learning() - layer.forgetting).argmax() == (layer.learning_against_no_new_neurons() - layer.forgetting).argmax()
+    examples = {task: cost_of_exact_copies(named(layers, task, 16, 16)) for task in TASKS}
+    assert examples.pop("images_sgd") < 0 < min(examples.values())  # in the figure exact copies are worse, except with images and SGD
+    losing = [layer for layer in layers if net_gain_against_no_new_neurons(layer) <= 0]
+    assert {layer.task for layer in losing} == {"images", "images_sgd", "language"}  # every layer on made-up data gains
+    assert all(net_gain_against_no_new_neurons(layer) > 0 for layer in layers if neurons_of(layer) < min(map(neurons_of, losing)))
+
+
 def check_claims(results: Results) -> None:
     layers, others, new = results.layers, results.other_networks, results.new_sizes
+    check_claims_about_no_new_neurons(layers)
     assert all(len(of_task(layers, task)) == 35 for task in TASKS) and (min(map(neurons_of, layers)), max(map(neurons_of, layers))) == (2, 96)
     assert {min(layer.growth for layer in layers), max(layer.growth for layer in layers)} == {0.25, 4} and max(layers[0].differences) == 2
     assert EXAMPLE == ("language", 16, 16) and (TEST_DIFFERENCE, LEARNING_CONSTANT) == (0.1, 150)  # the text writes these numbers out
