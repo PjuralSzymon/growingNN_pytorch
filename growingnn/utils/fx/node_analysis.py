@@ -18,11 +18,6 @@ WEIGHTED_LAYER_TYPES = (nn.Conv1d, nn.Conv2d, nn.Conv3d, nn.Linear)
 _ACTIVATION_FUNCTIONS = {F.relu, torch.relu, F.gelu, F.silu, F.leaky_relu, F.elu, torch.tanh, torch.sigmoid}
 _ACTIVATION_METHODS = {"relu", "gelu", "tanh", "sigmoid"}
 _ACTIVATION_MODULES = (nn.ReLU, nn.GELU, nn.SiLU, nn.LeakyReLU, nn.ELU, nn.Tanh, nn.Sigmoid)
-_SHAPE_ONLY_FUNCTIONS = {torch.flatten, torch.reshape, torch.permute, torch.transpose, torch.squeeze,
-                         torch.unsqueeze, torch.ops.aten.view.default}
-_SHAPE_ONLY_METHODS = {"flatten", "reshape", "view", "permute", "transpose", "contiguous"}
-_BATCH_NORM_TYPES = (nn.BatchNorm1d, nn.BatchNorm2d, nn.BatchNorm3d, nn.SyncBatchNorm)
-_DROPOUT_TYPES = (nn.Dropout, nn.Dropout1d, nn.Dropout2d, nn.Dropout3d, nn.AlphaDropout, nn.FeatureAlphaDropout)
 # Parameter-free ops that are positively homogeneous: scaling their input scales their output.
 _SCALE_KEEPING_FUNCTIONS = {F.relu, torch.relu, F.dropout, F.dropout2d, F.max_pool2d, F.avg_pool2d}
 _SCALE_KEEPING_MODULES = (nn.ReLU, nn.Dropout, nn.Dropout2d, nn.Identity, nn.MaxPool2d, nn.AvgPool2d)
@@ -101,28 +96,6 @@ class NodeTypeChecker:
     def is_normalization(node: fx.Node, gm: fx.GraphModule) -> bool:
         """True for a call of a normalization module (BatchNorm, LayerNorm, GroupNorm, ...)."""
         return node.op == "call_module" and isinstance(ModuleResolver.get_layer_module(node, gm), NORM_TYPES)
-
-    @staticmethod
-    def is_batch_norm(node: fx.Node, gm: fx.GraphModule) -> bool:
-        """True for a call of a BatchNorm module, which in evaluation mode only scales and shifts."""
-        return node.op == "call_module" and isinstance(ModuleResolver.get_layer_module(node, gm), _BATCH_NORM_TYPES)
-
-    @staticmethod
-    def keeps_a_linear_path_linear(node: fx.Node, gm: fx.GraphModule) -> bool:
-        """True for an operation after which two layers in a row still compute one linear function
-        in evaluation mode: a change of shape, an average pooling, a BatchNorm or a dropout."""
-        if node.op == "call_function" and node.target in _SHAPE_ONLY_FUNCTIONS:
-            return True
-        if node.op == "call_method" and node.target in _SHAPE_ONLY_METHODS:
-            return True
-        if NodeTypeChecker.two_d_pool_kind(node, gm) in ("windowed_avg", "adaptive_avg"):
-            return True
-        if NodeTypeChecker.is_flatten_node(node, gm) or NodeTypeChecker.is_batch_norm(node, gm):
-            return True
-        if node.op != "call_module":
-            return False
-        module = ModuleResolver.get_layer_module(node, gm)
-        return isinstance(module, _DROPOUT_TYPES) or acts_as_dropout(module)  # the first: also with p = 0
 
     @staticmethod
     def is_scale_keeping_function(node: fx.Node) -> bool:

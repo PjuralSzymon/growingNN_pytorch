@@ -819,30 +819,6 @@ def test_main_path_points_skip_the_network_output_and_a_sum_inside_a_branch():
     assert _main_path_points(traced) == ["first"]
 
 
-def test_readers_past_linear_operations_stops_at_the_first_other_operation():
-    """
-    readers_past_linear_operations should look through a dropout and a flatten and stop at a ReLU.
-    """
-    class Model(nn.Module):
-        def __init__(self):
-            super().__init__()
-            self.conv = nn.Conv2d(3, 4, 3, padding=1)
-            self.dropout = nn.Dropout(0.1)
-            self.head = nn.Linear(4 * 16, 2)
-            self.other = nn.Linear(4 * 16, 2)
-
-        def forward(self, x):
-            x = self.dropout(self.conv(x))
-            return self.head(x.flatten(1)) + self.other(torch.relu(x).flatten(1))
-
-    gm = TracedModel.create(Model(), (1, 3, 4, 4)).gm
-    conv = next(node for node in gm.graph.nodes if node.target == "conv")
-
-    readers = GraphStructureQuery.readers_past_linear_operations(gm, conv)
-
-    assert {node.name for node in readers} == {"head", "relu"}
-
-
 def _nodes_every_path_passes(gm: fx.GraphModule) -> set[str]:
     return {node.name for node in gm.graph.nodes if node.op not in ("placeholder", "output")
             and GraphConnectivity.every_path_to_the_output_passes(gm, node)}

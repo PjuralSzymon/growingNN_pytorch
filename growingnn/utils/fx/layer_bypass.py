@@ -9,7 +9,7 @@ import torch.fx as fx
 
 from growingnn.utils.fx.graph_analysis import GraphStructureQuery, LayerShapeAnalyser
 from growingnn.utils.fx.node_analysis import ModuleResolver
-from growingnn.utils.fx.position_average import is_position_average
+from growingnn.utils.fx.position_attention import is_query_or_key_of_a_head
 from growingnn.utils.fx.sum_nodes import is_merge_branch_layer, is_sum_node, other_terms
 
 if TYPE_CHECKING:
@@ -43,14 +43,14 @@ class LayerBypassFinder:
         whole branches), nor can a layer whose readers need the width it gives out."""
         output_shapes, input_shapes = traced.shapes()
         node = ModuleResolver.find_call_module(traced.gm.graph.nodes, module_id)
+        if is_query_or_key_of_a_head(node):
+            return None  # the attention goes as a whole, when its output layer is deleted
         if LayerBypassFinder.is_a_whole_branch_of_a_sum(traced, module_id):
             return ModuleDeletion.LEAVE_THE_SUMS
         if LayerBypassFinder.keeps_the_shape_of_its_one_input(traced, module_id):
             return ModuleDeletion.HAND_THE_INPUT_ON
         if module_id not in traced.layers() or is_merge_branch_layer(node):
             return None
-        if any(is_position_average(reader) for reader in node.users):
-            return None  # a query or a key: the other one has the same width
         if (input_shapes.get(module_id) != output_shapes.get(module_id)
                 and not traced.layer_output_size_can_change(module_id)):
             return None

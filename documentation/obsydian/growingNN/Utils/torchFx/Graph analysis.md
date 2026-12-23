@@ -9,7 +9,7 @@ File: `growingnn/utils/fx/graph_analysis.py`. Read-only graph queries. Bridge si
 Labels `call_module` nodes.
 
 - `is_hidden_module(node)` — middle module, not input-only or output-only. ^7a8eff
-- `is_layer(node, layers)` — a call of one of *layers* (module paths from `op_roles.layer_modules`, see [[TracedModel]] `layers()`)
+- `is_layer(node, layers)` — a call of one of *layers* (module paths from `op_roles.layer_modules`, see [[TracedModel]] `layers()`; the query and the key of an attention head are not among them, see [[Position attention]])
 
 ---
 
@@ -26,8 +26,7 @@ Labels `call_module` nodes.
 | `get_amount_of_parameters(model)` | `sum(p.numel() for p in gm.parameters())` |
 | `find_flatten_node_on_path_toward_source`, `find_pool_nodes_between_flatten_and_source`, `conv_insert_after_node_before_flatten` | Conv insert before a flatten |
 | `path_has_dropout(gm, from_id, to_id)` | Dropout already on the path between two layers |
-| `readers_past_linear_operations(gm, node)` | What reads *node*, looking past operations that keep a linear path linear; used by [[Add Seq Activation Action]] |
-| `main_path_points(gm, layers)` | The first layer's output and the sums that every path to the output goes through; used by [[Add Res Position Average Action]] |
+| `main_path_points(gm, layers)` | The first layer's output and the sums that every path to the output goes through; used by [[Add Res Attention Action]] and [[Add Res Feed Forward Action]] |
 
 Example chain `l1 -> l2 -> l3`: dependency pairs include `(l1,l2)`, `(l1,l3)`, `(l2,l3)`; sequential pairs only `(l1,l2)` and `(l2,l3)`.
 

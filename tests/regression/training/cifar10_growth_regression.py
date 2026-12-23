@@ -60,7 +60,6 @@ BATCH_SIZE = 128
 SIMULATION_SET_FRACTION = 0.10
 SCORING_EPOCHS = 10
 SEARCH_SECONDS = 25 * 60.0
-GROWTH_ACTIONS = gnn.Actions(shrink=False, dropout=False)
 
 CIFAR10_MEAN = (0.4914, 0.4822, 0.4465)
 CIFAR10_STD = (0.2023, 0.1994, 0.2010)
@@ -114,7 +113,7 @@ class ResidualStarter(nn.Module):
 
 # Training ---------------------------------------------------------------------------------------
 
-def train_seed(seed: int, folder: Path, actions: gnn.Actions = GROWTH_ACTIONS) -> dict:
+def train_seed(seed: int, folder: Path) -> dict:
     gnn.seed_all(seed)
     model = ResidualStarter()
     train, val, clean_train, test = cifar10_loaders()
@@ -131,7 +130,7 @@ def train_seed(seed: int, folder: Path, actions: gnn.Actions = GROWTH_ACTIONS) -
                               score=gnn.Score(accuracy=1.0, parameters=0.0, average_last_epochs=2)),
         # Drawn from the un-augmented training images.
         simulation_set=gnn.SimulationSet("ccs", fraction=SIMULATION_SET_FRACTION, source=clean_train, seed=seed),
-        actions=actions,
+        actions=gnn.Actions(shrink=False, dropout=False),
         stop=gnn.AccuracyStopper(target_accuracy=0.999),
         board=gnn.Board(folder / "board", name="CIFAR-10 growth regression", dataset="cifar10",
                         experiment_id=f"cifar10_growth_regression_seed{seed}"),

@@ -12,9 +12,8 @@ Actions are the building block of this algorithm those are defining how the mode
 - [[Residual Conv Action]]
 - [[Add neurons Action]]
 - [[Add Seq Dropout Action]]
-- [[Add Seq Activation Action]]
-- [[Add Res Position Average Action]]
-- [[Add Attention Weights Action]]
+- [[Add Res Attention Action]]
+- [[Add Res Feed Forward Action]]
 
 ### Shrink oriented actions
 

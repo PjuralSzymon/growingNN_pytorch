@@ -33,8 +33,8 @@ MINIMUM_MATRIX_SIZE_FOR_NEURONS_REMOVAL = 5
 MAX_ADD_SEQ_LAYER_WEIGHT_MATRIX_SIZE = 1_000_000
 WIDEN_CONV_MAX_KERNEL_SIZE = 7  # the largest kernel side WidenConv grows a kernel to
 MAX_POSITIONS_FOR_ATTENTION = 1024  # attention computes positions x positions weights for every example
-ATTENTION_WIDTH_RATIO = 0.25  # width of a new query and key, as a part of the features they read
-MIN_ATTENTION_WIDTH = 2  # the width analysis never enlarges an axis of size one
+ATTENTION_HEAD_WIDTH = 16  # width of the query and key of a new attention head; a head keeps it
+FEED_FORWARD_WIDTH_RATIO = 4  # the layer in the middle of a new feed-forward step, as a multiple of what it reads
 DEFAULT_NEURONS_SHRINK_RATIO = 0.5
 DEFAULT_NEURONS_GROW_RATIO = 1.5
 # AddNeurons copies neurons and gives every copy a random change. The difference is the length of this change as a part
@@ -172,9 +172,9 @@ class RunningConfig:
         self.ACTIONS_ENABLE_WIDEN_CONV_GROUPS = True  # fewer groups: depthwise -> grouped -> full
         self.ACTIONS_ENABLE_WIDEN_CONV_KERNEL = True  # a larger kernel
         self.ACTIONS_ENABLE_ADD_NORMALIZATION = True
-        self.ACTIONS_ENABLE_ADD_SEQ_ACTIVATION = True
-        self.ACTIONS_ENABLE_ADD_RES_POSITION_AVERAGE = True
-        self.ACTIONS_ENABLE_ADD_ATTENTION_WEIGHTS = True
+        # New actions, off until an experiment shows what they bring (gnn.Actions turns them on).
+        self.ACTIONS_ENABLE_ADD_RES_ATTENTION = False
+        self.ACTIONS_ENABLE_ADD_RES_FEED_FORWARD = False
 
         self.finalist_val_loader: DataLoader | None = None  # None: finalists use the simulation validation set
         # AddNeurons calculates how different the copies of a neuron should be from two separate things
@@ -220,9 +220,9 @@ class RunningConfig:
         self.ACTIONS_ENABLE_WIDEN_CONV_GROUPS = is_enabled
         self.ACTIONS_ENABLE_WIDEN_CONV_KERNEL = is_enabled
         self.ACTIONS_ENABLE_ADD_NORMALIZATION = is_enabled
-        self.ACTIONS_ENABLE_ADD_SEQ_ACTIVATION = is_enabled
-        self.ACTIONS_ENABLE_ADD_RES_POSITION_AVERAGE = is_enabled
-        self.ACTIONS_ENABLE_ADD_ATTENTION_WEIGHTS = is_enabled
+        if not is_enabled:  # the actions that are off by default are turned on only by their own switch
+            self.ACTIONS_ENABLE_ADD_RES_ATTENTION = False
+            self.ACTIONS_ENABLE_ADD_RES_FEED_FORWARD = False
 
     @property
     def mcts_ucb1_c(self) -> float:

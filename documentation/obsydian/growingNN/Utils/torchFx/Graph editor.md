@@ -24,7 +24,7 @@ Residual wiring uses `connect_residual_branch` from `sum_nodes.py`. Layer delete
 
 - `_path_for_insert(gm, src_name, dst_name)` — `GraphConnectivity.path_between_layers`, ValueError when the layers are equal or not joined
 
-Bypass checks (in `utils/fx/layer_bypass.py`, `LayerBypassFinder`; `how_to_delete(traced, module_id)` gives the `ModuleDeletion` for a module, `LEAVE_THE_SUMS`, `HAND_THE_INPUT_ON` or `CONNECT_THE_LAYERS_AROUND_IT`, or None when it cannot go alone (also for a query or a key of [[Position average]], whose widths must match), and `delete_layer` raises ValueError then; the checks below are its steps):
+Bypass checks (in `utils/fx/layer_bypass.py`, `LayerBypassFinder`; `how_to_delete(traced, module_id)` gives the `ModuleDeletion` for a module, `LEAVE_THE_SUMS`, `HAND_THE_INPUT_ON` or `CONNECT_THE_LAYERS_AROUND_IT`, or None when it cannot go alone (also for a query or a key of [[Position attention]]: a head needs both), and `delete_layer` raises ValueError then; the checks below are its steps):
 
 - `LayerBypassFinder.output_can_feed_input_directly(pred_shape, succ_shape)` — equal activation tuples
 
@@ -84,19 +84,19 @@ Forward meaning: output at `dst` becomes `nary_add(dst, new_layer(src))`.
 
 
 
-## `add_new_position_average_branch(gm, node, new_layer, name, feature_axis, only_earlier)`
+## `add_new_attention_branch(gm, node, query, query_name, key, key_name, output, output_name, only_earlier)`
 
 
 
-Used by [[Add Res Position Average Action]]. Every reader of `node` reads `nary_add(node, new_layer(average_over_positions(node)))` instead. Returns the new sum. `add_new_residual_layer` cannot do this, because the branch starts and ends at the same node.
+Used by [[Add Res Attention Action]]. Query and key read `node`, `attention_over_positions` from [[Position attention]] reads `node` and both, and the output layer reads the attention. Every reader of `node` reads `nary_add(node, output(...))` instead. Returns the new sum. `add_new_residual_layer` cannot do this, because the branch starts and ends at the same node.
 
 
 
-## `add_query_and_key_to_position_average(gm, average, query, query_name, key, key_name)`
+## `add_new_feed_forward_branch(gm, node, inner, inner_name, activation, activation_name, output, output_name)`
 
 
 
-Used by [[Add Attention Weights Action]]. Calls the two layers on what the average reads and passes their outputs to it, so the average becomes weighted.
+Used by [[Add Res Feed Forward Action]]. Every reader of `node` reads `nary_add(node, output(activation(inner(node))))` instead. Returns the new sum.
 
 
 

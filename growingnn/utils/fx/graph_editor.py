@@ -16,7 +16,7 @@ from growingnn.utils.fx.graph_analysis import (
 )
 from growingnn.utils.fx.layer_bypass import LayerBypassFinder, ModuleDeletion
 from growingnn.utils.fx.node_analysis import ModuleResolver, convolution_weight_name, function_argument_index
-from growingnn.utils.fx.position_average import average_over_positions
+from growingnn.utils.fx.position_attention import attention_over_positions
 from growingnn.utils.fx.sum_nodes import connect_residual_branch, is_sum_node, remove_layer_from_sums, sum_nodes
 
 if TYPE_CHECKING:
@@ -33,6 +33,17 @@ def _add_module(gm: fx.GraphModule, name: str, new_module) -> nn.Module:
 def _call_module_after(gm: fx.GraphModule, node: fx.Node, name: str) -> fx.Node:
     with gm.graph.inserting_after(node):
         return gm.graph.call_module(name, args=(node,))
+
+
+def _add_branch_to_what_the_readers_read(gm: fx.GraphModule, node: fx.Node, readers: list[fx.Node],
+                                         branch: fx.Node) -> fx.Node:
+    """Each of *readers* reads ``node + branch`` instead of *node*. Returns the new sum."""
+    new_sum = sum_nodes(gm, [node, branch])
+    for reader in readers:
+        reader.replace_input_with(node, new_sum)
+    gm.graph.lint()
+    gm.recompile()
+    return new_sum
 
 
 def _append_batchnorm_and_relu(gm, conv_node, conv_module: nn.Conv2d, name: str):
@@ -145,36 +156,33 @@ class ModelStructureEditor:
         gm.recompile()
 
     @staticmethod
-    def add_new_position_average_branch(gm: fx.GraphModule, node: fx.Node, new_layer, name: str,
-                                        feature_axis: int, only_earlier: bool) -> fx.Node:
-        """Every reader of *node* reads ``node + new_layer(average_over_positions(node))`` instead.
-        Returns the new sum."""
+    def add_new_attention_branch(gm: fx.GraphModule, node: fx.Node, query, query_name: str, key, key_name: str,
+                                 output, output_name: str, only_earlier: bool) -> fx.Node:
+        """Every reader of *node* reads ``node + output(attention_over_positions(node, query(node),
+        key(node)))`` instead: the new layers *query* and *key* weigh the positions, *output* reads
+        the weighted average. Returns the new sum."""
         readers = list(node.users)
-        _add_module(gm, name, new_layer)
-        with gm.graph.inserting_after(node):
-            average = gm.graph.call_function(average_over_positions, args=(node, feature_axis, only_earlier))
-        branch = _call_module_after(gm, average, name)
-        new_sum = sum_nodes(gm, [node, branch])
-        for reader in readers:
-            reader.replace_input_with(node, new_sum)
-        gm.graph.lint()
-        gm.recompile()
-        return new_sum
+        for name, layer in ((query_name, query), (key_name, key), (output_name, output)):
+            _add_module(gm, name, layer)
+        query_node = _call_module_after(gm, node, query_name)
+        key_node = _call_module_after(gm, query_node, key_name)
+        key_node.args = (node,)
+        with gm.graph.inserting_after(key_node):
+            attention = gm.graph.call_function(
+                attention_over_positions, args=(node, query_node, key_node, only_earlier, query.out_features))
+        return _add_branch_to_what_the_readers_read(gm, node, readers, _call_module_after(gm, attention, output_name))
 
     @staticmethod
-    def add_query_and_key_to_position_average(gm: fx.GraphModule, average: fx.Node, query, query_name: str,
-                                              key, key_name: str) -> None:
-        """The plain average *average* becomes a weighted one: the new layers *query* and *key* read
-        what it averages, and their products give the weights."""
-        averaged_node = average.args[0]
-        _add_module(gm, query_name, query)
-        _add_module(gm, key_name, key)
-        query_node = _call_module_after(gm, averaged_node, query_name)
-        key_node = _call_module_after(gm, query_node, key_name)
-        key_node.args = (averaged_node,)
-        average.args = (*average.args, query_node, key_node)
-        gm.graph.lint()
-        gm.recompile()
+    def add_new_feed_forward_branch(gm: fx.GraphModule, node: fx.Node, inner, inner_name: str, activation,
+                                    activation_name: str, output, output_name: str) -> fx.Node:
+        """Every reader of *node* reads ``node + output(activation(inner(node)))`` instead. Returns the
+        new sum."""
+        readers = list(node.users)
+        branch = node
+        for name, module in ((inner_name, inner), (activation_name, activation), (output_name, output)):
+            _add_module(gm, name, module)
+            branch = _call_module_after(gm, branch, name)
+        return _add_branch_to_what_the_readers_read(gm, node, readers, branch)
 
     @staticmethod
     def add_new_seq_layer(gm, src_name, dst_name, new_layer, name, add_batchnorm_and_relu: bool = False):

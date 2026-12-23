@@ -17,8 +17,6 @@ File: `growingnn/utils/fx/node_analysis.py`. Per-node and per-name queries.
 
 - `is_passthrough(gm, n)` — `PASSTHROUGH_MODULES` / `PASSTHROUGH_FUNCTIONS` from `growingnn/core/config.py`
 - `is_normalization(n, gm)` — a normalization module
-- `is_batch_norm(n, gm)` — a BatchNorm module
-- `keeps_a_linear_path_linear(n, gm)` — a change of shape, an average pooling, a BatchNorm or a dropout: two layers with it between them still compute one linear function in evaluation mode
 
 Used by `layer_resize.py` when syncing widths across add branches.
 

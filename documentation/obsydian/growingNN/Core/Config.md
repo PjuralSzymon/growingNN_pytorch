@@ -15,7 +15,7 @@ One file keeps numbers for init ranges, cache limits, which module types count a
 
 `EDITABLE_MODULES` is a list `[nn.Linear, nn.Conv2d, nn.Conv1d, nn.Conv3d]` at line 17. [[Torch.fx]] uses it in `ModuleClassifier.is_editable_module` to decide which `call_module` nodes count as editable. `PASSTHROUGH_MODULES`, `PASSTHROUGH_FUNCTIONS`, and `PROPAGATION_RESIZABLE_MODULES` feed `node_analysis.py` and `layer_resize.py`.
 
-`MAX_POSITIONS_FOR_ATTENTION` is `1024`: [[Add Attention Weights Action]] is not offered for more positions. `ATTENTION_WIDTH_RATIO` (`0.25`) and `MIN_ATTENTION_WIDTH` (`2`) give the width of a new query and key.
+`MAX_POSITIONS_FOR_ATTENTION` is `1024`: [[Add Res Attention Action]] is not offered for more positions. `ATTENTION_HEAD_WIDTH` (`16`) is the width of the query and key of a new attention head. `FEED_FORWARD_WIDTH_RATIO` (`4`) is how many times wider than its input the inner layer of [[Add Res Feed Forward Action]] is.
 
 Logging block: `ENABLE_LOGGING` `True` line 18. `LOG_LEVEL` `"DEBUG"` line 19. `LOG_TO_FILE` `True` line 20. `LOG_FILE_NAME` `"growingnn.log"` line 21. `LOG_FILE_MAX_BYTES` `100 * 1024 * 1024` line 22. `LOG_FILE_BACKUP_COUNT` `9` line 23. Rough cap near 1 GB total with one active file plus backups.
 
@@ -31,7 +31,7 @@ Action enable flags (default all `True` in `__init__`):
 
 | Group | Attributes |
 |-------|------------|
-| Grow | `ACTIONS_ENABLE_ADD_RES_LAYER`, `ADD_RES_CONV`, `ADD_SEQ_LAYER`, `ADD_SEQ_CONV`, `ADD_SEQ_DROPOUT_01/02/05`, `ADD_NEURONS_11/15/20`, `ADD_SEQ_ACTIVATION`, `ADD_RES_POSITION_AVERAGE`, `ADD_ATTENTION_WEIGHTS` |
+| Grow | `ACTIONS_ENABLE_ADD_RES_LAYER`, `ADD_RES_CONV`, `ADD_SEQ_LAYER`, `ADD_SEQ_CONV`, `ADD_SEQ_DROPOUT_01/02/05`, `ADD_NEURONS_11/15/20`, `ADD_RES_ATTENTION`, `ADD_RES_FEED_FORWARD` (these two are off by default and are not turned on with the other grow actions) |
 | Shrink | `ACTIONS_ENABLE_DEL_LAYER`, `DEL_NEURONS_01/05/09` |
 
 Helpers: `update_grow_actions(bool)` and `update_shrink_actions(bool)` flip whole groups. `registry.py` reads these flags when building the move list.

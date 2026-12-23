@@ -132,25 +132,23 @@ class SimulationSet:
 @dataclass(frozen=True)
 class Actions:
     """Which kinds of actions the search may use: *shrink* (deleting layers and neurons, shrinking
-    residual blocks), *dropout* (inserting dropout layers), *activation* (an activation between two
-    layers that have none), *position_average* (a residual layer that reads the average of all tokens
-    or pixels) and *attention* (attention weights for such an average, so it needs *position_average*).
-    The other growth actions are always on."""
+    residual blocks), *dropout* (inserting dropout layers), *attention* (a residual step of attention
+    with one head, for networks that read a sequence such as a language model) and *feed_forward* (a
+    residual step of a wide layer, an activation and a layer back). The other growth actions are
+    always on. *attention* and *feed_forward* are new and off until they are asked for."""
 
     shrink: bool = True
     dropout: bool = True
-    activation: bool = True
-    position_average: bool = True
-    attention: bool = True
+    attention: bool = False
+    feed_forward: bool = False
 
     def apply(self, config: RunningConfig) -> None:
         config.update_shrink_actions(self.shrink)
         config.ACTIONS_ENABLE_ADD_SEQ_DROPOUT_01 = self.dropout
         config.ACTIONS_ENABLE_ADD_SEQ_DROPOUT_02 = self.dropout
         config.ACTIONS_ENABLE_ADD_SEQ_DROPOUT_05 = self.dropout
-        config.ACTIONS_ENABLE_ADD_SEQ_ACTIVATION = self.activation
-        config.ACTIONS_ENABLE_ADD_RES_POSITION_AVERAGE = self.position_average
-        config.ACTIONS_ENABLE_ADD_ATTENTION_WEIGHTS = self.attention
+        config.ACTIONS_ENABLE_ADD_RES_ATTENTION = self.attention
+        config.ACTIONS_ENABLE_ADD_RES_FEED_FORWARD = self.feed_forward
 
 
 @dataclass(frozen=True)

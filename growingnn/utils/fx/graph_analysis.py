@@ -103,23 +103,6 @@ class GraphStructureQuery:
         return list(dict.fromkeys(found))
 
     @staticmethod
-    def readers_past_linear_operations(gm: fx.GraphModule, node: fx.Node) -> list[fx.Node]:
-        """The nodes that read *node*, looking past operations that keep a linear path linear
-        (``NodeTypeChecker.keeps_a_linear_path_linear``)."""
-        found: list[fx.Node] = []
-        stack, seen = list(node.users), set()
-        while stack:
-            reader = stack.pop()
-            if reader in seen:
-                continue
-            seen.add(reader)
-            if NodeTypeChecker.keeps_a_linear_path_linear(reader, gm):
-                stack.extend(reader.users)
-            else:
-                found.append(reader)
-        return found
-
-    @staticmethod
     def main_path_points(gm: fx.GraphModule, layers: Collection[str]) -> list[fx.Node]:
         """The points where a new step can start and end: the output of the first layer and of every
         sum, when every path to the network's output goes through it (so never inside a branch).

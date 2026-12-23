@@ -194,20 +194,32 @@ def test_candidate_actions_of_a_captured_model_follow_the_action_settings():
 
 
 @pytest.mark.parametrize("setting, flag", [
-    ("activation", "ACTIONS_ENABLE_ADD_SEQ_ACTIVATION"),
-    ("position_average", "ACTIONS_ENABLE_ADD_RES_POSITION_AVERAGE"),
-    ("attention", "ACTIONS_ENABLE_ADD_ATTENTION_WEIGHTS"),
+    ("attention", "ACTIONS_ENABLE_ADD_RES_ATTENTION"),
+    ("feed_forward", "ACTIONS_ENABLE_ADD_RES_FEED_FORWARD"),
 ])
-def test_each_new_growth_action_is_on_by_default_and_has_its_own_switch(setting, flag):
-    default, switched_off = (project_config.RunningConfig(generations=1, epochs=1) for _ in range(2))
+def test_each_new_growth_action_is_off_by_default_and_has_its_own_switch(setting, flag):
+    default, switched_on = (project_config.RunningConfig(generations=1, epochs=1) for _ in range(2))
 
     gnn.Actions().apply(default)
-    gnn.Actions(**{setting: False}).apply(switched_off)
+    gnn.Actions(**{setting: True}).apply(switched_on)
 
-    assert getattr(default, flag) is True
+    assert getattr(default, flag) is False
     changed = {name for name, value in vars(default).items()
-               if name.startswith("ACTIONS_ENABLE") and value != getattr(switched_off, name)}
+               if name.startswith("ACTIONS_ENABLE") and value != getattr(switched_on, name)}
     assert changed == {flag}
+
+
+def test_new_growth_actions_are_candidates_only_when_asked_for():
+    captured = gnn.capture_model(nn.Sequential(nn.Embedding(20, 8), nn.Linear(8, 8), nn.Linear(8, 20)), (1, 12),
+                                 torch.long)
+    new_kinds = {"AddResAttentionLayer", "AddResFeedForwardLayer"}
+
+    by_default = {type(action).__name__ for action in gnn.list_candidate_actions(captured)}
+    asked_for = {type(action).__name__
+                 for action in gnn.list_candidate_actions(captured, gnn.Actions(attention=True, feed_forward=True))}
+
+    assert by_default.isdisjoint(new_kinds)
+    assert new_kinds <= asked_for
 
 
 def test_a_candidate_action_changes_a_copy_and_keeps_the_output_shape():
