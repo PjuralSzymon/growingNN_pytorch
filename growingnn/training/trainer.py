@@ -107,6 +107,7 @@ def train_generations(
         combined["val_acc"].extend(history["val_acc"])
         combined["lr"].extend(history["lr"])
         param_count = traced.param_count()
+        config.parameters_before_search = param_count  # for the parameter score of every candidate of the search
         combined["param_count"].extend([param_count] * len(history["train_loss"]))
         if test_loader is not None:
             test_loss, test_acc = _evaluate(

@@ -44,7 +44,10 @@ ADD_NEURONS_DIFFERENCE_WITHOUT_DATA = 0.1  # for an action made without validati
 DEFAULT_DROPOUT_RATE = 0.2
 
 TIME_EFFICIENCY_WEIGHT = 1.0
-WEIGHT_COUNT_WEIGHT = 1e-6
+# score_accuracy_difference_log: the change d of the accuracy during the scoring training becomes
+# 0.5 + 0.5 x sign(d) x log(1 + SCALE x |d|) / log(1 + SCALE). With 100 a rise of 1 point scores 0.575, 2 points 0.619,
+# 5 points 0.694, 10 points 0.760, and no change 0.5. A larger scale spreads the small changes further apart.
+ACCURACY_DIFFERENCE_LOGARITHM_SCALE = 100.0
 
 # Monte Carlo tree search (architecture simulation)
 MCTS_UCB1_C = 2
@@ -198,6 +201,9 @@ class RunningConfig:
         # 2. The Change: how much the answers of the network to these examples (model inputs and targets) change
         #    in a small test. No loss is calculated on them.
         self.examples_to_measure_change: tuple | None = None
+        # The parameters of the network a search starts from. The parameter score of every candidate of the search
+        # compares the candidate's parameters with these (score_efficiency.score_count_weights).
+        self.parameters_before_search: int | None = None
 
     def optimizer_built_for(self, model: nn.Module) -> torch.optim.Optimizer | None:
         """The optimizer the user sent, built again for *model*: the same class with the same settings.

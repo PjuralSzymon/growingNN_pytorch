@@ -16,8 +16,12 @@ if str(_REPO_ROOT) not in sys.path:
 from growingnn.core.config import RunningConfig
 from growingnn.simulation.score_functions.score_by_learning import (
     AccuracyMetric,
+    accuracy_difference_on_a_straight_line,
+    accuracy_difference_smoothed_by_logarithm,
     parse_accuracy_metric,
     score_acc,
+    score_accuracy_difference,
+    score_accuracy_difference_log,
     score_loss,
 )
 from growingnn.simulation.score_functions.simulation_score import SimulationScore
@@ -167,3 +171,77 @@ def test_accuracy_score_averages_last_epochs(monkeypatch):
     last_two = SimpleNamespace(simulation_score=SimulationScore(average_last_epochs=2))
     assert module.score_acc(None, last_only) == 0.6
     assert abs(module.score_acc(None, last_two) - 0.5) < 1e-9
+
+
+@pytest.mark.parametrize(
+    ("difference", "expected"),
+    [(0.0, 0.5), (0.01, 0.575), (0.05, 0.694), (0.10, 0.760), (1.0, 1.0), (-1.0, 0.0)],
+)
+def test_score_accuracy_difference_log_smooths_the_difference_by_a_logarithm_between_0_and_1(difference, expected):
+    assert accuracy_difference_smoothed_by_logarithm(difference) == pytest.approx(expected, abs=1e-3)
+
+
+def test_a_fall_of_the_accuracy_scores_as_far_below_one_half_as_the_same_rise_scores_above_it():
+    for difference in (0.003, 0.02, 0.2, 0.7):
+        rise = accuracy_difference_smoothed_by_logarithm(difference)
+        fall = accuracy_difference_smoothed_by_logarithm(-difference)
+        assert rise + fall == pytest.approx(1.0)
+
+
+def test_score_accuracy_difference_log_spreads_small_differences_more_than_large_ones():
+    small_step = accuracy_difference_smoothed_by_logarithm(0.02) - accuracy_difference_smoothed_by_logarithm(0.01)
+    large_step = accuracy_difference_smoothed_by_logarithm(0.52) - accuracy_difference_smoothed_by_logarithm(0.51)
+
+    assert small_step > 10 * large_step > 0
+
+
+@pytest.mark.parametrize(
+    ("difference", "expected"),
+    [(0.0, 0.5), (0.1, 0.55), (-0.1, 0.45), (1.0, 1.0), (-1.0, 0.0)],
+)
+def test_score_accuracy_difference_puts_the_difference_on_a_straight_line_between_0_and_1(difference, expected):
+    assert accuracy_difference_on_a_straight_line(difference) == pytest.approx(expected)
+
+
+@pytest.mark.parametrize(
+    ("score_function", "line"),
+    [(score_accuracy_difference, accuracy_difference_on_a_straight_line),
+     (score_accuracy_difference_log, accuracy_difference_smoothed_by_logarithm)],
+)
+def test_both_accuracy_difference_scores_compare_the_accuracy_before_and_after_the_scoring_training(score_function,
+                                                                                                     line):
+    cfg = _running_config()
+    cfg.simulation_score = SimulationScore(average_last_epochs=2)
+    model = nn.Linear(4, 2)
+
+    with patch("growingnn.simulation.score_functions.score_by_learning._evaluate", return_value=(0.9, 0.40)), \
+            patch("growingnn.simulation.score_functions.score_by_learning.run_simulation_scoring_gradient_descent",
+                  return_value=(None, {"val_acc": [0.3, 0.45, 0.50], "train_acc": [0.9]})):
+        result = score_function(model, cfg)
+
+    assert result == pytest.approx(line(0.475 - 0.40))
+
+
+def test_score_accuracy_difference_measures_the_accuracy_before_on_the_images_it_reads_after_the_training():
+    model = nn.Linear(4, 2)
+    for metric, history, loader_name in ((AccuracyMetric.VAL_ACC, {"val_acc": [0.5]}, "sim_val_loader"),
+                                         (AccuracyMetric.TRAIN_ACC, {"train_acc": [0.5]}, "sim_train_loader")):
+        cfg = _running_config(metric)
+        with patch("growingnn.simulation.score_functions.score_by_learning._evaluate",
+                   return_value=(0.9, 0.5)) as accuracy_before, \
+                patch("growingnn.simulation.score_functions.score_by_learning.run_simulation_scoring_gradient_descent",
+                      return_value=(None, history)):
+            assert score_accuracy_difference(model, cfg) == 0.5  # no change
+        assert accuracy_before.call_args.args[1] is getattr(cfg, loader_name)
+
+
+def test_score_accuracy_difference_runs_with_a_real_scoring_training():
+    torch.manual_seed(0)
+    cfg = _running_config()
+    cfg.device = "cpu"
+    cfg.criterion = nn.CrossEntropyLoss()  # train_generations always sets it
+
+    straight = score_accuracy_difference(nn.Linear(4, 2), cfg)
+    smoothed = score_accuracy_difference_log(nn.Linear(4, 2), cfg)
+
+    assert 0.0 <= straight <= 1.0 and 0.0 <= smoothed <= 1.0

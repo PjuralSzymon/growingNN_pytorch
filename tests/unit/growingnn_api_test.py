@@ -70,7 +70,9 @@ def test_every_setting_reaches_the_trainers_config(received, tmp_path):
         max_grad_norm=1.0,
         learning_rate=gnn.Cosine(start=0.1, end=0.001),
         search=gnn.MonteCarlo(seconds=5, scoring_epochs=2, ucb_c=1.0, rollout_depth=0,
-                              score=gnn.Score(accuracy=0.0, loss=1.0, parameters=0.0, average_last_epochs=2)),
+                              score=gnn.Score(accuracy=0.0, loss=1.0, accuracy_difference=0.5,
+                                              accuracy_difference_log=0.25, parameters=0.0,
+                                              average_last_epochs=2)),
         simulation_set=gnn.SimulationSet("stratified_random", size=8),
         actions=gnn.Actions(shrink=False, dropout=False),
         stop=stopper,
@@ -87,6 +89,8 @@ def test_every_setting_reaches_the_trainers_config(received, tmp_path):
     assert config.simulation_alg is montecarlo_alg_2
     assert (config.simulation_scheduler.simulation_time, config.simulation_scheduler.simulation_epochs) == (5, 2)
     assert config.simulation_score.weights["weight_loss"] == 1.0
+    assert config.simulation_score.weights["weight_acc_difference"] == 0.5
+    assert config.simulation_score.weights["weight_acc_difference_log"] == 0.25
     assert config.simulation_score.weights["weight_countW"] == 0.0
     assert (config.mcts_ucb1_c, config.mcts_rollout_depth) == (1.0, 0)
     assert (config.simulation_set, config.simulation_set_size) == ("stratified_random", 8)

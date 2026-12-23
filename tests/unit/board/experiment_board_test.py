@@ -111,36 +111,6 @@ def test_resolve_architecture_graphs_prefers_existing_pdf(tmp_path: Path):
     assert full == "graphs/gen_0_simulation_full.pdf"
 
 
-def test_build_score_breakdown_uses_config_weights(tmp_path: Path):
-    """
-    build_score_breakdown should compute composite and per-term values from rollout metrics.
-    """
-    # Arrange
-    from growingnn.simulation.score_functions.simulation_score import SimulationScore
-
-    board = ExperimentBoard(tmp_path)
-    cfg = RunningConfig(
-        generations=1,
-        epochs=1,
-        simulation_score=SimulationScore(weight_acc=1.0, weight_countW=0.5),
-    )
-
-    # Act
-    breakdown = board.build_score_breakdown(
-        cfg,
-        val_acc=0.42,
-        val_loss=1.2,
-        param_count=1000,
-        train_time_sec=2.0,
-    )
-
-    # Assert
-    assert breakdown is not None
-    assert breakdown["valAcc"] == 0.42
-    assert "accuracy" in breakdown["terms"]
-    assert breakdown["terms"]["accuracy"]["weighted"] == 0.42
-
-
 def test_search_tree_from_candidates_builds_root_and_children(tmp_path: Path):
     """
     search_tree_from_candidates should expose one root node and per-action child scores.

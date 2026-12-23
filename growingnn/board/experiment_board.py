@@ -23,14 +23,6 @@ def _utc_now() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
-_SCORE_TERM_LABELS = {
-    "weight_acc": "accuracy",
-    "weight_loss": "loss",
-    "weight_time": "time",
-    "weight_countW": "paramCount",
-}
-
-
 def _safe_write_json(path: Path, payload: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
@@ -287,64 +279,6 @@ class ExperimentBoard:
         draw_filtered_fx_graph(gm, str(out.with_suffix("")), fmt="pdf")
         return rel
 
-    @staticmethod
-    def _raw_score_terms(
-        *,
-        val_acc: float,
-        val_loss: float,
-        param_count: int,
-        train_time_sec: float = 0.0,
-    ) -> dict[str, float]:
-        return {
-            "weight_acc": val_acc,
-            "weight_loss": min(1.0 / (max(val_loss, 1e-8) + 1), 1.0),
-            "weight_time": 1.0 / (project_config.TIME_EFFICIENCY_WEIGHT * train_time_sec + 1.0),
-            "weight_countW": 1.0 / (float(param_count) * project_config.WEIGHT_COUNT_WEIGHT + 1.0),
-        }
-
-    def build_score_breakdown(
-        self,
-        config: RunningConfig,
-        *,
-        val_acc: float,
-        val_loss: float,
-        param_count: int,
-        train_time_sec: float = 0.0,
-    ) -> dict[str, Any] | None:
-        """Per-term score breakdown for board export (uses config.simulation_score weights)."""
-        score_fn = config.simulation_score
-        if score_fn is None:
-            return None
-        raw = self._raw_score_terms(
-            val_acc=val_acc,
-            val_loss=val_loss,
-            param_count=param_count,
-            train_time_sec=train_time_sec,
-        )
-        terms: dict[str, Any] = {}
-        total = 0.0
-        for key, weight in score_fn.weights.items():
-            if weight <= 0.0:
-                continue
-            value = raw[key]
-            terms[_SCORE_TERM_LABELS[key]] = {
-                "weight": weight,
-                "raw": round(value, 6),
-                "weighted": round(weight * value, 6),
-            }
-            total += weight * value
-        divisor = score_fn.weight_sum()
-        composite = total / divisor if divisor else 0.0
-        return {
-            "composite": round(composite, 6),
-            "valAcc": round(val_acc, 6),
-            "valLoss": round(val_loss, 6),
-            "paramCount": param_count,
-            "trainTimeSec": round(train_time_sec, 3),
-            "terms": terms,
-            "weights": dict(score_fn.weights),
-        }
-
     def score_breakdown_from_metrics(
         self,
         metrics: dict[str, Any],
@@ -357,6 +291,8 @@ class ExperimentBoard:
         labels = {
             "weight_acc": "accuracy",
             "weight_loss": "loss",
+            "weight_acc_difference": "accuracyDifference",
+            "weight_acc_difference_log": "accuracyDifferenceLog",
             "weight_time": "time",
             "weight_countW": "paramCount",
         }

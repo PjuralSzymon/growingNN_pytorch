@@ -72,17 +72,32 @@ class Cosine:
 
 @dataclass(frozen=True)
 class Score:
-    """How the search scores a candidate after training it on the simulation set: a weighted sum
-    of its validation accuracy, its validation loss and its parameter count, averaged over the
-    last *average_last_epochs* scoring epochs."""
+    """How the search scores a candidate after training it on the simulation set: the weighted mean of the parts
+    below, each between 0 and 1, with the weight 0 leaving a part out.
+
+    - *accuracy*: the validation accuracy after the scoring training;
+    - *loss*: 1 / (validation loss + 1) after the scoring training;
+    - *accuracy_difference*: how much the validation accuracy changes during the scoring training, on a straight
+      line: 0.5 + 0.5 x the change, so 0.5 for no change and 0.55 for a rise of 10 points;
+    - *accuracy_difference_log*: the same change smoothed by a logarithm, which spreads the small changes: 0.5 for no
+      change, 0.575 for a rise of 1 point, 0.760 for 10 points;
+    - *parameters*: 1 / (1 + log2(parameters after the action / parameters before it)): 1 for a candidate that adds
+      nothing, 0.5 for one twice as large, the same at every size of the network.
+
+    Accuracies and losses after the training are the mean of the last *average_last_epochs* scoring epochs.
+    """
 
     accuracy: float = 1.0
     loss: float = 0.0
+    accuracy_difference: float = 0.0
+    accuracy_difference_log: float = 0.0
     parameters: float = 0.5
     average_last_epochs: int = 1
 
     def simulation_score(self) -> SimulationScore:
-        return SimulationScore(weight_acc=self.accuracy, weight_loss=self.loss, weight_countW=self.parameters,
+        return SimulationScore(weight_acc=self.accuracy, weight_loss=self.loss,
+                               weight_acc_difference=self.accuracy_difference,
+                               weight_acc_difference_log=self.accuracy_difference_log, weight_countW=self.parameters,
                                average_last_epochs=self.average_last_epochs)
 
 

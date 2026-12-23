@@ -14,6 +14,8 @@ from growingnn.simulation.score_functions.score_by_learning import (
     AccuracyMetric,
     parse_accuracy_metric,
     score_acc,
+    score_accuracy_difference,
+    score_accuracy_difference_log,
     score_loss,
 )
 from growingnn.simulation.score_functions.score_efficiency import score_count_weights, score_time
@@ -23,10 +25,12 @@ class SimulationScore:
     _SCORE_FUNCTIONS = {
         "weight_acc": score_acc,
         "weight_loss": score_loss,
+        "weight_acc_difference": score_accuracy_difference,
+        "weight_acc_difference_log": score_accuracy_difference_log,
         "weight_time": score_time,
         "weight_countW": score_count_weights,
     }
-    _TRAINING_TERMS = ("weight_acc", "weight_loss", "weight_time")
+    _TRAINING_TERMS = ("weight_acc", "weight_loss", "weight_acc_difference", "weight_acc_difference_log", "weight_time")
 
     def __init__(
         self,
@@ -36,10 +40,14 @@ class SimulationScore:
         weight_countW: float = 0.5,
         accuracy_metric: AccuracyMetric | str = AccuracyMetric.VAL_ACC,
         average_last_epochs: int = 1,
+        weight_acc_difference: float = 0.0,
+        weight_acc_difference_log: float = 0.0,
     ):
         self.weights = {
             "weight_acc": weight_acc,
             "weight_loss": weight_loss,
+            "weight_acc_difference": weight_acc_difference,
+            "weight_acc_difference_log": weight_acc_difference_log,
             "weight_time": weight_time,
             "weight_countW": weight_countW,
         }
