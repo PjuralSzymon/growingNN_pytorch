@@ -2,6 +2,7 @@
 and a captured model lists the actions the search could choose."""
 
 import copy
+import shutil
 
 import pytest
 import torch
@@ -232,3 +233,22 @@ def test_a_candidate_action_changes_a_copy_and_keeps_the_output_shape():
     parameters = lambda model: sum(p.numel() for p in model.gm.parameters())  # noqa: E731
     assert parameters(copy_of_captured) > parameters(captured)
     assert copy_of_captured.gm(torch.randn(3, 4)).shape == (3, 2)
+
+
+@pytest.mark.skipif(shutil.which("dot") is None, reason="needs Graphviz's dot program")
+@pytest.mark.parametrize("suffix, first_bytes", [(".pdf", b"%PDF"), (".png", b"\x89PNG")])
+def test_draw_architecture_draws_a_captured_model_also_when_the_board_draws_nothing(tmp_path, monkeypatch, suffix, first_bytes):
+    monkeypatch.setattr(project_config, "DRAW_ARCHITECTURE_PDFS", False)
+    captured = gnn.capture_model(_ThreeLayers(), (1, 4))
+
+    path = gnn.draw_architecture(captured, tmp_path / f"network{suffix}", colors={captured.gm.graph.find_nodes(op="call_module")[0].name: "orange"})
+
+    assert path == tmp_path / f"network{suffix}"
+    assert path.read_bytes().startswith(first_bytes)
+
+
+@pytest.mark.skipif(shutil.which("dot") is None, reason="needs Graphviz's dot program")
+def test_draw_architecture_reads_a_plain_module(tmp_path):
+    path = gnn.draw_architecture(_ThreeLayers(), tmp_path / "network.svg")
+
+    assert b"<svg" in path.read_bytes()

@@ -1,6 +1,6 @@
 # Experiment 044: launch commands for Eden
 
-Written on 23 December 2026. The experiment is written and unit-tested; it has not run anywhere, not even its quick check.
+Written on 23 December 2026. **The experiment ran on Eden on 24 December 2026:** all 18 runs, at commit `ab0023b` without uncommitted changes, one NVIDIA H200 for each job. Its report is `documentation/website/content/experiments/experiment-044-attention-and-feed-forward-actions.md`. The commands below are kept for a rerun.
 
 Experiment 044 asks whether growingnn grows a better TinyStories language model with the two new actions (an attention step and a feed-forward step) than without them. The script is `experiments/exp044_tinystories_attention_and_feed_forward_actions.py`; its docstring holds the runs, the settings and the rules that were fixed before any run.
 
@@ -48,20 +48,21 @@ python -u -m experiments.exp044_tinystories_attention_and_feed_forward_actions -
 
 ## How long
 
-Not measured: nothing of this experiment has run. Estimates from report 018, whose settings it copies:
+Measured on Eden (24 December 2026, one NVIDIA H200 for each job):
 
-| Run | Estimate | From |
-| --- | --- | --- |
-| a run with the old actions (10 generations, 9 searches) | about 2 hours | report 018, Table 4: the 100-epoch growth runs took 1.5 to 2.1 hours, with architecture PDFs, which are off here |
-| a run with the new actions | longer, maybe twice | every new step gives the older actions more candidates, and the search scores each one |
+| Run | Time |
+| --- | --- |
+| a run with the old actions (10 generations, 9 searches) | 53 to 90 minutes |
+| a run with the new actions | 60 to 96 minutes |
+| a job of 6 runs (one seed) | 7.0 to 7.5 hours |
 
-So a job of 6 runs is about a day.
+The searches did not get longer with the new actions (report, Table 6). The quick check took 12 minutes for the 6 runs of seed 1 on this PC.
 
 ## While it runs and after
 
 - `experiments/output/llm/runs/exp044_tinystories_attention_and_feed_forward_actions/summary.json` is rewritten after every finished run of every job: all finished runs, each job's progress, and for each start the mean loss and size of each kind of run, the difference to the runs without the new actions seed by seed, how often the search chose a new action, and `is_better` by the rules (it stays `null` until all three seeds of both kinds are there). `new_actions_help_from_every_start` is the verdict over the three starts.
 - `<job>/progress.json` says which run a job is at. `<job>/<run>/history.json` has the parameters and the validation loss of every epoch and the action after every generation; the experiment board in `<job>/<run>/board` shows the same while the run trains.
-- The report and its generator are not written yet: they come when there are results to show.
+- The report is built by `documentation/website/scripts/generate_experiment_044_report.py`. It reads the results from `experiments/output/exp044_tinystories_attention_and_feed_forward_actions`, where the results from Eden were copied to on this PC (the folders `seed1`, `seed2`, `seed3` and `summary.json`). When that folder is missing, it builds the same report from its data snapshot.
 
 ## What the result decides
 

@@ -12,6 +12,7 @@ For later. None of this is part of the attention actions task.
 - [ ] **A way back.** `DelLayer` cannot remove an activation, a gate, scores or a position table.
 - [ ] **Change the kind of an existing activation.** Low value, the kinds are close.
 - [ ] **Harden a blend.** Set `a` to 1 and drop the extra number once training has opened the activation.
+- [ ] **Late searches choose between candidates that the score cannot tell apart.** Experiment 044 (report, Table 5): in the last three searches of the convolution runs the tenth candidate was at most 0.007 behind the first, every candidate was tried once, and only the best 4 are measured again. In one run the attention step was at place 6 of 193, 0.002 behind the first, and was never chosen; that run ended about 0.25 higher than the two seeds that took it. Ideas: measure more than 4 again when the scores are this close, or give fewer candidates more short trainings.
 - [ ] **The score does not see neutral actions.** Every new action starts by changing nothing; a short score reads that as "no action". Ideas: a longer score for new kinds, or short lists of atoms offered as one candidate.
 - [ ] **Changing the number of positions.** No action makes an image or a sequence shorter (stride, pooling).
 - [ ] **Loops over positions.** Mamba, xLSTM, RWKV, Qwen3.5's linear attention. Out of reach: the capture unrolls the loop.
