@@ -245,3 +245,28 @@ def test_action_short_label_extracts_action_name():
 
     # Assert
     assert label == "Delete Neurons Action"
+
+
+def test_experiment_board_without_graph_pdfs_saves_no_drawings(tmp_path: Path):
+    """
+    With save_graph_pdfs=False the board writes its JSON but draws no network, so it runs without Graphviz.
+    """
+    # Arrange
+    board = ExperimentBoard(tmp_path, experiment_name="test-run", save_graph_pdfs=False)
+    cfg = RunningConfig(
+        generations=2,
+        epochs=1,
+        lr_scheduler=ActionLearningRateScheduler(ScheduleMode.CONSTANT, alpha=0.01),
+        enable_experiment_board=True,
+        experiment_board=board,
+    )
+    model = _TinyNet()
+
+    # Act
+    board.on_run_start(model, cfg)
+    board.on_generation_start(1, model)
+    board.on_run_finished()
+
+    # Assert
+    assert json.loads((tmp_path / "main.json").read_text(encoding="utf-8"))["status"] == "completed"
+    assert list(tmp_path.rglob("*.pdf")) == []

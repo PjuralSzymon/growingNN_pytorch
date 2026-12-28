@@ -6,7 +6,8 @@ Code lives under `growingnn/simulation/`. `train_generations` in `growingnn/trai
 
 ### Search
 
-- [[MCTS]] — default Monte Carlo tree search (`montecarlo_alg.py`)
+- [[Boltzmann Search]] — the default search (`boltzmann_search_alg.py`): it measures good actions several times
+- [[MCTS]] — Monte Carlo tree search (`montecarlo_alg.py`)
 - [[Simulation Search Common Steps]] — shared words and expand / score / depth steps for every candidate
 - [[Candidate Simulation Algorithms]] — keep-set methods after Experiment 005 (lookahead and hybrids)
 
