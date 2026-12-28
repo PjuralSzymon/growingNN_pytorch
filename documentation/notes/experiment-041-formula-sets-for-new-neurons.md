@@ -1,6 +1,6 @@
 # Experiment 041: which formula set finds the best difference for new neurons
 
-Started on 23 December 2026, branch `work/action-analysis`. It will become report 027. This note says what is built, how to run it and what is still open.
+Started on 23 December 2026, branch `work/action-analysis`. It is report 045: planned as 027, but main got another report 027 on 28 December 2026, so it took the number after the last report. This note says what is built, how to run it and what is still open.
 
 ## What it tests
 
@@ -89,6 +89,7 @@ $env:PYTHONPATH = "."; python experiments\exp041_formula_sets_for_new_neurons.py
 
 ## Open
 
-- **CIFAR-10** has not run. The user runs it on Eden.
-- **Second round.** The best 5 sets with their fitted factor should be trained for real on new seeds. This part is not written yet: it needs the factors of the main run.
-- **Report 027** and its generator are not written yet.
+- **229 cases are missing** (state of 28 December 2026: 1,871 of 2,100). CIFAR-10 ran on Eden on 28 December and is complete, and so are made-up numbers. The run on this PC stopped unfinished on 23 December: MNIST has 396 of 420 cases, Fashion-MNIST 336 and text 299 (the last seeds). The command of "How to run it" trains only what is missing.
+- **Report 045 (best formula that needs no data) is partial.** It is written (`documentation/website/scripts/generate_experiment_045_report.py` with the text in `experiment_045_report.md`) and says how many cases it uses. It counts learning minus forgetting, as the skill `formulas-for-learning-and-forgetting-need-no-data` says. Its formula is L02 with F10 and a D that is followed through all layers (`experiments/exp041_change_through_all_layers.py`): d = (n loss |W_last|^2/K / (150 (N + n) D r_out))^(1/4). L02 with F10 was chosen by the user on 28 December 2026 because it has the highest net gain in Figure 3 (old D, 0.80%). With the new D, L01 with F08 gains more (0.86% against 0.79%, not chance), and the report says so. After the missing cases: rewrite the summary with `--only-summary`, then run the generator with `--collect`. It also reads the part of Experiment 042 in `experiments/output/exp041_exp042_1228` and the older networks in the worktree of `work/forgetting-at-the-layer`, checks every claim of the text, and stops when one no longer holds.
+- **Cases from Eden and from this PC have different `formula_file` hashes** in their settings. The formulas are the same: the file has LF line endings there and CRLF here. It matters only when cases of Eden are continued on Windows, where the run would take them as made with other formulas.
+- **Second round.** The formula of report 045 was never trained: its learning and forgetting are read between the fixed differences. It needs a run on fresh networks (new seeds) next to L01 with F08, C001 and the fixed difference 0.2. This part is not written.
