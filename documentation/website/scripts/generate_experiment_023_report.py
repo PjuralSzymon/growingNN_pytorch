@@ -1,11 +1,8 @@
-"""Report 023 (Boltzmann search): its charts, and its part on Experiment 035.
-
-The report text is written by hand, except the part between EXP035_START and EXP035_END: this script writes it from
-the results of Experiment 035 (experiments/exp035_boltzmann_search_regression.py), finished or still running.
+"""Report 023 (Boltzmann search): its charts. The report text is written by hand.
 
 Everything is drawn from the snapshot SNAPSHOT. Every part of it whose run files are in the runs folder is first read
 again from them: the replays of Experiments 029 and 032, the training of the tree search runs of Experiment 027 and of
-every Boltzmann search run (Experiments 030, 031, 033 and 035), and every search of the run with 7 rollouts per action.
+every Boltzmann search run (Experiments 030, 031 and 033), and every search of the run with 7 rollouts per action.
 Two parts come only from the snapshot, because their run files are not in this repository: the Monte Carlo 2 runs of
 report 017, and the tree search runs of Experiment 024 (copied from a report snapshot on the branch
 work/filtering-prescore). The script only reads run files. The two block diagrams (023-tree-search-blocks.png and
@@ -32,17 +29,12 @@ from matplotlib.ticker import MultipleLocator  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[3]
 ASSETS = ROOT / "documentation/website/app/public/assets/experiments"
-REPORT = ROOT / "documentation/website/content/experiments/experiment-023-boltzmann-search.md"
 SNAPSHOT = ROOT / "documentation/website/data/experiments/experiment-023-boltzmann-search.json"
 RUNS = ROOT / "experiments/output/train_cifar10/runs"
 REPLAYS_029 = "exp029_searches_on_measured_actions/results.json"
 REPLAYS_032 = "exp032_rollouts_per_action/choices/results.json"
 MEASURED_RUN = "exp033_boltzmann_search_settings/base/seed_1"
 TREE_SEARCH_RUN = "exp027_tree_search_child_rule/children_count/seed_1"
-EXP035 = "exp035_boltzmann_search_regression"
-EXP035_START = "<!-- Experiment 035: written by documentation/website/scripts/generate_experiment_023_report.py -->"
-EXP035_END = "<!-- end of Experiment 035 -->"
-
 MONTE_CARLO_2 = "Monte Carlo 2 (report 017)"
 TRAINING_RUNS = {  # key: (the search, seed, run folder in the runs folder; None: the run is only in the snapshot)
     "monte_carlo_2_seed_1": (MONTE_CARLO_2, 1, None),
@@ -192,13 +184,6 @@ def updated_snapshot(runs: Path) -> dict:
     for key, (search, seed, folder) in TRAINING_RUNS.items():
         if folder is not None and (runs / folder / "board/metrics/training.json").is_file():
             training[key] = {"search": search, "seed": seed, **curves_of_run(runs / folder)}
-    for folder in sorted((runs / EXP035).glob("seed_*")):
-        if (folder / "board/metrics/training.json").is_file():
-            seed = int(folder.name.removeprefix("seed_"))
-            training[f"exp035_seed_{seed}"] = {"search": "Boltzmann search, defaults (Exp 035)", "seed": seed,
-                                               **curves_of_run(folder)}
-    if (runs / EXP035 / "progress.json").is_file():
-        snapshot["exp035_progress"] = read_json(runs / EXP035 / "progress.json")
     if (runs / REPLAYS_029).is_file():
         snapshot["replays_029"] = replays_029(read_json(runs / REPLAYS_029))
     if (runs / REPLAYS_032).is_file():
@@ -840,65 +825,6 @@ def chart_both_searches(snapshot: dict) -> None:
     save(fig, "023-both-searches.png")
 
 
-# Experiment 035 ---------------------------------------------------------------------------------
-
-def experiment_035_runs(snapshot: dict) -> dict[int, dict]:
-    return {run["seed"]: run for key, run in snapshot["training"].items() if key.startswith("exp035_")}
-
-
-def experiment_035_section(snapshot: dict, chart: str | None) -> str:
-    """The results of Experiment 035 so far, as markdown."""
-    runs = experiment_035_runs(snapshot)
-    progress = snapshot.get("exp035_progress")
-    finished = {seed: run for seed, run in runs.items() if run["finished"]}
-    if progress is None or not runs:
-        return ("Pending: Experiment 035 has not trained a seed yet. Its results will be here, next to Monte Carlo 2 "
-                "on seeds 1 and 2.")
-    lines = []
-    if progress["status"] != "complete":
-        running = f", seed {progress['running_seed']} is running" if progress.get("running_seed") else ""
-        lines.append(f"Partial: {len(finished)} of {progress['total']} seeds finished{running}, updated "
-                     f"{progress['updated_at']}. The conclusion needs all seeds.\n")
-    lines += ["| Seed | Boltzmann search | Parameters | Monte Carlo 2 | Parameters | Difference |",
-              "| --- | ---: | ---: | ---: | ---: | ---: |"]
-    for seed, run in sorted(runs.items()):
-        accuracy = accuracy_of_the_last_epochs(run)
-        reference = snapshot["training"].get(f"monte_carlo_2_seed_{seed}")
-        state = "" if run["finished"] else " (so far)"
-        if reference is None:
-            mc2_cells, difference = "- | -", "-"
-        else:
-            mc2_accuracy = accuracy_of_the_last_epochs(reference)
-            mc2_cells = f"{mc2_accuracy:.1%} | {reference['parameters'][-1]:,}"
-            difference = f"{100 * (accuracy - mc2_accuracy):+.1f} points" if run["finished"] else "-"
-        lines.append(f"| {seed} | {accuracy:.1%}{state} | {run['parameters'][-1]:,} | {mc2_cells} | {difference} |")
-    lines.append(f"\n> [!CAPTION] Table 6. Validation accuracy as the mean of the last {LAST_EPOCHS} epochs, and "
-                 "parameters at the end. Monte Carlo 2 has no result for seed 3: that run of report 017 was stopped.")
-    if chart is not None:
-        lines.append(f"\n![Experiment 035 training](/assets/experiments/{chart})\n\n> [!CAPTION] Figure 9. Every "
-                     "seed of Experiment 035 (blue) next to Monte Carlo 2 on the same seed (orange). Top: validation "
-                     "accuracy of every epoch (dotted) and its mean over the last 10 epochs (solid), which ends at the "
-                     "number on the right. Middle: training accuracy. Bottom: parameters in thousands. Gray lines: "
-                     "generation boundaries (30 epochs each); one action is applied at each.")
-    return "\n".join(lines)
-
-
-def write_experiment_035_section(snapshot: dict) -> None:
-    runs = experiment_035_runs(snapshot)
-    chart = None
-    if runs:
-        keys = tuple(f"exp035_seed_{seed}" for seed in sorted(runs))
-        chart_training(snapshot, keys, {key: f"monte_carlo_2_seed_{key[-1]}" for key in keys},
-                       "023-regression.png")
-        chart = "023-regression.png"
-    report = REPORT.read_text(encoding="utf-8")
-    before, rest = report.split(EXP035_START)
-    _, after = rest.split(EXP035_END)
-    section = experiment_035_section(snapshot, chart)
-    REPORT.write_text(f"{before}{EXP035_START}\n{section}\n{EXP035_END}{after}", encoding="utf-8")
-    print(f"wrote the Experiment 035 part of {REPORT.relative_to(ROOT)}")
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--runs", type=Path, default=RUNS, help="the folder that holds the runs")
@@ -915,7 +841,6 @@ def main() -> None:
     chart_training(snapshot, BETTER_PANELS, dict.fromkeys(BETTER_PANELS, "monte_carlo_2_seed_1"), "023-training.png")
     print_first_searches(snapshot)
     chart_both_searches(snapshot)
-    write_experiment_035_section(snapshot)
 
 
 if __name__ == "__main__":

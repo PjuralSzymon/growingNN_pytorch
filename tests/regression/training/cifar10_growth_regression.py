@@ -9,13 +9,11 @@ public API, as a user would.
   10,000 test images for reporting only.
 * Start: a small residual network with 904 parameters.
 * 10 generations of 30 epochs. The learning rate falls from 0.1 to 0.001 on a cosine over 450 epochs.
-* After every generation a Monte Carlo 2 search picks one growth action. Each candidate is scored by
-  10 epochs of training on a CCS simulation set (10% of the training images); each search gets 25
-  minutes, and Monte Carlo 2 scores every candidate at least once even when that takes longer.
+* After every generation the default search, the Boltzmann search, picks one growth action. Each
+  candidate is scored by a short training on a CCS simulation set (10% of the training images).
 
-One seed takes about 5 hours on one GPU. The search budget is wall-clock time, so run nothing else on
-the GPU meanwhile, and run it from a git worktree of the branch so edits to the checkout do not change
-a running seed.
+One seed took about 1.1 hours on an NVIDIA H200 with the images in memory; the loaders of this script
+are slower. Runs differ a lot, also with the same seed: in report 027 by up to 11 points.
 
 Results are written as each seed ends: ``seed_<n>/run.json`` and ``history.pt``, ``progress.json`` and
 ``summary.json``. The experiment board in ``seed_<n>/board`` shows a running seed epoch by epoch.
@@ -48,18 +46,16 @@ DATA_DIR = ROOT / "experiments/data/cifar10"
 OUTPUT = ROOT / "testResults/regression/cifar10_growth"
 SEEDS = [1]
 
-# Validation accuracy after 10 generations in Experiment 017 (report: experiment-017-tinystories-growth).
-REFERENCE_VALIDATION_ACCURACY = {"old code (Experiment 013 Phase 18), seed 1": 0.809,
-                                 "Experiment 017, seed 1": 0.707, "Experiment 017, seed 2": 0.623,
-                                 "Experiment 017, seed 3": 0.816}
+# Validation accuracy of the last epoch of the Boltzmann search in Experiment 045 (report 027). Monte Carlo 2 ended
+# at 69.8% to 83.5% there (Experiment 037, seeds 1 to 5).
+REFERENCE_VALIDATION_ACCURACY = {"Experiment 045, seed 1": 0.780, "Experiment 045, seed 2": 0.751,
+                                 "Experiment 045, seed 3": 0.845}
 
 GENERATIONS = 10
 EPOCHS = 30
 SCHEDULE_EPOCHS = 450  # the learning rate decays as if the run had 15 generations
 BATCH_SIZE = 128
 SIMULATION_SET_FRACTION = 0.10
-SCORING_EPOCHS = 10
-SEARCH_SECONDS = 25 * 60.0
 
 CIFAR10_MEAN = (0.4914, 0.4822, 0.4465)
 CIFAR10_STD = (0.2023, 0.1994, 0.2010)
@@ -96,13 +92,13 @@ def cifar10_loaders() -> tuple[DataLoader, DataLoader, DataLoader, DataLoader]:
 class ResidualStarter(nn.Module):
     """conv -> BatchNorm -> ReLU, one residual block relu(x + BN(conv(x))), global pooling, linear: 904 parameters."""
 
-    def __init__(self, classes: int = 10) -> None:
+    def __init__(self) -> None:
         super().__init__()
         self.conv1 = nn.Conv2d(3, 8, kernel_size=3, padding=1, bias=False)
         self.conv1_bn = nn.BatchNorm2d(8)
         self.block_conv = nn.Conv2d(8, 8, kernel_size=3, padding=1, bias=False)
         self.block_bn = nn.BatchNorm2d(8)
-        self.linear2 = nn.Linear(8, classes, bias=False)
+        self.linear2 = nn.Linear(8, 10, bias=False)
 
     def forward(self, x):
         x = torch.relu(self.conv1_bn(self.conv1(x)))
@@ -113,25 +109,9 @@ class ResidualStarter(nn.Module):
 
 # Training ---------------------------------------------------------------------------------------
 
-def regression_search() -> gnn.MonteCarlo:
-    return gnn.MonteCarlo(seconds=SEARCH_SECONDS, scoring_epochs=SCORING_EPOCHS, ucb_c=1.0,
-                          rollout_depth=0,  # score each candidate itself, no random follow-up actions
-                          score=candidate_score())
-
-
-def candidate_score() -> gnn.Score:
-    return gnn.Score(accuracy=1.0, parameters=0.0, average_last_epochs=2)
-
-
-def train_seed(seed: int, folder: Path, search: gnn.MonteCarlo | gnn.BoltzmannSearch | None = None,
-               name: str = "CIFAR-10 growth regression", experiment_id: str = "cifar10_growth_regression",
-               save_graphs: bool = True, classes: int = 10, dataset: str = "cifar10") -> dict:
-    """Train one seed. An experiment that compares with the regression passes its own *search*; the
-    data, the network, the training and the simulation set stay those of the regression. *save_graphs* False
-    leaves the network drawings out of the board (they need Graphviz). On another dataset, which the experiment gives
-    by replacing ``cifar10_loaders``, *classes* is its number of classes and *dataset* its name on the board."""
+def train_seed(seed: int, folder: Path) -> dict:
     gnn.seed_all(seed)
-    model = ResidualStarter(classes)
+    model = ResidualStarter()
     train, val, clean_train, test = cifar10_loaders()
     _grown, history = gnn.train_generations(
         model, train, val, test=test,
@@ -141,13 +121,13 @@ def train_seed(seed: int, folder: Path, search: gnn.MonteCarlo | gnn.BoltzmannSe
         optimizer=torch.optim.SGD(model.parameters(), lr=0.1, momentum=0.9, weight_decay=0.0001),
         max_grad_norm=1.0,
         learning_rate=gnn.Cosine(start=0.1, end=0.001, epochs=SCHEDULE_EPOCHS),
-        search=search if search is not None else regression_search(),
+        search=gnn.BoltzmannSearch(score=gnn.Score(accuracy=1.0, parameters=0.0, average_last_epochs=2)),
         # Drawn from the un-augmented training images.
         simulation_set=gnn.SimulationSet("ccs", fraction=SIMULATION_SET_FRACTION, source=clean_train, seed=seed),
         actions=gnn.Actions(shrink=False, dropout=False),
         stop=gnn.AccuracyStopper(target_accuracy=0.999),
-        board=gnn.Board(folder / "board", name=name, dataset=dataset,
-                        experiment_id=f"{experiment_id}_seed{seed}", save_graphs=save_graphs),
+        board=gnn.Board(folder / "board", name="CIFAR-10 growth regression", dataset="cifar10",
+                        experiment_id=f"cifar10_growth_regression_seed{seed}"),
     )
     torch.save(history, folder / "history.pt")
     return {
