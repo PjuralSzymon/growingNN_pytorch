@@ -119,8 +119,8 @@ class MonteCarlo:
 class BoltzmannSearch:
     """The default search: it measures the possible actions, the good ones several times, and picks the best one.
 
-    Measuring an action means: apply it to a copy of the network, train that for *scoring_epochs* on the simulation
-    set and score it with *score*. The same action gets another score with another training seed, so one high score
+    Measuring an action means: apply it to a copy of the network, train that shortly on the simulation set and score
+    it with *score*. The same action gets another score with another training seed, so one high score
     can be luck. That is why the search returns to good actions and compares the means. It measures
     *rollouts_per_action* times as often as there are possible actions, at most *max_rollouts* times. Unlike
     ``MonteCarlo`` it has no time budget: a search takes as long as its measurements, so it gets longer as the network
@@ -135,27 +135,23 @@ class BoltzmannSearch:
     measured one. *prescore_weight* says how strongly the action types and layers that did well in the previous
     search are tried first; 0 switches it off.
 
-    *scoring_epochs* can also be several rising numbers: with ``(5, 10, 15, 20)`` the first quarter of a search's
-    measurements trains for 5 epochs and the last one for 20. A longer training gives a higher score, so the search
-    estimates how much and compares all scores on one scale.
-    *final_choice* says how the winner is found among the actions measured more than once: by the ``"mean"`` or by the
-    ``"maximum"`` of their scores. It does not change which actions are measured.
+    *scoring_epochs* says how long a measurement trains: the first and the last number of epochs. With ``(3, 17)`` the
+    first measurements of a search train for 3 epochs, and later ones longer and longer, up to 17. A longer training
+    gives a higher score, so the search estimates how much and compares all scores on one scale.
     """
 
     max_rollouts: int = project_config.BS_MAX_ROLLOUTS
     rollouts_per_action: float = project_config.BS_ROLLOUTS_PER_ACTION
     visit_patience: int = project_config.BS_VISIT_PATIENCE
     visit_decay: float = project_config.BS_VISIT_DECAY
-    scoring_epochs: int | tuple[int, ...] = project_config.BS_SCORING_EPOCHS
+    scoring_epochs: tuple[int, int] = project_config.BS_SCORING_EPOCHS
     score: Score = field(default_factory=Score)
     temperature: float = project_config.BS_TEMPERATURE
     explore_weight: float = project_config.BS_EXPLORE_WEIGHT
     prescore_weight: float = project_config.BS_PRESCORE_WEIGHT
-    final_choice: str = "mean"
 
     def _running_config_settings(self) -> dict[str, Any]:
         """What this search sets in the run's configuration; a new search object for every run."""
-        scoring_epochs = (self.scoring_epochs,) if isinstance(self.scoring_epochs, int) else tuple(self.scoring_epochs)
         return {
             "simulation_alg": boltzmann_search_alg.BoltzmannSearchAlgorithm(
                 max_rollouts=self.max_rollouts,
@@ -165,11 +161,10 @@ class BoltzmannSearch:
                 temperature=self.temperature,
                 explore_weight=self.explore_weight,
                 prescore_weight=self.prescore_weight,
-                scoring_epochs=scoring_epochs,
-                final_choice=self.final_choice,
+                scoring_epochs=self.scoring_epochs,
             ),
             # The search counts rollouts and does not read the time. It sets the epochs of every measurement itself.
-            "simulation_scheduler": AlwaysSimulationScheduler(0.0, max(scoring_epochs)),
+            "simulation_scheduler": AlwaysSimulationScheduler(0.0, self.scoring_epochs[1]),
             "simulation_score": self.score.simulation_score(),
         }
 
@@ -226,21 +221,16 @@ class Actions:
 
 @dataclass(frozen=True)
 class Board:
-    """The live experiment board, written to *folder* while the run trains.
-
-    *save_graphs* saves a drawing of the network (PDF) for every generation and every candidate the search tried.
-    The drawings need the Graphviz program (``dot``) on PATH; ``save_graphs=False`` leaves them out, and the board
-    shows everything else."""
+    """The live experiment board, written to *folder* while the run trains."""
 
     folder: Path | str
     name: str = "GrowingNN experiment"
     dataset: str = ""
     experiment_id: str | None = None
-    save_graphs: bool = True
 
     def create(self, device: str) -> ExperimentBoard:
         return ExperimentBoard(self.folder, experiment_id=self.experiment_id, experiment_name=self.name,
-                               dataset=self.dataset, device=device, save_graph_pdfs=self.save_graphs)
+                               dataset=self.dataset, device=device)
 
 
 def train_generations(

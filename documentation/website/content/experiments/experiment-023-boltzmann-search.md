@@ -1,8 +1,6 @@
 # Experiment 023: the Boltzmann search, from the tree search to the default search
 
-After every generation growingnn picks one growth action with a search; this report follows the way from the Boltzmann tree search to the simpler Boltzmann search, now the default search, and shows how well it grows a CIFAR-10 network so far.
-
-> [!WARNING] **Core change without an experiment that shows it is better.** `gnn.train_generations` now uses the Boltzmann search unless the user names another search; before, it used Monte Carlo 2. Evidence so far: whole trainings on one task (CIFAR-10), each setting on one to three seeds, and seed 1 is the only seed on which the chosen settings and Monte Carlo 2 both ran. If it is merged, a change to how growingnn grows networks reaches the main branch without proof that it helps. Needed: Experiment 035 (Part 3: the default settings on seeds 1, 2 and 3 next to Monte Carlo 2), and a run on a second task.
+After every generation growingnn picks one growth action with a search; this report follows the way from the Boltzmann tree search to the simpler Boltzmann search, now the default search, and shows how well it grew a CIFAR-10 network at first. Report 027 compares it with other searches on more seeds.
 
 > [!NOTE] Experiments and reports are numbered separately. Experiments 024 to 034 in this report ran on the branch `work/filtering-prescore`, which also has their scripts. Its Experiments 024 and 025 are not those of reports 021 and 020, which have the same numbers.
 
@@ -210,7 +208,7 @@ Because of line 7, the first measurement of every action uses the same training 
 | `prescore_weight` | 0.004 | how much the previous search counts: actions whose type and layers ranked high there are drawn first |
 | `scoring_epochs` | 10 | an action trains 10 epochs on the simulation set before it is scored |
 
-> [!CAPTION] Table 4. The settings of `gnn.BoltzmannSearch`. The defaults are the settings of the best run so far.
+> [!CAPTION] Table 4. The settings of `gnn.BoltzmannSearch` in this report, those of its best run. Since report 027 the scoring epochs grow from 3 to 17 during a search.
 
 ### Which settings are better than Monte Carlo 2? (Experiments 030, 031 and 033)
 
@@ -265,7 +263,7 @@ Monte Carlo 2 began with a small action too, but it grew quickly after its third
 
 **Why does a search miss the widening?** Because it scores almost the same as a small layer: 0.445 against 0.442, over five first searches of Experiment 033. A single score varies by 0.013, so only many measurements can show the difference. The scoring epochs matter too: with 5 the widening was 0.9 points behind the best small layer, with 20 the two were equal.
 
-Whether 7 rollouts also find it on seed 2 is open. With 4 rollouts a small layer was 1.3 points ahead there. Experiment 035 will show it.
+Whether 7 rollouts also find it on seed 2 is open. With 4 rollouts a small layer was 1.3 points ahead there.
 
 ### How do the two searches choose?
 
@@ -284,22 +282,12 @@ Figure 8 puts every search of two whole runs on seed 1 next to each other: the l
 - **The shared training seeds help to compare.** The n-th measurement of every action uses the same seed, and that explains 41% to 72% of the spread of one score.
 - **The price is time:** the Boltzmann searches took 5.9 of the 6.7 hours of the run, from 4 minutes after generation 0 to 137 minutes after generation 8, when the network had a million parameters. The tree searches took 2.9 hours, on much smaller networks.
 
-## Part 3: the regression with the default settings (Experiment 035)
-
-Experiment 035 trains the regression with the default settings (Table 4) on seeds 1, 2 and 3 and compares it with Monte Carlo 2 on seeds 1 and 2. It is the experiment the warning at the top asks for. Seed 2 matters most: both earlier Boltzmann searches on it began with a small layer.
-
-It runs on the code of the main branch with the Boltzmann search added. The growth actions are the same as on `work/filtering-prescore`, where Experiment 033 ran; the tree search and the action filters of that branch are left out, and Experiment 033 did not use them. Script: `experiments/exp035_boltzmann_search_regression.py`, about 7 hours per seed.
-
-<!-- Experiment 035: written by documentation/website/scripts/generate_experiment_023_report.py -->
-Pending: Experiment 035 has not trained a seed yet. Its results will be here, next to Monte Carlo 2 on seeds 1 and 2.
-<!-- end of Experiment 035 -->
-
 ## Summary
 
 - **The tree search was not better than Monte Carlo 2.** On the same seeds 20 of its 31 runs ended lower, and its last version ended 12 points lower. The children said nothing about an action that its own score did not.
 - **The Boltzmann search drops the tree** and measures good actions again. On replayed searches it gained 1.75 points over a random action, the tree search 0.58 to 0.90 with the same number of trainings.
 - **It has to measure enough.** With at least 7 rollouts per action and 10 scoring epochs no run ended below Monte Carlo 2. With 4 rollouts it was luck, with less the runs ended 9 to 10 points lower.
-- **The defaults are the best run so far:** 7 rollouts, temperature 0.0025 and 10 scoring epochs gave 85.2% against 80.5% for Monte Carlo 2. It is one run on one seed.
+- **The defaults are the best run so far:** 7 rollouts, temperature 0.0025 and 10 scoring epochs gave 85.2% against 80.5% for Monte Carlo 2. It is one run on one seed, and it was not reached again: 12 more runs with these settings ended between 67.6% and 80.6% (report 027).
 - **The first action decides most of a run:** 80.6% to 85.2% when it widened the network, 69.5% to 71.3% when it was a small one. The searches that measured enough always chose widening, but only on seed 1.
 - **The price is time:** on a network of a million parameters one search took over two hours.
-- **Still missing:** Experiment 035 on three seeds, a second task, and the reason why a run that starts small stays small.
+- **Still missing:** a second task, and the reason why a run that starts small stays small.

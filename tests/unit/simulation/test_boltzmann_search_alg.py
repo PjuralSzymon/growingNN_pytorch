@@ -4,6 +4,7 @@ import random
 from collections import Counter
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 import torch
 
@@ -72,6 +73,9 @@ def _measured(action, scores, epochs=10):
     return candidate
 
 
+EQUALLY_LONG = (10, 10)  # scoring epochs for the tests that are not about the length of the trainings
+
+
 def _algorithm(**settings):
     """The search with the library's defaults and *settings*."""
     return gnn.BoltzmannSearch(**settings)._running_config_settings()["simulation_alg"]
@@ -92,48 +96,26 @@ def test_a_lucky_action_loses_its_lead_when_it_is_measured_again(monkeypatch):
     scores = {"lucky": [0.70, 0.50], "good": [0.64, 0.63, 0.65, 0.64], "bad": [0.40]}
 
     for seed in range(10):
-        (action, depth, rollouts), _, _ = _run(monkeypatch, scores, seed=seed, rollouts_per_action=6, temperature=0.05)
+        (action, depth, rollouts), _, _ = _run(monkeypatch, scores, seed=seed, rollouts_per_action=6, temperature=0.05,
+                                                scoring_epochs=EQUALLY_LONG)
 
         assert (action.name, depth, rollouts) == ("good", 1, 18)
 
 
 def test_an_action_measured_once_wins_only_when_none_was_measured_again():
     once, twice = _measured("once", [0.70]), _measured("twice", [0.68, 0.62])
-    final_scores = _algorithm()._scores_of_the_final_choice
 
-    assert final_scores([once, twice]) == {twice: pytest.approx(0.65)}
-    assert final_scores([once, _measured("also once", [0.65])])[once] == 0.70
-
-
-def test_the_final_choice_takes_the_mean_or_the_maximum():
-    steady, lucky, once = _measured("steady", [0.62, 0.63]), _measured("lucky", [0.50, 0.70]), _measured("once", [0.9])
-
-    by_mean = _algorithm()._scores_of_the_final_choice([steady, lucky, once])
-    by_maximum = _algorithm(final_choice="maximum")._scores_of_the_final_choice([steady, lucky, once])
-
-    assert by_mean == {steady: pytest.approx(0.625), lucky: pytest.approx(0.60)}
-    assert by_maximum == {steady: 0.63, lucky: 0.70}
-
-
-def test_the_maximum_does_not_change_which_actions_are_measured(monkeypatch):
-    scores = {"steady": [0.62], "lucky": [0.60, 0.70, 0.60], "bad": [0.50]}
-    (by_mean, _, _), measured_with_mean, _ = _run(monkeypatch, scores, temperature=0.05)
-    (by_maximum, _, _), measured_with_maximum, _ = _run(monkeypatch, scores, temperature=0.05, final_choice="maximum")
-
-    assert [name for name, _ in measured_with_mean.measured] == [name for name, _ in measured_with_maximum.measured]
-    assert (by_mean.name, by_maximum.name) == ("steady", "lucky")
+    assert search.best_candidate({once: 0.70, twice: 0.65}) is twice
+    assert search.best_candidate({once: 0.70, _measured("also once", [0.65]): 0.65}) is once
 
 
 def test_later_rollouts_train_longer_in_equal_parts(monkeypatch):
-    _, scores, _ = _run(monkeypatch, {"a": [0.5], "b": [0.5]}, rollouts_per_action=6, scoring_epochs=(5, 10, 20))
-    assert scores.epochs == [5] * 4 + [10] * 4 + [20] * 4
+    _, scores, _ = _run(monkeypatch, {"a": [0.5], "b": [0.5]}, rollouts_per_action=6, scoring_epochs=(5, 7))
 
-    _, scores, _ = _run(monkeypatch, {"a": [0.5], "b": [0.5]}, rollouts_per_action=2, scoring_epochs=7)
-    assert scores.epochs == [7] * 4
+    assert scores.epochs == [5] * 4 + [6] * 4 + [7] * 4
 
 
 def test_scoring_epochs_from_3_to_17_train_at_most_7_epochs_less_than_10_in_every_rollout(monkeypatch):
-    from_3_to_17 = tuple(range(3, 18))  # 15 lengths, 10 on average
     # (possible actions, max_rollouts, rollouts of the search, epochs it trains less than 10 in every rollout)
     searches = ((15, 1000, 105, 0), (30, 1000, 210, 0),  # the rollouts divide by 15: the same training
                 (20, 1000, 140, 5), (9, 1000, 63, 6), (4, 1000, 28, 7), (22, 1000, 154, 7),
@@ -143,7 +125,7 @@ def test_scoring_epochs_from_3_to_17_train_at_most_7_epochs_less_than_10_in_ever
     for possible_actions, max_rollouts, expected_rollouts, epochs_less in searches:
         equal_scores = {str(number): [0.5] for number in range(possible_actions)}
 
-        (_, _, rollouts), scores, _ = _run(monkeypatch, equal_scores, scoring_epochs=from_3_to_17,
+        (_, _, rollouts), scores, _ = _run(monkeypatch, equal_scores, scoring_epochs=(3, 17),
                                            max_rollouts=max_rollouts)
 
         rollouts_of_length = Counter(scores.epochs).values()
@@ -153,16 +135,14 @@ def test_scoring_epochs_from_3_to_17_train_at_most_7_epochs_less_than_10_in_ever
         assert 10 * rollouts - sum(scores.epochs) == epochs_less == (15 - math.gcd(15, rollouts)) / 2
 
 
-def test_the_final_choice_does_not_favour_an_action_that_was_measured_late():
+def test_an_action_that_was_measured_late_is_not_favoured():
     # 20 epochs add 0.10 to every score. The plain means would be 0.55 (early) and 0.59 (late).
     early = _measured("early", [0.53, 0.53, 0.53, 0.63], [5, 5, 5, 20])
     late = _measured("late", [0.50, 0.60, 0.60, 0.60], [5, 20, 20, 20])
 
-    final_scores = _algorithm(scoring_epochs=(5, 20))._scores_of_the_final_choice([early, late])
-    highest = _algorithm(scoring_epochs=(5, 20), final_choice="maximum")._scores_of_the_final_choice([early, late])
+    means = search.mean_scores_on_one_scale([early, late])
 
-    assert final_scores[early] - final_scores[late] == pytest.approx(0.03, abs=0.01)
-    assert highest[early] > highest[late]
+    assert means[early] - means[late] == pytest.approx(0.03, abs=0.01)
 
 
 def test_scores_of_different_lengths_are_compared_on_one_scale():
@@ -192,7 +172,7 @@ def test_growing_scoring_epochs_find_the_good_action_among_noisy_scores(monkeypa
     actions = {f"action {number}": [0.5 + 0.004 * number + noise.gauss(0, 0.01) for _ in range(60)]
                for number in range(10)}
 
-    found = [int(_run(monkeypatch, actions, seed=seed, scoring_epochs=(5, 10, 15, 20))[0][0].name.split()[1])
+    found = [int(_run(monkeypatch, actions, seed=seed, scoring_epochs=(3, 17))[0][0].name.split()[1])
              for seed in range(20)]
 
     assert sum(found) / len(found) > 7  # a random action would be 4.5
@@ -222,6 +202,33 @@ def test_every_action_gets_the_same_training_seeds_in_the_same_order(monkeypatch
     first_numbers = {name: [number for measured, number in scores.measured if measured == name] for name in "ab"}
     assert first_numbers["a"] == first_numbers["b"]
     assert len(set(first_numbers["a"])) == 4
+
+
+class ScoresWithRandomData(Scores):
+    """A scoring that also draws Python and NumPy random numbers, as a data set with augmentation can do."""
+
+    def __init__(self, scores_of_action):
+        super().__init__(scores_of_action)
+        self.drawn = {}
+
+    def score(self, gm, config):
+        self.drawn.setdefault(gm[0], []).append((random.random(), np.random.random()))
+        return super().score(gm, config)
+
+
+def test_all_random_numbers_of_a_training_come_from_its_seed_and_the_search_keeps_its_own(monkeypatch):
+    actions = [Action("a"), Action("b")]
+    monkeypatch.setattr(search, "generate_all_actions", lambda model, config: actions)
+    order, states = [], []
+    for scores in (Scores({"a": [0.5], "b": [0.5]}), ScoresWithRandomData({"a": [0.5], "b": [0.5]})):
+        random.seed(3)
+        np.random.seed(3)
+        _algorithm().get_action(Model(), _config(scores))
+        order.append([name for name, _ in scores.measured])
+        states.append((random.random(), np.random.random()))
+
+    assert all(first == second for first, second in zip(scores.drawn["a"], scores.drawn["b"]))
+    assert order[0] == order[1] and states[0] == states[1]  # the trainings do not move the draws of the search
 
 
 def test_the_model_and_the_listed_actions_stay_untouched(monkeypatch):
@@ -262,12 +269,41 @@ def test_every_measurement_past_the_patience_multiplies_the_chance_by_the_decay(
     assert _drawn(algorithm, [often, seldom])["often"] / 6000 == pytest.approx(0.2, abs=0.02)
 
 
-def test_a_tiny_temperature_and_a_failed_training_are_no_problem(monkeypatch):
-    scores = {"a": [float("nan")], "b": [0.9], "c": [0.1]}
+def test_a_tiny_temperature_is_no_problem(monkeypatch):
+    (action, _, _), _, _ = _run(monkeypatch, {"b": [0.9], "c": [0.1]}, temperature=1e-9, rollouts_per_action=4,
+                                scoring_epochs=EQUALLY_LONG)
 
-    (action, _, _), _, _ = _run(monkeypatch, scores, temperature=1e-9, rollouts_per_action=4)
+    assert action.name == "b"
 
-    assert action.name != "a"
+
+def test_an_action_whose_training_fails_is_left_out_of_the_rest_of_the_search(monkeypatch):
+    # Negative scores: 0.0 for the failed one would be the best. "Late" fails only the second time.
+    scores = {"failed": [float("nan")], "late": [-0.1, float("inf")], "good": [-0.3], "bad": [-0.5]}
+
+    (action, _, rollouts), measured, algorithm = _run(monkeypatch, scores, rollouts_per_action=10, temperature=0.05,
+                                                      scoring_epochs=EQUALLY_LONG)
+
+    times = measured.times_measured()
+    assert action.name == "good" and rollouts == 40
+    assert (times["failed"], times["late"]) == (1, 2)
+    assert algorithm.previous_search_scores.rank_of_action_type == {"Action": 0.5}
+
+
+def test_a_failed_action_does_not_change_how_often_the_others_are_drawn(monkeypatch):
+    others = {str(number): [0.5] for number in range(19)}
+
+    _, with_failure, _ = _run(monkeypatch, {"failed": [float("nan")], **others}, max_rollouts=60)
+
+    # With the failure as a score of 0.0, a measured action would count e^10 times as much, and no new one is tried.
+    assert len(with_failure.times_measured()) > 15
+
+
+def test_a_search_in_which_every_training_fails_chooses_no_action(monkeypatch):
+    failures = {"a": [float("nan")], "b": [float("nan")]}
+
+    (action, _, rollouts), _, _ = _run(monkeypatch, failures)
+
+    assert (action, rollouts) == (None, 2)
 
 
 def test_very_many_measurements_do_not_break_the_strength_of_a_measured_action():
@@ -312,7 +348,7 @@ def test_in_the_first_search_every_action_has_the_middle_ranks(monkeypatch):
 def test_the_next_search_prefers_the_types_and_layers_that_did_well(monkeypatch):
     actions = [WidenAction("good", ["conv1"]), Action("bad", ["conv2"])]
     _, _, algorithm = _run(monkeypatch, {"good": [0.9], "bad": [0.1]}, actions, rollouts_per_action=4,
-                           prescore_weight=0.01)
+                           prescore_weight=0.01, scoring_epochs=EQUALLY_LONG)
 
     good, bad = algorithm._list_candidates(Model(), None)
 
@@ -329,9 +365,8 @@ def test_no_possible_action_gives_no_action(monkeypatch):
 def test_settings_that_are_not_allowed_are_refused():
     for settings in ({"max_rollouts": 0}, {"visit_patience": -1}, {"visit_decay": 0.0}, {"visit_decay": 1.1},
                      {"rollouts_per_action": 0}, {"temperature": 0.0},
-                     {"explore_weight": 0.0}, {"prescore_weight": -0.1}, {"scoring_epochs": 0},
-                     {"scoring_epochs": ()}, {"scoring_epochs": (10, 5)}, {"scoring_epochs": (5, 5)},
-                     {"final_choice": "median"}):
+                     {"explore_weight": 0.0}, {"prescore_weight": -0.1}, {"scoring_epochs": (0, 5)},
+                     {"scoring_epochs": (10, 5)}):
         with pytest.raises(ValueError):
             _algorithm(**settings)
 
@@ -343,7 +378,9 @@ def test_the_board_gets_every_measured_action_and_all_its_scores(monkeypatch, tm
     random.seed(0)
     config = _config(Scores({"a": [0.5, 0.7], "b": [0.4]}), ExperimentBoard(tmp_path))
 
-    algorithm = _algorithm(rollouts_per_action=2, visit_patience=1, visit_decay=1e-9, temperature=1.0)  # each twice
+    # Every action is measured twice.
+    algorithm = _algorithm(rollouts_per_action=2, visit_patience=1, visit_decay=1e-9, temperature=1.0,
+                           scoring_epochs=EQUALLY_LONG)
     action, _, rollouts = algorithm.get_action(Model(), config)
 
     report = json.loads((tmp_path / "simulations" / "simulation_gen_0.json").read_text())
@@ -351,6 +388,6 @@ def test_the_board_gets_every_measured_action_and_all_its_scores(monkeypatch, tm
     assert (report["rollouts"], report["actionChosen"], rollouts) == (4, str(action), 4)
     assert (first["action"], first["chosen"], second["chosen"]) == (str(action), True, False)
     assert (first["measuredScores"], first["visits"]) == ([0.5, 0.7], 2)
-    assert first["score"] == first["compositeScore"] == first["finalChoiceScore"] == pytest.approx(0.6)
+    assert first["score"] == first["compositeScore"] == pytest.approx(0.6)
     assert first["scoringEpochs"] == [10, 10]
     assert report["searchTree"]["children"][0]["finalScore"] == pytest.approx(0.6)

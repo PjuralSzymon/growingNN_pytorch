@@ -120,7 +120,7 @@ def test_boltzmann_search_grows_a_network_through_the_public_api(tmp_path):
 
     grown, history = gnn.train_generations(
         _TinyNet(), train, val, generations=3, epochs=1, device="cpu", quiet=True, learning_rate=0.01,
-        search=gnn.BoltzmannSearch(rollouts_per_action=2.0, scoring_epochs=1),
+        search=gnn.BoltzmannSearch(rollouts_per_action=2.0, scoring_epochs=(1, 2)),
         simulation_set=gnn.SimulationSet("stratified_random", size=16),
         actions=gnn.Actions(shrink=False, dropout=False),
         board=gnn.Board(tmp_path / "board"),

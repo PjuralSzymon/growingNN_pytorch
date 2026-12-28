@@ -67,7 +67,7 @@ MCTS_UCB1_USE_SQRT = False  # False: legacy sum + log(N)/n; True: mean + sqrt(lo
 MCTS_PROPAGATE_ROLLOUT_VALUE = False  # montecarlo_alg only (False: return node.value; True: latest rollout); montecarlo_alg_2 always propagates the rollout
 
 # Boltzmann search (BS, growingnn/simulation/simulation_algorithms/boltzmann_search_alg.py), the default search.
-# The values are those of the best CIFAR-10 growth so far (report 023, Experiment 033).
+# The values are those of report 023 (Experiment 033); the scoring epochs are the growing ones of report 027.
 # A rollout measures one action. A search does BS_ROLLOUTS_PER_ACTION times as many as there are possible
 # actions, at most BS_MAX_ROLLOUTS; the CIFAR-10 searches of report 023 needed at most 540.
 BS_MAX_ROLLOUTS = 1000
@@ -83,8 +83,9 @@ BS_TEMPERATURE = 0.0025
 BS_EXPLORE_WEIGHT = 30.0
 # How much the ranks of an action's type and layers in the previous search count; about the temperature.
 BS_PRESCORE_WEIGHT = 0.004
-# Epochs an action trains on the simulation set before it is scored.
-BS_SCORING_EPOCHS = 10
+# Epochs an action trains on the simulation set before it is scored: the first measurements of a search train the
+# first number, the last ones the second, and in between they grow by one epoch at a time.
+BS_SCORING_EPOCHS = (3, 17)
 
 # Minimum sequential simulation algorithm iteration runs after the first pass.
 # Complete these even if simulation_time is already gone.
