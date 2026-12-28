@@ -20,8 +20,9 @@ _EXPERIMENT_DIR = Path(__file__).resolve().parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from growingnn.core.config import WEIGHT_COUNT_WEIGHT
 from growingnn.core.logger import logger
+
+WEIGHT_COUNT_WEIGHT = 1e-6  # of the parameter score the summarized runs were searched with
 
 EXPERIMENT_OUTPUT_ROOT = _EXPERIMENT_DIR / "output"
 HISTORY_FILENAME = "train_cifar10_history.pt"
@@ -202,7 +203,8 @@ class RunResult:
 
 
 def param_efficiency_term(param_count: int) -> float:
-    """Same param-size term used by SimulationScore.score_count_weights."""
+    """The parameter score of the summarized runs: 1 / (parameters x WEIGHT_COUNT_WEIGHT + 1). The library scores
+    the parameters differently since December 2026 (score_efficiency.score_count_weights)."""
     return 1.0 / (float(param_count) * WEIGHT_COUNT_WEIGHT + 1.0)
 
 

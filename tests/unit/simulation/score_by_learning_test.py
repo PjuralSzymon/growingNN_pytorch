@@ -16,8 +16,10 @@ if str(_REPO_ROOT) not in sys.path:
 from growingnn.core.config import RunningConfig
 from growingnn.simulation.score_functions.score_by_learning import (
     AccuracyMetric,
+    accuracy_difference_smoothed_by_logarithm,
     parse_accuracy_metric,
     score_acc,
+    score_accuracy_difference_log,
     score_loss,
 )
 from growingnn.simulation.score_functions.simulation_score import SimulationScore
@@ -167,3 +169,60 @@ def test_accuracy_score_averages_last_epochs(monkeypatch):
     last_two = SimpleNamespace(simulation_score=SimulationScore(average_last_epochs=2))
     assert module.score_acc(None, last_only) == 0.6
     assert abs(module.score_acc(None, last_two) - 0.5) < 1e-9
+
+
+@pytest.mark.parametrize(
+    ("difference", "expected"),
+    [(0.0, 0.5), (0.01, 0.575), (0.05, 0.694), (0.10, 0.760), (1.0, 1.0), (-1.0, 0.0)],
+)
+def test_score_accuracy_difference_log_smooths_the_difference_by_a_logarithm_between_0_and_1(difference, expected):
+    assert accuracy_difference_smoothed_by_logarithm(difference) == pytest.approx(expected, abs=1e-3)
+
+
+def test_a_fall_of_the_accuracy_scores_as_far_below_one_half_as_the_same_rise_scores_above_it():
+    for difference in (0.003, 0.02, 0.2, 0.7):
+        rise = accuracy_difference_smoothed_by_logarithm(difference)
+        fall = accuracy_difference_smoothed_by_logarithm(-difference)
+        assert rise + fall == pytest.approx(1.0)
+
+
+def test_score_accuracy_difference_log_spreads_small_differences_more_than_large_ones():
+    small_step = accuracy_difference_smoothed_by_logarithm(0.02) - accuracy_difference_smoothed_by_logarithm(0.01)
+    large_step = accuracy_difference_smoothed_by_logarithm(0.52) - accuracy_difference_smoothed_by_logarithm(0.51)
+
+    assert small_step > 10 * large_step > 0
+
+
+def test_score_accuracy_difference_log_compares_the_accuracy_before_and_after_the_scoring_training():
+    cfg = _running_config()
+    cfg.simulation_score = SimulationScore(average_last_epochs=2)
+    model = nn.Linear(4, 2)
+
+    with patch("growingnn.simulation.score_functions.score_by_learning._evaluate", return_value=(0.9, 0.40)), \
+            patch("growingnn.simulation.score_functions.score_by_learning.run_simulation_scoring_gradient_descent",
+                  return_value=(None, {"val_acc": [0.3, 0.45, 0.50], "train_acc": [0.9]})):
+        result = score_accuracy_difference_log(model, cfg)
+
+    assert result == pytest.approx(accuracy_difference_smoothed_by_logarithm(0.475 - 0.40))
+
+
+def test_score_accuracy_difference_log_measures_the_accuracy_before_on_the_examples_it_reads_after_the_training():
+    model = nn.Linear(4, 2)
+    for metric, history, loader_name in ((AccuracyMetric.VAL_ACC, {"val_acc": [0.5]}, "sim_val_loader"),
+                                         (AccuracyMetric.TRAIN_ACC, {"train_acc": [0.5]}, "sim_train_loader")):
+        cfg = _running_config(metric)
+        with patch("growingnn.simulation.score_functions.score_by_learning._evaluate",
+                   return_value=(0.9, 0.5)) as accuracy_before, \
+                patch("growingnn.simulation.score_functions.score_by_learning.run_simulation_scoring_gradient_descent",
+                      return_value=(None, history)):
+            assert score_accuracy_difference_log(model, cfg) == 0.5  # no change
+        assert accuracy_before.call_args.args[1] is getattr(cfg, loader_name)
+
+
+def test_score_accuracy_difference_log_runs_with_a_real_scoring_training():
+    torch.manual_seed(0)
+    cfg = _running_config()
+    cfg.device = "cpu"
+    cfg.criterion = nn.CrossEntropyLoss()  # train_generations always sets it
+
+    assert 0.0 <= score_accuracy_difference_log(nn.Linear(4, 2), cfg) <= 1.0
