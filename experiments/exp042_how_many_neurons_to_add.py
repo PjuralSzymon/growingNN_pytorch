@@ -55,7 +55,7 @@ import os
 import sys
 import time
 from collections import defaultdict
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import as_completed
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
@@ -293,7 +293,7 @@ def write_the_numbers(output: Path, workers: int) -> None:
     paths = sorted(EXPERIMENT_040.glob("*.json"))
     kept = output / "letters_of_experiment_040.json"
     letters = json.loads(kept.read_text(encoding="utf-8")) if kept.is_file() else {}
-    with ProcessPoolExecutor(workers) as pool:
+    with exp041.pool_of_workers(workers, threads=1) as pool:
         for done, found in enumerate(pool.map(letters_of_a_network_of_experiment_040, [path for path in paths if path.name not in letters]), 1):
             letters[found["file"]] = found
             print(f"DONE {found['file']} ({done} more networks trained again)", flush=True)
@@ -345,7 +345,7 @@ def main() -> None:
     exp041.write_code_version(output)
     started, written = time.time(), time.time()
     report_022.write_progress(output, "running", 0, len(units), started)
-    with ProcessPoolExecutor(arguments.workers, initializer=torch.set_num_threads, initargs=(THREADS_OF_A_WORKER,)) as pool:
+    with exp041.pool_of_workers(arguments.workers, THREADS_OF_A_WORKER) as pool:
         for done, finished in enumerate(as_completed([pool.submit(run_network, output, arguments.part, *unit) for unit in units]), 1):
             print(finished.result(), flush=True)
             status = "complete" if done == len(units) else "running"

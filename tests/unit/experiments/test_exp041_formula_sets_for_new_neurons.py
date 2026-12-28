@@ -193,3 +193,10 @@ def test_a_run_saves_every_case_and_the_summary_holds_the_cases_so_far(tmp_path,
     grades.write_table_of_all_rows(tmp_path)
     lines = (tmp_path / "rows_in_every_case.csv").read_text(encoding="utf-8").splitlines()
     assert lines[0].split(",") == grades.TABLE_COLUMNS and len(lines) == 1 + 100 * (len(files) - 1)
+
+
+def test_the_workers_start_as_new_pythons_with_their_number_of_threads():
+    """Not as copies of this process, which stood still on Linux (Experiments 041 and 042 on Eden)."""
+    with experiment.pool_of_workers(1, threads=2) as pool:
+        assert pool._mp_context.get_start_method() == "spawn"
+        assert pool.submit(torch.get_num_threads).result(timeout=300) == 2

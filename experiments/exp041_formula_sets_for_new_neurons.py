@@ -43,11 +43,14 @@ One JSON file for every case; a finished case is not trained again, and a traine
 from __future__ import annotations
 
 import argparse
+import faulthandler
 import functools
 import hashlib
 import itertools
 import math
+import multiprocessing
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -351,6 +354,22 @@ def write_code_version(output: Path) -> None:
         f"commit {commit}\nstarted {datetime.now().isoformat(timespec='seconds')}\n\nfiles that are not in git yet:\n{not_in_git}\n{changes}", encoding="utf-8")
 
 
+def prepare_worker(threads: int) -> None:
+    """Runs once in every new worker: sets its number of threads, and on Linux makes ``kill -USR1 <pid of the worker>`` print
+    where every thread of the worker is, so a worker that stands still can be asked what it waits for."""
+    torch.set_num_threads(threads)
+    if hasattr(signal, "SIGUSR1"):  # Windows has no such signal
+        faulthandler.register(signal.SIGUSR1, all_threads=True)
+
+
+def pool_of_workers(workers: int, threads: int) -> ProcessPoolExecutor:
+    """Worker processes that each start as a new Python ("spawn") on every system. Linux would by default copy this process
+    instead ("fork"), with its locks as they are at that moment and without the threads that release them: on Eden every such
+    copy stood still at its first calculation with several threads (Experiments 041 and 042, December 2026). A new Python
+    imports everything itself, as the workers on Windows always did."""
+    return ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context("spawn"), initializer=prepare_worker, initargs=(threads,))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--datasets", nargs="+", choices=TASKS, default=list(TASKS))
@@ -371,7 +390,7 @@ def main() -> None:
     write_code_version(output)
     started, written = time.time(), time.time()
     report_022.write_progress(output, "running", 0, len(units), started)
-    with ProcessPoolExecutor(arguments.workers, initializer=torch.set_num_threads, initargs=(THREADS_OF_A_WORKER,)) as pool:
+    with pool_of_workers(arguments.workers, THREADS_OF_A_WORKER) as pool:
         for done, finished in enumerate(as_completed([pool.submit(run_network, output, *unit) for unit in units]), 1):
             print(finished.result(), flush=True)
             status = "complete" if done == len(units) else "running"
