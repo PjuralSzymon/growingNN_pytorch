@@ -37,10 +37,12 @@ if errorlevel 1 (
 )
 
 cd app
-if not exist node_modules (
+rem Fails when a package of package.json is missing or has the wrong version, also without node_modules.
+call npm ls --depth=0 >nul 2>nul
+if errorlevel 1 (
     echo Installing Angular dependencies...
-    call npm ci
-    if errorlevel 1 (
+    rem Not npm ci: it deletes all packages first, which fails while the site is running.
+    call npm install || (
         echo Angular dependency installation failed.
         pause
         exit /b 1
