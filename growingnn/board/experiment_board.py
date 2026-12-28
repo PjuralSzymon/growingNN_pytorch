@@ -57,11 +57,8 @@ class ExperimentBoard:
         experiment_name: str = "GrowingNN experiment",
         dataset: str = "",
         device: str = "",
-        save_graph_pdfs: bool = True,
     ) -> None:
         self.root = Path(experiment_dir)
-        # The network drawings are made by the Graphviz program; without them the board shows everything else.
-        self.save_graph_pdfs = save_graph_pdfs
         self.experiment_id = experiment_id or f"exp_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
         self.experiment_name = experiment_name
         self.dataset = dataset
@@ -80,11 +77,6 @@ class ExperimentBoard:
 
         for sub in ("graphs", "generations", "simulations", "metrics"):
             (self.root / sub).mkdir(parents=True, exist_ok=True)
-
-    @property
-    def current_generation(self) -> int:
-        """The generation the run is in; a search reports its result for this generation."""
-        return self._current_generation
 
     def bind_config(self, config: RunningConfig) -> None:
         sched = config.simulation_scheduler
@@ -236,7 +228,7 @@ class ExperimentBoard:
     def note_simulation_graph_saved(self, generation: int) -> None:
         """Call after gen_N_simulation PDFs are written so main.json can reference them."""
         sim_path = self.root / "simulations" / f"simulation_gen_{generation}.json"
-        if self.save_graph_pdfs and sim_path.is_file():
+        if sim_path.is_file():
             data = json.loads(sim_path.read_text(encoding="utf-8"))
             files = dict(data.get("files") or {})
             files.update(
@@ -260,7 +252,7 @@ class ExperimentBoard:
         generation: int,
         tag: str | None = None,
     ) -> None:
-        if not (self.save_graph_pdfs and project_config.DRAW_ARCHITECTURE_PDFS):
+        if not project_config.DRAW_ARCHITECTURE_PDFS:
             return
         gm = model if isinstance(model, fx.GraphModule) else fx.symbolic_trace(model)
         suffix = f"gen_{generation}" if tag is None else tag
@@ -410,7 +402,7 @@ class ExperimentBoard:
             "structure": self.structure_summary(model) if model is not None else partial.get("structure"),
             "chosen": chosen,
         }
-        if model is not None and self.save_graph_pdfs:
+        if model is not None:
             row["graphPdf"] = self.save_candidate_graph(generation, index, model)
         return row
 

@@ -9,15 +9,16 @@ random and measures it: the action is applied to a copy of the model, which is t
   search moves on to other actions, but there is no limit: an action that is good enough is measured again.
 - All actions without a measurement count together like `explore_weight` measured actions of average score. Among them,
   those with a higher prescore are drawn more often: the action types and layers that did well in the previous search.
-- The trainings can get longer during a search (several `scoring_epochs`): its rollouts are split into equal parts, and
-  each part trains longer than the one before. A longer training gives a higher score, so all scores are brought to one
-  scale before they are compared (`scores_on_one_scale`).
+- The trainings get longer during a search, from the first to the last of `scoring_epochs`: its rollouts are split into
+  equal parts, and each part trains one epoch longer than the one before. A longer training gives a higher score, so all
+  scores are brought to one scale before they are compared (`mean_scores_on_one_scale`).
+- An action whose training fails (its score is not a number) is left out for the rest of the search.
 
 The other searches of this folder are modules with a ``get_action`` function. This one remembers the previous search,
 so it is a class: ``RunningConfig.simulation_alg`` holds one object of it for the whole run, and its ``get_action`` has
 the same arguments and result as theirs.
 
-How the search came to be, and how it did on CIFAR-10: report 023 (Boltzmann search).
+How the search came to be: report 023 (Boltzmann search). How it did on CIFAR-10 next to other searches: report 027.
 """
 
 from __future__ import annotations
@@ -30,18 +31,16 @@ import time
 from itertools import takewhile
 
 import numpy as np
-import torch
 
 from growingnn.actions.registry import generate_all_actions
 from growingnn.core.config import RunningConfig
 from growingnn.core.logger import logger
 from growingnn.core.traced_model import TracedModel
 from growingnn.utils.quaziIdentity import clear_reshepers_cache
+from growingnn.utils.seed import own_random_numbers, seed_all
 
 # The middle of the ranks: what an action type or a layer gets when the previous search did not measure it.
 RANK_WITHOUT_HISTORY = 0.5
-# How the final choice makes one number of an action's scores.
-FINAL_CHOICES = {"mean": statistics.fmean, "maximum": max}
 
 
 def log_strength_of_measured_action(mean_score: float, mean_of_all_actions: float, measurements: int,
@@ -49,7 +48,12 @@ def log_strength_of_measured_action(mean_score: float, mean_of_all_actions: floa
     """Logarithm of what a measured action counts in the draw: its mean score above the mean of all measured actions,
     lowered by its measurements.
 
-    The action counts fully while it has `visit_patience` measurements or fewer; every further one multiplies what it
+    The first part is the usual Boltzmann (softmax) choice with a temperature, as in Sutton and Barto, "Reinforcement
+    Learning: An Introduction". The mean of all measured actions does not change their chances among each other; it
+    makes an average action count 1, so that `explore_weight` can say how many of them the new actions count like.
+
+    The second part is our own: without it the search would measure the best action again and again. The action counts
+    fully while it has `visit_patience` measurements or fewer; every further one multiplies what it
     counts by `visit_decay`. The logarithm is used so that many measurements or a very small temperature cannot
     overflow or round to zero.
     """
@@ -101,8 +105,6 @@ class PreviousSearchScores:
         scores_of_type: dict[str, list[float]] = {}
         scores_of_layer: dict[str, list[float]] = {}
         for action, score in measured_actions:
-            if score is None or not math.isfinite(score):
-                continue
             scores_of_type.setdefault(action_type(action), []).append(float(score))
             for layer in layers_named_by_action(action, layer_names):
                 scores_of_layer.setdefault(layer, []).append(float(score))
@@ -129,6 +131,7 @@ class Candidate:
         self.prescore = prescore
         self.scores: list[float] = []  # one per measurement
         self.scoring_epochs: list[int] = []  # how long each of them trained
+        self.failed = False  # a training gave no score; the search leaves the candidate out from then on
         self.parameter_count: int | None = None
         self.metrics_for_board: dict = {}  # of the last measurement
 
@@ -140,6 +143,9 @@ def typical_score_by_scoring_epochs(measured: list[Candidate]) -> dict[int, floa
     mostly good actions are measured. So every score is split into the typical score of its epochs and how much better
     than average its action is, and both are fitted to all scores together (least squares). Every action counts as if
     it had one more measurement, an average one, so that a single lucky score does not move the typical score much.
+    This makes the fit a little too careful: it takes a small part of what makes the good actions better for an effect
+    of the longer training. A smaller weight of the additional measurements removes that, but the noise of the scores
+    then moves the fit so much that the search chooses worse (tested on recorded and on simulated scores).
     """
     epochs_used = sorted({epochs for candidate in measured for epochs in candidate.scoring_epochs})
     measurements = [(number, epochs_used.index(epochs), score) for number, candidate in enumerate(measured)
@@ -154,19 +160,20 @@ def typical_score_by_scoring_epochs(measured: list[Candidate]) -> dict[int, floa
     return dict(zip(epochs_used, fitted.tolist()))
 
 
-def scores_on_one_scale(measured: list[Candidate]) -> dict[Candidate, list[float]]:
-    """Every candidate's scores, as if all measurements had trained for the most epochs used so far."""
-    if len({epochs for candidate in measured for epochs in candidate.scoring_epochs}) == 1:
-        return {candidate: candidate.scores for candidate in measured}
+def mean_scores_on_one_scale(measured: list[Candidate]) -> dict[Candidate, float]:
+    """Every candidate's mean score, as if all measurements had trained for the most epochs used so far."""
     typical_score = typical_score_by_scoring_epochs(measured)
     typical_of_the_longest = typical_score[max(typical_score)]
-    return {candidate: [score + typical_of_the_longest - typical_score[epochs]
-                        for score, epochs in zip(candidate.scores, candidate.scoring_epochs)]
+    return {candidate: statistics.fmean(score + typical_of_the_longest - typical_score[epochs]
+                                        for score, epochs in zip(candidate.scores, candidate.scoring_epochs))
             for candidate in measured}
 
 
-def mean_scores_on_one_scale(measured: list[Candidate]) -> dict[Candidate, float]:
-    return {candidate: statistics.fmean(scores) for candidate, scores in scores_on_one_scale(measured).items()}
+def best_candidate(mean_scores: dict[Candidate, float]) -> Candidate:
+    """The candidate with the highest mean score. One that was measured once may just have been lucky, so it can win
+    only when no candidate was measured again."""
+    measured_again = [candidate for candidate in mean_scores if len(candidate.scores) > 1]
+    return max(measured_again or mean_scores, key=mean_scores.get)
 
 
 def config_with_scoring_epochs(running_config: RunningConfig, epochs: int) -> RunningConfig:
@@ -182,7 +189,7 @@ class BoltzmannSearchAlgorithm:
 
     def __init__(self, *, max_rollouts: int, rollouts_per_action: float, visit_patience: int, visit_decay: float,
                  temperature: float, explore_weight: float, prescore_weight: float,
-                 scoring_epochs: tuple[int, ...], final_choice: str) -> None:
+                 scoring_epochs: tuple[int, int]) -> None:
         if max_rollouts < 1:
             raise ValueError("max_rollouts must be at least 1.")
         if visit_patience < 0:
@@ -194,10 +201,10 @@ class BoltzmannSearchAlgorithm:
             raise ValueError("rollouts_per_action, temperature and explore_weight must be above 0.")
         if prescore_weight < 0:
             raise ValueError("prescore_weight must be 0 (the previous search is ignored) or more.")
-        if not scoring_epochs or scoring_epochs[0] < 1 or list(scoring_epochs) != sorted(set(scoring_epochs)):
-            raise ValueError("scoring_epochs must be 1 or more; several numbers must rise, for example (5, 10, 20).")
-        if final_choice not in FINAL_CHOICES:
-            raise ValueError(f"final_choice must be one of {', '.join(FINAL_CHOICES)}, not {final_choice!r}.")
+        first_epochs, last_epochs = scoring_epochs
+        if not 1 <= first_epochs <= last_epochs:
+            raise ValueError("scoring_epochs must be the epochs of the first and of the last measurements of a search, "
+                             "for example (3, 17).")
         self.max_rollouts = max_rollouts
         self.rollouts_per_action = rollouts_per_action
         self.visit_patience = visit_patience
@@ -205,8 +212,7 @@ class BoltzmannSearchAlgorithm:
         self.temperature = temperature
         self.explore_weight = explore_weight
         self.prescore_weight = prescore_weight
-        self.scoring_epochs = scoring_epochs
-        self.final_choice = final_choice
+        self.scoring_epochs = range(first_epochs, last_epochs + 1)
         self.previous_search_scores = PreviousSearchScores()
 
     def get_action(self, traced: TracedModel, running_config: RunningConfig) -> tuple[object | None, int, int]:
@@ -219,23 +225,26 @@ class BoltzmannSearchAlgorithm:
 
         first_seed = random.randrange(2**32)
         rollouts_allowed = min(self.max_rollouts, math.ceil(self.rollouts_per_action * len(candidates)))
-        rollouts = 0
-        while rollouts < rollouts_allowed:
-            candidate = self._draw_candidate(candidates)
+        rollouts, usable = 0, candidates
+        while usable and rollouts < rollouts_allowed:
+            candidate = self._draw_candidate(usable)
             epochs = self.scoring_epochs[rollouts * len(self.scoring_epochs) // rollouts_allowed]
-            self._measure(candidate, traced, running_config, first_seed + len(candidate.scores), epochs)
+            seed = (first_seed + len(candidate.scores)) % 2**32  # NumPy takes no larger ones
+            self._measure(candidate, traced, running_config, seed, epochs)
             rollouts += 1
+            usable = [candidate for candidate in candidates if not candidate.failed]
 
-        measured = [candidate for candidate in candidates if candidate.scores]
-        final_scores = self._scores_of_the_final_choice(measured)
-        best = max(final_scores, key=final_scores.get)
+        clear_reshepers_cache()
+        measured = [candidate for candidate in usable if candidate.scores]
+        if not measured:
+            logger.warning("All %s trainings of the search failed, so no action is chosen", rollouts)
+            return None, 1, rollouts
         mean_scores = mean_scores_on_one_scale(measured)
+        best = best_candidate(mean_scores)
         self.previous_search_scores.remember(
             [(candidate.action, mean_score) for candidate, mean_score in mean_scores.items()], traced.layers())
-        clear_reshepers_cache()
         if running_config.experiment_board is not None:
-            self._report_to_board(mean_scores, final_scores, best, rollouts, time.time() - started, traced,
-                                  running_config)
+            self._report_to_board(mean_scores, best, rollouts, time.time() - started, traced, running_config)
         return best.action, 1, rollouts
 
     def _list_candidates(self, traced: TracedModel, running_config: RunningConfig) -> list[Candidate]:
@@ -271,49 +280,43 @@ class BoltzmannSearchAlgorithm:
     def _measure(self, candidate: Candidate, traced: TracedModel, running_config: RunningConfig, seed: int,
                  epochs: int) -> None:
         """Apply the action to a copy of the model, train it for *epochs* and add its score. Nothing trained is kept.
+        When the training fails, the candidate is marked instead.
 
         The first measurement of every action has the same seed, the second one the next seed, and so on, so actions
         are compared on the same random draws. An action holds its new layer itself, so a copy of it is applied and
         the one the search returns stays unused.
         """
-        with torch.random.fork_rng(devices=range(torch.cuda.device_count())):
-            torch.manual_seed(seed)
+        with own_random_numbers():
+            seed_all(seed)
             model = copy.deepcopy(traced)
             copy.deepcopy(candidate.action).execute(model)
-            torch.manual_seed(seed)  # again, because the new weights of some actions use more random numbers
+            seed_all(seed)  # again, because the new weights of some actions use more random numbers
             score = float(running_config.simulation_score.score(
                 model.gm, config_with_scoring_epochs(running_config, epochs)))
-        candidate.scores.append(score if math.isfinite(score) else 0.0)  # a training that failed is the worst
+        if not math.isfinite(score):
+            logger.warning("The training of %s failed; the search leaves it out", candidate.action)
+            candidate.failed = True
+            return
+        candidate.scores.append(score)
         candidate.scoring_epochs.append(epochs)
         candidate.parameter_count = model.param_count()
         if running_config.experiment_board is not None:
             candidate.metrics_for_board = dict(running_config.experiment_board.simulation_metrics)
 
-    def _scores_of_the_final_choice(self, measured: list[Candidate]) -> dict[Candidate, float]:
-        """The candidates that can win, with the mean or the maximum of their scores (`final_choice`).
-
-        A candidate that was measured once may just have been lucky, so it can win only when no candidate was measured
-        again.
-        """
-        fewest = 2 if any(len(candidate.scores) > 1 for candidate in measured) else 1
-        one_score = FINAL_CHOICES[self.final_choice]
-        return {candidate: one_score(scores) for candidate, scores in scores_on_one_scale(measured).items()
-                if len(scores) >= fewest}
-
     @staticmethod
-    def _report_to_board(mean_scores: dict[Candidate, float], final_scores: dict[Candidate, float], best: Candidate,
-                         rollouts: int, seconds: float, traced: TracedModel, running_config: RunningConfig) -> None:
+    def _report_to_board(mean_scores: dict[Candidate, float], best: Candidate, rollouts: int, seconds: float,
+                         traced: TracedModel, running_config: RunningConfig) -> None:
         board = running_config.experiment_board
+        generation = getattr(board, "_current_generation", 0)
         rows = []
         for index, candidate in enumerate(sorted(mean_scores, key=mean_scores.get, reverse=True)):
             mean_score = mean_scores[candidate]
             row = board.format_candidate_row(
                 {"action": str(candidate.action), "score": mean_score, "visits": len(candidate.scores),
                  "paramCount": candidate.parameter_count, "simulationMetrics": candidate.metrics_for_board},
-                running_config, generation=board.current_generation, index=index, chosen=candidate is best)
+                running_config, generation=generation, index=index, chosen=candidate is best)
             rows.append({**row, "compositeScore": mean_score, "measuredScores": candidate.scores,
-                         "scoringEpochs": candidate.scoring_epochs, "finalChoiceScore": final_scores.get(candidate),
-                         "prescore": candidate.prescore})
+                         "scoringEpochs": candidate.scoring_epochs, "prescore": candidate.prescore})
         board.on_simulation_finished(
-            board.current_generation, action=best.action, max_depth=1, rollouts=rollouts, duration_sec=seconds,
+            generation, action=best.action, max_depth=1, rollouts=rollouts, duration_sec=seconds,
             param_count_before=traced.param_count(), candidates=rows)
