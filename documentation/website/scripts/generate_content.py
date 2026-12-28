@@ -230,6 +230,8 @@ class MarkdownRenderer:
         if self.in_code:
             self.code_lines.append(line)
             return
+        if re.fullmatch(r"<!--.*-->", line.strip()):
+            return
         if self.formula_lines is not None or line.strip().startswith("$$"):
             self._handle_formula_line(line.strip())
             return

@@ -70,6 +70,22 @@ def test_markdown_renderer_renders_figure_caption() -> None:
     assert rendered == '<p class="figure-caption">Figure 1. Training accuracy by epoch.</p>'
 
 
+def test_markdown_renderer_leaves_out_comments_but_keeps_them_in_code() -> None:
+    """A comment line is a note for the authors of a page, unless it is part of a code example."""
+
+    # Arrange
+    markdown = "<!-- written by a script -->\nShown text.\n<!-- end -->\n\n```html\n<!-- example -->\n```"
+
+    # Act
+    rendered, _ = MarkdownRenderer([]).render(markdown)
+
+    # Assert
+    assert "<p>Shown text.</p>" in rendered
+    assert "written by a script" not in rendered
+    assert "end --" not in rendered
+    assert "example" in rendered
+
+
 def test_markdown_renderer_lets_a_wide_image_scroll_sideways() -> None:
     """An image marked as wide should get a frame that scrolls, instead of being shrunk to the page."""
 
