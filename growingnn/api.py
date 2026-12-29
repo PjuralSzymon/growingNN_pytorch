@@ -18,7 +18,8 @@ The optimizer is any torch optimizer made for the model, for example
 ``optimizer=torch.optim.AdamW(model.parameters())``; plain SGD when none is sent.
 
 To look at what growingnn can do to a model without training it, ``capture_model`` reads the model
-and ``list_candidate_actions`` lists every action the search could choose for it.
+and ``list_candidate_actions`` lists every action the search could choose for it. ``draw_architecture``
+draws a model's layers and how they connect.
 
 The task (``ClassificationTask``, ``NextTokenTask``) says what the model reads and how loss and
 accuracy are measured; classification is the default.
@@ -31,7 +32,7 @@ from pathlib import Path
 from typing import Any
 
 import torch
-from torch import nn
+from torch import fx, nn
 from torch.utils.data import DataLoader
 
 from growingnn.actions.action import Action
@@ -53,6 +54,7 @@ from growingnn.training.lr_scheduler_global import (
 )
 from growingnn.training.stoppers import BaseStopper
 from growingnn.training.task import ClassificationTask, Task
+from growingnn.utils.fx_graph_drawer import filtered_fx_graph
 
 
 @dataclass(frozen=True)
@@ -198,16 +200,23 @@ class SimulationSet:
 @dataclass(frozen=True)
 class Actions:
     """Which kinds of actions the search may use: *shrink* (deleting layers and neurons, shrinking
-    residual blocks) and *dropout* (inserting dropout layers). Growth actions are always on."""
+    residual blocks), *dropout* (inserting dropout layers), *attention* (a residual step of attention
+    with one head, for networks that read a sequence such as a language model) and *feed_forward* (a
+    residual step of a wide layer, an activation and a layer back). The other growth actions are
+    always on. *attention* and *feed_forward* are new and off until they are asked for."""
 
     shrink: bool = True
     dropout: bool = True
+    attention: bool = False
+    feed_forward: bool = False
 
     def apply(self, config: RunningConfig) -> None:
         config.update_shrink_actions(self.shrink)
         config.ACTIONS_ENABLE_ADD_SEQ_DROPOUT_01 = self.dropout
         config.ACTIONS_ENABLE_ADD_SEQ_DROPOUT_02 = self.dropout
         config.ACTIONS_ENABLE_ADD_SEQ_DROPOUT_05 = self.dropout
+        config.ACTIONS_ENABLE_ADD_RES_ATTENTION = self.attention
+        config.ACTIONS_ENABLE_ADD_RES_FEED_FORWARD = self.feed_forward
 
 
 @dataclass(frozen=True)
@@ -309,6 +318,28 @@ def list_candidate_actions(captured: TracedModel, actions: Actions = Actions()) 
     config = RunningConfig(generations=1, epochs=1)  # only its action settings are read
     actions.apply(config)
     return generate_all_actions(captured, config)
+
+
+def draw_architecture(model: nn.Module | TracedModel, path: str | Path,
+                      colors: dict[str, str] | None = None) -> Path:
+    """Draw the layers and functions of *model* and how they connect, top to bottom, as the experiment
+    board draws its simplified graphs, to *path*. The suffix of *path* gives the format: ``.pdf``,
+    ``.png`` or ``.svg``. *colors* fills some nodes, by name (``{"lm_head": "lightblue"}``).
+
+    *model* is what ``train_generations`` returned, a network captured with ``capture_model``, or any
+    other module, which is then read with ``torch.fx.symbolic_trace``. Needs Graphviz's ``dot``
+    program. Returns the path of the drawing."""
+    if isinstance(model, TracedModel):
+        graph_module = model.gm
+    elif isinstance(model, fx.GraphModule):
+        graph_module = model
+    else:
+        graph_module = fx.symbolic_trace(model)
+    path = Path(path)
+    drawing = filtered_fx_graph(graph_module, colors, rankdir="TB")
+    drawing.attr(dpi="150")  # a sharp picture when the format is an image, no effect on .pdf and .svg
+    path.write_bytes(drawing.pipe(format=path.suffix.lstrip(".").lower()))
+    return path
 
 
 def _learning_rate_scheduler(learning_rate: float | Cosine, run_epochs: int) -> ComposedLearningRateScheduler:

@@ -5,7 +5,7 @@ from __future__ import annotations
 import torch
 import torch.fx as fx
 
-from growingnn.utils.fx.op_roles import AxisEffect, OpRole
+from growingnn.utils.fx.op_roles import AxisEffect, OpRole, TensorAxis
 from growingnn.utils.fx.width_groups import WidthGroup, WidthGroups
 
 
@@ -34,6 +34,14 @@ class LayerOutputs:
         op = self._roles_of(layer)
         axes = {production.output.axis for production in op.productions} if op else set()
         return axes.pop() if len(axes) == 1 else None
+
+    def feature_axis(self, node: fx.Node) -> int | None:
+        """The axis of *node*'s output that holds the features: the one whose size parameters create
+        (the others are positions), if one."""
+        shape = self.groups.roles.shapes[node.name][0]
+        axes = [axis for axis in range(1, len(shape))
+                if shape[axis] > 1 and self.groups.group_of(TensorAxis(node.name, 0, axis)).producers]
+        return axes[0] if len(axes) == 1 else None
 
     def layer_output_group(self, layer: str) -> WidthGroup | None:
         """The width group the layer *layer* (see :func:`layer_name`) produces, if exactly one."""

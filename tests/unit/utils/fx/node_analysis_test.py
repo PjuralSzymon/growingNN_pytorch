@@ -176,3 +176,14 @@ def test_activation_and_scale_keeping_checks():
     assert not NodeTypeChecker.is_activation(first, gm)
     assert NodeTypeChecker.is_scale_keeping_module(gm.get_submodule(str(dropout.target)))
     assert not NodeTypeChecker.is_scale_keeping_module(gm.get_submodule(str(gelu.target)))
+
+
+def test_find_node_returns_the_named_node_or_raises():
+    """
+    find_node should return the graph node with the given name and raise ValueError when it is gone.
+    """
+    gm = fx.symbolic_trace(ModelFactory.simple_chain_2())
+
+    assert ModuleResolver.find_node(gm, "l1").target == "l1"
+    with pytest.raises(ValueError, match="No node 'res1'"):
+        ModuleResolver.find_node(gm, "res1")

@@ -34,6 +34,13 @@ def draw_filtered_fx_graph(gm, output_file="fx_graph", fmt="svg", node_colors=No
     Nothing when ``DRAW_ARCHITECTURE_PDFS`` is off."""
     if not project_config.DRAW_ARCHITECTURE_PDFS:
         return None
+    dot = filtered_fx_graph(gm, node_colors, rankdir)
+    dot.render(output_file, format=fmt, cleanup=True)
+    return dot
+
+
+def filtered_fx_graph(gm, node_colors=None, rankdir="LR") -> Digraph:
+    """The graph that ``draw_filtered_fx_graph`` draws, not rendered yet, whatever ``DRAW_ARCHITECTURE_PDFS`` says."""
     node_colors = node_colors or {}
     kept_ops = {"call_module", "call_function"}
     dot = Digraph(name="FXGraph")
@@ -93,5 +100,4 @@ def draw_filtered_fx_graph(gm, output_file="fx_graph", fmt="svg", node_colors=No
             if parent.name in kept_names and parent.name != node.name:
                 dot.edge(parent.name, node.name)
 
-    dot.render(output_file, format=fmt, cleanup=True)
     return dot

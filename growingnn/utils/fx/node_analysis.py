@@ -48,6 +48,14 @@ class ModuleResolver:
         )
 
     @staticmethod
+    def find_node(gm: fx.GraphModule, name: str) -> fx.Node:
+        """The node called *name* in the graph. ValueError when it is not there any more."""
+        node = next((node for node in gm.graph.nodes if node.name == name), None)
+        if node is None:
+            raise ValueError(f"No node {name!r} in the graph")
+        return node
+
+    @staticmethod
     def unique_call_module_name(base: str, model: nn.Module | fx.GraphModule) -> str:
         """Pick a non-colliding call_module target name derived from *base*."""
         names: set[str] = set(model._modules.keys())

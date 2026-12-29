@@ -16,6 +16,7 @@ if str(_REPO_ROOT) not in sys.path:
 from growingnn.actions.utils.layer_Factory import Layer_Type, LinearFactory
 from growingnn.core.traced_model import TracedModel
 from growingnn.utils.fx import ModelStructureEditor, ModuleResolver
+from growingnn.utils.fx.position_attention import attention_over_positions
 from growingnn.utils.fx.sum_nodes import nary_add
 from tests.model_factory import ModelFactory
 
@@ -321,3 +322,32 @@ def test_copy_region_after_runs_the_region_twice_with_copied_modules():
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+def test_add_new_attention_branch_is_read_by_every_former_reader():
+    """
+    add_new_attention_branch should add output(attention(node)) to what each reader of the node gets.
+    """
+    class TwoReaders(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.first = nn.Linear(4, 4)
+            self.left = nn.Linear(4, 2)
+            self.right = nn.Linear(4, 2)
+
+        def forward(self, x):
+            x = self.first(x)
+            return self.left(x) * self.right(x)
+
+    model = TwoReaders()
+    gm = fx.symbolic_trace(model)
+    query, key, output = nn.Linear(4, 3), nn.Linear(4, 3), nn.Linear(4, 4)
+    x = torch.randn(2, 5, 4)
+
+    new_sum = ModelStructureEditor.add_new_attention_branch(
+        gm, ModuleResolver.find_node(gm, "first"), query, "query", key, "key", output, "output", only_earlier=False)
+
+    stream = model.first(x)
+    stream = stream + output(attention_over_positions(stream, query(stream), key(stream), False, 3))
+    torch.testing.assert_close(gm(x), model.left(stream) * model.right(stream))
+    assert {reader.name for reader in new_sum.users} == {"left", "right"}

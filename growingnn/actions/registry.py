@@ -6,6 +6,8 @@ from growingnn.actions.action import Action, Layer_Type
 from growingnn.actions.add_normalization import AddNormalization
 from growingnn.actions.add_res_conv_layer import AddResConvLayer
 from growingnn.actions.add_res_linear_layer import AddResLinearLayer
+from growingnn.actions.add_res_attention_layer import AddResAttentionLayer
+from growingnn.actions.add_res_feed_forward_layer import AddResFeedForwardLayer
 from growingnn.actions.add_seq_dropout_layer import AddSeqDropoutLayer
 from growingnn.actions.add_seq_conv_layer import AddSeqConvLayer
 from growingnn.actions.add_seq_linear_layer import AddSeqLinearLayer
@@ -27,6 +29,10 @@ def generate_all_actions(traced: TracedModel, config: RunningConfig) -> list[Act
         actions.extend(WidenConv.generate_all_actions(traced, kinds=widen_conv_kinds))
     if config.ACTIONS_ENABLE_ADD_NORMALIZATION:
         actions.extend(AddNormalization.generate_all_actions(traced))
+    if config.ACTIONS_ENABLE_ADD_RES_ATTENTION:
+        actions.extend(AddResAttentionLayer.generate_all_actions(traced))
+    if config.ACTIONS_ENABLE_ADD_RES_FEED_FORWARD:
+        actions.extend(AddResFeedForwardLayer.generate_all_actions(traced))
     if config.ACTIONS_ENABLE_ADD_RES_LAYER:
         actions.extend(AddResLinearLayer.generate_all_actions(traced, layer_types=(Layer_Type.EYE, Layer_Type.ZERO)))
     if config.ACTIONS_ENABLE_ADD_RES_CONV_LAYER:

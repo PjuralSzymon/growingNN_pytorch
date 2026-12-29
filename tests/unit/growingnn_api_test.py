@@ -2,6 +2,7 @@
 and a captured model lists the actions the search could choose."""
 
 import copy
+import shutil
 
 import pytest
 import torch
@@ -229,6 +230,35 @@ def test_candidate_actions_of_a_captured_model_follow_the_action_settings():
     assert 0 < len(growth_only) < len(every_action)
 
 
+@pytest.mark.parametrize("setting, flag", [
+    ("attention", "ACTIONS_ENABLE_ADD_RES_ATTENTION"),
+    ("feed_forward", "ACTIONS_ENABLE_ADD_RES_FEED_FORWARD"),
+])
+def test_each_new_growth_action_is_off_by_default_and_has_its_own_switch(setting, flag):
+    default, switched_on = (project_config.RunningConfig(generations=1, epochs=1) for _ in range(2))
+
+    gnn.Actions().apply(default)
+    gnn.Actions(**{setting: True}).apply(switched_on)
+
+    assert getattr(default, flag) is False
+    changed = {name for name, value in vars(default).items()
+               if name.startswith("ACTIONS_ENABLE") and value != getattr(switched_on, name)}
+    assert changed == {flag}
+
+
+def test_new_growth_actions_are_candidates_only_when_asked_for():
+    captured = gnn.capture_model(nn.Sequential(nn.Embedding(20, 8), nn.Linear(8, 8), nn.Linear(8, 20)), (1, 12),
+                                 torch.long)
+    new_kinds = {"AddResAttentionLayer", "AddResFeedForwardLayer"}
+
+    by_default = {type(action).__name__ for action in gnn.list_candidate_actions(captured)}
+    asked_for = {type(action).__name__
+                 for action in gnn.list_candidate_actions(captured, gnn.Actions(attention=True, feed_forward=True))}
+
+    assert by_default.isdisjoint(new_kinds)
+    assert new_kinds <= asked_for
+
+
 def test_a_candidate_action_changes_a_copy_and_keeps_the_output_shape():
     captured = gnn.capture_model(_ThreeLayers(), (1, 4))
     add_neurons = next(a for a in gnn.list_candidate_actions(captured) if type(a).__name__ == "AddNeurons")
@@ -239,3 +269,22 @@ def test_a_candidate_action_changes_a_copy_and_keeps_the_output_shape():
     parameters = lambda model: sum(p.numel() for p in model.gm.parameters())  # noqa: E731
     assert parameters(copy_of_captured) > parameters(captured)
     assert copy_of_captured.gm(torch.randn(3, 4)).shape == (3, 2)
+
+
+@pytest.mark.skipif(shutil.which("dot") is None, reason="needs Graphviz's dot program")
+@pytest.mark.parametrize("suffix, first_bytes", [(".pdf", b"%PDF"), (".png", b"\x89PNG")])
+def test_draw_architecture_draws_a_captured_model_also_when_the_board_draws_nothing(tmp_path, monkeypatch, suffix, first_bytes):
+    monkeypatch.setattr(project_config, "DRAW_ARCHITECTURE_PDFS", False)
+    captured = gnn.capture_model(_ThreeLayers(), (1, 4))
+
+    path = gnn.draw_architecture(captured, tmp_path / f"network{suffix}", colors={captured.gm.graph.find_nodes(op="call_module")[0].name: "orange"})
+
+    assert path == tmp_path / f"network{suffix}"
+    assert path.read_bytes().startswith(first_bytes)
+
+
+@pytest.mark.skipif(shutil.which("dot") is None, reason="needs Graphviz's dot program")
+def test_draw_architecture_reads_a_plain_module(tmp_path):
+    path = gnn.draw_architecture(_ThreeLayers(), tmp_path / "network.svg")
+
+    assert b"<svg" in path.read_bytes()

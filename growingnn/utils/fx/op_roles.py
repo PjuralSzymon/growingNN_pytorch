@@ -40,6 +40,7 @@ import torch.nn as nn
 from torch.utils._pytree import tree_map
 
 from growingnn.utils.fx.dry_run import evaluation_mode
+from growingnn.utils.fx.position_attention import is_query_or_key_of_a_head
 
 # How much an axis is enlarged during a probe.
 DELTA = 3
@@ -149,9 +150,11 @@ def analyse_graph_roles(gm: fx.GraphModule, *example_inputs: torch.Tensor) -> Gr
 def layer_modules(gm: fx.GraphModule, roles: GraphRoles) -> frozenset[str]:
     """Paths of the modules that act as layers: their parameters create a width (a production),
     as a linear layer, a convolution or an embedding does. Norms, activations and pooling only
-    carry the widths they receive."""
+    carry the widths they receive. The query and the key of an attention head are left out: they
+    belong to their head, and the actions that work on layers leave them alone."""
     return frozenset(str(node.target) for node in gm.graph.nodes
-                     if node.op == "call_module" and node.name in roles.ops and roles.ops[node.name].productions)
+                     if node.op == "call_module" and node.name in roles.ops and roles.ops[node.name].productions
+                     and not is_query_or_key_of_a_head(node))
 
 
 def _record_values(gm: fx.GraphModule, example_inputs: tuple[torch.Tensor, ...]) -> dict[fx.Node, Any]:
