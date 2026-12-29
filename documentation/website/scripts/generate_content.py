@@ -13,6 +13,7 @@ SITE = Path(__file__).parents[1]
 REPO = SITE.parents[1]
 VAULT = REPO / "documentation" / "obsydian" / "growingNN"
 CONTENT = SITE / "content"
+EXPERIMENT_GROUPS = CONTENT / "experiments" / "groups.json"
 ANGULAR = SITE / "app"
 GENERATED = ANGULAR / "src" / "app" / "generated"
 PUBLIC = ANGULAR / "public"
@@ -377,8 +378,17 @@ def markdown_to_html(markdown: str, pages: list[Page]) -> tuple[str, list[dict[s
     return MarkdownRenderer(pages).render(markdown)
 
 
-def documentation_category(page: Page) -> str:
-    """Return the first vault folder as a readable category."""
+def experiment_group(page: Page) -> str:
+    """Return the group that lists the number of the report in groups.json."""
+    number = page.source.stem.split("-")[1]
+    groups = json.loads(EXPERIMENT_GROUPS.read_text(encoding="utf-8"))
+    return next((name for name, numbers in groups.items() if number in numbers), "Not in a group yet")
+
+
+def page_category(page: Page) -> str:
+    """Return the first vault folder as a readable category, or the group of an experiment report."""
+    if page.section == "Experiments":
+        return experiment_group(page)
     if page.section != "Documentation":
         return page.section
     relative = page.source.relative_to(VAULT)
@@ -396,7 +406,7 @@ def graph_data(pages: list[Page]) -> dict[str, list[dict[str, str]]]:
             "id": page.slug,
             "title": page.title,
             "url": f"/{page.slug}/",
-            "category": documentation_category(page),
+            "category": page_category(page),
         }
         for page in docs
     ]
@@ -529,7 +539,7 @@ def page_records(pages: list[Page]) -> list[dict[str, object]]:
                 "slug": page.slug,
                 "url": f"/{page.slug}/",
                 "section": page.section,
-                "category": documentation_category(page),
+                "category": page_category(page),
                 "description": page.description,
                 "html": rendered,
                 "headings": headings,

@@ -1,6 +1,6 @@
 """Hugging Face language models, built from their configuration classes with random weights.
 
-Tiny versions (two layers, width 32) of the architectures in Experiment 019: GPT-2, Qwen2,
+Tiny versions (two layers, width 32) of the architectures in Experiment 016: GPT-2, Qwen2,
 Qwen3.5 (linear and full attention) and LFM3 (convolution and attention). Nothing is downloaded.
 Skipped when ``transformers`` cannot be imported or does not know the architecture.
 """

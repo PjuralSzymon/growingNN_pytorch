@@ -1,7 +1,7 @@
 """Build the Experiment 016 report: can growingnn read and change real language models?
 
 The action census of four pretrained Hugging Face models on the current code (script
-``experiments/llm_exp016_action_census.py``) and the first attempts to train pretrained language models with
+``experiments/exp016_action_census.py``) and the first attempts to train pretrained language models with
 growingnn. The census of 7 December, before the actions were fixed, stays only in the data snapshot. It reads only run files, so a census that is still running shows as partial.
 
     pipenv run python documentation/website/scripts/generate_experiment_016_report.py
@@ -215,7 +215,7 @@ Four pretrained Hugging Face models, from 124 million to 1.7 billion parameters:
 
 > [!CAPTION] Table 1. What changed in growingnn so that it can read any network. Actions, the search and the training loop are the same algorithm as before.
 
-Script: `experiments/llm_exp016_action_census.py`. Result data: `experiments/output/llm/runs/exp016_action_census/v6`.
+Script: `experiments/exp016_action_census.py`. Result data: `experiments/output/llm/runs/exp016_action_census/v6`.
 
 ## Can growingnn read the models and change them without losing what they learned?
 

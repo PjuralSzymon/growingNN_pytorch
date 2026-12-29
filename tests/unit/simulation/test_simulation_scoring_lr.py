@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 
-from experiments.train_cifar10_exp007_test90_package import StepDecayScheduler
-from experiments.train_cifar10_exp008_generation_only import CosineDecayScheduler
+from experiments.exp007_test90_package import StepDecayScheduler
+from experiments.exp008_generation_only import CosineDecayScheduler
 from growingnn.simulation.score_functions import simulation_training
 from growingnn.training.lr_scheduler_action import ActionLearningRateScheduler, ScheduleMode
 from growingnn.training.lr_scheduler_global import ComposedLearningRateScheduler, CosineAnnealingLearningRate

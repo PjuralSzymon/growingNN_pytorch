@@ -52,7 +52,7 @@ Limits: `MAX_ADD_SEQ_LAYER_WEIGHT_MATRIX_SIZE = 1_000_000` for new Linear layers
 
 ## 4. Concrete example: Experiment 010 start vs Experiment 014/015 start
 
-**Experiment 010 starter** (`TinyCifar10Starter`, `experiments/train_cifar10_exp010_mcts_meta.py`), 296 parameters:
+**Experiment 010 starter** (`TinyCifar10Starter`, `experiments/exp010_mcts_meta.py`), 296 parameters:
 
 ```text
 input 3×32×32
@@ -64,7 +64,7 @@ linear2: Linear(8→10, no bias)            # head, output pinned
 
 At the start, `conv1` is fed by the input and `linear2` feeds the output, so **neither is hidden**. Only actions that need sequential pairs are available: seq conv(8→8), seq conv + BN + ReLU(8→8), seq linear(8→8), and dropout. Residual actions and add neurons become possible only after a hidden layer exists. **Every conv stays at 8 channels for the whole run.**
 
-**Experiment 014/015 starter** (`ResidualStarter`, `experiments/train_cifar10_exp012_2_residual_block_multidataset.py`), 2,970 parameters:
+**Experiment 014/015 starter** (`ResidualStarter`, `experiments/exp012_2_residual_block_multidataset.py`), 2,970 parameters:
 
 ```text
 input 3×32×32

@@ -1,7 +1,7 @@
 import torch
 import pytest
 
-from experiments.train_cifar10_exp010_mcts_meta import TinyCifar10Starter
+from experiments.exp010_mcts_meta import TinyCifar10Starter
 from growingnn.actions.widen_conv import CHANNELS, WidenConv
 from growingnn.core.traced_model import TracedModel
 from growingnn.core.config import RunningConfig

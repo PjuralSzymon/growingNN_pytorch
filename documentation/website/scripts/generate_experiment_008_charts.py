@@ -116,7 +116,7 @@ def load_from_run(run_dir: Path) -> dict[str, object]:
     if not experiment_has_finished(run_dir):
         raise FileNotFoundError(
             "Experiment 008 has not finished. Run "
-            "experiments/train_cifar10_exp008_generation_only.py before generating charts."
+            "experiments/exp008_generation_only.py before generating charts."
         )
     data = {
         "experiment": "008",
@@ -137,7 +137,7 @@ def load_measurement(run_dir: Path | None = None, snapshot_path: Path | None = N
         return json.loads(snapshot_path.read_text(encoding="utf-8"))
     raise FileNotFoundError(
         "Experiment 008 has not finished and no snapshot exists. Run "
-        "experiments/train_cifar10_exp008_generation_only.py before generating charts."
+        "experiments/exp008_generation_only.py before generating charts."
     )
 
 
@@ -275,7 +275,7 @@ def write_architecture(data: dict[str, object], out_dir: Path) -> None:
     inserts = data.get("best_seed_inserts")
     if not inserts:
         return
-    from experiments.train_cifar10_exp007_test90_package import FourLayerCifarNet
+    from experiments.exp007_test90_package import FourLayerCifarNet
     from growingnn.actions.add_seq_conv_layer import AddSeqConvLayer
     from growingnn.core.traced_model import TracedModel
     from growingnn.utils.fx_graph_drawer import draw_filtered_fx_graph

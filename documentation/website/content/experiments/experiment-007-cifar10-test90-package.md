@@ -4,7 +4,7 @@ This experiment asks whether the original CIFAR-10 growth recipe reaches 90% off
 
 On seeds `110`, `111`, and `112`, the original recipe does not. Its last official test values are `72.79%`, `63.37%`, and `64.20%`. The added settings get much closer. Their best finish-chunk official test values are `90.19%`, `89.65%`, and `89.84%`. Only seed `110` crosses `90%`, and that checkpoint is not the last chunk.
 
-Script: `experiments/train_cifar10_exp007_test90_package.py`
+Script: `experiments/exp007_test90_package.py`
 
 Run output: `experiments/output/train_cifar10/runs/exp007_test90_package`
 

@@ -13,7 +13,7 @@ public API, as a user would.
   candidate is scored by a short training on a CCS simulation set (10% of the training images).
 
 One seed took about 1.1 hours on an NVIDIA H200 with the images in memory; the loaders of this script
-are slower. Runs differ a lot, also with the same seed: in report 027 by up to 11 points.
+are slower. Runs differ a lot, also with the same seed: in report 024 by up to 11 points.
 
 Results are written as each seed ends: ``seed_<n>/run.json`` and ``history.pt``, ``progress.json`` and
 ``summary.json``. The experiment board in ``seed_<n>/board`` shows a running seed epoch by epoch.
@@ -46,7 +46,7 @@ DATA_DIR = ROOT / "experiments/data/cifar10"
 OUTPUT = ROOT / "testResults/regression/cifar10_growth"
 SEEDS = [1]
 
-# Validation accuracy of the last epoch of the Boltzmann search in Experiment 045 (report 027). Monte Carlo 2 ended
+# Validation accuracy of the last epoch of the Boltzmann search in Experiment 045 (report 024). Monte Carlo 2 ended
 # at 69.8% to 83.5% there (Experiment 037, seeds 1 to 5).
 REFERENCE_VALIDATION_ACCURACY = {"Experiment 045, seed 1": 0.780, "Experiment 045, seed 2": 0.751,
                                  "Experiment 045, seed 3": 0.845}

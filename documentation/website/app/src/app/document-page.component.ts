@@ -22,7 +22,9 @@ import { CONTENT_PAGES, ContentPage } from './generated/content';
     @if (page(); as current) {
       <main class="doc-layout">
         <article class="doc-article" #article>
-          <div class="breadcrumb"><a routerLink="/">GrowingNN</a><span>/</span><span>{{ current.section }}</span></div>
+          <div class="breadcrumb"><a routerLink="/">GrowingNN</a><span>/</span><span>{{ current.section }}</span>
+            @if (current.section === 'Experiments') { <span>/</span><span>{{ current.category }}</span> }
+          </div>
           <div class="article-content" [innerHTML]="current.html" (click)="jumpToHeading($event)"></div>
           <nav class="page-nav">
             @if (previous(); as previousPage) {

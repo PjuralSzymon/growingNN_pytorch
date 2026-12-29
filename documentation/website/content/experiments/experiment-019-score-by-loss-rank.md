@@ -32,7 +32,7 @@ So the score always runs from 0 to 1 within a search, however close the losses a
 | Tested score | `Score(loss_rank=1.0)` | `Score(loss_rank=1.0)` |
 | Seeds | previous score: 1 and 2; loss rank: 1 | 1 for each score |
 
-> [!CAPTION] Table 1. Settings of the two tests; within a test only the score differs. Scripts: `tests/regression/training/cifar10_growth_regression.py` and `experiments/exp021_tinystories_growth_settings.py`. Results: `experiments/output/train_cifar10/runs/exp019_export_regression/regression_after_widening_fix` (previous score, the runs after the conv widening fix of Experiment 017), `experiments/output/train_cifar10/runs/exp022_score_by_loss_rank/regression_loss_rank` (loss rank, with the code it ran in `code_version.txt`) and `experiments/output/llm/runs/exp021_tinystories_growth_settings` (loss rank in `loss_rank_runs/`, the stopped attention run in `stopped_runs/`).
+> [!CAPTION] Table 1. Settings of the two tests; within a test only the score differs. Scripts: `tests/regression/training/cifar10_growth_regression.py` and `experiments/exp018_tinystories_growth_settings.py`. Results: `experiments/output/train_cifar10/runs/exp019_export_regression/regression_after_widening_fix` (previous score, the runs after the conv widening fix of Experiment 017), `experiments/output/train_cifar10/runs/exp022_score_by_loss_rank/regression_loss_rank` (loss rank, with the code it ran in `code_version.txt`) and `experiments/output/llm/runs/exp021_tinystories_growth_settings` (loss rank in `loss_rank_runs/`, the stopped attention run in `stopped_runs/`).
 
 ## Does CIFAR-10 grow as well with the loss rank?
 
@@ -101,7 +101,7 @@ So the score always runs from 0 to 1 within a search, however close the losses a
 | --- | --- | --- |
 | CIFAR-10 growth regression, validation accuracy | 81.2% and 81.5% (seeds 1, 2) | 72.0% (seed 1) |
 | CIFAR-10 growth regression, parameters | 308k and 272k | 73k |
-| TinyStories (Experiment 021 stage 3, convolution start), validation loss | 3.366 | 3.574 |
+| TinyStories (Experiment 018 stage 3, convolution start), validation loss | 3.366 | 3.574 |
 | TinyStories, parameters | 28k | 19k |
 
 > [!CAPTION] Table 5. Both tests after their last generation; the previous score is validation accuracy for CIFAR-10 and 1 / (loss + 1) for TinyStories.

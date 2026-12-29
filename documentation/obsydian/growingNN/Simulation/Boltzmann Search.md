@@ -1,6 +1,6 @@
 [[Simulation]]
 
-The default search of `gnn.train_generations`: `gnn.BoltzmannSearch`, in `growingnn/simulation/simulation_algorithms/boltzmann_search_alg.py`. It measures the possible actions, the good ones several times, and returns the best one. It does not look further ahead than one action. How it came to be: report 023 (Boltzmann search). How it grew CIFAR-10 networks next to other searches: report 027.
+The default search of `gnn.train_generations`: `gnn.BoltzmannSearch`, in `growingnn/simulation/simulation_algorithms/boltzmann_search_alg.py`. It measures the possible actions, the good ones several times, and returns the best one. It does not look further ahead than one action. How it came to be: report 023 (Boltzmann search). How it grew CIFAR-10 networks next to other searches: report 024.
 
 ## Use
 
@@ -44,7 +44,7 @@ An action whose training fails (its score is not a number) is left out for the r
 | `scoring_epochs` | (3, 17) | Epochs an action trains on the simulation set before it is scored: in the first and in the last rollouts of a search |
 | `score` | `Score()` | How a trained action is scored |
 
-The defaults are `BS_*` in `growingnn/core/config.py`: the settings of the CIFAR-10 runs of report 027, where the mean scores of the best actions of a search lie within about 0.01. For a task with smaller score differences the temperature and `prescore_weight` have to be smaller too.
+The defaults are `BS_*` in `growingnn/core/config.py`: the settings of the CIFAR-10 runs of report 024, where the mean scores of the best actions of a search lie within about 0.01. For a task with smaller score differences the temperature and `prescore_weight` have to be smaller too.
 
 A longer training gives a higher score. So before the search compares scores, in step 2 and in step 4, it moves them to one scale: it estimates the typical score of every length together with how good every action is. This estimate needs several possible actions. With only two, the search cannot tell a better action from a longer training; then use equally long trainings, for example `scoring_epochs=(10, 10)`.
 

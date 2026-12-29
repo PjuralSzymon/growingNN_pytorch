@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from experiments import train_cifar100_exp015_simulation_set_methods as exp015
+from experiments import exp015_simulation_set_methods as exp015
 
 
 def finished(folder, test, parameters=1000):

@@ -8,7 +8,7 @@ Three datasets, seeds `1`, `2`, and `3`, twenty generations of ten epochs. Every
 | CIFAR-10 | two 128-channel convolutions, hidden width 256, 10 classes | `187,008` |
 | CIFAR-100 | the same convolutions, hidden width 512, 100 classes | `268,672` |
 
-Script: `experiments/train_cifar10_exp009_best_reference.py`
+Script: `experiments/exp009_best_reference.py`
 
 Run output: `experiments/output/train_cifar10/runs/exp009_small_20`
 

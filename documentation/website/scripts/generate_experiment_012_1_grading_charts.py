@@ -1,4 +1,4 @@
-"""Generate Experiment 013 score and final-test plots from its run artifacts."""
+"""Generate Experiment 012.1 score and final-test plots from its run artifacts."""
 
 from __future__ import annotations
 
@@ -60,7 +60,7 @@ def main() -> None:
         ax.set_ylabel("MCTS mean rollout score (validation accuracy)")
         ax.tick_params(axis="x", rotation=25)
         ax.grid(axis="y", alpha=0.25)
-    fig.suptitle("Experiment 013: enabled-arm candidate grades")
+    fig.suptitle("Experiment 012.1: enabled-arm candidate grades")
     fig.tight_layout()
     fig.savefig(ASSETS / "012-1-candidate-grades.png", dpi=170)
     plt.close(fig)
@@ -91,7 +91,7 @@ def main() -> None:
     fig.legend(handles=[Patch(facecolor="#7c3aed", label="Duplicate"),
                         Patch(facecolor="#94a3b8", label="Remove")],
                loc="lower center", bbox_to_anchor=(0.5, 0.065), ncol=2, frameon=False)
-    fig.suptitle("Experiment 013: residual-block candidate grades by duplicate initializer")
+    fig.suptitle("Experiment 012.1: residual-block candidate grades by duplicate initializer")
     fig.text(0.5, 0.02, "Boxes pool candidate appearances across seeds and generations; each candidate received one or two visits.", ha="center", fontsize=9)
     fig.tight_layout(rect=(0, 0.12, 1, 0.92))
     fig.savefig(ASSETS / "012-1-block-grades-by-initialization.png", dpi=170, bbox_inches="tight")
@@ -129,7 +129,7 @@ def main() -> None:
     fig.tight_layout()
     fig.savefig(ASSETS / "012-1-final-test.png", dpi=170)
     plt.close(fig)
-    print(f"Wrote Experiment 013 charts to {ASSETS}")
+    print(f"Wrote Experiment 012.1 charts to {ASSETS}")
 
 
 if __name__ == "__main__":

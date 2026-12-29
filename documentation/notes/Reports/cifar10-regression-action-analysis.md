@@ -7,7 +7,7 @@ Question: in today's regression run (final code `cf72d0a`), both seeds stayed ti
 | Group | Run | Code | Search budget | Data |
 | --- | --- | --- | --- | --- |
 | old | Experiment 013 Phase 18, seed 1 | before the generalization work | 60 s per candidate, 5–25 min, but each candidate is measured at least once, so later searches ran up to 4 h | `growingNN_pytorch-2/experiments/output/train_cifar10/runs/exp013_action_replay/v1/mc_comparison_mc2/seed_1` |
-| pre | Experiment 019 Phase 18 rerun, seed 1 | generalization, before the review (Dec 7–8) | as old (18–54 min) | `experiments/output/train_cifar10/runs/exp019_export_regression/phase18_rerun/mc2/seed_1` |
+| pre | Phase 18 rerun (Experiment 017, Part 2), seed 1 | generalization, before the review (Dec 7–8) | as old (18–54 min) | `experiments/output/train_cifar10/runs/exp019_export_regression/phase18_rerun/mc2/seed_1` |
 | pre | regression check, seeds 2 and 3 | `3d61edd` (Dec 8) | 25 min wall clock | `.../phase18_rerun/regression_check/seed_2`, `seed_3` |
 | today | regression script, seeds 1 and 2 | `cf72d0a` (Dec 9) | 25 min wall clock | `D:/repos/growingNN_pytorch-regression/testResults/regression/cifar10_growth/seed_1`, `seed_2` |
 
@@ -160,9 +160,9 @@ One seed and three generations: the search chooses widening again and the run fo
 
 ## AddNeurons: the quasi-identity stays (measured 2026-12-10, CPU, nothing changed)
 
-`AddNeurons` still rescales with the quasi-identity, as main did. The CIFAR-10 regression offers no `AddNeurons` candidate (0 of 452 in seed 1), so it does not affect that result; on TinyStories it is the main action (14 of 19 in Experiment 020). Two initializations compared: the quasi-identity, and the growth `WidenConv` now uses (old weights kept, new neurons default, zero readers).
+`AddNeurons` still rescales with the quasi-identity, as main did. The CIFAR-10 regression offers no `AddNeurons` candidate (0 of 452 in seed 1), so it does not affect that result; on TinyStories it is the main action (14 of 19 in Experiment 017). Two initializations compared: the quasi-identity, and the growth `WidenConv` now uses (old weights kept, new neurons default, zero readers).
 
-**TinyStories starting network of Experiment 020** (width 8, conv + mlp, 16,880 parameters, trained 3,000 steps to validation loss 3.788; `scratchpad/add_neurons/lm_probe.py`; "scoring" is 78 steps on 5,000 windows as a search does, "600 steps" is 76,800 windows; mean of 2 data orders; no action: 3.784 and 3.780):
+**TinyStories starting network of Experiment 017** (width 8, conv + mlp, 16,880 parameters, trained 3,000 steps to validation loss 3.788; `scratchpad/add_neurons/lm_probe.py`; "scoring" is 78 steps on 5,000 windows as a search does, "600 steps" is 76,800 windows; mean of 2 data orders; no action: 3.784 and 3.780):
 
 | Width that grows | Ratio | Initialization | Loss right after | After scoring | After 600 steps |
 | --- | ---: | --- | ---: | ---: | ---: |

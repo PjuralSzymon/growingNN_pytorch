@@ -9,7 +9,7 @@ This experiment asks two questions:
 
 The path ban lives in `AddSeqDropoutLayer.generate_all_actions`: skip pairs that already have Dropout/Dropout2d on the FX path.
 
-Script: `experiments/train_mnist_exp003_score_accuracy_metric.py`
+Script: `experiments/exp003_score_accuracy_metric.py`
 
 Charts: `documentation/website/scripts/generate_experiment_003_charts.py`
 

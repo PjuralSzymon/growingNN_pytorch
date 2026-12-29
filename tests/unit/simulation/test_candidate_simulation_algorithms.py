@@ -270,7 +270,7 @@ def test_exp005_imports_keep_set_algorithm_variants():
     Exp 005 should list montecarlo, greedy, random, and the four keep-set candidate algorithms.
     """
     # Arrange / Act
-    from experiments.train_mnist_exp005_simulation_algorithms import ALG_VARIANTS
+    from experiments.exp005_simulation_algorithms import ALG_VARIANTS
 
     ids = {alg_id for alg_id, _ in ALG_VARIANTS}
 
@@ -290,7 +290,7 @@ def test_exp005_includes_big_and_medium_starters():
     Exp 005 should run the Exp 003 big and medium starters for every simulation algorithm.
     """
     # Arrange / Act
-    from experiments.train_mnist_exp005_simulation_algorithms import MODEL_VARIANTS
+    from experiments.exp005_simulation_algorithms import MODEL_VARIANTS
 
     names = [model_name for model_name, _ in MODEL_VARIANTS]
 
@@ -304,7 +304,7 @@ def test_exp005_simulation_algorithm_ids_are_unique_and_stable():
     Each Exp 005 keep-set simulation run family should have a unique stable simulation_alg_id.
     """
     # Arrange
-    from experiments.train_mnist_exp005_simulation_algorithms import ALG_VARIANTS
+    from experiments.exp005_simulation_algorithms import ALG_VARIANTS
 
     # Act
     ids = [alg_id for alg_id, _ in ALG_VARIANTS]

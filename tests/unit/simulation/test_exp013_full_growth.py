@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from experiments import train_cifar10_exp013_action_replay as exp014
+from experiments import exp013_action_replay as exp014
 
 
 def test_full_growth_uses_exp010_recipe_and_requested_overrides(tmp_path, monkeypatch):

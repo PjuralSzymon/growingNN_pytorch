@@ -1,6 +1,8 @@
 """Tests for the documentation content generator."""
 
-from generate_content import MarkdownRenderer, inline_markup
+import json
+
+from generate_content import EXPERIMENT_GROUPS, MarkdownRenderer, inline_markup, load_pages, page_category
 
 
 def test_inline_markup_renders_markdown_image() -> None:
@@ -97,3 +99,18 @@ def test_markdown_renderer_lets_only_the_marked_table_scroll() -> None:
     assert rendered.count('<div class="table-wrap"><table>') == 1
     assert rendered.index("scroll-table") < rendered.index("<p>Text</p>")
     assert ":scroll-table:" not in rendered
+
+
+def test_every_report_belongs_to_one_group() -> None:
+    """groups.json should list the number of every published report once, and nothing else."""
+
+    # Arrange
+    reports = [page for page in load_pages() if page.section == "Experiments"]
+    groups = json.loads(EXPERIMENT_GROUPS.read_text(encoding="utf-8"))
+
+    # Act
+    listed = [number for numbers in groups.values() for number in numbers]
+
+    # Assert
+    assert sorted(listed) == [page.source.stem.split("-")[1] for page in reports]
+    assert {page_category(page) for page in reports} == set(groups)

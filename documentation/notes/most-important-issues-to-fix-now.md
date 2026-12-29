@@ -1,6 +1,6 @@
 # The most important issues to fix now
 
-Started on 11 December 2026 from the discussion about Experiment 021 (TinyStories growth settings); issues 2 to 6 added on 12 December. This is a plan and an analysis: nothing here is implemented yet. Issue 1 has a proposed solution we agreed on. Issues 2 to 6 are descriptions only, no solution is decided for them.
+Started on 11 December 2026 from the discussion about Experiment 018 (TinyStories growth settings); issues 2 to 6 added on 12 December. This is a plan and an analysis: nothing here is implemented yet. Issue 1 has a proposed solution we agreed on. Issues 2 to 6 are descriptions only, no solution is decided for them.
 
 ## Goals
 
@@ -16,7 +16,7 @@ Runs A, B and C have the same start (width 4, one block, 8,328 parameters), seed
 | Run A | First try of the stage 3 growth run (300-epoch cosine). Died after 110 epochs. | Only its log, `run.log`, with the accuracy before and after every action. |
 | Run B | The same run started again. We stopped it at 260 of 300 epochs: 20,171 parameters, loss 3.530. | 25 search records in `width4_adamw_lr0.01_300ep_cosine_weight0_seed1/board/`. |
 | Run C | The 100-epoch run going now. At generation 7: 27,794 parameters, loss 3.378. | `width4_adamw_lr0.01_100ep_cosine_weight0_seed1/board/`. |
-| Experiment 020 | Older TinyStories growth runs: SGD at 0.3, generations of 30 epochs, a 20-minute search, scoring of 2 epochs on 20,000 windows. `v3` starts at width 8 (16,880 parameters) and ends after 19 actions at 79,169 and loss 2.778. `v1` starts at width 64 (106,880) and ends after 9 actions at 388,152 and loss 2.515. | `experiments/output/llm/runs/exp020_tinystories_lfm_growth/`. |
+| Experiment 017 | Older TinyStories growth runs: SGD at 0.3, generations of 30 epochs, a 20-minute search, scoring of 2 epochs on 20,000 windows. `v3` starts at width 8 (16,880 parameters) and ends after 19 actions at 79,169 and loss 2.778. `v1` starts at width 64 (106,880) and ends after 9 actions at 388,152 and loss 2.515. | `experiments/output/llm/runs/exp020_tinystories_lfm_growth/`. |
 
 The folders of runs A to C are in `experiments/output/llm/runs/exp021_tinystories_growth_settings/` (local, not in git).
 
@@ -110,7 +110,7 @@ Related to-do items in `documentation/notes/Reports/TODO.md`: 7 (the search cann
 
 - **The third widening was scored as no gain at all and was worth 0.20 in loss.** It was chosen only because of a tie (issue 1).
 - **After that the next widening is far down the list.** In run C the widening from 13 to 19 ranks 34 of 88, then 155 of 185, 275 of 317 and 444 of 484. In run B it is in the bottom quarter of the list in every search from generation 3 to the end (at best place 231 of 313).
-- **A score four times longer helps, but not enough.** In Experiment 020 scoring was 312 steps. There the third widening of the main width had ranks 1, 2, 6, 14, 5 and 8 in the six searches after the second one, so it stayed near the top. It was still never chosen again.
+- **A score four times longer helps, but not enough.** In Experiment 017 scoring was 312 steps. There the third widening of the main width had ranks 1, 2, 6, 14, 5 and 8 in the six searches after the second one, so it stayed near the top. It was still never chosen again.
 
 ### Why it blocks the goals
 
@@ -137,10 +137,10 @@ New capacity pays back over hundreds of steps. An action that changes nothing lo
 | 020 `v3`, generation 2 | an inner width × 2 | 0.305 → 0.204 |
 | 020 `v3`, generation 12 | an inner width × 1.5 | 0.373 → 0.228 |
 
-- **The better the network is trained, the more it loses.** In Experiment 020 `v3`, 13 of the 14 `AddNeurons` actions lost between 0.028 and 0.145 of accuracy at once; the drop grew from 0.028 in generation 0 to 0.145 in generation 12. Some extra linear layers lost accuracy there too (0.387 → 0.242).
+- **The better the network is trained, the more it loses.** In Experiment 017 `v3`, 13 of the 14 `AddNeurons` actions lost between 0.028 and 0.145 of accuracy at once; the drop grew from 0.028 in generation 0 to 0.145 in generation 12. Some extra linear layers lost accuracy there too (0.387 → 0.242).
 - **So the widening starts every scoring from a worse network** than the candidates that change nothing, and it has 78 steps to win that back (issue 2).
 - **The × 2 widening adds parameters the network cannot use.** (Fixed on 16 December: `tell_copies_apart` in `layer_output_resize.py`.) A check on the experiment's own width-4 network (CPU, random tokens): `AddNeurons` with ratio 2.0 on the main width takes it from 8,328 to 16,644 parameters; the 8 columns of the embedding are 4 pairs of exact copies; after 200 training steps they are still 4 pairs of exact copies. With ratio 1.5 the 6 columns hold 4 independent directions right after the action and 6 after 200 steps. This agrees with the measurements of 10 December in the to-do list ("growing by a whole factor leaves exact copies that never separate").
-- **In the records the × 2 widening behaves that way.** On the main width it was never chosen in 51 searches (runs B and C, Experiment 020 `v3`). In Experiment 020 `v3` an inner width was widened × 2 three times, and the generations after those gained the least: 0.017, 0.013 and 0.015 in loss, against 0.032 to 0.060 after the eight × 1.5 widenings of inner widths in generations 3 to 12. In Experiment 020 `v1` two × 2 widenings added 126,140 parameters, a third of its final 388,152.
+- **In the records the × 2 widening behaves that way.** On the main width it was never chosen in 51 searches (runs B and C, Experiment 017 `v3`). In Experiment 017 `v3` an inner width was widened × 2 three times, and the generations after those gained the least: 0.017, 0.013 and 0.015 in loss, against 0.032 to 0.060 after the eight × 1.5 widenings of inner widths in generations 3 to 12. In Experiment 017 `v1` two × 2 widenings added 126,140 parameters, a third of its final 388,152.
 
 ### Why it blocks the goals
 
@@ -200,7 +200,7 @@ From the middle of a run on, the score measures how well a candidate stands a ju
   The hand-made network of stages 1 and 2 is width 64 with six blocks and an inner width of 128: 378,816 parameters.
 - **Nothing else adds size while the main width is small.** At width 9, five more blocks add 3,060 parameters. In runs B and C no candidate other than a main-width widening adds more than about 800 parameters; most add 20 to 233.
 - **The path is long.** With steps of × 1.5 the main width goes 4, 6, 9, 13, 19, 28, 42, 63. A network of 300,000 to 500,000 parameters needs width 63 with six blocks (7 widenings and 5 block duplicates: 12 actions) or width 94 with two or three blocks (8 widenings and 1 or 2 duplicates).
-- **What the search did.** Run B: 2 widenings in 25 searches. Run C: 3 in 7. Experiment 020 `v3`: 2 in 19.
+- **What the search did.** Run B: 2 widenings in 25 searches. Run C: 3 in 7. Experiment 017 `v3`: 2 in 19.
 - **A run has few searches.** A 100-epoch run has 9. The final runs of 550 epochs have 54.
 - **Nothing in the search aims at size.** The score is the loss after scoring. The only term about size (`parameters`, tested in stage 5) scores a candidate higher the fewer parameters it has.
 
@@ -211,15 +211,15 @@ The size goal is reached only if the search picks the same action in most genera
 ### What we do not know yet
 
 - Whether the order matters: widen first and add blocks later, or mixed.
-- Which shape is good at 300,000 to 500,000 parameters for a grown network. The size alone is not enough: Experiment 020 `v1` grew to 388,152 parameters (one block, sees 3 tokens, a third of the parameters from × 2 widenings) and ended at loss 2.515. The hand-made network of 378,816 parameters (six blocks) reached 2.186 with the same optimizer in a tenth of the epochs.
+- Which shape is good at 300,000 to 500,000 parameters for a grown network. The size alone is not enough: Experiment 017 `v1` grew to 388,152 parameters (one block, sees 3 tokens, a third of the parameters from × 2 widenings) and ended at loss 2.515. The hand-made network of 378,816 parameters (six blocks) reached 2.186 with the same optimizer in a tenth of the epochs.
 
 ## Issue 6: the learning rate falls with the epoch count, whatever the network is doing
 
 ### What we see
 
 - **One cosine over the whole run.** In a 100-epoch run the rate is half its start at epoch 50 and at its minimum from about epoch 80. What the search adds in the second half of a run trains at less than half the rate.
-- **Gains fade together with the rate.** Run C after its third widening gained 0.196, then 0.041, 0.023, 0.018 and 0.007 per generation, while the rate fell from 0.008 to 0.001. In Experiment 020 `v3` the gain per generation fell from 0.047 at a rate of 0.10 to 0.002 at a rate under 0.005. In Experiment 020 `v1` the two largest additions (90,160 parameters each) came at a third and a fifth of the starting rate and gained 0.017 and 0.016, while smaller additions at a high rate gained 0.03. In each case other things changed too (small actions, a × 2 widening, a later point in training), so the rate is not proven to be the cause.
-- **A hidden minimum.** `MIN_LEARNING_RATE = 0.001` in `growingnn/training/lr_scheduler_action.py` cuts every schedule off at 0.001. Experiment 021 sets each cosine to end at a hundredth of its start. The rates recorded in stage 1:
+- **Gains fade together with the rate.** Run C after its third widening gained 0.196, then 0.041, 0.023, 0.018 and 0.007 per generation, while the rate fell from 0.008 to 0.001. In Experiment 017 `v3` the gain per generation fell from 0.047 at a rate of 0.10 to 0.002 at a rate under 0.005. In Experiment 017 `v1` the two largest additions (90,160 parameters each) came at a third and a fifth of the starting rate and gained 0.017 and 0.016, while smaller additions at a high rate gained 0.03. In each case other things changed too (small actions, a × 2 widening, a later point in training), so the rate is not proven to be the cause.
+- **A hidden minimum.** `MIN_LEARNING_RATE = 0.001` in `growingnn/training/lr_scheduler_action.py` cuts every schedule off at 0.001. Experiment 018 sets each cosine to end at a hundredth of its start. The rates recorded in stage 1:
 
 | Setting | Planned end | Recorded |
 | --- | ---: | --- |

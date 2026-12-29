@@ -15,14 +15,8 @@ export class App {
   protected readonly sidebarOpen = signal(false);
   protected readonly collapsed = signal<Record<string, boolean>>({});
   protected readonly algorithmPages = CONTENT_PAGES.filter((page) => page.section === 'Algorithm');
-  protected readonly experimentPages = CONTENT_PAGES.filter((page) => page.section === 'Experiments');
-  protected readonly documentationGroups = computed(() => {
-    const groups = new Map<string, typeof CONTENT_PAGES>();
-    CONTENT_PAGES.filter((page) => page.section === 'Documentation').forEach((page) => {
-      groups.set(page.category, [...(groups.get(page.category) ?? []), page]);
-    });
-    return [...groups.entries()].map(([category, pages]) => ({ category, pages }));
-  });
+  protected readonly documentationGroups = computed(() => this.groupPages('Documentation'));
+  protected readonly experimentGroups = computed(() => this.groupPages('Experiments'));
 
   constructor(protected readonly theme: ThemeService) {}
 
@@ -40,5 +34,13 @@ export class App {
 
   protected closeSidebar(): void {
     this.sidebarOpen.set(false);
+  }
+
+  private groupPages(section: string): { category: string; pages: typeof CONTENT_PAGES }[] {
+    const groups = new Map<string, typeof CONTENT_PAGES>();
+    CONTENT_PAGES.filter((page) => page.section === section).forEach((page) => {
+      groups.set(page.category, [...(groups.get(page.category) ?? []), page]);
+    });
+    return [...groups.entries()].map(([category, pages]) => ({ category, pages }));
   }
 }

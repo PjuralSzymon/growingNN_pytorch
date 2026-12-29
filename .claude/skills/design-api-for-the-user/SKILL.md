@@ -42,7 +42,7 @@ error messages, and the examples in the documentation.
 
 ## The example this skill comes from
 
-Experiment 021 needed AdamW and the API only had a settings class for SGD. The first version:
+Experiment 018 needed AdamW and the API only had a settings class for SGD. The first version:
 
 ```python
 # Wrong: a library copy of AdamW, and inside the library an "optimizer creator" passed through
