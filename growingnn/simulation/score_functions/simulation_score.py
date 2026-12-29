@@ -15,7 +15,11 @@ from growingnn.simulation.score_functions.score_by_learning import (
     parse_accuracy_metric,
     score_acc,
     score_accuracy_difference_log,
+    score_accuracy_gain_log,
+    score_accuracy_log,
     score_loss,
+    score_loss_gain_log,
+    score_loss_log,
 )
 from growingnn.simulation.score_functions.score_efficiency import score_count_weights, score_time
 
@@ -25,10 +29,17 @@ class SimulationScore:
         "weight_acc": score_acc,
         "weight_loss": score_loss,
         "weight_acc_difference_log": score_accuracy_difference_log,
+        "weight_acc_log": score_accuracy_log,
+        "weight_acc_gain_log": score_accuracy_gain_log,
+        "weight_loss_log": score_loss_log,
+        "weight_loss_gain_log": score_loss_gain_log,
         "weight_time": score_time,
         "weight_countW": score_count_weights,
     }
-    _TRAINING_TERMS = ("weight_acc", "weight_loss", "weight_acc_difference_log", "weight_time")
+    _TRAINING_TERMS = ("weight_acc", "weight_loss", "weight_acc_difference_log", "weight_acc_log", "weight_acc_gain_log",
+                       "weight_loss_log", "weight_loss_gain_log", "weight_time")
+    # These compare a candidate with the network its search started from, which the trainer measures before the search.
+    _TERMS_COMPARED_WITH_THE_NETWORK = ("weight_acc_gain_log", "weight_loss_gain_log")
 
     def __init__(
         self,
@@ -39,11 +50,19 @@ class SimulationScore:
         accuracy_metric: AccuracyMetric | str = AccuracyMetric.VAL_ACC,
         average_last_epochs: int = 1,
         weight_acc_difference_log: float = 0.0,
+        weight_acc_log: float = 0.0,
+        weight_acc_gain_log: float = 0.0,
+        weight_loss_log: float = 0.0,
+        weight_loss_gain_log: float = 0.0,
     ):
         self.weights = {
             "weight_acc": weight_acc,
             "weight_loss": weight_loss,
             "weight_acc_difference_log": weight_acc_difference_log,
+            "weight_acc_log": weight_acc_log,
+            "weight_acc_gain_log": weight_acc_gain_log,
+            "weight_loss_log": weight_loss_log,
+            "weight_loss_gain_log": weight_loss_gain_log,
             "weight_time": weight_time,
             "weight_countW": weight_countW,
         }
@@ -53,6 +72,10 @@ class SimulationScore:
 
     def weight_sum(self) -> float:
         return sum(self.weights.values())
+
+    def compares_candidates_with_the_network(self) -> bool:
+        """Whether a part with a weight compares a candidate with the network its search started from."""
+        return any(self.weights[term] > 0.0 for term in self._TERMS_COMPARED_WITH_THE_NETWORK)
 
     def score(
         self,

@@ -165,10 +165,10 @@ class Job:
 @dataclass(frozen=True)
 class Dataset:
     """What differs between the datasets. *train* trains one job and returns its history; it gets the job, the
-    search, the training, the run's folder and whether it is a quick check. *own_part* is the ``gnn.Score`` part the
+    search, the training, the run's board and whether it is a quick check. *own_part* is the ``gnn.Score`` part the
     dataset is usually scored by, *judged_by* the history a run is judged by."""
 
-    train: Callable[[Job, gnn.BoltzmannSearch, Training, Path, bool], dict]
+    train: Callable[[Job, gnn.BoltzmannSearch, Training, gnn.Board, bool], dict]
     training: Training
     own_part: str
     judged_by: str
@@ -182,18 +182,25 @@ IMAGE_DATA = ROOT / "experiments/data"
 IMAGE_SIMULATION_FRACTION = 0.10
 IMAGE_SCHEDULE_EPOCHS = 450  # the learning rate falls as if the run had 15 generations, as in the regression
 IMAGE_BATCH_SIZE = 128
+HELD_OUT_IMAGES = 5_000  # training images kept for validation
 
 
 @dataclass(frozen=True)
 class Images:
-    """One of the two CIFAR datasets: its torchvision class, folder, statistics and classes."""
+    """One image dataset: its torchvision class, folder, statistics, classes, channels and augmentation.
+
+    *augmentation* is applied before the image becomes a tensor; the default is that of the CIFAR-10 growth
+    regression. *erase* adds random erasing after the normalization."""
 
     dataset: type
     folder: str
     downloaded: str
-    mean: tuple[float, float, float]
-    std: tuple[float, float, float]
+    mean: tuple[float, ...]
+    std: tuple[float, ...]
     classes: int
+    channels: int = 3
+    augmentation: tuple = (transforms.RandomCrop(32, padding=4), transforms.RandomHorizontalFlip())
+    erase: bool = True
 
 
 IMAGES = {
@@ -201,6 +208,10 @@ IMAGES = {
                       (0.2023, 0.1994, 0.2010), 10),
     "cifar100": Images(datasets.CIFAR100, "cifar100", "cifar-100-python", (0.5071, 0.4865, 0.4409),
                        (0.2673, 0.2564, 0.2762), 100),
+    # Not a dataset of this experiment; Experiment 027 trains it. Small rotations and shifts as in Experiment 009,
+    # and no mirroring: a mirrored digit is not a digit.
+    "mnist": Images(datasets.MNIST, "mnist", "MNIST", (0.1307,), (0.3081,), 10, channels=1,
+                    augmentation=(transforms.RandomAffine(degrees=10, translate=(0.1, 0.1)),), erase=False),
 }
 
 
@@ -208,18 +219,15 @@ def image_loaders(images: Images, quick_check: bool) -> tuple[DataLoader, DataLo
     """As the CIFAR-10 growth regression: augmented training, validation, un-augmented training (to draw the
     simulation set from) and test. A quick check uses a tenth of the training images."""
     normalize = [transforms.ToTensor(), transforms.Normalize(images.mean, images.std)]
-    augment = transforms.Compose([
-        transforms.RandomCrop(32, padding=4),
-        transforms.RandomHorizontalFlip(),
-        *normalize,
-        transforms.RandomErasing(p=0.5, scale=(0.02, 0.33), ratio=(0.3, 3.3), value=0),
-    ])
+    erasing = [transforms.RandomErasing(p=0.5, scale=(0.02, 0.33), ratio=(0.3, 3.3), value=0)] if images.erase else []
+    augment = transforms.Compose([*images.augmentation, *normalize, *erasing])
     folder = IMAGE_DATA / images.folder
     download = not (folder / images.downloaded).is_dir()
     augmented = images.dataset(folder, train=True, download=download, transform=augment)
     clean = images.dataset(folder, train=True, transform=transforms.Compose(normalize))
     test = images.dataset(folder, train=False, transform=transforms.Compose(normalize))
-    clean_train, val = random_split(clean, [45_000, 5_000], generator=torch.Generator().manual_seed(0))
+    clean_train, val = random_split(clean, [len(clean) - HELD_OUT_IMAGES, HELD_OUT_IMAGES],
+                                    generator=torch.Generator().manual_seed(0))
     kept = clean_train.indices[:4_500] if quick_check else clean_train.indices
     clean_train = Subset(clean, kept)
     return (image_loader(Subset(augmented, kept), shuffle=True), image_loader(val), image_loader(clean_train),
@@ -233,11 +241,12 @@ def image_loader(dataset, shuffle: bool = False) -> DataLoader:
 
 class ImageStarter(nn.Module):
     """The start network of the CIFAR-10 growth regression with *classes* outputs: conv -> BatchNorm -> ReLU, one
-    residual block relu(x + BN(conv(x))), global pooling, linear. 904 parameters with 10 classes, 1,624 with 100."""
+    residual block relu(x + BN(conv(x))), global pooling, linear. 904 parameters with 10 classes, 1,624 with 100,
+    and 760 with 10 classes on images of one channel."""
 
-    def __init__(self, classes: int) -> None:
+    def __init__(self, classes: int, channels: int = 3) -> None:
         super().__init__()
-        self.conv1 = nn.Conv2d(3, 8, kernel_size=3, padding=1, bias=False)
+        self.conv1 = nn.Conv2d(channels, 8, kernel_size=3, padding=1, bias=False)
         self.conv1_bn = nn.BatchNorm2d(8)
         self.block_conv = nn.Conv2d(8, 8, kernel_size=3, padding=1, bias=False)
         self.block_bn = nn.BatchNorm2d(8)
@@ -250,10 +259,11 @@ class ImageStarter(nn.Module):
         return self.linear2(x.flatten(1))
 
 
-def train_images(job: Job, search: gnn.BoltzmannSearch, training: Training, folder: Path, quick_check: bool) -> dict:
+def train_images(job: Job, search: gnn.BoltzmannSearch, training: Training, board: gnn.Board,
+                 quick_check: bool) -> dict:
     images = IMAGES[job.dataset]
     gnn.seed_all(job.seed)
-    model = ImageStarter(images.classes)
+    model = ImageStarter(images.classes, images.channels)
     train, val, clean_train, test = image_loaders(images, quick_check)
     _grown, history = gnn.train_generations(
         model, train, val, test=test,
@@ -267,7 +277,7 @@ def train_images(job: Job, search: gnn.BoltzmannSearch, training: Training, fold
         search=search,
         simulation_set=gnn.SimulationSet("ccs", fraction=IMAGE_SIMULATION_FRACTION, source=clean_train, seed=job.seed),
         actions=ACTIONS,
-        board=board_of(job, folder),
+        board=board,
     )
     return history
 
@@ -277,7 +287,7 @@ def train_images(job: Job, search: gnn.BoltzmannSearch, training: Training, fold
 TINYSTORIES_START = "convolution_width4"  # of Experiment 020, 8,328 parameters
 
 
-def train_tinystories(job: Job, search: gnn.BoltzmannSearch, training: Training, folder: Path,
+def train_tinystories(job: Job, search: gnn.BoltzmannSearch, training: Training, board: gnn.Board,
                       quick_check: bool) -> dict:
     settings = exp020.QUICK_CHECK if quick_check else exp020.FULL_LENGTH
     gnn.seed_all(job.seed)
@@ -295,7 +305,7 @@ def train_tinystories(job: Job, search: gnn.BoltzmannSearch, training: Training,
         search=search,
         simulation_set=gnn.SimulationSet("stratified_random", size=settings.simulation_set_windows, seed=job.seed),
         actions=ACTIONS,
-        board=board_of(job, folder),
+        board=board,
     )
     return history
 
@@ -308,7 +318,7 @@ SERIES_LEARNING_RATE = 0.025
 SERIES_BATCH_SIZE = 32
 
 
-def train_time_series(job: Job, search: gnn.BoltzmannSearch, training: Training, folder: Path,
+def train_time_series(job: Job, search: gnn.BoltzmannSearch, training: Training, board: gnn.Board,
                       quick_check: bool) -> dict:
     name = SERIES[job.dataset]
     data = time_series.series_data(name, *time_series.load_series(name), job.seed, SERIES_BATCH_SIZE)
@@ -328,7 +338,7 @@ def train_time_series(job: Job, search: gnn.BoltzmannSearch, training: Training,
         simulation_set=gnn.SimulationSet("stratified_random", fraction=1.0, source=data.simulation_source,
                                          seed=job.seed),
         actions=ACTIONS,
-        board=board_of(job, folder),
+        board=board,
     )
     return history
 
@@ -375,7 +385,7 @@ def train(job: Job, folder: Path, quick_check: bool) -> dict:
     dataset = DATASETS[job.dataset]
     training = quick_check_training(dataset.training) if quick_check else dataset.training
     started = time.time()
-    history = dataset.train(job, search_of(job, training), training, folder, quick_check)
+    history = dataset.train(job, search_of(job, training), training, board_of(job, folder), quick_check)
     torch.save(history, folder / "history.pt")
     measure = history[dataset.judged_by]
     return {

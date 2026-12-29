@@ -1,5 +1,6 @@
 """Unit tests for learning-based simulation scores."""
 
+import math
 import sys
 from pathlib import Path
 from unittest.mock import patch
@@ -17,12 +18,22 @@ from growingnn.core.config import RunningConfig
 from growingnn.simulation.score_functions.score_by_learning import (
     AccuracyMetric,
     accuracy_difference_smoothed_by_logarithm,
+    accuracy_smoothed_by_logarithm,
+    loss_and_accuracy_on_scored_examples,
+    loss_gain_on_a_logarithmic_scale,
+    loss_smoothed_by_logarithm,
     parse_accuracy_metric,
     score_acc,
     score_accuracy_difference_log,
+    score_accuracy_gain_log,
+    score_accuracy_log,
     score_loss,
+    score_loss_gain_log,
+    score_loss_log,
 )
 from growingnn.simulation.score_functions.simulation_score import SimulationScore
+
+_SCORING_TRAINING = "growingnn.simulation.score_functions.score_by_learning.run_simulation_scoring_gradient_descent"
 
 
 def _running_config(accuracy_metric: AccuracyMetric | str = AccuracyMetric.VAL_ACC) -> RunningConfig:
@@ -226,3 +237,110 @@ def test_score_accuracy_difference_log_runs_with_a_real_scoring_training():
     cfg.criterion = nn.CrossEntropyLoss()  # train_generations always sets it
 
     assert 0.0 <= score_accuracy_difference_log(nn.Linear(4, 2), cfg) <= 1.0
+
+
+@pytest.mark.parametrize(("accuracy", "expected"), [(0.0, 0.0), (0.10, 0.520), (0.50, 0.852), (0.80, 0.952), (1.0, 1.0)])
+def test_accuracy_log_smooths_the_accuracy_by_a_logarithm_between_0_and_1(accuracy, expected):
+    assert accuracy_smoothed_by_logarithm(accuracy) == pytest.approx(expected, abs=1e-3)
+
+
+def test_accuracy_log_spreads_low_accuracies_and_pulls_high_ones_together():
+    low_step = accuracy_smoothed_by_logarithm(0.11) - accuracy_smoothed_by_logarithm(0.10)
+    high_step = accuracy_smoothed_by_logarithm(0.81) - accuracy_smoothed_by_logarithm(0.80)
+
+    assert low_step > 5 * high_step > 0
+
+
+def test_score_accuracy_log_smooths_the_accuracy_after_the_scoring_training():
+    cfg = _running_config()
+
+    with patch(_SCORING_TRAINING, return_value=(None, {"val_acc": [0.2, 0.47]})):
+        result = score_accuracy_log(nn.Linear(4, 2), cfg)
+
+    assert result == pytest.approx(accuracy_smoothed_by_logarithm(0.47))
+
+
+@pytest.mark.parametrize(("loss", "expected"), [(0.0, 1.0), (1.0, 0.5), (3.0, 1 / 3), (7.0, 0.25)])
+def test_loss_log_uses_the_formula_of_the_parameter_score_with_the_loss(loss, expected):
+    assert loss_smoothed_by_logarithm(loss) == pytest.approx(expected)
+
+
+def test_score_loss_log_reads_the_loss_the_scores_are_set_to_read():
+    for metric, history in ((AccuracyMetric.VAL_ACC, {"val_loss": [3.0], "train_loss": [9.0]}),
+                            (AccuracyMetric.TRAIN_ACC, {"val_loss": [9.0], "train_loss": [3.0]})):
+        with patch(_SCORING_TRAINING, return_value=(None, history)):
+            assert score_loss_log(nn.Linear(4, 2), _running_config(metric)) == pytest.approx(1 / 3)
+
+
+@pytest.mark.parametrize(
+    ("loss_before", "loss_after", "expected"),
+    [(2.0, 2.0, 0.5), (2.0, 1.8, 0.576), (2.0, 1.0, 1.0), (2.0, 0.5, 1.0), (2.0, 4.0, 0.0), (2.0, 9.0, 0.0)],
+)
+def test_loss_gain_log_counts_how_many_times_lower_the_loss_is(loss_before, loss_after, expected):
+    assert loss_gain_on_a_logarithmic_scale(loss_before, loss_after) == pytest.approx(expected, abs=1e-3)
+
+
+def test_loss_gain_log_scores_the_same_relative_change_the_same_at_every_loss():
+    assert loss_gain_on_a_logarithmic_scale(0.4, 0.36) == pytest.approx(loss_gain_on_a_logarithmic_scale(4.0, 3.6))
+
+
+def test_a_loss_that_is_not_a_number_stays_not_a_number_so_the_search_can_leave_the_candidate_out():
+    assert math.isnan(loss_gain_on_a_logarithmic_scale(2.0, float("nan")))
+    assert math.isnan(loss_smoothed_by_logarithm(float("nan")))
+    assert math.isnan(accuracy_smoothed_by_logarithm(float("nan")))
+
+
+def test_the_gain_scores_compare_the_candidate_with_the_network_the_search_started_from():
+    cfg = _running_config()
+    cfg.simulation_loss_before_search, cfg.simulation_accuracy_before_search = 2.0, 0.60
+    history = {"val_acc": [0.61], "val_loss": [1.8]}
+
+    with patch(_SCORING_TRAINING, return_value=(None, history)):
+        accuracy_gain = score_accuracy_gain_log(nn.Linear(4, 2), cfg)
+        loss_gain = score_loss_gain_log(nn.Linear(4, 2), cfg)
+
+    assert accuracy_gain == pytest.approx(accuracy_difference_smoothed_by_logarithm(0.01))
+    assert loss_gain == pytest.approx(loss_gain_on_a_logarithmic_scale(2.0, 1.8))
+
+
+def test_a_candidate_that_ends_where_the_network_was_scores_one_half_whatever_the_action_did_first():
+    """Unlike the accuracy difference, the gain does not look at the accuracy right after the action."""
+    cfg = _running_config()
+    cfg.simulation_accuracy_before_search = 0.60
+
+    with patch("growingnn.simulation.score_functions.score_by_learning._evaluate") as accuracy_right_after_the_action, \
+            patch(_SCORING_TRAINING, return_value=(None, {"val_acc": [0.60]})):
+        result = score_accuracy_gain_log(nn.Linear(4, 2), cfg)
+
+    assert result == 0.5
+    accuracy_right_after_the_action.assert_not_called()
+
+
+def test_the_gain_scores_say_what_is_missing_when_the_network_was_not_measured():
+    cfg = _running_config()
+
+    with pytest.raises(ValueError, match="simulation_accuracy_before_search"):
+        score_accuracy_gain_log(nn.Linear(4, 2), cfg)
+    with pytest.raises(ValueError, match="simulation_loss_before_search"):
+        score_loss_gain_log(nn.Linear(4, 2), cfg)
+
+
+def test_the_network_is_measured_on_the_examples_the_scores_read():
+    model = nn.Linear(4, 2)
+    for metric, loader_name in ((AccuracyMetric.VAL_ACC, "sim_val_loader"), (AccuracyMetric.TRAIN_ACC, "sim_train_loader")):
+        cfg = _running_config(metric)
+        with patch("growingnn.simulation.score_functions.score_by_learning._evaluate", return_value=(1.7, 0.4)) as measured:
+            assert loss_and_accuracy_on_scored_examples(model, cfg) == (1.7, 0.4)
+        assert measured.call_args.args[1] is getattr(cfg, loader_name)
+
+
+def test_the_new_scores_run_with_a_real_scoring_training():
+    torch.manual_seed(0)
+    cfg = _running_config()
+    cfg.device = "cpu"
+    cfg.criterion = nn.CrossEntropyLoss()
+    cfg.simulation_loss_before_search, cfg.simulation_accuracy_before_search = \
+        loss_and_accuracy_on_scored_examples(nn.Linear(4, 2), cfg)
+
+    for score in (score_accuracy_log, score_accuracy_gain_log, score_loss_log, score_loss_gain_log):
+        assert 0.0 <= score(nn.Linear(4, 2), cfg) <= 1.0

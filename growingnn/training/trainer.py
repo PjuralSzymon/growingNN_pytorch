@@ -14,6 +14,7 @@ from growingnn.actions.utils.best_difference import choose_examples_to_measure_c
 from growingnn.core.config import RunningConfig
 from growingnn.core.traced_model import TracedModel
 from growingnn.core.logger import logger
+from growingnn.simulation.score_functions.score_by_learning import loss_and_accuracy_on_scored_examples
 from growingnn.simulation.simulation_set import sample_loaders
 from growingnn.training.gradient_descent import _evaluate, gradient_descent
 from growingnn.training.task import ClassificationTask, Task
@@ -144,6 +145,10 @@ def train_generations(
             quiet=config.quiet,
             generations=config.generations,
         ):
+            score = config.simulation_score
+            if score is not None and score.compares_candidates_with_the_network():
+                config.simulation_loss_before_search, config.simulation_accuracy_before_search = \
+                    loss_and_accuracy_on_scored_examples(traced.gm, config)
             action, _, _ = config.simulation_alg.get_action(copy.deepcopy(traced), config)
             if action is None:
                 logger.warning("Generation %s no action executed", generation)

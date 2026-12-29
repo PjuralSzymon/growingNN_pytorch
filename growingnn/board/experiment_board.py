@@ -284,6 +284,10 @@ class ExperimentBoard:
             "weight_acc": "accuracy",
             "weight_loss": "loss",
             "weight_acc_difference_log": "accuracyDifferenceLog",
+            "weight_acc_log": "accuracyLog",
+            "weight_acc_gain_log": "accuracyGainLog",
+            "weight_loss_log": "lossLog",
+            "weight_loss_gain_log": "lossGainLog",
             "weight_time": "time",
             "weight_countW": "paramCount",
         }

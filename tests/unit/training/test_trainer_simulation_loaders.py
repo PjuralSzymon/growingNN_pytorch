@@ -18,7 +18,8 @@ import growingnn.core.config
 growingnn.core.config.ENABLE_LOGGING = False
 
 from growingnn.core.config import RunningConfig
-from growingnn.simulation.simulation_schedulers import NeverSimulationScheduler
+from growingnn.simulation.score_functions.simulation_score import SimulationScore
+from growingnn.simulation.simulation_schedulers import AlwaysSimulationScheduler, NeverSimulationScheduler
 from growingnn.training.lr_scheduler_action import ActionLearningRateScheduler, LearningRateScheduler, ScheduleMode
 from growingnn.training.stoppers import StopperMode, TrainingStopper
 from growingnn.training.trainer import train_generations
@@ -126,3 +127,41 @@ def test_the_search_calculates_differences_from_the_validation_data_and_the_last
     inputs, targets = cfg.examples_to_measure_change  # the whole first batch, which has fewer than 100 examples
     assert torch.equal(inputs, x[12:]) and torch.equal(targets, y[12:])
     assert cfg.loss_before_search == summary["val_loss"][-1]
+
+
+class _SearchThatRemembersWhatTheTrainerMeasured:
+    """Stands in for a search: it chooses no action and keeps what the trainer measured for it."""
+
+    def __init__(self) -> None:
+        self.measured = []
+
+    def get_action(self, traced, config):
+        self.measured.append((config.simulation_loss_before_search, config.simulation_accuracy_before_search))
+        return None, 0, 0
+
+
+def _run_with_one_search(score: SimulationScore) -> _SearchThatRemembersWhatTheTrainerMeasured:
+    x, y = torch.randn(16, 3, 32, 32), torch.randint(0, 2, (16,))
+    loader = DataLoader(TensorDataset(x[:12], y[:12]), batch_size=4)
+    simulation_loader = DataLoader(TensorDataset(x[12:], y[12:]), batch_size=4)
+    search = _SearchThatRemembersWhatTheTrainerMeasured()
+    cfg = RunningConfig(generations=2, epochs=1, criterion=nn.CrossEntropyLoss(), quiet=True, device="cpu",
+                        simulation_alg=search, simulation_scheduler=AlwaysSimulationScheduler(0.0, 1),
+                        simulation_score=score)
+    train_generations(_TinyNet(), loader, simulation_loader, cfg, sim_train_loader=loader,
+                      sim_val_loader=simulation_loader)
+    return search
+
+
+def test_the_trainer_measures_the_network_before_a_search_when_a_score_compares_candidates_with_it():
+    search = _run_with_one_search(SimulationScore(weight_acc=0.0, weight_loss_gain_log=1.0))
+
+    loss, accuracy = search.measured[0]
+    assert loss > 0.0 and 0.0 <= accuracy <= 1.0
+
+
+def test_the_trainer_does_not_measure_the_network_for_the_other_scores():
+    """So runs with the scores that existed before draw the same random numbers as before."""
+    search = _run_with_one_search(SimulationScore(weight_acc=1.0, weight_loss_log=1.0, weight_countW=0.1))
+
+    assert search.measured[0] == (None, None)

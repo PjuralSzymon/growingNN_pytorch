@@ -290,3 +290,18 @@ def test_draw_architecture_reads_a_plain_module(tmp_path):
     path = gnn.draw_architecture(_ThreeLayers(), tmp_path / "network.svg")
 
     assert b"<svg" in path.read_bytes()
+
+
+def test_the_score_passes_every_part_to_the_search_under_its_own_weight():
+    score = gnn.Score(accuracy=0.0, accuracy_log=0.1, accuracy_gain_log=0.2, loss_log=0.3, loss_gain_log=0.4,
+                      parameters=0.05).simulation_score()
+
+    assert score.weights == {"weight_acc": 0.0, "weight_loss": 0.0, "weight_acc_difference_log": 0.0,
+                             "weight_acc_log": 0.1, "weight_acc_gain_log": 0.2, "weight_loss_log": 0.3,
+                             "weight_loss_gain_log": 0.4, "weight_time": 0.0, "weight_countW": 0.05}
+
+
+def test_the_new_parts_of_the_score_are_off_by_default():
+    score = gnn.Score()
+
+    assert (score.accuracy_log, score.accuracy_gain_log, score.loss_log, score.loss_gain_log) == (0.0, 0.0, 0.0, 0.0)

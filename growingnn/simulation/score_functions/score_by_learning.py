@@ -78,15 +78,109 @@ def score_acc(
     return _final_value(history[acc_key], running_config)
 
 
+def score_accuracy_log(
+    model: nn.Module | fx.GraphModule,
+    running_config: RunningConfig,
+) -> float:
+    """The accuracy of the candidate after its scoring training, smoothed by a logarithm to lie between 0 and 1
+    (``accuracy_smoothed_by_logarithm``). It orders candidates as ``score_acc`` does and changes how far apart they
+    lie: low accuracies are spread, high ones pulled together."""
+    return accuracy_smoothed_by_logarithm(score_acc(model, running_config))
+
+
+def accuracy_smoothed_by_logarithm(accuracy: float) -> float:
+    """log(1 + SCALE x a) / log(1 + SCALE) for an accuracy a between 0 and 1.
+
+    SCALE is ``ACCURACY_DIFFERENCE_LOGARITHM_SCALE``, the same as for the accuracy difference. An accuracy of 0 scores
+    0, 10% scores 0.52, 50% scores 0.85 and 100% scores 1.
+    """
+    scale = config.ACCURACY_DIFFERENCE_LOGARITHM_SCALE
+    return math.log1p(scale * min(max(accuracy, 0.0), 1.0)) / math.log1p(scale)
+
+
 def score_loss(
     model: nn.Module | fx.GraphModule,
     running_config: RunningConfig,
 ) -> float:
+    loss = _loss_after_scoring_training(model, running_config)
+    return min(1.0 / (max(loss, 1e-8) + 1), 1.0)
+
+
+def _loss_after_scoring_training(
+    model: nn.Module | fx.GraphModule,
+    running_config: RunningConfig,
+) -> float:
+    """The loss of the candidate after its scoring training: the mean of the last ``average_last_epochs`` epochs.
+    The scoring training changes *model* in place."""
     metric = _accuracy_metric(running_config)
     _, loss_key = _history_keys(metric)
     _, history = run_simulation_scoring_gradient_descent(model, running_config)
-    loss = _final_value(history[loss_key], running_config)
-    return min(1.0 / (max(loss, 1e-8) + 1), 1.0)
+    return _final_value(history[loss_key], running_config)
+
+
+def score_loss_log(
+    model: nn.Module | fx.GraphModule,
+    running_config: RunningConfig,
+) -> float:
+    """The loss of the candidate after its scoring training, on a logarithmic scale between 0 and 1
+    (``loss_smoothed_by_logarithm``). It orders candidates as ``score_loss`` does and changes how far apart they
+    lie."""
+    return loss_smoothed_by_logarithm(_loss_after_scoring_training(model, running_config))
+
+
+def loss_smoothed_by_logarithm(loss: float) -> float:
+    """1 / (1 + log2(1 + loss)): the formula of the parameter score (``score_count_weights``) with 1 + loss in place
+    of the growth of the network.
+
+    A loss of 0 scores 1, a loss of 1 scores 0.5, 3 scores 0.33 and 7 scores 0.25.
+    """
+    return 1.0 / (1.0 + math.log2(1.0 + max(loss, 0.0)))
+
+
+def score_accuracy_gain_log(
+    model: nn.Module | fx.GraphModule,
+    running_config: RunningConfig,
+) -> float:
+    """How much higher the accuracy of the candidate after its scoring training is than the accuracy of the network
+    the search started from, on the same examples, smoothed by ``accuracy_difference_smoothed_by_logarithm``: 0.5
+    when the candidate ends where the network was, above 0.5 when it ends higher, below when it ends lower.
+
+    ``score_accuracy_difference_log`` counts from the accuracy right after the action instead. It sees only the
+    scoring training, so an action that lowers the accuracy first gets its way back counted as a rise. This score
+    does not: every candidate of a search is compared with the same accuracy.
+    """
+    accuracy_before_search = running_config.simulation_accuracy_before_search
+    if accuracy_before_search is None:
+        raise ValueError("score_accuracy_gain_log needs running_config.simulation_accuracy_before_search, the accuracy "
+                         "of the network the search starts from; the trainer measures it before every search.")
+    return accuracy_difference_smoothed_by_logarithm(score_acc(model, running_config) - accuracy_before_search)
+
+
+def score_loss_gain_log(
+    model: nn.Module | fx.GraphModule,
+    running_config: RunningConfig,
+) -> float:
+    """How many times lower the loss of the candidate after its scoring training is than the loss of the network the
+    search started from, on the same examples, on a logarithmic scale between 0 and 1
+    (``loss_gain_on_a_logarithmic_scale``): 0.5 for the same loss, above 0.5 for a lower one."""
+    loss_before_search = running_config.simulation_loss_before_search
+    if loss_before_search is None:
+        raise ValueError("score_loss_gain_log needs running_config.simulation_loss_before_search, the loss of the "
+                         "network the search starts from; the trainer measures it before every search.")
+    return loss_gain_on_a_logarithmic_scale(loss_before_search, _loss_after_scoring_training(model, running_config))
+
+
+def loss_gain_on_a_logarithmic_scale(loss_before: float, loss_after: float) -> float:
+    """0.5 + 0.5 x log2(loss before / loss after), kept between 0 and 1.
+
+    The same loss scores 0.5, a loss 10% lower 0.576, half the loss or less 1, twice the loss or more 0. The same
+    relative change scores the same at every loss, as the parameter score does for the size of the network. A loss
+    that is not a number stays not a number, so the search can leave a failed training out.
+    """
+    if not math.isfinite(loss_after):
+        return float("nan")
+    times_lower = max(loss_before, 1e-8) / max(loss_after, 1e-8)
+    return min(1.0, max(0.0, 0.5 + 0.5 * math.log2(times_lower)))
 
 
 def score_accuracy_difference_log(
@@ -122,23 +216,24 @@ def _accuracy_change_during_scoring_training(
     """
     metric = _accuracy_metric(running_config)
     acc_key, _ = _history_keys(metric)
-    accuracy_before = _accuracy_before_scoring_training(model, running_config, metric)
+    _loss_before, accuracy_before = loss_and_accuracy_on_scored_examples(model, running_config)
     _, history = run_simulation_scoring_gradient_descent(model, running_config)
     accuracy_after = _final_value(history[acc_key], running_config)
     return accuracy_after - accuracy_before
 
 
-def _accuracy_before_scoring_training(
+def loss_and_accuracy_on_scored_examples(
     model: nn.Module | fx.GraphModule,
     running_config: RunningConfig,
-    metric: AccuracyMetric,
-) -> float:
-    """The accuracy of *model* before its scoring training, on the simulation examples the score reads after it.
+) -> tuple[float, float]:
+    """The loss and the accuracy of *model* as it is, without any training, on the simulation examples the scores
+    read after a scoring training: the validation part of the simulation set, or its training part when the scores
+    use the training accuracy.
 
-    With the training accuracy, the history measures it while training (in training mode); here it is measured in
-    evaluation mode, as no training has happened yet.
+    With the training accuracy, the history of a scoring training measures while training (in training mode); here
+    the model is measured in evaluation mode, as no training has happened.
     """
+    metric = _accuracy_metric(running_config)
     loader = running_config.sim_train_loader if metric is AccuracyMetric.TRAIN_ACC else running_config.sim_val_loader
     device = torch.device(running_config.device)
-    _loss, accuracy = _evaluate(model.to(device), loader, running_config.criterion, device, running_config.task)
-    return accuracy
+    return _evaluate(model.to(device), loader, running_config.criterion, device, running_config.task)

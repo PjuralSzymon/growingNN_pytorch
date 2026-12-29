@@ -80,7 +80,18 @@ class Score:
     - *accuracy*: the validation accuracy after the scoring training;
     - *loss*: 1 / (validation loss + 1) after the scoring training;
     - *accuracy_difference_log*: how much the validation accuracy changes during the scoring training, smoothed by
-      a logarithm, which spreads the small changes: 0.5 for no change, 0.575 for a rise of 1 point, 0.760 for 10;
+      a logarithm, which spreads the small changes: 0.5 for no change, 0.575 for a rise of 1 point, 0.760 for 10.
+      It counts from the accuracy right after the action, so an action that lowers the accuracy first scores its way
+      back as a rise (report 026); *accuracy_gain_log* does not have this fault;
+    - *accuracy_log*: the validation accuracy after the scoring training, smoothed by the same logarithm: 0 for 0%,
+      0.52 for 10%, 0.85 for 50%, 1 for 100%;
+    - *accuracy_gain_log*: how much higher that accuracy is than the accuracy of the network before the action,
+      smoothed by the same logarithm: 0.5 when the candidate ends where the network was, 0.575 one point above it,
+      0.425 one point below;
+    - *loss_log*: 1 / (1 + log2(1 + validation loss)) after the scoring training: 1 for a loss of 0, 0.5 for 1,
+      0.33 for 3;
+    - *loss_gain_log*: how many times lower that loss is than the loss of the network before the action, on a
+      logarithmic scale: 0.5 for the same loss, 1 for half the loss or less, 0 for twice the loss or more;
     - *parameters*: 1 / (1 + log2(parameters after the action / parameters before it)): 1 for a candidate that adds
       nothing, 0.5 for one twice as large, the same at every size of the network. Even a small weight makes the
       networks much smaller: on CIFAR-10 a weight of 0.1 next to the accuracy stopped the growth (Experiment 038).
@@ -93,11 +104,17 @@ class Score:
     accuracy_difference_log: float = 0.0
     parameters: float = 0.0
     average_last_epochs: int = 1
+    accuracy_log: float = 0.0
+    accuracy_gain_log: float = 0.0
+    loss_log: float = 0.0
+    loss_gain_log: float = 0.0
 
     def simulation_score(self) -> SimulationScore:
         return SimulationScore(weight_acc=self.accuracy, weight_loss=self.loss,
                                weight_acc_difference_log=self.accuracy_difference_log, weight_countW=self.parameters,
-                               average_last_epochs=self.average_last_epochs)
+                               average_last_epochs=self.average_last_epochs, weight_acc_log=self.accuracy_log,
+                               weight_acc_gain_log=self.accuracy_gain_log, weight_loss_log=self.loss_log,
+                               weight_loss_gain_log=self.loss_gain_log)
 
 
 @dataclass(frozen=True)

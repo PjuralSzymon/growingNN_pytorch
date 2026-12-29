@@ -166,3 +166,34 @@ def test_score_and_train_uses_the_log_accuracy_difference_when_it_is_the_only_te
 
 def test_the_parameter_weight_is_zero_unless_asked_for():
     assert SimulationScore().weights["weight_countW"] == 0.0
+
+
+@pytest.mark.parametrize("term", ["weight_acc_log", "weight_acc_gain_log", "weight_loss_log", "weight_loss_gain_log"])
+def test_score_and_train_returns_the_copy_trained_by_each_new_learning_term(monkeypatch, term):
+    import torch
+    from types import SimpleNamespace
+
+    def fake_score(model, cfg):
+        with torch.no_grad():
+            model.weight.fill_(4.0)  # stands in for the scoring training of the term
+        return 0.7
+
+    monkeypatch.setitem(SimulationScore._SCORE_FUNCTIONS, term, fake_score)
+    scorer = SimulationScore(weight_acc=0.0, **{term: 1.0})
+
+    score, trained = scorer.score_and_train(torch.nn.Linear(2, 2), SimpleNamespace(experiment_board=None))
+
+    assert score == 0.7
+    assert torch.equal(trained.weight, torch.full((2, 2), 4.0))
+
+
+def test_the_new_learning_terms_are_off_unless_asked_for():
+    weights = SimulationScore().weights
+    assert [weights[term] for term in ("weight_acc_log", "weight_acc_gain_log", "weight_loss_log", "weight_loss_gain_log")] == [0.0] * 4
+
+
+def test_only_the_gain_terms_compare_a_candidate_with_the_network_the_search_started_from():
+    assert not SimulationScore().compares_candidates_with_the_network()
+    assert not SimulationScore(weight_acc=0.0, weight_acc_log=1.0, weight_loss_log=1.0, weight_countW=0.1).compares_candidates_with_the_network()
+    assert SimulationScore(weight_acc=0.0, weight_acc_gain_log=1.0).compares_candidates_with_the_network()
+    assert SimulationScore(weight_acc=0.0, weight_loss_gain_log=1.0).compares_candidates_with_the_network()

@@ -50,6 +50,8 @@ TIME_EFFICIENCY_WEIGHT = 1.0
 # score_accuracy_difference_log: the change d of the accuracy during the scoring training becomes
 # 0.5 + 0.5 x sign(d) x log(1 + SCALE x |d|) / log(1 + SCALE). With 100 a rise of 1 point scores 0.575, 2 points 0.619,
 # 5 points 0.694, 10 points 0.760, and no change 0.5. A larger scale spreads the small changes further apart.
+# score_accuracy_gain_log smooths its difference the same way, and score_accuracy_log uses the same scale for the
+# accuracy itself: log(1 + SCALE x accuracy) / log(1 + SCALE).
 ACCURACY_DIFFERENCE_LOGARITHM_SCALE = 100.0
 
 # Monte Carlo tree search (architecture simulation)
@@ -211,6 +213,13 @@ class RunningConfig:
         # The parameters of the network a search starts from. The parameter score of every candidate of the search
         # compares the candidate's parameters with these (score_efficiency.score_count_weights).
         self.parameters_before_search: int | None = None
+        # The loss and the accuracy of the network a search starts from, on the simulation examples the scores read
+        # (score_by_learning.loss_and_accuracy_on_scored_examples). The scores that compare a candidate with that
+        # network use them (score_loss_gain_log, score_accuracy_gain_log). The trainer measures them before a search
+        # only when such a score has a weight. Not the same as loss_before_search above, which is the validation
+        # loss of the training.
+        self.simulation_loss_before_search: float | None = None
+        self.simulation_accuracy_before_search: float | None = None
 
     def optimizer_built_for(self, model: nn.Module) -> torch.optim.Optimizer | None:
         """The optimizer the user sent, built again for *model*: the same class with the same settings.
