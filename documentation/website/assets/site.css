@@ -93,6 +93,8 @@ button, input { font: inherit; }
 .nav-group a { border-radius: 7px; color: var(--muted); font-size: 12px; line-height: 1.4; padding: 7px 10px; }
 .nav-group a:hover { background: var(--panel-soft); color: var(--text); }
 .nav-group a.active { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.nav-group a.not-yet-shown { background: color-mix(in srgb, var(--mint) 26%, transparent); color: var(--text); }
+.nav-group a.not-yet-shown.active { background: color-mix(in srgb, var(--mint) 48%, transparent); }
 .nav-group a.nav-special { color: var(--text); font-weight: 700; }
 .nav-subgroup { border-left: 1px solid var(--border); display: grid; margin: 10px 0 16px 10px; padding-left: 7px; }
 .nav-subgroup > span { color: var(--muted); font: 9px "DM Mono", monospace; letter-spacing: .08em; padding: 3px 10px 5px; text-transform: uppercase; }

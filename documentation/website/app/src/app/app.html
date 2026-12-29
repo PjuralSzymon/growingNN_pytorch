@@ -63,7 +63,7 @@
               <div class="nav-subgroup">
                 <span>{{ group.category }}</span>
                 @for (page of group.pages; track page.slug) {
-                  <a [routerLink]="'/' + page.slug + '/'" routerLinkActive="active" (click)="closeSidebar()">{{ page.title }}</a>
+                  <a [class.not-yet-shown]="isNotYetShown(page)" [routerLink]="'/' + page.slug + '/'" routerLinkActive="active" (click)="closeSidebar()">{{ page.title }}</a>
                 }
               </div>
             }

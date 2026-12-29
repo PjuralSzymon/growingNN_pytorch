@@ -38,6 +38,8 @@ Copy the latest file under `content/experiments`. Give it the next three-digit n
 
 Add the number to a group in `content/experiments/groups.json`. The navigation shows the reports under the names of their groups.
 
+The reports listed in `content/experiments/not-yet-shown.json` are green in the navigation. Add the number of a new report there, for example `["020", "024"]`, and empty the list to `[]` after the meeting where they were shown.
+
 Use these sections:
 
 1. Goal
