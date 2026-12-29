@@ -27,37 +27,44 @@ The scores. Every run gives one of these parts of ``gnn.Score`` the weight 1; th
     loss_gain_log             how many times lower the loss is than that of the network before the action, on a
                               logarithmic scale [log loss difference]
 
-The weight of the size (``gnn.Score(parameters=...)``): 0, 0.005, 0.01 and 0.05. 0 is the reference of every score.
-0.005 and 0.01 lie just below and just above the weight that asks as much accuracy for a network twice as large as a
-scoring training showed for it in Experiment 038 (about 0.007). 0.1 and more are known to stop the growth.
+The weight of the size (``gnn.Score(parameters=...)``): 0, 0.005, 0.01, 0.02 and 0.05. 0 is the reference of every
+score. 0.005 and 0.01 lie just below and just above the weight that asks as much accuracy for a network twice as large
+as a scoring training showed for it in Experiment 038 (about 0.007). 0.02 stands between 0.01 and 0.05, so that the
+weight at which the growth stops is not missed between them, as it was missed below 0.1 in Experiment 038. 0.1 and
+more are known to stop the growth.
 
 The datasets, each from a start network that is clearly too small, each for 15 generations, so that a network has
 the time to stop growing by itself:
 
-    mnist        the start network of the CIFAR-10 growth regression with one input channel (760 parameters), 15
-                 generations of 30 epochs, SGD at 0.1 with one cosine over the 450 epochs, a CCS simulation set of
-                 10% of the training images, small rotations and shifts
-    cifar10      the CIFAR-10 growth regression: 904 parameters, otherwise the same, with crops, mirroring and
-                 random erasing
+    cifar10      the CIFAR-10 growth regression: 904 parameters, 15 generations of 30 epochs, SGD at 0.1 with one
+                 cosine over the 450 epochs, a CCS simulation set of 10% of the training images, crops, mirroring
+                 and random erasing
     cifar100     the same with 100 classes (1,624 parameters at the start)
-    tinystories  the 4-wide convolution start of Experiment 020 (8,328 parameters) on all of TinyStories, 15
-                 generations of 10 epochs of 100,000 windows, AdamW at 0.01 with one cosine to 0.0001
+    tinystories  the one-token start of Experiment 020 (8,196 parameters: a token vector 4 wide, a norm and the
+                 output layer; it reads only the current token) on all of TinyStories, 15 generations of 10 epochs
+                 of 100,000 windows, AdamW at 0.01 with one cosine to 0.0001
+
+The one-token start is the smallest start network of Experiment 020 and the one that grew the most there: with the
+attention and feed-forward actions, which are on here too, it went from 8,196 to 81 thousand parameters on average
+and to a validation loss of 2.71 (3.94 without them). Experiment 026 started TinyStories from the 4-wide convolution
+start instead, so its TinyStories runs are not the reference of these.
 
 The search is the Boltzmann search with its defaults on the images. On TinyStories it scores a candidate after 2
 epochs on 5,000 windows and makes at most 400 measurements in one search, as in Experiments 020 and 026.
 
 The temperatures. Every dataset runs with 0.0025, the temperature of every experiment so far, and with one other:
 
-    mnist, cifar10, cifar100    0.0025 and 0.005
-    tinystories                 0.0025 and 0.0005
+    cifar10, cifar100    0.0025 and 0.005
+    tinystories          0.0025 and 0.0005
 
 0.005 is the only other temperature with whole trainings behind it (report 023), and a temperature that is too high
 is the mild mistake: in the replays of Experiment 032 the search gained 1.86 points over a random action at 0.0025
 and 1.71 at 0.005. On TinyStories the loss scores lie 0.3 to 1.6 temperatures apart at 0.0025, so there the lower
-0.0005 is not a greedy search. The temperature also divides the prescore, so ``prescore_weight`` follows it (1.6
+0.0005 is not a greedy search; this was measured from the convolution start of Experiment 026, not from the one-token
+start. The temperature also divides the prescore, so ``prescore_weight`` follows it (1.6
 times the temperature, which is the default at 0.0025): only the temperature changes.
 
-    672 runs = 7 scores x 4 weights of the size x 4 datasets x 2 temperatures x 3 seeds
+    630 runs = 7 scores x 5 weights of the size x 3 datasets x 2 temperatures x 3 seeds
 
 The rule, fixed before the first run. A run counts by its validation accuracy as the mean of the last 10 epochs (on
 TinyStories its validation loss, lower is better), its size by the parameters at the end. Three comparisons, each
@@ -80,7 +87,7 @@ generations. Every job writes only into the folders of its own runs, so jobs tha
 file. A finished run is not trained again, so a stopped job continues with the same command.
 
 <output>/summary.json is built on request, with ``--summary``, at any time during the experiment or after it: how
-many of the 672 runs are done, every finished run, and for every setting the means and the comparisons of the rule
+many of the 630 runs are done, every finished run, and for every setting the means and the comparisons of the rule
 so far. The jobs do not write it: it is one file for all of them, and building it reads every finished run.
 
 Run from the repository root. One job trains the runs it is given one after the other on one GPU; jobs that are
@@ -134,7 +141,7 @@ EPOCHS_THAT_SHOULD_BE_FLAT = 5  # the first-generation check says how much the l
 BASELINE_SCORE = "accuracy"
 SCORES = (BASELINE_SCORE, "accuracy_log", "accuracy_difference_log", "accuracy_gain_log", "loss", "loss_log",
           "loss_gain_log")
-SIZE_WEIGHTS = (0.0, 0.005, 0.01, 0.05)
+SIZE_WEIGHTS = (0.0, 0.005, 0.01, 0.02, 0.05)
 
 DEFAULT_SEARCH = gnn.BoltzmannSearch()
 DEFAULT_TEMPERATURE = DEFAULT_SEARCH.temperature
@@ -174,15 +181,22 @@ class Dataset:
     eden_hours: float  # of one run, estimated; no run of 15 generations was timed yet
 
 
+TINYSTORIES_START = "one_token_width4"  # of Experiment 020: 8,196 parameters, the smallest of its start networks
+
+
+def train_tinystories(job: Job, search: gnn.BoltzmannSearch, training: exp026.Training, board: gnn.Board,
+                      quick_check: bool) -> dict:
+    """TinyStories as in Experiment 026, but from the one-token start of Experiment 020."""
+    return exp026.train_tinystories(job, search, training, board, quick_check, start=TINYSTORIES_START)
+
+
 IMAGE_TRAINING = exp026.Training(generations=15, epochs=30, boltzmann_measurements=None, scoring_epochs=None)
 DATASETS = {
-    "mnist": Dataset(exp026.train_images, IMAGE_TRAINING, judged_by="val_acc", average_last_epochs=2,
-                     temperatures=(DEFAULT_TEMPERATURE, 0.005), eden_hours=6.0),
     "cifar10": Dataset(exp026.train_images, IMAGE_TRAINING, judged_by="val_acc", average_last_epochs=2,
                        temperatures=(DEFAULT_TEMPERATURE, 0.005), eden_hours=10.0),
     "cifar100": Dataset(exp026.train_images, IMAGE_TRAINING, judged_by="val_acc", average_last_epochs=2,
                         temperatures=(DEFAULT_TEMPERATURE, 0.005), eden_hours=10.0),
-    "tinystories": Dataset(exp026.train_tinystories,
+    "tinystories": Dataset(train_tinystories,
                            exp026.Training(generations=15, epochs=10, boltzmann_measurements=400,
                                            scoring_epochs=(2, 2)),
                            judged_by="val_loss", average_last_epochs=1,

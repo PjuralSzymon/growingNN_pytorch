@@ -1,4 +1,4 @@
-"""Experiment 027 grows four datasets with seven scores, four weights of the size and two temperatures, and
+"""Experiment 027 grows three datasets with seven scores, five weights of the size and two temperatures, and
 publishes every run as it finishes. Nothing is trained here."""
 
 import json
@@ -14,12 +14,12 @@ def _all_jobs():
                                    None, list(experiment.SEEDS))
 
 
-def test_the_experiment_has_672_runs_and_every_one_is_a_different_setting():
+def test_the_experiment_has_630_runs_and_every_one_is_a_different_setting():
     jobs = _all_jobs()
 
-    assert len(jobs) == 7 * 4 * 4 * 2 * 3 == 672
-    assert len(set(jobs)) == 672
-    assert len({job.folder(experiment.OUTPUT) for job in jobs}) == 672
+    assert len(jobs) == 7 * 5 * 3 * 2 * 3 == 630
+    assert len(set(jobs)) == 630
+    assert len({job.folder(experiment.OUTPUT) for job in jobs}) == 630
 
 
 def test_every_score_gives_one_part_the_weight_1_and_the_other_learning_parts_0():
@@ -37,8 +37,12 @@ def test_the_seven_scores_are_parts_the_library_has():
     assert len(experiment.SCORES) == 7 and experiment.SCORES[0] == "accuracy"
 
 
-def test_the_weights_of_the_size_are_the_reference_0_and_three_below_the_tenth_that_stopped_growth():
-    assert experiment.SIZE_WEIGHTS == (0.0, 0.005, 0.01, 0.05)
+def test_the_weights_of_the_size_are_the_reference_0_and_four_below_the_tenth_that_stopped_growth():
+    assert experiment.SIZE_WEIGHTS == (0.0, 0.005, 0.01, 0.02, 0.05)
+
+
+def test_the_datasets_are_the_two_cifars_and_tinystories():
+    assert list(experiment.DATASETS) == ["cifar10", "cifar100", "tinystories"]
 
 
 def test_every_dataset_runs_with_the_temperature_of_the_earlier_experiments_and_one_other():
@@ -48,7 +52,7 @@ def test_every_dataset_runs_with_the_temperature_of_the_earlier_experiments_and_
         assert dataset.temperatures[0] == default, name
         assert dataset.temperatures[1] != default, name
     assert experiment.DATASETS["tinystories"].temperatures == (0.0025, 0.0005)
-    assert all(experiment.DATASETS[name].temperatures == (0.0025, 0.005) for name in ("mnist", "cifar10", "cifar100"))
+    assert all(experiment.DATASETS[name].temperatures == (0.0025, 0.005) for name in ("cifar10", "cifar100"))
 
 
 def test_the_weight_of_the_prescore_follows_the_temperature_so_only_the_temperature_changes():
@@ -65,7 +69,7 @@ def test_the_weight_of_the_prescore_follows_the_temperature_so_only_the_temperat
 
 def test_the_images_keep_the_defaults_of_the_search_and_tinystories_limits_it_as_before():
     default = gnn.BoltzmannSearch()
-    for name in ("mnist", "cifar10", "cifar100"):
+    for name in ("cifar10", "cifar100"):
         search = experiment.search_of(experiment.Job(name, "accuracy", 0.0, 0.0025, 1), experiment.DATASETS[name].training)
         assert (search.max_rollouts, search.scoring_epochs) == (default.max_rollouts, default.scoring_epochs)
     tinystories = experiment.search_of(experiment.Job("tinystories", "loss", 0.0, 0.0025, 1),
@@ -81,17 +85,43 @@ def _parameter_count(model):
     return sum(parameter.numel() for parameter in model.parameters())
 
 
-def test_mnist_starts_from_the_network_of_the_regression_with_one_input_channel():
-    mnist = experiment.exp026.IMAGES["mnist"]
+def test_tinystories_starts_from_the_one_token_network_of_experiment_020_the_smallest_of_its_starts():
+    starts = experiment.exp026.exp020.STARTS
+    sizes = {name: _parameter_count(start.build()) for name, start in starts.items()}
 
-    assert _parameter_count(experiment.exp026.ImageStarter(mnist.classes, mnist.channels)) == 760
-    assert _parameter_count(experiment.exp026.ImageStarter(10)) == 904  # the CIFAR-10 start did not change
+    assert experiment.TINYSTORIES_START == "one_token_width4"
+    assert sizes[experiment.TINYSTORIES_START] == 8196 == min(sizes.values())
+
+
+class _TrainingThatRemembersItsStart:
+    """Stands in for the TinyStories training of Experiment 026 and keeps the start network it was asked for."""
+
+    def __init__(self) -> None:
+        self.start = None
+
+    def __call__(self, job, search, training, board, quick_check, start):
+        self.start = start
+        return {}
+
+
+def test_the_tinystories_training_is_that_of_experiment_026_from_the_one_token_start(monkeypatch):
+    training = _TrainingThatRemembersItsStart()
+    monkeypatch.setattr(experiment.exp026, "train_tinystories", training)
+
+    experiment.DATASETS["tinystories"].train(experiment.Job("tinystories", "loss", 0.0, 0.0025, 1), None, None, None, False)
+
+    assert training.start == "one_token_width4"
+
+
+def test_experiment_026_keeps_its_own_start_networks():
+    assert experiment.exp026.TINYSTORIES_START == "convolution_width4"
+    assert _parameter_count(experiment.exp026.ImageStarter(10)) == 904
 
 
 def test_jobs_come_seed_by_seed_so_that_every_finished_seed_is_a_whole_grid():
     jobs = _all_jobs()
 
-    assert [job.seed for job in jobs] == [1] * 224 + [2] * 224 + [3] * 224
+    assert [job.seed for job in jobs] == [1] * 210 + [2] * 210 + [3] * 210
     first_setting, second_setting = jobs[0], jobs[1]
     assert (first_setting.dataset, first_setting.score, first_setting.size_weight) == \
         (second_setting.dataset, second_setting.score, second_setting.size_weight)
@@ -107,8 +137,8 @@ def test_the_temperatures_of_a_command_keep_only_those_runs():
 def test_every_job_command_trains_exactly_one_run():
     commands = experiment.job_commands()
 
-    assert len(commands) == 672
-    assert commands[0].startswith("python -u -m experiments.exp027_scores_size_weights_temperatures --datasets mnist "
+    assert len(commands) == 630
+    assert commands[0].startswith("python -u -m experiments.exp027_scores_size_weights_temperatures --datasets cifar10 "
                                   "--scores accuracy --size-weights 0 --temperatures 0.0025 --seeds 1")
 
 
@@ -116,7 +146,7 @@ def test_a_quick_check_trains_one_run_of_every_score_on_every_dataset_with_a_wei
     jobs = experiment.quick_check_jobs(list(experiment.DATASETS), list(experiment.SCORES),
                                        list(experiment.SIZE_WEIGHTS), None)
 
-    assert len(jobs) == 4 * 7
+    assert len(jobs) == 3 * 7
     assert {(job.dataset, job.score) for job in jobs} == {(dataset, score) for dataset in experiment.DATASETS
                                                           for score in experiment.SCORES}
     assert all(job.size_weight > 0 and job.seed == 1 for job in jobs)
@@ -183,18 +213,18 @@ def test_a_lower_loss_counts_as_better_on_tinystories(tmp_path):
 
 
 def test_the_summary_of_a_running_experiment_already_holds_the_finished_runs(tmp_path):
-    _write_runs(tmp_path, [_run("mnist", "accuracy", 0.0, 0.0025, 1, 0.97, 5_000),
-                           _run("mnist", "accuracy_log", 0.0, 0.0025, 1, 0.96, 4_000)])
+    _write_runs(tmp_path, [_run("cifar100", "accuracy", 0.0, 0.0025, 1, 0.47, 5_000),
+                           _run("cifar100", "accuracy_log", 0.0, 0.0025, 1, 0.46, 4_000)])
 
     summary = experiment.summary(tmp_path)
 
-    assert (summary["status"], summary["done"], summary["total"]) == ("running", 2, 672)
+    assert (summary["status"], summary["done"], summary["total"]) == ("running", 2, 630)
     assert len(summary["runs"]) == 2 and len(summary["settings"]) == 2
-    assert _setting(summary, "mnist", "accuracy_log", 0.0, 0.0025)["against_accuracy"]["seeds"] == [1]
+    assert _setting(summary, "cifar100", "accuracy_log", 0.0, 0.0025)["against_accuracy"]["seeds"] == [1]
 
 
 def test_the_runs_of_a_quick_check_are_not_counted_as_runs_of_the_experiment(tmp_path):
-    _write_runs(tmp_path / "quick_check", [_run("mnist", "accuracy", 0.05, 0.0025, 1, 0.5, 800)])
+    _write_runs(tmp_path / "quick_check", [_run("cifar100", "accuracy", 0.05, 0.0025, 1, 0.5, 800)])
 
     assert experiment.summary(tmp_path)["done"] == 0
 
@@ -222,7 +252,7 @@ def _no_code_version():
 def test_every_finished_run_is_published_at_once_and_the_summary_can_be_built_while_others_still_run(tmp_path, monkeypatch):
     monkeypatch.setattr(experiment, "train", _result_without_training)
     monkeypatch.setattr(experiment.exp026, "code_version", _no_code_version)
-    jobs = [experiment.Job("mnist", "accuracy", 0.0, 0.0025, 1), experiment.Job("mnist", "accuracy", 0.0, 0.005, 1)]
+    jobs = [experiment.Job("cifar100", "accuracy", 0.0, 0.0025, 1), experiment.Job("cifar100", "accuracy", 0.0, 0.005, 1)]
 
     experiment.run_jobs(jobs[:1], tmp_path, quick_check=False)
 
@@ -240,7 +270,7 @@ def test_every_finished_run_is_published_at_once_and_the_summary_can_be_built_wh
 def test_jobs_write_only_into_the_folders_of_their_own_runs_so_parallel_jobs_share_no_file(tmp_path, monkeypatch):
     monkeypatch.setattr(experiment, "train", _result_without_training)
     monkeypatch.setattr(experiment.exp026, "code_version", _no_code_version)
-    job = experiment.Job("mnist", "accuracy", 0.0, 0.0025, 1)
+    job = experiment.Job("cifar100", "accuracy", 0.0, 0.0025, 1)
 
     experiment.run_jobs([job], tmp_path, quick_check=False)
 
