@@ -1,8 +1,8 @@
 """Build the Experiment 022 report: two simple functions of the difference d, and the best d derived from them.
 
 Trains nothing. ``--collect`` reads the result files of Experiments 024.1, 024.2, 024.5 and 024.6 and writes the snapshot (their
-scripts are in the commit c88ebf4; experiments/exp024_1_difference_of_copied_neurons.py is their short version);
-``--collect-growingnn`` reads only the runs of growingnn on CIFAR-10 again (Experiments 028 and 036), also while Experiment 036
+scripts are in the commit c88ebf4; experiments/exp022_difference_of_copied_neurons.py is their short version);
+``--collect-growingnn`` reads only the runs of growingnn on CIFAR-10 again (Experiments 028 and 022.1), also while Experiment 022.1
 is running; without both the report is built from the snapshot alone. The text is in experiment_022_report.md, where every [[name]] is filled in
 from here:
 
@@ -64,7 +64,7 @@ GROWN_BEFORE = RESULTS / "exp028_calculated_difference_cifar10"  # growingnn on 
 GROWN_NOW = RESULTS / "train_cifar10/runs/exp036_add_neurons_regression"
 REGRESSIONS_BEFORE = RESULTS / "train_cifar10/runs/exp019_export_regression/regression_after_widening_fix"
 SEEDS, EPOCHS_PER_GENERATION, LAST_EPOCHS = 5, 30, 10
-ALLOWED_LOSS_OF_THE_REGRESSION = 0.02  # below the lowest of the three earlier runs, the rule of Experiment 036
+ALLOWED_LOSS_OF_THE_REGRESSION = 0.02  # below the lowest of the three earlier runs, the rule of Experiment 022.1
 
 EXAMPLE = ("language", 16, 16)
 SHOWN_SIZES = (4, 16, 64)
@@ -1168,7 +1168,7 @@ def standard_error(values: list[float]) -> float:
 
 
 def verdict(differences: list[float]) -> str:
-    """Better or worse only when the mean difference is more than two standard errors away from zero, the rule of Experiment 036."""
+    """Better or worse only when the mean difference is more than two standard errors away from zero, the rule of Experiment 022.1."""
     if len(differences) < 3:
         return "too early to say"
     mean, error = 100 * statistics.mean(differences), standard_error(differences)

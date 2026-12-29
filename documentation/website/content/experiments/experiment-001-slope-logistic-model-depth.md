@@ -8,7 +8,7 @@ Raw output:
 
 `experiments/output/train_mnist/runs/exp001_slope_logistic_model_depth`
 
-Script: `experiments/train_mnist_exp001_slope_model_depth.py` — created 2026-07-28 23:50.
+Script: `experiments/exp001_slope_model_depth.py` — created 2026-07-28 23:50.
 
 Experiment runtime: oldest board output 2026-07-29 01:15, newest output 2026-07-30 01:15 — about `24 hours`. Recorded training time across all runs is about `25 hours 24 minutes`.
 

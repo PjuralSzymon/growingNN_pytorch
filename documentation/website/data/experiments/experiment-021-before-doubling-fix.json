@@ -1,5 +1,5 @@
 {
- "script": "experiments/exp024_tinystories_fixed_action_lists.py",
+ "script": "experiments/exp021_tinystories_fixed_action_lists.py",
  "results": "experiments/output/llm/runs/exp024_tinystories_fixed_action_lists",
  "status": "complete",
  "done": 24,

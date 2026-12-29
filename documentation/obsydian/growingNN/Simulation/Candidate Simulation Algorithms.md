@@ -147,7 +147,7 @@ Also cut earlier and never shipped in code: F-Race, BRUE, BAST, hill climbing, r
 
 Plus baselines: `montecarlo_alg.py`, `greedy_alg.py`, `random_alg.py`.
 
-Experiment 005 driver keep set: `experiments/train_mnist_exp005_simulation_algorithms.py`.
+Experiment 005 driver keep set: `experiments/exp005_simulation_algorithms.py`.
 
 ## Comparison with the original growingNN paper
 

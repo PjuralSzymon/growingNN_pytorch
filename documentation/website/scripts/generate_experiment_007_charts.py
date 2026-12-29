@@ -100,7 +100,7 @@ def load_from_run(run_dir: Path) -> dict[str, object]:
     if not experiment_has_finished(run_dir):
         raise FileNotFoundError(
             "Experiment 007 has not finished. Run "
-            "experiments/train_cifar10_exp007_test90_package.py before generating charts."
+            "experiments/exp007_test90_package.py before generating charts."
         )
     return {
         "experiment": "007",
@@ -152,7 +152,7 @@ def load_measurement(run_dir: Path | None = None, snapshot_path: Path | None = N
         return json.loads(snapshot_path.read_text(encoding="utf-8"))
     raise FileNotFoundError(
         "Experiment 007 has not finished and no snapshot exists. Run "
-        "experiments/train_cifar10_exp007_test90_package.py before generating charts."
+        "experiments/exp007_test90_package.py before generating charts."
     )
 
 

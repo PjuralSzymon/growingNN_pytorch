@@ -10,7 +10,7 @@ Every dataset is trained the same way, in two calls of ``gnn.train_generations``
    one action that makes it bigger. Growth ends when the validation accuracy reaches the dataset's
    target, or after the last planned generation.
 2. **Finish** (``finish``): the grown network trains on, without growing, while the learning rate
-   falls to its lowest value. In Experiment 024 the same networks trained from scratch ended better
+   falls to its lowest value. In Experiment 021 the same networks trained from scratch ended better
    than the grown ones, probably because a grown network has its final size only for the last
    epochs. This phase gives it more of them. It also means that a target reached early, at a high
    learning rate, costs no accuracy.

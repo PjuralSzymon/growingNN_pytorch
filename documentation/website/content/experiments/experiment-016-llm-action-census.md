@@ -16,7 +16,7 @@ Four pretrained Hugging Face models, from 124 million to 1.7 billion parameters:
 
 > [!CAPTION] Table 1. What changed in growingnn so that it can read any network. Actions, the search and the training loop are the same algorithm as before.
 
-Script: `experiments/llm_exp016_action_census.py`. Result data: `experiments/output/llm/runs/exp016_action_census/v6`.
+Script: `experiments/exp016_action_census.py`. Result data: `experiments/output/llm/runs/exp016_action_census/v6`.
 
 ## Can growingnn read the models and change them without losing what they learned?
 

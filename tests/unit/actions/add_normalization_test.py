@@ -3,7 +3,7 @@ import torch
 from torch import nn
 import torch.nn.functional as F
 
-from experiments.train_cifar10_exp010_mcts_meta import TinyCifar10Starter
+from experiments.exp010_mcts_meta import TinyCifar10Starter
 from growingnn.actions.add_normalization import AddNormalization
 from growingnn.actions.add_res_conv_layer import AddResConvLayer
 from growingnn.actions.registry import generate_all_actions

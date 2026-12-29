@@ -4,7 +4,7 @@ We keep the best learning-rate package from Experiment 004 (`composed_exponentia
 
 MCTS (`montecarlo`) can look ahead with rollouts, but it is unstable across seeds. The goal of this experiment is to find a simulation algorithm that stays stable and still looks beyond the next action, instead of locking onto one lucky local step.
 
-Script: `experiments/train_mnist_exp005_simulation_algorithms.py`
+Script: `experiments/exp005_simulation_algorithms.py`
 
 Charts: `documentation/website/scripts/generate_experiment_005_charts.py`
 

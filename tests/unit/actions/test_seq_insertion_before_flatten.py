@@ -17,7 +17,7 @@ from growingnn.utils.fx.graph_analysis import GraphConnectivity, GraphStructureQ
 from growingnn.utils.fx.layer_bridges import LayerBridgeFinder
 
 from growingnn.utils.fx.node_analysis import ModuleResolver, NodeTypeChecker
-from experiments.train_mnist_exp001_slope_model_depth import MediumMnistNet
+from experiments.exp001_slope_model_depth import MediumMnistNet
 from tests.model_factory import ModelFactory
 
 
@@ -180,7 +180,7 @@ def test_is_seq_conv_before_flatten_rejects_classifier_past_hidden_linear():
     Big conv2→linear2 should be rejected because hidden linear sits after flatten.
     """
     # Arrange
-    from experiments.train_mnist_exp002_initial_architectures import BigAvgPoolMnistNet
+    from experiments.exp002_initial_architectures import BigAvgPoolMnistNet
 
     traced = TracedModel.create(BigAvgPoolMnistNet(), (1, 1, 28, 28))
 
@@ -196,7 +196,7 @@ def test_generate_all_actions_on_big_does_not_raise():
     Action generation on the big MNIST starter should stay stable during search.
     """
     # Arrange
-    from experiments.train_mnist_exp002_initial_architectures import BigAvgPoolMnistNet
+    from experiments.exp002_initial_architectures import BigAvgPoolMnistNet
 
     traced = TracedModel.create(BigAvgPoolMnistNet(), (1, 1, 28, 28))
 

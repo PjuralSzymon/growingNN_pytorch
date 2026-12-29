@@ -1,6 +1,6 @@
 """Draw the networks of Experiment 018 with the project's own graph drawer.
 
-The networks are built by the experiment script itself (``experiments/exp021_tinystories_growth_settings.py``)
+The networks are built by the experiment script itself (``experiments/exp018_tinystories_growth_settings.py``)
 and read as ``train_generations`` reads them, so the drawings show exactly what was trained. The step
 that reads earlier tokens is colored: blue for a convolution with kernel 3, orange for kernel 7, green
 for causal attention, yellow for the learned positions.
@@ -28,7 +28,7 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 import growingnn as gnn  # noqa: E402
-from experiments.exp021_tinystories_growth_settings import (  # noqa: E402
+from experiments.exp018_tinystories_growth_settings import (  # noqa: E402
     ATTENTION_BLOCK, BLOCK, NETWORKS, SEQUENCE_LENGTH, SIX_BLOCKS, GrowableLFM)
 from growingnn.utils.fx_graph_drawer import draw_filtered_fx_graph  # noqa: E402
 

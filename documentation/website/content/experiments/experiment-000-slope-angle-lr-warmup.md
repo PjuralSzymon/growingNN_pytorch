@@ -9,7 +9,7 @@ This experiment tests how these schedulers work together. It uses only:
 
 `experiments/output/train_mnist/runs/lr_scheduler_slope_angle_experiment`
 
-Script: `experiments/train_mnist_lr_schedulers.py` — created 2026-07-18 23:16, last updated 2026-07-27 17:57.
+Script: `experiments/exp000_lr_schedulers.py` — created 2026-07-18 23:16, last updated 2026-07-27 17:57.
 
 Experiment runtime: oldest output 2026-07-27 17:58, newest output 2026-07-28 09:27 — about `15 hours 28 minutes`.
 
@@ -31,7 +31,7 @@ The remaining parameters stay fixed.
 | Runs | `12` | `2 thresholds × 3 warmups × 2 seeds` |
 | Generations | `10` | Ten training and architecture-decision cycles |
 | Simulation scheduler | `SlopeEstimationSimulationScheduler` | Runs MCTS when the absolute training-slope angle enters the configured threshold |
-| Configured epochs per generation | `10` | Value passed by `train_mnist_lr_schedulers.py` |
+| Configured epochs per generation | `10` | Value passed by `exp000_lr_schedulers.py` |
 | Actual recorded epochs per generation | `11` | Historical run used `range(epochs + 1)` |
 | Recorded epochs per run | `110` | `10 generations × 11 recorded epochs` |
 | Target LR | `0.01` | User-set `lr_alpha` for this experiment |

@@ -26,7 +26,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from experiments.train_mnist_exp004_composed_lr_schedulers import (
+from experiments.exp004_composed_lr_schedulers import (
     build_learning_rate_scheduler_for_schedule_id,
 )
 from growingnn.training.lr_scheduler_action import compute_schedule_value_without_advancing

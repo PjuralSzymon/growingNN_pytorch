@@ -1,7 +1,7 @@
 """Build the Experiment 019 report: scoring the search's candidates by the rank of their loss.
 
 The loss-rank score (commit 3558cfe, branch ``work/adding-score-by-rank``) was tried on the CIFAR-10
-growth regression and on stage 3 of the TinyStories growth of Experiment 018 (script exp021), next to the previous scores, and
+growth regression and on stage 3 of the TinyStories growth of Experiment 018 (script exp018), next to the previous scores, and
 was dropped. The report reads only run files; a running seed is drawn up to its last epoch.
 
     pipenv run python documentation/website/scripts/generate_experiment_019_report.py
@@ -28,7 +28,7 @@ CHART = "019-cifar10-loss-rank.png"
 REGRESSION_SCRIPT = "tests/regression/training/cifar10_growth_regression.py"
 ACCURACY_RUN = ROOT / "experiments/output/train_cifar10/runs/exp019_export_regression/regression_after_widening_fix"
 LOSS_RANK_RUN = ROOT / "experiments/output/train_cifar10/runs/exp022_score_by_loss_rank/regression_loss_rank"
-# Experiment 021 stage 3: the same start grown with the previous score (1 / (loss + 1)) and with loss rank.
+# Experiment 018 stage 3: the same start grown with the previous score (1 / (loss + 1)) and with loss rank.
 EXP021 = ROOT / "experiments/output/llm/runs/exp021_tinystories_growth_settings"
 TINYSTORIES_STARTS = {
     "convolution start": {"previous score": EXP021 / "width4_adamw_lr0.01_100ep_cosine_weight0_seed1",
@@ -86,7 +86,7 @@ def regression_run(folder: Path, only_finished: bool) -> dict:
 
 
 def tinystories_runs() -> dict:
-    """{start: {score: epochs}} of Experiment 021 stage 3; a run that stopped early has fewer than 100 epochs."""
+    """{start: {score: epochs}} of Experiment 018 stage 3; a run that stopped early has fewer than 100 epochs."""
     return {start: {score: (read_json(folder / "board/metrics/training.json") or {}).get("epochs", [])
                     for score, folder in scores.items()}
             for start, scores in TINYSTORIES_STARTS.items()}
@@ -285,7 +285,7 @@ def summary_table(accuracy: dict, loss_rank: dict, tinystories: dict) -> str:
         "| --- | --- | --- |",
         f"| CIFAR-10 growth regression, validation accuracy | {spread([r['validation'] for r in old], pct)} (seeds 1, 2) | {spread([r['validation'] for r in new], pct)} (seed 1) |",
         f"| CIFAR-10 growth regression, parameters | {spread([r['params'] for r in old], thousands)} | {spread([r['params'] for r in new], thousands)} |",
-        f"| TinyStories (Experiment 021 stage 3, convolution start), validation loss | {last(conv['previous score'], 'valLoss', lambda v: f'{v:.3f}')} | {last(conv['loss rank'], 'valLoss', lambda v: f'{v:.3f}')} |",
+        f"| TinyStories (Experiment 018 stage 3, convolution start), validation loss | {last(conv['previous score'], 'valLoss', lambda v: f'{v:.3f}')} | {last(conv['loss rank'], 'valLoss', lambda v: f'{v:.3f}')} |",
         f"| TinyStories, parameters | {last(conv['previous score'], 'paramCount', thousands)} | {last(conv['loss rank'], 'paramCount', thousands)} |",
     ])
 
@@ -360,7 +360,7 @@ So the score always runs from 0 to 1 within a search, however close the losses a
 | Tested score | `Score(loss_rank=1.0)` | `Score(loss_rank=1.0)` |
 | Seeds | previous score: 1 and 2; loss rank: 1 | 1 for each score |
 
-> [!CAPTION] Table 1. Settings of the two tests; within a test only the score differs. Scripts: `{REGRESSION_SCRIPT}` and `experiments/exp021_tinystories_growth_settings.py`. Results: `experiments/output/train_cifar10/runs/exp019_export_regression/regression_after_widening_fix` (previous score, the runs after the conv widening fix of Experiment 017), `experiments/output/train_cifar10/runs/exp022_score_by_loss_rank/regression_loss_rank` (loss rank, with the code it ran in `code_version.txt`) and `{EXP021.relative_to(ROOT).as_posix()}` (loss rank in `loss_rank_runs/`, the stopped attention run in `stopped_runs/`).
+> [!CAPTION] Table 1. Settings of the two tests; within a test only the score differs. Scripts: `{REGRESSION_SCRIPT}` and `experiments/exp018_tinystories_growth_settings.py`. Results: `experiments/output/train_cifar10/runs/exp019_export_regression/regression_after_widening_fix` (previous score, the runs after the conv widening fix of Experiment 017), `experiments/output/train_cifar10/runs/exp022_score_by_loss_rank/regression_loss_rank` (loss rank, with the code it ran in `code_version.txt`) and `{EXP021.relative_to(ROOT).as_posix()}` (loss rank in `loss_rank_runs/`, the stopped attention run in `stopped_runs/`).
 
 ## Does CIFAR-10 grow as well with the loss rank?
 

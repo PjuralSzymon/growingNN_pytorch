@@ -34,7 +34,11 @@ npm start
 
 ## Add an experiment
 
-Copy the latest file under `content/experiments`. Give it the next three-digit number, for example `experiment-004-score-ablation.md`.
+Copy the latest file under `content/experiments`. Give it the next three-digit number, for example `experiment-004-score-ablation.md`. The script of the experiment has the same number: `experiments/exp004_score_ablation.py`, and `exp004_1_...`, `exp004_2_...` when one report has several scripts.
+
+Add the number to a group in `content/experiments/groups.json`. The navigation shows the reports under the names of their groups.
+
+The reports listed in `content/experiments/not-yet-shown.json` are green in the navigation. Add the number of a new report there, for example `["020", "024"]`, and empty the list to `[]` after the meeting where they were shown.
 
 Use these sections:
 

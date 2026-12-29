@@ -35,8 +35,8 @@ if str(ROOT) not in sys.path:
 
 from experiments import experiments_common as common
 from experiments import train_mnist
-from experiments.train_mnist_exp001_slope_model_depth import configure_deterministic_seeding
-from experiments.train_mnist_exp004_composed_lr_schedulers import (
+from experiments.exp001_slope_model_depth import configure_deterministic_seeding
+from experiments.exp004_composed_lr_schedulers import (
     INITIAL_LR,
     MODEL_FACTORY,
     MODEL_NAME,
@@ -51,8 +51,8 @@ from growingnn.simulation.simulation_schedulers import SlopeEstimationSimulation
 TRAINERS = {
     "cifar10": "experiments.train_cifar10",
     "mnist": "experiments.train_mnist",
-    "mnist_lr_schedulers": "experiments.train_mnist_lr_schedulers",
-    "mnist_schedulers": "experiments.train_mnist_schedulers",
+    "mnist_lr_schedulers": "experiments.exp000_lr_schedulers",
+    "mnist_schedulers": "experiments.exp000_1_simulation_schedulers",
 }
 LAUNCH = ""
 HAS_EXPERIMENTS_COMMON = True

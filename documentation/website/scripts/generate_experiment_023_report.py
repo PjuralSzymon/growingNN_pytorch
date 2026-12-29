@@ -693,7 +693,7 @@ def points_behind_the_chosen(candidate: dict, chosen: dict) -> float:
 
 
 def layer_added_by(action: str) -> str:
-    """The kind of an action, with the names of report 020."""
+    """The kind of an action, with the names of report 025."""
     return next(name for start, name in ACTION_NAMES.items() if action.startswith(start))
 
 

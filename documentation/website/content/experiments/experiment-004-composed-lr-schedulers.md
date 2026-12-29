@@ -7,7 +7,7 @@ Two questions:
 1. Under real GrowingNN training with architecture actions, does each schedule behave as designed?
 2. Which schedule gives stronger MNIST validation accuracy under that same setup?
 
-Script: `experiments/train_mnist_exp004_composed_lr_schedulers.py`
+Script: `experiments/exp004_composed_lr_schedulers.py`
 
 Charts: `documentation/website/scripts/generate_experiment_004_charts.py`
 

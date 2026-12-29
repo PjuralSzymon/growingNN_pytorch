@@ -1,8 +1,8 @@
 # Experiment 023: the Boltzmann search, from the tree search to the default search
 
-After every generation growingnn picks one growth action with a search; this report follows the way from the Boltzmann tree search to the simpler Boltzmann search, now the default search, and shows how well it grew a CIFAR-10 network at first. Report 027 compares it with other searches on more seeds.
+After every generation growingnn picks one growth action with a search; this report follows the way from the Boltzmann tree search to the simpler Boltzmann search, now the default search, and shows how well it grew a CIFAR-10 network at first. Report 024 compares it with other searches on more seeds.
 
-> [!NOTE] Experiments and reports are numbered separately. Experiments 024 to 034 in this report ran on the branch `work/filtering-prescore`, which also has their scripts. Its Experiments 024 and 025 are not those of reports 021 and 020, which have the same numbers.
+> [!NOTE] Experiments and reports are numbered separately. Experiments 024 to 034 in this report ran on the branch `work/filtering-prescore`, which also has their scripts. Its Experiments 024 and 025 are not those of reports 024 and 025, which have the same numbers.
 
 ## Setup
 
@@ -208,7 +208,7 @@ Because of line 7, the first measurement of every action uses the same training 
 | `prescore_weight` | 0.004 | how much the previous search counts: actions whose type and layers ranked high there are drawn first |
 | `scoring_epochs` | 10 | an action trains 10 epochs on the simulation set before it is scored |
 
-> [!CAPTION] Table 4. The settings of `gnn.BoltzmannSearch` in this report, those of its best run. Since report 027 the scoring epochs grow from 3 to 17 during a search.
+> [!CAPTION] Table 4. The settings of `gnn.BoltzmannSearch` in this report, those of its best run. Since report 024 the scoring epochs grow from 3 to 17 during a search.
 
 ### Which settings are better than Monte Carlo 2? (Experiments 030, 031 and 033)
 
@@ -287,7 +287,7 @@ Figure 8 puts every search of two whole runs on seed 1 next to each other: the l
 - **The tree search was not better than Monte Carlo 2.** On the same seeds 20 of its 31 runs ended lower, and its last version ended 12 points lower. The children said nothing about an action that its own score did not.
 - **The Boltzmann search drops the tree** and measures good actions again. On replayed searches it gained 1.75 points over a random action, the tree search 0.58 to 0.90 with the same number of trainings.
 - **It has to measure enough.** With at least 7 rollouts per action and 10 scoring epochs no run ended below Monte Carlo 2. With 4 rollouts it was luck, with less the runs ended 9 to 10 points lower.
-- **The defaults are the best run so far:** 7 rollouts, temperature 0.0025 and 10 scoring epochs gave 85.2% against 80.5% for Monte Carlo 2. It is one run on one seed, and it was not reached again: 12 more runs with these settings ended between 67.6% and 80.6% (report 027).
+- **The defaults are the best run so far:** 7 rollouts, temperature 0.0025 and 10 scoring epochs gave 85.2% against 80.5% for Monte Carlo 2. It is one run on one seed, and it was not reached again: 12 more runs with these settings ended between 67.6% and 80.6% (report 024).
 - **The first action decides most of a run:** 80.6% to 85.2% when it widened the network, 69.5% to 71.3% when it was a small one. The searches that measured enough always chose widening, but only on seed 1.
 - **The price is time:** on a network of a million parameters one search took over two hours.
 - **Still missing:** a second task, and the reason why a run that starts small stays small.

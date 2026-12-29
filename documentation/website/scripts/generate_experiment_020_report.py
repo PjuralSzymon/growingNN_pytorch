@@ -1,129 +1,89 @@
-"""Build the Experiment 020 report: the current algorithm on images and time series, from easy to hard.
+"""Build the Experiment 020 report: growing a TinyStories language model without and with the two new actions.
 
-The three parts of script exp025 (exp025_1_images, exp025_2_time_series, exp025_3_hard_images) grow a
-network on each dataset and then train it on without growing. The report has one section for each part.
-Tiny ImageNet and ImageNet were planned in part 3 and have no results; two time series runs did not finish.
-
-The layers of the final networks and the pictures of three networks come from
-generate_experiment_020_networks.py, which reads the saved networks. Run that one first when the runs change.
+Script exp020 ran the same growing training without and with the attention action and the feed-forward
+step, from three start networks on three seeds (18 runs). Script exp020_1 ran the CIFAR-10 growth
+regression on the same branch (3 runs); its reference runs come from the snapshot of report 024. This
+script reads what the runs wrote, draws the charts and writes the report and its data snapshot. The run output is not in git: when it is not
+on this machine, the same report is built from the snapshot.
 
     pipenv run python documentation/website/scripts/generate_experiment_020_report.py
 """
 
 from __future__ import annotations
 
+import copy
 import json
-import math
-from collections import Counter
-from dataclasses import dataclass
-from itertools import combinations
+import re
+import statistics
+import sys
+import tempfile
+from operator import itemgetter
 from pathlib import Path
-from statistics import mean, median
 
 import matplotlib
+import numpy as np
+import torch
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-import numpy as np
-from matplotlib.ticker import FixedLocator, FuncFormatter, MaxNLocator, MultipleLocator, PercentFormatter
+from matplotlib.colors import to_rgb
+from matplotlib.ticker import MultipleLocator
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT))
+import growingnn as gnn  # noqa: E402
+from experiments import exp020_tinystories_attention_and_feed_forward_actions as experiment_020  # noqa: E402
+
 ASSETS = ROOT / "documentation/website/app/public/assets/experiments"
-REPORT = ROOT / "documentation/website/content/experiments/experiment-020-from-mnist-to-cifar100.md"
-SNAPSHOT = ROOT / "documentation/website/data/experiments/experiment-020-from-mnist-to-cifar100.json"
-NETWORKS = ROOT / "documentation/website/data/experiments/experiment-020-networks.json"
-RUNS = ROOT / "experiments/output/exp025_results"
-# Two CIFAR-10 runs of the older setup (the CIFAR-10 growth regression) with the same growing code, 17 December 2026.
-OLDER_SETUP_RUNS = ROOT / "experiments/output/attention_2065954/exp025_regression_check_for_attention_actions/without_new_actions"
-ACTIONS_CHART = "020-action-types.png"
-JUMPS_CHART = "020-older-setup-and-this-one.png"
-SEARCH_CHART = "020-searches-of-one-run.png"
-CRITICAL_DIFFERENCE_CHART = "020-critical-difference.png"
-SIZES_CHART = "020-accuracy-and-size.png"
-FINISH_CHART = "020-gain-from-the-finish.png"
-SERIES_HISTORY_CHART = "020-time-series-history.png"
-ROCKET_CHART = "020-time-series-against-rocket.png"
+REPORT = ROOT / "documentation/website/content/experiments/experiment-020-attention-and-feed-forward-actions.md"
+SNAPSHOT = ROOT / "documentation/website/data/experiments/experiment-020-attention-and-feed-forward-actions.json"
+RUNS = ROOT / "experiments/output/exp044_tinystories_attention_and_feed_forward_actions"
+SCRIPT = "experiments/exp020_tinystories_attention_and_feed_forward_actions.py"
+REGRESSION_RUNS = ROOT / "experiments/output/exp044_1_cifar10_regression"
+REGRESSION_SCRIPT = "experiments/exp020_1_cifar10_regression.py"
+EARLIER_REGRESSION_RUNS = ROOT / "documentation/website/data/experiments/experiment-024-search-variants.json"
+FINAL_CHART = "020-final-loss.png"
+TRAINING_CHART = "020-training.png"
+ACTION_TYPES_CHART = "020-loss-change-by-action-type.png"
+SIZE_CHART = "020-results-against-size.png"
+CANDIDATES_BY_GENERATION_CHART = "020-candidates-by-generation.png"
+SIZE_BY_KIND_CHART = "020-results-against-size-two-colors.png"
+STEPS_CHART = "020-two-new-actions.png"
+GROWINGNN_EXAMPLE_CHART = "020-growingnn-drawings.png"
+REGRESSION_CHART = "020-cifar10-regression.png"
 
-EASY_IMAGES = {"mnist": "MNIST", "fashion_mnist": "Fashion-MNIST", "cifar10": "CIFAR-10"}
-CIFAR100 = "cifar100"
-IMAGES = {**EASY_IMAGES, CIFAR100: "CIFAR-100"}
-IMAGE_HISTORY_CHARTS = {dataset: f"020-{dataset.replace('_', '-')}-history.png" for dataset in IMAGES}
-UNIVARIATE = ("Coffee", "Computers", "DiatomSizeReduction", "DistalPhalanxTW", "Earthquakes", "ECG5000", "GunPoint",
-              "MiddlePhalanxOutlineCorrect", "OliveOil", "Plane", "Strawberry", "ToeSegmentation2")
-MULTIVARIATE = ("ArticularyWordRecognition", "Epilepsy", "Heartbeat", "NATOPS", "RacketSports", "UWaveGestureLibrary")
-TIME_SERIES = (*UNIVARIATE, *MULTIVARIATE)
-PART_OF = {**{dataset: "exp025_1_images" for dataset in EASY_IMAGES}, CIFAR100: "exp025_3_hard_images",
-           **{dataset: "exp025_2_time_series" for dataset in TIME_SERIES}}
-CONVOLUTIONS_PER_STAGE_AT_START = 2
+SEEDS = (1, 2, 3)
+ONE_TOKEN, CONVOLUTION_4, CONVOLUTION_32 = "one_token_width4", "convolution_width4", "convolution_width32"
+# start key -> its name in the report
+STARTS = {ONE_TOKEN: "One-token start", CONVOLUTION_4: "Convolution start, 4 wide", CONVOLUTION_32: "Convolution start, 32 wide"}
+WITHOUT, WITH = "old_actions", "new_actions"
+KINDS = {WITHOUT: "without the new actions", WITH: "with the new actions"}
 
-# Test accuracy (100 - error) with random erasing in Table 1 of arXiv 1708.04896, read on 22 December 2026.
-RESNET_20 = {"fashion_mnist": 95.98, "cifar10": 93.27, CIFAR100: 70.03}
-RESNET_110 = {"fashion_mnist": 95.99, "cifar10": 95.39, CIFAR100: 77.90}
-# Mean test accuracy of ten runs on the same training and test series, computed from results/results-uea.csv in
-# github.com/hfawaz/dl-4-tsc (Ismail Fawaz et al., arXiv 1809.04356), read on 22 December 2026.
-PUBLISHED_METHODS = ("FCN", "ResNet", "Encoder")
-PUBLISHED_SERIES_RESULTS = {
-    "Coffee": (100.0000, 100.0000, 97.8571),
-    "Computers": (82.2000, 81.4800, 57.4400),
-    "DiatomSizeReduction": (31.3399, 30.1307, 91.2745),
-    "DistalPhalanxTW": (68.9928, 66.4748, 68.7770),
-    "Earthquakes": (72.7338, 71.1511, 74.8201),
-    "ECG5000": (93.9800, 93.4178, 94.0133),
-    "GunPoint": (100.0000, 99.0667, 93.6000),
-    "MiddlePhalanxOutlineCorrect": (80.1375, 80.8935, 76.0825),
-    "OliveOil": (72.3333, 83.0000, 40.0000),
-    "Plane": (100.0000, 100.0000, 97.6190),
-    "Strawberry": (97.1892, 98.0541, 94.5676),
-    "ToeSegmentation2": (88.0000, 90.6154, 79.5385),
-}
-# Parameters for two classes and one variable, counted from the code of the three networks in the same repository. The
-# last layer of the Encoder grows with the length of the series; this is its smallest size on the twelve datasets.
-SERIES_NETWORK_PARAMETERS = {"FCN": 264_962, "ResNet": 504_258, "Encoder": 3_193_730}
-NEMENYI_Q = 2.728  # five methods, 5% level: the studentized range quantile divided by the square root of 2 (Demsar 2006)
+# What the search chose after a generation, as the report groups it.
+ATTENTION, FEED_FORWARD, TOKEN_VECTOR, BLOCK_COPY, OTHER = "attention", "feed_forward", "token_vector", "block_copy", "other"
+NEW_STEPS = {ATTENTION: "attention action", FEED_FORWARD: "feed-forward action"}
+ACTION_NAMES = {ATTENTION: "Attention action", FEED_FORWARD: "Feed-forward action", TOKEN_VECTOR: "Token vector made wider",
+                BLOCK_COPY: "Copy of a block", OTHER: "Another old action"}
+ACTION_LETTERS = {ATTENTION: "A", FEED_FORWARD: "F", TOKEN_VECTOR: "W", BLOCK_COPY: "C", OTHER: "·"}
+NEW_ACTION_CLASSES = {"AddResAttentionLayer": ATTENTION, "AddResFeedForwardLayer": FEED_FORWARD}
+NEW_STEP_CANDIDATES = {ATTENTION: "Add Res Attention Layer Action", FEED_FORWARD: "Add Res Feed Forward Layer Action"}
+# AddNeurons widened the token vector when the whole network grew by nearly its factor: the embedding and
+# the output layer hold most parameters and both grow with the token vector. An inner layer adds far less.
+# check_claims compares this with the widths that the searches recorded.
+TOKEN_VECTOR_SHARE = .8
+FINALISTS = 4  # the search measures its best four candidates again and takes the best of them
+REGRESSION_LAST_EPOCHS = 10  # a CIFAR-10 run counts by its mean validation accuracy of this many last epochs
+BRANCH, MAIN = "this_branch", "before_the_branch"
+REGRESSION_NAMES = {BRANCH: "this branch", MAIN: "before the branch (Experiment 045)"}
+HEAD_WIDTH, FEED_FORWARD_RATIO = 16, 4  # ATTENTION_HEAD_WIDTH and FEED_FORWARD_WIDTH_RATIO of growingnn
 
-# Known networks: name, parameters, test accuracy in percent. With random erasing (arXiv 1708.04896, Table 1) where that
-# paper has the network, else with shifts and mirroring. All read on 22 December 2026. The figure draws every one of
-# them: leaving out networks that are smaller or better than ours would make our results look better than they are.
-KNOWN_NETWORKS = {
-    "mnist": (
-        ("LeNet-5", 60_000, 99.20),  # LeCun et al. 1998, with distortions; yann.lecun.com/exdb/mnist
-        ("CapsNet", 8_200_000, 99.75), ("CNN of the CapsNet paper", 35_400_000, 99.61),  # arXiv 1710.09829, Table 1 and section 5
-    ),
-    "fashion_mnist": (
-        ("ResNet-20", 270_000, 95.98), ("ResNet-110", 1_700_000, 95.99), ("WRN-28-10", 36_500_000, 96.35),
-        # The list in github.com/zalandoresearch/fashion-mnist. Its ResNet-18 leaves out the last stage; the size is counted from its code.
-        ("DenseNet-BC", 768_000, 95.40), ("ResNet-18, 3 stages", 2_776_522, 94.90), ("VGG-16", 26_000_000, 93.50),
-    ),
-    "cifar10": (
-        ("ResNet-20", 270_000, 93.27), ("ResNet-110", 1_700_000, 95.39), ("WRN-28-10", 36_500_000, 96.92),
-        ("DenseNet-BC", 800_000, 95.49), ("ResNet-1001", 10_200_000, 95.08),  # arXiv 1608.06993, Table 2; 1605.07146, Table 5
-        ("VGG-16", 15_000_000, 93.25),  # arXiv 1608.08710, Table 1
-        # The list in github.com/kuangliu/pytorch-cifar, which gives no sizes; counted from torchvision's with a 3x3 first layer.
-        ("ResNet-50", 23_520_842, 93.62), ("ResNet-101", 42_512_970, 93.75),
-    ),
-    "cifar100": (
-        ("ResNet-20", 270_000, 70.03), ("ResNet-110", 1_700_000, 77.90), ("WRN-28-10", 36_500_000, 82.27),
-        ("DenseNet-BC", 800_000, 77.73), ("ResNet-1001", 10_200_000, 77.29),  # as for CIFAR-10
-        # The list in github.com/weiaicunzai/pytorch-cifar100
-        ("ShuffleNet", 1_000_000, 70.06), ("MobileNetV2", 2_360_000, 68.08), ("ResNet-18", 11_200_000, 75.61), ("VGG-16", 34_000_000, 72.93),
-        ("ResNet-50", 23_700_000, 77.39), ("ResNet-101", 42_700_000, 77.78),
-    ),
-}
-SIMILAR_ACCURACY = 1  # percentage points: networks closer than this count as similar in accuracy
-# For every image dataset a known network that is still better than ours: what a later version should reach.
-NEXT_GOALS = {"mnist": "CapsNet", "fashion_mnist": "ResNet-20", "cifar10": "DenseNet-BC", "cifar100": "DenseNet-BC"}
-# Two-sided 95% quantiles of Student's t for the mean of 2, 3, 9 and 10 seeds.
-STUDENT_T = {2: 12.706, 3: 4.303, 9: 2.306, 10: 2.262}
-
-# Same palette as the other reports (checked with the dataviz validator); the numbers are also in the text.
-SEED_COLOR = {1: "#2a78d6", 2: "#eb6834", 3: "#1baf7a"}
-BETTER, WORSE, UNDECIDED = "#2a78d6", "#eb6834", "#b9b7b0"
-TRAINING_COLOR, VALIDATION_COLOR = "#3568a8", "#4f8a63"  # of the action charts since Experiment 001
-FINALIST_COLOR, CHOSEN_COLOR = "#2a78d6", "#1baf7a"
-FINISH_BACKGROUND = "#f5f4f0"
-TRAINING_LINE = {"lw": 2.2, "ls": "-"}
-VALIDATION_LINE = {"lw": 1.1, "ls": ":", "alpha": .85}
+# Same palette as the other reports (checked with the dataviz validator); the numbers are also in tables.
+BLUE, ORANGE, GREEN, PURPLE = "#2a78d6", "#eb6834", "#1baf7a", "#7b5cc4"
 INK, MUTED, GRID, LINE = "#0b0b0b", "#6b6a66", "#e4e3df", "#cccccc"
+REGRESSION_COLOR = {BRANCH: PURPLE, MAIN: "#8a8983"}
+KIND_COLOR = {WITHOUT: BLUE, WITH: ORANGE}
+SEED_LINE = {1: "-", 2: "--", 3: ":"}
+STEP_MARKER = {ATTENTION: "^", FEED_FORWARD: "s"}
 plt.rcParams.update({
     "axes.spines.top": False, "axes.spines.right": False, "axes.edgecolor": MUTED,
     "axes.labelcolor": INK, "xtick.color": MUTED, "ytick.color": MUTED, "grid.color": GRID,
@@ -131,304 +91,395 @@ plt.rcParams.update({
 })
 
 
-# ---------------------------------------------------------------- reading run files
+# ---------------------------------------------------------------- reading the run output
+
+def tint_of(color: str, strength: float) -> str:
+    """*color* mixed with white as a hex string: 1 is the color itself, 0 is white."""
+    return "#" + "".join(f"{round(255 * (1 - strength * (1 - part))):02x}" for part in to_rgb(color))
+
+
+LAYER_FILL = {ATTENTION: tint_of(ORANGE, .35), FEED_FORWARD: tint_of(GREEN, .35)}  # layers that a new action added
+# kinds of action: the new ones warm, the old ones in the blue of the runs without the new actions
+ACTION_COLOR = {ATTENTION: ORANGE, FEED_FORWARD: GREEN, TOKEN_VECTOR: BLUE, BLOCK_COPY: tint_of(BLUE, .45), OTHER: "#dedcd6"}
+
 
 def read_json(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-@dataclass(frozen=True)
-class FinishedRun:
-    """One finished run: its results, the history of both phases and the record of every search."""
-
-    name: str
-    result: dict
-    growth: dict
-    finish: dict
-    searches: list[dict]
-    settings: dict  # of the growing phase, as its board recorded them
-
-    @property
-    def epochs_per_generation(self) -> int:
-        return self.settings["epochsPerGeneration"]
-
-    @property
-    def planned_generations(self) -> int:
-        return self.settings["totalGenerations"]
-
-    @property
-    def seed(self) -> int:
-        return self.result["seed"]
-
-    @property
-    def test(self) -> float:
-        return 100 * self.result["test_accuracy"]
-
-    @property
-    def planned_growth_epochs(self) -> int:
-        return self.epochs_per_generation * self.planned_generations
-
-    @property
-    def hours(self) -> float:
-        return self.result["seconds"] / 3600
-
-    @property
-    def search_share(self) -> float:
-        return sum(search["durationSec"] for search in self.searches) / self.result["seconds"]
+def run_name(start: str, kind: str, seed: int) -> str:
+    return f"{start}_{kind}_seed{seed}"
 
 
-def read_run(folder: Path) -> FinishedRun:
-    settings = read_json(folder / "board_growth/main.json")["trainingParameters"]
-    growth = read_json(folder / "growth.json")
-    searches = [read_json(folder / f"board_growth/simulations/simulation_gen_{index}.json")
-                for index in range(len(growth["action_name"]))]
-    return FinishedRun(folder.name, read_json(folder / "run.json"), growth, read_json(folder / "finish.json"), searches, settings)
+def loss_of_score(score: float) -> float:
+    """The validation loss behind a score of the search, which is 1 / (loss + 1)."""
+    return 1 / score - 1
 
 
-def read_all_runs() -> dict[str, list[FinishedRun]]:
-    """Dataset -> its finished runs in seed order."""
+def action_kind(action: str | None, parameters_before: int, parameters_after: int) -> str | None:
+    """The group of ACTION_NAMES that an action of ``history.json`` belongs to; None for no action."""
+    if action is None:
+        return None
+    name = action.split()[0]
+    if name in NEW_ACTION_CLASSES:
+        return NEW_ACTION_CLASSES[name]
+    if name == "AddNeurons":
+        grew_by = parameters_after / parameters_before - 1
+        return TOKEN_VECTOR if grew_by >= TOKEN_VECTOR_SHARE * (float(action.split()[-1]) - 1) else OTHER
+    return BLOCK_COPY if name == "ResidualBlockAction" else OTHER
+
+
+def new_step_in_search(candidates: list[dict], name: str) -> dict | None:
+    """The best candidate of one new action in a search, *candidates* sorted from the best score: its
+    place (1 is the best), and how much higher its loss was than the first candidate's."""
+    places = [place for place, candidate in enumerate(candidates, start=1) if candidate["name"] == name]
+    if not places:
+        return None
+    best = candidates[places[0] - 1]
+    return {"place": places[0], "behind_first": loss_of_score(best["score"]) - loss_of_score(candidates[0]["score"])}
+
+
+def token_vector_width(candidates: list[dict]) -> int | None:
+    """The width of the token vector at a search: what the output layer of an attention candidate writes.
+    None where the attention action is not offered."""
+    widths = {int(re.search(r"out_features=(\d+)", candidate["action"]).group(1))
+              for candidate in candidates if candidate["name"] == NEW_STEP_CANDIDATES[ATTENTION]}
+    if len(widths) > 1:
+        raise ValueError(f"the attention candidates of one search write {sorted(widths)} values")
+    return widths.pop() if widths else None
+
+
+def search_record(simulation: dict) -> dict:
+    """What the report needs of one search of the experiment board."""
+    candidates = sorted(simulation["candidates"], key=itemgetter("score"), reverse=True)
+    losses = [loss_of_score(candidate["score"]) for candidate in candidates]
+    record = {
+        "seconds": round(simulation["durationSec"]), "candidates": len(candidates), "trainings": simulation["rollouts"],
+        "chosen_place": next(place for place, candidate in enumerate(candidates, start=1) if candidate["chosen"]),
+        "tenth_behind_first": losses[9] - losses[0] if len(losses) > 9 else None,
+        "token_vector": token_vector_width(candidates),
+    }
+    for step, name in NEW_STEP_CANDIDATES.items():
+        record[step] = new_step_in_search(candidates, name)
+    return record
+
+
+def collected_run(folder: Path) -> dict:
+    """One run: its result, the network and the chosen action after every generation, the validation loss
+    after every epoch and every search."""
+    run, history = read_json(folder / "run.json"), read_json(folder / "history.json")
+    rows = run["generations"]
+    generations = []
+    for row, following in zip(rows, rows[1:] + [None]):
+        generations.append({"parameters": row["parameters"], "validation_loss": row["validation_loss"], "action": row["action"],
+                            "kind": action_kind(row["action"], row["parameters"], following["parameters"]) if following else None})
+    searches = [search_record(read_json(folder / "board/simulations" / f"simulation_gen_{generation}.json"))
+                for generation in range(len(rows) - 1)]
+    timeline = read_json(folder / "board/main.json")["generationTimeline"]
+    action_texts = [(row.get("actionExecuted") or {}).get("action") for row in timeline]
+    return {"start": run["start"], "actions": run["actions"], "seed": run["seed"], "parameters": run["parameters"],
+            "final_validation_loss": run["final_validation_loss"], "final_test_loss": run["final_test_loss"],
+            "seconds": run["seconds"], "generations": generations, "action_texts": action_texts,
+            "validation_loss": [round(loss, 5) for loss in history["validation_loss"]],
+            "train_loss": [round(loss, 5) for loss in history["train_loss"]],
+            "final_validation_accuracy": history["validation_token_accuracy"][-1], "searches": searches}
+
+
+def collected_from_run_output() -> dict:
+    """Everything the report shows, read from RUNS. Each job of the experiment has its own folder there."""
+    summary = read_json(RUNS / "summary.json")
     runs = {}
-    for dataset, part in PART_OF.items():
-        folders = [folder for folder in (RUNS / part).glob(f"{dataset}_seed*") if (folder / "run.json").is_file()]
-        runs[dataset] = sorted((read_run(folder) for folder in folders), key=lambda run: run.seed)
-    return runs
+    for start in STARTS:
+        for kind in KINDS:
+            for seed in SEEDS:
+                name = run_name(start, kind, seed)
+                runs[name] = collected_run(next(RUNS.glob(f"*/{name}/run.json")).parent)
+    progress = read_json(next(RUNS.glob("*/progress.json")))
+    return {
+        "script": SCRIPT, "results": RUNS.relative_to(ROOT).as_posix(),
+        "status": summary["status"], "done": summary["done"], "total": summary["total"],
+        "code_version": read_json(next(RUNS.glob("*/code_version.json")))["commit"],
+        "generations": progress["generations"], "epochs_per_generation": progress["generation_epochs"],
+        "smallest_difference_that_counts": summary["smallest_difference_that_counts"],
+        "helps_by_the_rule": {start: summary["starts"][start][WITH]["is_better"] for start in STARTS},
+        "helps_from_every_start": summary["new_actions_help_from_every_start"],
+        "runs": runs,
+    }
 
 
-def read_older_setup_run(folder: Path) -> FinishedRun:
-    """A run that only grew: no finish, and its searches are not read. An action follows every generation but the last."""
-    epochs = read_json(folder / "board/metrics/training.json")["epochs"]
-    growth = {name: [epoch[key] for epoch in epochs]
-              for name, key in (("train_acc", "trainAcc"), ("val_acc", "valAcc"), ("param_count", "paramCount"))}
-    growth["action_generation"] = list(range(epochs[-1]["generation"]))
-    settings = read_json(folder / "board/main.json")["trainingParameters"]
-    return FinishedRun(f"older_setup_{folder.name}", read_json(folder / "run.json"), growth, {}, [], settings)
+def first_search_candidates(actions: list[str]) -> list[str]:
+    """The candidates of a search without the random seeds in their texts, cut to the length report 024 kept."""
+    return sorted(re.sub(r"\d{6,}", "seed", action.strip(" ()"))[:60] for action in actions)
 
 
-def read_older_setup_runs() -> list[FinishedRun]:
-    return [read_older_setup_run(folder) for folder in sorted(OLDER_SETUP_RUNS.glob("seed_*"))]
+def collected_regression_run(seed: int, earlier: dict) -> dict:
+    """The CIFAR-10 run of *seed* on this branch next to *earlier*, the run of the same seed before the branch."""
+    folder = next(REGRESSION_RUNS.glob(f"*/seed_{seed}/run.json")).parent
+    run, epochs = read_json(folder / "run.json"), read_json(folder / "board/metrics/training.json")["epochs"]
+    searches = [read_json(folder / "board/simulations" / f"simulation_gen_{generation}.json")["candidates"]
+                for generation in range(len(run["actions"]))]
+    names = {candidate["name"] for candidates in searches for candidate in candidates}
+    first = first_search_candidates([candidate["action"] for candidate in searches[0]])
+    return {
+        BRANCH: {"validation_accuracy": [epoch["valAcc"] for epoch in epochs], "parameters": [epoch["paramCount"] for epoch in epochs],
+                 "test_accuracy": run["final_test_accuracy"], "actions": run["actions"]},
+        MAIN: {"validation_accuracy": earlier["val_acc"], "parameters": earlier["parameters"],
+               "test_accuracy": earlier["final_test_accuracy"], "actions": earlier["actions"]},
+        "new_actions_offered": bool(names & set(NEW_STEP_CANDIDATES.values())),
+        "first_search_candidates": len(first),
+        "same_first_search": first == first_search_candidates([one["action"] for one in earlier["searches"][0]["actions"]]),
+    }
 
 
-def mean_result(runs: list[FinishedRun], value: str) -> float:
-    """The mean of one accuracy over the seeds, in percent."""
-    return 100 * mean(run.result[value] for run in runs)
+def collected_regression() -> dict:
+    """The CIFAR-10 regression on this branch, its reference and the limit fixed before the runs."""
+    summary = read_json(REGRESSION_RUNS / "summary.json")
+    training = read_json(next(REGRESSION_RUNS.glob("*/seed_*/board/main.json")))["trainingParameters"]
+    boltzmann = [run for run in read_json(EARLIER_REGRESSION_RUNS)
+                 if run["dataset"] == "cifar10" and run["search"] in ("default", "growing")]
+    earlier = {run["seed"]: run for run in boltzmann if run["search"] == "growing"}
+    return {
+        "script": REGRESSION_SCRIPT, "results": REGRESSION_RUNS.relative_to(ROOT).as_posix(), "status": summary["status"],
+        "generations": training["totalGenerations"], "epochs_per_generation": training["epochsPerGeneration"],
+        "lowest_passing_mean": summary["lowest_passing_mean"], "branch_passes": summary["branch_passes"],
+        "earlier_boltzmann_runs": [last_epochs_mean(run["val_acc"]) for run in boltzmann],
+        "seeds": {str(seed): collected_regression_run(seed, earlier[seed]) for seed in SEEDS},
+    }
 
 
-# ---------------------------------------------------------------- what the searches did
+def collected() -> dict:
+    """From the run output when it is on this machine, from the snapshot otherwise, for each of the two
+    experiments. Both go through JSON, so the charts and tables get the same data either way."""
+    data = collected_from_run_output() if RUNS.is_dir() else read_json(SNAPSHOT)
+    data["regression"] = collected_regression() if REGRESSION_RUNS.is_dir() else read_json(SNAPSHOT)["regression"]
+    return json.loads(json.dumps(data))
 
 
-def finalists(search: dict) -> list[list[float]]:
-    """The two repeated measurements of each of the best four candidates, on all validation images."""
-    return [candidate["finalistScores"] for candidate in search["candidates"] if candidate.get("finalistScores")]
+# ---------------------------------------------------------------- what the CIFAR-10 regression says
+
+def last_epochs_mean(accuracy: list[float]) -> float:
+    return statistics.fmean(accuracy[-REGRESSION_LAST_EPOCHS:])
 
 
-def best_finalist_against_the_network(run: FinishedRun) -> list[float]:
-    """For every search: the best repeated measurement of a candidate minus the accuracy the network had before
-    the search. Both are on all validation images, in percentage points."""
-    return [100 * (max(mean(scores) for scores in finalists(search)) - before)
-            for search, before in zip(run.searches, run.growth["action_val_acc_before"])]
+def regression_accuracy(regression: dict, code: str) -> list[float]:
+    """The result of every seed with the code of *code*: validation accuracy, mean of the last epochs."""
+    return [last_epochs_mean(regression["seeds"][str(seed)][code]["validation_accuracy"]) for seed in SEEDS]
 
 
-def losses_when_an_action_is_applied(runs: dict[str, list[FinishedRun]]) -> dict[tuple[str, int], float]:
-    """(Run, generation) -> the validation accuracy an action cost at the moment it was applied, before any further
-    training, in percentage points."""
-    return {(run.name, generation): 100 * (before - after)
-            for finished in runs.values() for run in finished
-            for generation, (before, after) in enumerate(zip(run.growth["action_val_acc_before"], run.growth["action_val_acc_after"]))}
+def check_regression_claims(regression: dict) -> None:
+    assert regression["status"] == "complete" and regression["branch_passes"]
+    accuracy = regression_accuracy(regression, BRANCH)
+    assert mean(accuracy) >= regression["lowest_passing_mean"]
+    assert accuracy[0] < min(regression["earlier_boltzmann_runs"]) and len(regression["earlier_boltzmann_runs"]) == 15
+    for pair in regression["seeds"].values():
+        assert pair["same_first_search"] and not pair["new_actions_offered"]
+    # in both groups the order of the seeds by size is their order by accuracy
+    for code in REGRESSION_NAMES:
+        sizes = [regression["seeds"][str(seed)][code]["parameters"][-1] for seed in SEEDS]
+        results = regression_accuracy(regression, code)
+        assert sorted(range(len(SEEDS)), key=sizes.__getitem__) == sorted(range(len(SEEDS)), key=results.__getitem__)
 
 
-def ranks(values: list[float]) -> np.ndarray:
-    """The rank of every value; equal values share their mean rank."""
-    numbers = np.asarray(values)
-    order = np.empty(len(numbers))
-    order[np.argsort(numbers, kind="stable")] = np.arange(len(numbers))
-    for value in np.unique(numbers):
-        order[numbers == value] = order[numbers == value].mean()
-    return order
+# ---------------------------------------------------------------- what the runs say
+
+def run_of(data: dict, start: str, kind: str, seed: int) -> dict:
+    return data["runs"][run_name(start, kind, seed)]
 
 
-# The names of the actions in the charts, in the way earlier reports write them.
-ACTION_NAMES = {
-    "AddSeqConvLayer": "+Seq Conv Layer", "AddResConvLayer": "+Res Conv Layer", "WidenConv": "Widen Conv Layer",
-    "ResidualBlockAction": "+Copied Residual Block", "AddSeqLinearLayer": "+Seq Linear Layer",
-    "AddResLinearLayer": "+Res Linear Layer", "AddNormalization": "+Normalization", "AddNeurons": "+Neurons",
-}
+def runs_of(data: dict, start: str, kind: str) -> list[dict]:
+    """The runs of one start and one kind, in seed order."""
+    return [run_of(data, start, kind, seed) for seed in SEEDS]
 
 
-def changes_after_actions(runs: list[FinishedRun]) -> dict[str, list[tuple[float, float]]]:
-    """Action type -> for every action of that type, how training and validation accuracy changed from the end of the
-    generation that chose it to the end of the next generation, in percentage points."""
-    changes = {}
-    for run in runs:
-        for generation, action in zip(run.growth["action_generation"], run.growth["action_name"]):
-            chosen_at = (generation + 1) * run.epochs_per_generation - 1
-            next_end = min(chosen_at + run.epochs_per_generation, len(run.growth["val_acc"]) - 1)
-            changes.setdefault(action, []).append(tuple(
-                100 * (run.growth[key][next_end] - run.growth[key][chosen_at]) for key in ("train_acc", "val_acc")))
-    return changes
+def final_difference(data: dict, start: str, seed: int) -> float:
+    """Final validation loss with the new actions minus without them, same start and seed."""
+    return run_of(data, start, WITH, seed)["final_validation_loss"] - run_of(data, start, WITHOUT, seed)["final_validation_loss"]
 
 
-def measurements_per_candidate(search: dict) -> list[int]:
-    """How often the search measured every candidate, with the measurements of actions tried after it."""
-    return [candidate["visits"] for candidate in search["searchTree"]["children"]]
+def final_differences(data: dict, starts) -> list[float]:
+    return [final_difference(data, start, seed) for start in starts for seed in SEEDS]
 
 
-def measured_all_candidates_alike(search: dict) -> bool:
-    measurements = measurements_per_candidate(search)
-    return max(measurements) - min(measurements) <= 1
+def chosen_kinds(run: dict) -> list[str]:
+    """What the search chose after every generation but the last."""
+    return [row["kind"] for row in run["generations"][:-1]]
 
 
-def leader_was_chosen(search: dict) -> bool:
-    """True when the candidate with the best score of the search also won the last comparison of the best four."""
-    return max(search["candidates"], key=lambda candidate: candidate["score"])["chosen"]
+def new_steps_chosen(run: dict) -> int:
+    return sum(kind in NEW_STEPS for kind in chosen_kinds(run))
 
 
-def share_added_by_widening(run: FinishedRun) -> float:
-    """The part of all added parameters that came from actions that widened a convolution."""
-    added = {True: 0, False: 0}
-    sizes = run.growth["param_count"]
-    for generation, action in zip(run.growth["action_generation"], run.growth["action_name"]):
-        before = (generation + 1) * run.epochs_per_generation - 1
-        added[action == "WidenConv"] += sizes[before + 1] - sizes[before]
-    return added[True] / sum(added.values())
+def first_generation_with(run: dict, kind: str) -> int | None:
+    """The generation after which the search first chose *kind*; None when it never did."""
+    return next((generation for generation, chosen in enumerate(chosen_kinds(run)) if chosen == kind), None)
 
 
-def convolutions_per_stage(layers: dict) -> list[int]:
-    """How many convolutions a network has in each stage, the first stage first."""
-    counts = Counter(layer["image_size"] for layer in layers.values() if layer["image_size"])
-    return [counts[size] for size in sorted(counts, reverse=True)]
+def spread_between_seeds(data: dict, start: str, kind: str) -> float:
+    """The largest difference of the final validation loss between two seeds of one start and kind."""
+    losses = [run["final_validation_loss"] for run in runs_of(data, start, kind)]
+    return max(losses) - min(losses)
 
 
-def finish_gain(runs: list[FinishedRun]) -> float:
-    """What the finish adds to the mean test accuracy, in percentage points."""
-    return mean_result(runs, "test_accuracy") - mean_result(runs, "test_accuracy_after_growth")
+def attention_place(search: dict) -> int:
+    return search[ATTENTION]["place"]
 
 
-@dataclass(frozen=True)
-class FinishEffect:
-    """One accuracy of one run, in percent: after the last epoch of growing and after the last epoch of the finish."""
-
-    before: float
-    after: float
-
-    @property
-    def gain(self) -> float:
-        return self.after - self.before
+def mean_difference_after_each_generation(data: dict, start: str) -> list[float]:
+    """After every generation: the validation loss with the new actions minus without them, mean of the seeds."""
+    return [mean(losses_after_a_generation(data, start, WITH, generation)) - mean(losses_after_a_generation(data, start, WITHOUT, generation))
+            for generation in range(data["generations"])]
 
 
-def effects_of_the_finish(runs: list[FinishedRun], accuracy: str) -> list[FinishEffect]:
-    """One entry for every run; *accuracy* is the name of its history, "train_acc" or "test_acc"."""
-    return [FinishEffect(100 * run.growth[accuracy][-1], 100 * run.finish[accuracy][-1]) for run in runs]
+def mean(values) -> float:
+    return statistics.mean(values)
 
 
-@dataclass(frozen=True)
-class ActionEffect:
-    """What the training accuracy (percent) did around one action, and how many times larger the action made the network."""
-
-    accuracy: float  # in the last epoch before the action
-    gain_before: float  # over the five epochs before it, in percentage points
-    gain_after: float  # over the five epochs after it
-    growth: float
+def thousands(number: float) -> str:
+    return f"{round(number):,}"
 
 
-def effects_of_actions(runs: list[FinishedRun], epochs: int = 5) -> list[ActionEffect]:
-    """One entry for every action. Actions with fewer than *epochs* epochs after them are left out."""
+def span(values, digits: int = 2, sign: bool = False) -> str:
+    """"lowest to highest", or the one number when both print the same."""
+    ends = [format(value, f"{'+' if sign else ''}.{digits}f") for value in (min(values), max(values))]
+    return ends[0] if ends[0] == ends[1] else " to ".join(ends)
+
+
+def whole_span(values) -> str:
+    """"lowest to highest" in whole numbers, or the one number when both print the same."""
+    ends = [thousands(min(values)), thousands(max(values))]
+    return ends[0] if ends[0] == ends[1] else " to ".join(ends)
+
+
+def losses_after_a_generation(data: dict, start: str, kind: str, generation: int) -> list[float]:
+    return [run["generations"][generation]["validation_loss"] for run in runs_of(data, start, kind)]
+
+
+def change_in_the_first_generation_after(data: dict, start: str, kind: str) -> float:
+    """Mean change of the validation loss from the end of generation 0 to the end of generation 1."""
+    before, after = (losses_after_a_generation(data, start, kind, generation) for generation in (0, 1))
+    return mean(after) - mean(before)
+
+
+def generations_after_the_actions(data: dict) -> dict[str, list[dict]]:
+    """For every action the search chose in the runs with the new actions: the parameters it added, the
+    change of the validation loss over the next generation, and the change in the run without the new
+    actions over the same generation (same start and seed)."""
+    found: dict[str, list[dict]] = {kind: [] for kind in ACTION_NAMES}
+    for start in STARTS:
+        for seed in SEEDS:
+            rows, reference = (run_of(data, start, kind, seed)["generations"] for kind in (WITH, WITHOUT))
+            for generation in range(len(rows) - 1):
+                found[rows[generation]["kind"]].append({
+                    "added": rows[generation + 1]["parameters"] - rows[generation]["parameters"],
+                    "change": rows[generation + 1]["validation_loss"] - rows[generation]["validation_loss"],
+                    "reference": reference[generation + 1]["validation_loss"] - reference[generation]["validation_loss"]})
+    return found
+
+
+def difference_after_each_generation(data: dict, start: str, seed: int) -> list[float]:
+    """After every generation of one pair: the validation loss with the new actions minus without them."""
+    with_new, without = (run_of(data, start, kind, seed)["generations"] for kind in (WITH, WITHOUT))
+    return [new["validation_loss"] - old["validation_loss"] for new, old in zip(with_new, without)]
+
+
+def new_step_effects(data: dict) -> list[dict]:
+    """Every new action that the search added: its start, seed, kind and generation, whether it was the first
+    step of its kind in its run, and how much the difference between the two runs of its pair changed in
+    the generation after it (below zero: the run with the new actions gained more than its pair)."""
     effects = []
-    for run in runs:
-        accuracy, sizes = [100 * value for value in run.growth["train_acc"]], run.growth["param_count"]
-        for generation in run.growth["action_generation"]:
-            last = (generation + 1) * run.epochs_per_generation - 1  # the last epoch before the action
-            if last + epochs < len(accuracy):
-                effects.append(ActionEffect(accuracy[last], accuracy[last] - accuracy[last - epochs],
-                                            accuracy[last + epochs] - accuracy[last], sizes[last + 1] / sizes[last]))
+    for start in STARTS:
+        for seed in SEEDS:
+            difference = difference_after_each_generation(data, start, seed)
+            chosen = chosen_kinds(run_of(data, start, WITH, seed))
+            for generation, kind in enumerate(chosen):
+                if kind in NEW_STEPS:
+                    effects.append({"start": start, "seed": seed, "kind": kind, "generation": generation,
+                                    "first": kind not in chosen[:generation],
+                                    "change": difference[generation + 1] - difference[generation]})
     return effects
 
 
-def accuracy_before_the_first_action(run: FinishedRun) -> float:
-    """Training accuracy at the end of the first generation, in percent."""
-    return 100 * run.growth["train_acc"][run.epochs_per_generation - 1]
+def effects_of(effects: list[dict], kind: str, first: bool) -> list[float]:
+    """The changes of *effects* for one kind of step: of the first step of each run, or of the later ones."""
+    return [one["change"] for one in effects if one["kind"] == kind and one["first"] == first]
 
 
-# ---------------------------------------------------------------- time series against ROCKET
-
-def differences_to_rocket(runs: list[FinishedRun]) -> list[float]:
-    """Test accuracy of the grown network minus that of ROCKET, for every seed, in percentage points."""
-    return [100 * (run.result["test_accuracy"] - run.result["rocket_test_accuracy"]) for run in runs]
-
-
-def is_clear(differences: list[float]) -> bool:
-    """True when the 95% confidence interval of the mean over the seeds does not hold zero."""
-    half_width = STUDENT_T[len(differences)] * np.std(differences, ddof=1) / len(differences) ** .5
-    return abs(mean(differences)) > half_width
-
-
-def accuracy_of_every_method(runs: dict[str, list[FinishedRun]]) -> dict[str, tuple[float, ...]]:
-    """Dataset with one variable -> the mean test accuracies in the order of SERIES_METHODS."""
-    return {dataset: (*PUBLISHED_SERIES_RESULTS[dataset], mean_result(runs[dataset], "rocket_test_accuracy"),
-                      mean_result(runs[dataset], "test_accuracy")) for dataset in UNIVARIATE}
+def difference_made_after(data: dict, start: str) -> dict[str, float]:
+    """The final difference between the two kinds of runs of *start* (mean of the seeds), split by the kind
+    of action that the run with the new actions had just taken: for every generation, how much the
+    difference of the pair changed in it. The parts add up to the final difference."""
+    made = {kind: 0.0 for kind in ACTION_NAMES}
+    for seed in SEEDS:
+        difference = difference_after_each_generation(data, start, seed)
+        for generation, kind in enumerate(chosen_kinds(run_of(data, start, WITH, seed))):
+            made[kind] += (difference[generation + 1] - difference[generation]) / len(SEEDS)
+    return made
 
 
-SERIES_METHODS = (*PUBLISHED_METHODS, "ROCKET", "growingnn")
+def epoch_changes(data: dict) -> tuple[float, float]:
+    """Over all runs, the mean change of the validation loss in the last epoch of a generation, and in the
+    first epoch after an action (against the last epoch before it)."""
+    length = data["epochs_per_generation"]
+    last, first = [], []
+    for run in data["runs"].values():
+        losses = run["validation_loss"]
+        for end in range(length, len(losses) + 1, length):
+            last.append(losses[end - 1] - losses[end - 2])
+            if end < len(losses):
+                first.append(losses[end] - losses[end - 1])
+    return mean(last), mean(first)
 
 
-def ranks_per_dataset(accuracies: dict[str, tuple[float, ...]]) -> np.ndarray:
-    """One row per dataset: the rank of every method, 1 for the most accurate; equal methods share their mean rank."""
-    return np.array([ranks([-round(accuracy, 4) for accuracy in row]) + 1 for row in accuracies.values()])
-
-
-def friedman_p_value(rank_table: np.ndarray) -> float:
-    """The Friedman test: how likely are mean ranks this different when all methods are equally good? With the
-    correction for equal ranks. The closed form of the chi-squared tail holds for an odd number of methods."""
-    datasets, methods = rank_table.shape
-    assert methods % 2 == 1
-    statistic = 12 * datasets / (methods * (methods + 1)) * np.sum((rank_table.mean(axis=0) - (methods + 1) / 2) ** 2)
-    shared = sum(count ** 3 - count for row in rank_table for count in np.unique(row, return_counts=True)[1])
-    half = statistic / (1 - shared / (datasets * methods * (methods ** 2 - 1))) / 2
-    return float(math.exp(-half) * sum(half ** term / math.factorial(term) for term in range((methods - 1) // 2)))
-
-
-def critical_difference(datasets: int, methods: int) -> float:
-    """The Nemenyi test: mean ranks closer than this are not different at the 5% level."""
-    assert methods == len(SERIES_METHODS), "NEMENYI_Q is the value for five methods"
-    return NEMENYI_Q * (methods * (methods + 1) / (6 * datasets)) ** .5
-
-
-def groups_without_a_clear_difference(mean_ranks: list[float], difference: float) -> list[tuple[int, int]]:
-    """First and last position of every largest group of methods, in the order of their mean rank, whose ranks are
-    all closer than the critical difference."""
-    groups = []
-    for first in range(len(mean_ranks)):
-        last = max(position for position in range(first, len(mean_ranks)) if mean_ranks[position] - mean_ranks[first] < difference)
-        if last > first and (not groups or last > groups[-1][1]):
-            groups.append((first, last))
-    return groups
-
-
-def networks_to_compare(runs: dict[str, list[FinishedRun]]) -> list[tuple[str, str, float, float]]:
-    """Label, dataset, accuracy and parameters of our networks: the mean of the seeds, but both seeds of CIFAR-100,
-    which ended far apart."""
-    rows = [(IMAGES[dataset], dataset, mean_result(runs[dataset], "test_accuracy"), mean(run.result["parameters"] for run in runs[dataset]))
-            for dataset in EASY_IMAGES]
-    return rows + [(f"CIFAR-100, seed {run.seed}", CIFAR100, run.test, run.result["parameters"]) for run in runs[CIFAR100]]
-
-
-def known_network(dataset: str, name: str) -> tuple[str, int, float]:
-    return next(known for known in KNOWN_NETWORKS[dataset] if known[0] == name)
-
-
-def similar_larger_network(dataset: str, accuracy: float, parameters: float) -> tuple[str, int, float]:
-    """The larger known network whose accuracy is closest to ours."""
-    similar = [known for known in KNOWN_NETWORKS[dataset] if abs(known[2] - accuracy) < SIMILAR_ACCURACY and known[1] > parameters]
-    return min(similar, key=lambda known: abs(known[2] - accuracy))
-
-
-def smallest_network_as_good(dataset: str, accuracy: float) -> tuple[str, int, float]:
-    """The smallest known network with a similar or a higher accuracy."""
-    return min((known for known in KNOWN_NETWORKS[dataset] if known[2] > accuracy - SIMILAR_ACCURACY), key=lambda known: known[1])
-
-
-def first_seeds_that_grew(runs: dict[str, list[FinishedRun]]) -> list[FinishedRun]:
-    """Seed 1 of every time series dataset, where that run got at least one action."""
-    return [runs[dataset][0] for dataset in TIME_SERIES if runs[dataset][0].searches]
+def check_claims(data: dict) -> None:
+    """The words "every", "never", "always" and "same" of the report, checked against the runs."""
+    assert data["status"] == "complete" and data["done"] == data["total"] == len(data["runs"]) == 18
+    for start in STARTS:
+        for seed in SEEDS:
+            without, with_new = run_of(data, start, WITHOUT, seed), run_of(data, start, WITH, seed)
+            assert new_steps_chosen(without) == 0
+            # until the first search the two runs of a pair are the same training
+            assert without["generations"][0]["validation_loss"] == with_new["generations"][0]["validation_loss"]
+            # a run ended lower exactly when its search chose a new action
+            assert (final_difference(data, start, seed) < 0) == (new_steps_chosen(with_new) > 0)
+            first_new = next((kind for kind in chosen_kinds(with_new) if kind in NEW_STEPS), None)
+            assert first_new in (ATTENTION, None), "the feed-forward action never came before the attention action"
+            for run in (without, with_new):
+                assert all(search["chosen_place"] <= FINALISTS for search in run["searches"])
+            # the rule for "token vector made wider" agrees with the widths the searches recorded
+            widths = [search["token_vector"] for search in with_new["searches"]]
+            for generation, (before, after) in enumerate(zip(widths, widths[1:])):
+                assert (after > before) == (with_new["generations"][generation]["kind"] == TOKEN_VECTOR)
+    missed = [(start, seed) for start in STARTS for seed in SEEDS if new_steps_chosen(run_of(data, start, WITH, seed)) == 0]
+    assert missed == [(CONVOLUTION_4, 2)]
+    assert abs(final_difference(data, CONVOLUTION_4, 2)) < data["smallest_difference_that_counts"]
+    for start in (ONE_TOKEN, CONVOLUTION_32):  # the attention action at the first search, first of all candidates
+        for run in runs_of(data, start, WITH):
+            assert chosen_kinds(run)[0] == ATTENTION and run["searches"][0][ATTENTION]["place"] == 1
+        assert all(chosen_kinds(run)[0] == OTHER for run in runs_of(data, start, WITHOUT))
+    assert all(TOKEN_VECTOR not in chosen_kinds(run) for kind in KINDS for run in runs_of(data, CONVOLUTION_32, kind))
+    assert all(TOKEN_VECTOR not in chosen_kinds(run) and BLOCK_COPY not in chosen_kinds(run) for run in runs_of(data, ONE_TOKEN, WITHOUT))
+    assert data["helps_by_the_rule"] == {ONE_TOKEN: True, CONVOLUTION_4: False, CONVOLUTION_32: True}
+    assert data["helps_from_every_start"] is False
+    for start in STARTS:  # the test loss agrees with the validation loss in every pair
+        for seed in SEEDS:
+            test = run_of(data, start, WITH, seed)["final_test_loss"] - run_of(data, start, WITHOUT, seed)["final_test_loss"]
+            assert (test < 0) == (final_difference(data, start, seed) < 0)
+    effects = new_step_effects(data)
+    for step in NEW_STEPS:  # one first step of each kind in each of the 8 runs that took the new actions
+        assert len(effects_of(effects, step, first=True)) == 8
+    assert all(change < 0 for change in effects_of(effects, FEED_FORWARD, first=True))
+    behind = [one for one in effects if one["kind"] == ATTENTION and one["first"] and one["change"] >= 0]
+    assert [(one["start"], one["seed"]) for one in behind] == [(CONVOLUTION_4, 3)]
+    # that attention action took the place of a widening of the token vector, which came one search later
+    generation = behind[0]["generation"]
+    assert chosen_kinds(run_of(data, CONVOLUTION_4, WITHOUT, 3))[generation] == TOKEN_VECTOR
+    assert chosen_kinds(run_of(data, CONVOLUTION_4, WITH, 3))[generation + 1] == TOKEN_VECTOR
+    for start in STARTS:  # the parts of the final difference add up to it
+        assert abs(sum(difference_made_after(data, start).values()) - mean(final_differences(data, [start]))) < 1e-9
+    for start in STARTS:  # the verdicts the experiment wrote follow from the rule
+        differences = final_differences(data, [start])
+        by_the_rule = mean(differences) <= -data["smallest_difference_that_counts"] and all(one < 0 for one in differences)
+        assert by_the_rule == data["helps_by_the_rule"][start]
 
 
 # ---------------------------------------------------------------- charts
@@ -439,895 +490,692 @@ def save(fig, name: str) -> None:
     plt.close(fig)
 
 
-def thousands_or_millions(value: float, _position: int | None = None) -> str:
-    return "0" if value == 0 else f"{value / 1e6:g}M" if value >= 1e6 else f"{value / 1e3:g}k"
+def tint(color: str, strength: float) -> tuple:
+    """*color* mixed with white: 1 is the color itself, 0 is white."""
+    return tuple(1 - strength * (1 - part) for part in to_rgb(color))
 
 
-def chart_critical_difference(rank_table: np.ndarray) -> None:
-    """The critical difference diagram: methods on the axis of their mean rank, a bar joins those that do not differ."""
-    difference = critical_difference(*rank_table.shape)
-    order = np.argsort(rank_table.mean(axis=0))
-    mean_ranks = [float(rank_table.mean(axis=0)[method]) for method in order]
-    fig, axis = plt.subplots(figsize=(8.2, 2.9))
-    axis.set_xlim(.45, 5.55)
-    axis.set_ylim(-2.95, 1.35)
-    axis.axis("off")
-    axis.plot((1, 5), (0, 0), color=INK, lw=1.2)
-    for tick in range(1, 6):
-        axis.plot((tick, tick), (0, .14), color=INK, lw=1.2)
-        axis.text(tick, .22, str(tick), ha="center", va="bottom", fontsize=9, color=INK)
-    axis.plot((1, 1 + difference), (.92, .92), color=INK, lw=1.6)
-    for end in (1, 1 + difference):
-        axis.plot((end, end), (.84, 1), color=INK, lw=1.6)
-    axis.text(1 + difference / 2, 1.02, f"critical difference = {difference:.2f}", ha="center", va="bottom", fontsize=8, color=INK)
-    left = (len(mean_ranks) + 1) // 2  # the better half is named on the left, the others on the right
-    for position, (rank, method) in enumerate(zip(mean_ranks, order)):
-        on_the_left = position < left
-        height = -1.15 - .65 * (position if on_the_left else len(mean_ranks) - 1 - position)
-        edge = .95 if on_the_left else 5.05
-        name = SERIES_METHODS[method]
-        color, width = (BETTER, 2) if name == "growingnn" else (MUTED, 1.1)
-        axis.plot((rank, rank, edge), (0, height, height), color=color, lw=width, solid_joinstyle="miter")
-        axis.text(edge + (-.05 if on_the_left else .05), height, f"{name}  {rank:.2f}", ha="right" if on_the_left else "left", va="center",
-                  fontsize=9, color=INK, fontweight="bold" if name == "growingnn" else "normal", clip_on=False)
-    for level, (first, last) in enumerate(groups_without_a_clear_difference(mean_ranks, difference)):
-        axis.plot((mean_ranks[first] - .04, mean_ranks[last] + .04), (-.3 - .3 * level,) * 2, color=INK, lw=4.5, solid_capstyle="butt", zorder=4)
-    save(fig, CRITICAL_DIFFERENCE_CHART)
-
-
-def label_generations(axis, run: FinishedRun, label_every: int) -> None:
-    """The number of every generation above the chart, and the name of the finish."""
-    length, grown = run.epochs_per_generation, run.planned_growth_epochs
-    labelled = range(0, run.planned_generations, label_every)
-    top = axis.secondary_xaxis("top")
-    top.set_xticks([length * (generation + .5) for generation in labelled] + [grown + len(run.finish["val_acc"]) / 2],
-                   [*map(str, labelled), "finish"])
-    top.tick_params(length=0, labelsize=9, colors=MUTED)
-
-
-def mark_generations(axes, run: FinishedRun, tick_every: int) -> None:
-    """Gray lines where a generation ends, a dark one where growing ends, and a light background for the finish."""
-    length, grown = run.epochs_per_generation, run.planned_growth_epochs
-    end = grown + len(run.finish["val_acc"])
+def mark_generations(axes, data: dict) -> None:
+    """Ticks and gray lines at every generation boundary of *axes*, the generation numbers above each."""
+    length, generations = data["epochs_per_generation"], data["generations"]
+    total = length * generations
     for axis in axes:
-        axis.set_xlim(0, end)
-        axis.xaxis.set_major_locator(MultipleLocator(tick_every))
+        axis.set_xlim(0, total)
+        axis.xaxis.set_major_locator(MultipleLocator(2 * length))
+        axis.xaxis.set_minor_locator(MultipleLocator(length))
         axis.grid(False, axis="x")
         axis.grid(True, axis="y", alpha=.5)
-        axis.set_axisbelow(True)
-        for boundary in range(length, grown, length):
+        for boundary in range(length, total, length):
             axis.axvline(boundary + .5, color=LINE, lw=.8, zorder=0)
-        axis.axvspan(grown + .5, end, color=FINISH_BACKGROUND, zorder=0, lw=0)
-        axis.axvline(grown + .5, color=INK, lw=1, zorder=1)
-
-
-def draw_both_phases(axis, run: FinishedRun, key: str, scale: float = 1, **style) -> None:
-    """One value of the history per epoch. The finish starts at the planned end of growing in every run, so a run
-    that ended its growth early has a gap."""
-    growth, finish = run.growth[key], run.finish[key]
-    axis.plot(range(1, len(growth) + 1), [scale * value for value in growth], color=SEED_COLOR[run.seed], **style)
-    start = run.planned_growth_epochs + 1
-    axis.plot(range(start, start + len(finish)), [scale * value for value in finish], color=SEED_COLOR[run.seed], **style)
-
-
-@dataclass(frozen=True)
-class HistoryView:
-    """How the history chart of one image dataset is cut: the shown range of both accuracies in percent, the step of
-    their axis, the epochs between two ticks and the generations between two labels."""
-
-    training: tuple[float, float]
-    validation: tuple[float, float]
-    accuracy_step: float
-    tick_every: int
-    label_every: int
-
-
-HISTORY_VIEWS = {
-    "mnist": HistoryView((97, 100), (98, 99.75), .5, 10, 1),
-    "fashion_mnist": HistoryView((84, 98.5), (84, 96), 4, 10, 1),
-    "cifar10": HistoryView((70, 100), (70, 96), 5, 10, 1),
-    CIFAR100: HistoryView((25, 85), (25, 80), 10, 50, 5),
-}
-
-
-def chart_image_history(dataset: str, runs: list[FinishedRun]) -> None:
-    """One wide image per dataset: training accuracy, validation accuracy and parameters under each other."""
-    view = HISTORY_VIEWS[dataset]
-    fig, axes = plt.subplots(3, 1, figsize=(10, 8.4), sharex=True, height_ratios=(2.2, 2.2, 1.4))
-    training, validation, parameters = axes
-    for run in runs:
-        draw_both_phases(training, run, "train_acc", 100, lw=1.7)
-        draw_both_phases(validation, run, "val_acc", 100, lw=1.7)
-        draw_both_phases(parameters, run, "param_count", lw=2, drawstyle="steps-mid")
-    mark_generations(axes, runs[0], view.tick_every)
-    label_generations(training, runs[0], view.label_every)
-    for axis, limits, name in ((training, view.training, "Training accuracy"), (validation, view.validation, "Validation accuracy")):
-        axis.set_ylim(*limits)
-        axis.yaxis.set_major_locator(MultipleLocator(view.accuracy_step))
-        axis.yaxis.set_major_formatter(PercentFormatter(decimals=1 if view.accuracy_step < 1 else 0))
-        axis.set_ylabel(name, fontsize=10)
-    largest = max(run.result["parameters"] for run in runs)
-    parameters.set_ylim(0, 1.12 * largest)
-    parameters.yaxis.set_major_formatter(FuncFormatter(thousands_or_millions))
-    parameters.yaxis.set_major_locator(MaxNLocator(4))
-    parameters.set_ylabel("Parameters", fontsize=10)
-    parameters.set_xlabel("Epoch", fontsize=10)
-    handles = [plt.Line2D([], [], color=SEED_COLOR[run.seed], lw=2.4) for run in runs]
-    names = [f"seed {run.seed}: {run.test:.1f}% on test images, {millions(run.result['parameters'])}" for run in runs]
-    fig.legend(handles, names, loc="upper center", bbox_to_anchor=(.5, .055), ncol=len(runs), fontsize=9.5, columnspacing=1.6, handlelength=1.6)
-    fig.align_ylabels(axes)
-    fig.subplots_adjust(hspace=.09)
-    save(fig, IMAGE_HISTORY_CHARTS[dataset])
-
-
-def chart_action_types(changes: dict[str, list[tuple[float, float]]]) -> None:
-    """How often every action type was chosen and how the accuracy changed over the next generation."""
-    names = sorted(changes, key=lambda name: len(changes[name]))
-    fig, axis = plt.subplots(figsize=(9.5, 5.2))
-    for row, name in enumerate(names):
-        for series, offset, color in ((0, -.2, TRAINING_COLOR), (1, .2, VALIDATION_COLOR)):
-            values = [change[series] for change in changes[name]]
-            axis.barh(row + offset, mean(values), height=.36, color=color, alpha=.4, linewidth=0)
-            spread = np.linspace(-.1, .1, len(values)) if len(values) > 1 else np.zeros(1)
-            axis.scatter(values, row + offset + spread, s=20, color=color, alpha=.8, edgecolor=INK, linewidth=.3, zorder=3)
-    axis.axvline(0, color=INK, lw=1.1)
-    axis.set_yticks(range(len(names)), [f"{ACTION_NAMES[name]}\nchosen {len(changes[name])}×" for name in names], fontsize=10, color=INK)
-    axis.tick_params(axis="y", length=0)
-    axis.grid(True, axis="x", alpha=.5)
-    axis.set_axisbelow(True)
-    axis.set_xlabel("Accuracy change over the next generation (percentage points)", fontsize=10)
-    handles = [plt.Rectangle((0, 0), 1, 1, color=color, alpha=.5) for color in (VALIDATION_COLOR, TRAINING_COLOR)]
-    axis.legend(handles, ["Validation accuracy", "Training accuracy"], loc="lower right", fontsize=9)
-    save(fig, ACTIONS_CHART)
-
-
-def chart_older_setup_and_this_one(older: list[FinishedRun], ours: list[FinishedRun]) -> None:
-    """CIFAR-10 accuracy while the network grows: the older setup above, this experiment below, on the same scale."""
-    fig, axes = plt.subplots(2, 1, figsize=(10, 8.2), sharey=True)
-    for axis, runs, name in ((axes[0], older, "Older setup"), (axes[1], ours, "This experiment")):
-        length, generations = runs[0].epochs_per_generation, runs[0].planned_generations
-        for run in runs:
-            for key, style in (("train_acc", TRAINING_LINE), ("val_acc", VALIDATION_LINE)):
-                axis.plot(range(1, len(run.growth[key]) + 1), [100 * value for value in run.growth[key]], color=SEED_COLOR[run.seed], **style)
-        for boundary in range(length, length * generations, length):
-            axis.axvline(boundary + .5, color=LINE, lw=.8, zorder=0)
-        axis.set_xlim(0, length * generations)
-        axis.xaxis.set_major_locator(MultipleLocator(length))
-        axis.grid(True, axis="y", alpha=.5)
-        axis.set_axisbelow(True)
         top = axis.secondary_xaxis("top")
         top.set_xticks([length * (generation + .5) for generation in range(generations)], [str(generation) for generation in range(generations)])
-        top.tick_params(length=0, labelsize=9, colors=MUTED)
-        axis.set_title(f"{name}: starts with {runs[0].growth['param_count'][0]:,} parameters, {length} epochs per generation",
-                       loc="left", fontsize=10.5, color=INK, fontweight="bold", pad=8)
-        axis.set_ylabel("Accuracy", fontsize=10)
-        axis.legend([plt.Line2D([], [], color=SEED_COLOR[run.seed], lw=2.4) for run in runs],
-                    [f"seed {run.seed}: grew to {millions(run.growth['param_count'][-1])}" for run in runs], loc="lower right", fontsize=9.5)
-    axes[0].set_ylim(20, 100)
-    axes[0].yaxis.set_major_formatter(PercentFormatter(decimals=0))
-    axes[1].set_xlabel("Epoch", fontsize=10)
-    handles = [plt.Line2D([], [], color=MUTED, **style) for style in (TRAINING_LINE, VALIDATION_LINE)]
-    fig.legend(handles, ["training accuracy", "validation accuracy"], loc="upper center", bbox_to_anchor=(.5, .055), ncol=2, fontsize=9.5)
-    fig.subplots_adjust(hspace=.3)
-    save(fig, JUMPS_CHART)
+        top.tick_params(length=0, labelsize=7, colors=MUTED)
+        top.set_xlabel("Generation", fontsize=8, color=MUTED)
 
 
-def chart_finish_gains(runs: dict[str, list[FinishedRun]]) -> None:
-    """The mean gain of the finish on every dataset: training accuracy on the left, test accuracy on the right."""
-    rows = [row + (dataset not in IMAGES) for row, dataset in enumerate(runs)]  # a gap between images and time series
-    fig, axes = plt.subplots(1, 2, figsize=(10, 7.4), sharey=True, sharex=True)
-    for axis, accuracy, name in ((axes[0], "train_acc", "Training accuracy"), (axes[1], "test_acc", "Test accuracy")):
-        for row, finished in zip(rows, runs.values()):
-            gains = [effect.gain for effect in effects_of_the_finish(finished, accuracy)]
-            gain = mean(gains)
-            color = UNDECIDED if not is_clear(gains) else BETTER if gain > 0 else WORSE
-            axis.barh(row, gain, height=.66, color=color, linewidth=0)
-            axis.text(gain + (.25 if gain >= 0 else -.25), row, signed(gain, 1), ha="left" if gain >= 0 else "right", va="center", fontsize=9, color=INK)
-        axis.axvline(0, color=INK, lw=1.1)
-        axis.set_title(name, loc="left", fontsize=11, color=INK, fontweight="bold")
-        axis.set_xlabel("Gain from the finish (percentage points)", fontsize=10)
-        axis.grid(True, axis="x", alpha=.5)
-        axis.set_axisbelow(True)
-        axis.tick_params(axis="y", length=0)
-    axes[0].set_xlim(-3.4, 21.6)
-    axes[0].set_yticks(rows, [IMAGES.get(dataset, dataset) for dataset in runs], fontsize=9.5, color=INK)
-    axes[0].set_ylim(rows[-1] + .6, -.6)
-    handles = [plt.Rectangle((0, 0), 1, 1, color=color) for color in (BETTER, UNDECIDED)]
-    fig.legend(handles, ["clearly better after the finish", "the seeds do not decide"], loc="upper center", bbox_to_anchor=(.5, .055), ncol=2, fontsize=9.5)
-    fig.subplots_adjust(wspace=.06)
-    save(fig, FINISH_CHART)
+def chart_regression(regression: dict) -> None:
+    """The CIFAR-10 runs on this branch and before it: validation accuracy (left) and parameters (right) per epoch."""
+    fig, (accuracy_axis, size_axis) = plt.subplots(1, 2, figsize=(11, 3.9), gridspec_kw={"wspace": .2})
+    for code, color in REGRESSION_COLOR.items():
+        for seed in SEEDS:
+            run = regression["seeds"][str(seed)][code]
+            accuracy = run["validation_accuracy"]
+            smooth = [100 * statistics.fmean(accuracy[max(0, end - REGRESSION_LAST_EPOCHS):end]) for end in range(1, len(accuracy) + 1)]
+            epochs = range(1, len(accuracy) + 1)
+            accuracy_axis.plot(epochs, smooth, color=color, lw=1.6, ls=SEED_LINE[seed])
+            size_axis.plot(epochs, run["parameters"], color=color, lw=1.6, ls=SEED_LINE[seed])
+    mark_generations((accuracy_axis, size_axis), regression)
+    size_axis.set_yscale("log")
+    accuracy_axis.set_ylabel(f"Validation accuracy, mean of {REGRESSION_LAST_EPOCHS} epochs (%)")
+    size_axis.set_ylabel("Parameters (log scale)")
+    for axis in (accuracy_axis, size_axis):
+        axis.set_xlabel(f"Epoch ({regression['epochs_per_generation']} per generation)")
+    handles = [plt.Line2D([], [], color=color, lw=1.8) for color in REGRESSION_COLOR.values()]
+    handles += [plt.Line2D([], [], color=INK, lw=1.4, ls=SEED_LINE[seed]) for seed in SEEDS]
+    labels = [REGRESSION_NAMES[code] for code in REGRESSION_COLOR] + [f"seed {seed}" for seed in SEEDS]
+    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(.5, -.03), ncol=5, fontsize=8.2)
+    save(fig, REGRESSION_CHART)
 
 
-def chart_time_series_history(runs: list[FinishedRun]) -> None:
-    """Training and validation accuracy per epoch, one panel per dataset. The finish trains on all series and has
-    no validation data; what its history calls validation is measured on the training series and is not drawn."""
-    fig, axes = plt.subplots(6, 2, figsize=(10, 12.6), sharex=True, sharey=True)
-    for axis, run in zip(axes.flat, runs, strict=True):
-        draw_both_phases(axis, run, "train_acc", 100, **TRAINING_LINE)
-        axis.plot(range(1, len(run.growth["val_acc"]) + 1), [100 * value for value in run.growth["val_acc"]],
-                  color=SEED_COLOR[run.seed], **VALIDATION_LINE)
-        mark_generations([axis], run, 3 * run.epochs_per_generation)
-        axis.set_title(f"{run.result['dataset']}: {run.test:.1f}% test accuracy", fontsize=10, color=INK, pad=5)
-        axis.set_ylim(40, 101.5)
-        axis.yaxis.set_major_formatter(PercentFormatter(decimals=0))
-    for axis in axes[-1]:
-        axis.set_xlabel("Epoch", fontsize=10)
-    handles = [plt.Line2D([], [], color=SEED_COLOR[1], **style) for style in (TRAINING_LINE, VALIDATION_LINE)]
-    fig.legend(handles, ["training accuracy", "validation accuracy"], loc="upper center", bbox_to_anchor=(.5, .08), ncol=2, fontsize=10)
-    fig.subplots_adjust(wspace=.07, hspace=.38)
-    save(fig, SERIES_HISTORY_CHART)
+def label_bar(axis, x: float, height: float, text: str) -> None:
+    axis.text(x, height, text, ha="center", va="bottom", fontsize=8.5, color=INK)
 
 
-def chart_searches_of_one_run(run: FinishedRun) -> None:
-    """Every search of one run: each dot is one candidate at its score, the four finalists and the chosen one in color."""
-    fig, axis = plt.subplots(figsize=(10, 4.6))
-    random = np.random.default_rng(0)  # only moves the dots up and down, so that they do not hide each other
-    for row, search in enumerate(run.searches):
-        for candidate in search["candidates"]:
-            color, size = (CHOSEN_COLOR, 150) if candidate["chosen"] else (FINALIST_COLOR, 60) if candidate.get("finalistScores") else (LINE, 34)
-            height = row if candidate["chosen"] else row + random.uniform(-.24, .24)
-            axis.scatter([candidate["score"]], [height], s=size, color=color, edgecolor="white" if color != LINE else MUTED,
-                         linewidth=1 if color != LINE else .4, zorder=4 if candidate["chosen"] else 3 if color != LINE else 2)
-        measured = measurements_per_candidate(search)
-        times_each = f"{min(measured)}" if min(measured) == max(measured) else f"{min(measured)}–{max(measured)}"
-        axis.text(1.01, row, f"{len(measured)} actions tried,\neach measured {times_each}×\nchosen: {ACTION_NAMES[run.growth['action_name'][row]]}",
-                  transform=axis.get_yaxis_transform(), va="center", fontsize=8.5, color=INK)
-    axis.set_yticks(range(len(run.searches)), [f"after\ngeneration {generation}" for generation in run.growth["action_generation"]], fontsize=9, color=INK)
-    axis.set_ylim(len(run.searches) - .5, -.5)
-    axis.tick_params(axis="y", length=0)
-    axis.grid(True, axis="x", alpha=.5)
+def spread_apart(values: list[float], gap: float) -> list[float]:
+    """*values* moved apart, in their order, so that neighbours are at least *gap* apart and the middle stays."""
+    order = sorted(range(len(values)), key=values.__getitem__)
+    placed = [values[index] for index in order]
+    for position in range(1, len(placed)):
+        placed[position] = max(placed[position], placed[position - 1] + gap)
+    shift = (sum(values) - sum(placed)) / len(placed)
+    result = [0.0] * len(values)
+    for index, value in zip(order, placed):
+        result[index] = value + shift
+    return result
+
+
+def chart_final_loss(data: dict) -> None:
+    """Mean final validation loss of each start and kind of run, one dot per seed. A short line from every
+    dot of a run with the new actions ends in the number of new actions that the run took."""
+    fig, axis = plt.subplots(figsize=(10, 5))
+    seed_offsets = dict(zip(SEEDS, (-.11, 0, .11)))
+    spacing = 1.5
+    for group, start in enumerate(STARTS):
+        center = spacing * group
+        for side, kind in ((-.25, WITHOUT), (.25, WITH)):
+            runs = runs_of(data, start, kind)
+            losses = [run["final_validation_loss"] for run in runs]
+            x = center + side
+            axis.bar(x, mean(losses), width=.46, color=tint(KIND_COLOR[kind], .85), edgecolor=KIND_COLOR[kind], lw=1.2)
+            axis.scatter([x + seed_offsets[seed] for seed in SEEDS], losses, s=16, color=INK, zorder=3)
+            axis.text(x, .08, f"mean {mean(losses):.2f}\n{mean(run['parameters'] for run in runs) / 1000:.0f}k param.",
+                      ha="center", va="bottom", fontsize=7.5, color=INK)
+            if kind == WITHOUT:
+                continue
+            for seed, run, loss, label_at in zip(SEEDS, runs, losses, spread_apart(losses, .13)):
+                axis.annotate(str(new_steps_chosen(run)), (x + seed_offsets[seed], loss), xytext=(center + .62, label_at),
+                              ha="left", va="center", fontsize=9, color=INK, weight="bold",
+                              arrowprops={"arrowstyle": "-", "color": INK, "lw": .8, "shrinkA": 1, "shrinkB": 2})
+    axis.set_xticks([spacing * group for group in range(len(STARTS))], list(STARTS.values()), fontsize=9, color=INK)
+    axis.tick_params(axis="x", length=0)
+    axis.set_xlim(-.6, spacing * (len(STARTS) - 1) + .85)
+    axis.grid(True, axis="y", alpha=.5)
     axis.set_axisbelow(True)
-    axis.set_xlabel("Score of the candidate, 1 / (validation loss + 1)          better →", fontsize=10)
-    handles = [plt.Line2D([], [], marker="o", ls="", markersize=size, color=color, markeredgecolor="white" if color != LINE else MUTED)
-               for color, size in ((LINE, 6), (FINALIST_COLOR, 8), (CHOSEN_COLOR, 11))]
-    fig.legend(handles, ["tried", "best four, measured twice more", "chosen"], loc="upper center", bbox_to_anchor=(.45, .02), ncol=3, fontsize=9)
-    save(fig, SEARCH_CHART)
+    axis.set_ylim(0, 4.4)
+    axis.set_ylabel("Validation loss after the last epoch (lower is better)")
+    handles = [plt.Rectangle((0, 0), 1, 1, facecolor=tint(KIND_COLOR[kind], .85), edgecolor=KIND_COLOR[kind]) for kind in KINDS]
+    handles.append(plt.Line2D([], [], marker="o", ls="", color=INK, markersize=4))
+    handles.append(plt.Line2D([], [], color=INK, lw=.8))
+    labels = [f"{KINDS[WITHOUT]} (mean)", f"{KINDS[WITH]} (mean)", "one seed",
+              "number at the end of the line: how many new actions\n(attention + feed-forward actions) the run took"]
+    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(.5, .02), ncol=2, fontsize=8.5)
+    save(fig, FINAL_CHART)
 
 
-# Where the name of a known network stands next to its dot: offset in points, horizontal and vertical alignment.
-LABEL_ABOVE, LABEL_BELOW = ((0, 6), "center", "bottom"), ((0, -7), "center", "top")
-LABEL_LEFT, LABEL_RIGHT = ((-7, 0), "right", "center"), ((7, 0), "left", "center")
-LABEL_PLACES = {
-    ("mnist", "CNN of the CapsNet paper"): LABEL_BELOW, ("fashion_mnist", "ResNet-18, 3 stages"): LABEL_BELOW,
-    ("cifar10", "DenseNet-BC"): LABEL_LEFT, ("cifar10", "ResNet-1001"): LABEL_RIGHT, ("cifar10", "VGG-16"): LABEL_BELOW,
-    ("cifar10", "ResNet-101"): LABEL_RIGHT, (CIFAR100, "DenseNet-BC"): LABEL_LEFT, (CIFAR100, "ResNet-18"): LABEL_BELOW,
-    (CIFAR100, "VGG-16"): LABEL_RIGHT, (CIFAR100, "ShuffleNet"): ((8, 5), "left", "bottom"), (CIFAR100, "MobileNetV2"): LABEL_BELOW,
-    (CIFAR100, "ResNet-50"): LABEL_BELOW, (CIFAR100, "ResNet-101"): LABEL_RIGHT,
+def mean_point(data: dict, start: str, kind: str, measure: str) -> tuple[float, float]:
+    """(mean final parameters in thousands, mean final *measure*) of one start and kind of run."""
+    runs = runs_of(data, start, kind)
+    return mean(run["parameters"] / 1000 for run in runs), mean(run[measure] for run in runs)
+
+
+def line_through_the_runs_with_the_new_actions(data: dict, measure: str) -> tuple[float, float]:
+    """Slope and intercept of the least-squares line through the means of the three starts with the new actions."""
+    points = [mean_point(data, start, WITH, measure) for start in STARTS]
+    slope, intercept = np.polyfit([x for x, _ in points], [y for _, y in points], 1)
+    return float(slope), float(intercept)
+
+
+# One color per start network and kind of run in SIZE_CHART.
+GROUP_COLOR = {
+    (ONE_TOKEN, WITHOUT): "#1f77b4", (ONE_TOKEN, WITH): "#d62728",
+    (CONVOLUTION_4, WITHOUT): "#9467bd", (CONVOLUTION_4, WITH): "#8c564b",
+    (CONVOLUTION_32, WITHOUT): "#ff7f0e", (CONVOLUTION_32, WITH): "#2ca02c",
 }
 
 
-def chart_accuracy_and_size(runs: dict[str, list[FinishedRun]]) -> None:
-    """One panel per image dataset: parameters and test accuracy of our final networks and of all KNOWN_NETWORKS."""
-    fig, axes = plt.subplots(2, 2, figsize=(10.4, 7.6))
-    ranges = {"mnist": (99, 100), "fashion_mnist": (93, 97), "cifar10": (92, 98), CIFAR100: (66, 84)}
-    for axis, dataset in zip(axes.flat, IMAGES):
-        for name, parameters, accuracy in KNOWN_NETWORKS[dataset]:
-            axis.scatter([parameters], [accuracy], s=36, color=MUTED, edgecolor="white", linewidth=.8, zorder=4)
-            offset, horizontal, vertical = LABEL_PLACES.get((dataset, name), LABEL_ABOVE)
-            axis.annotate(name, (parameters, accuracy), xytext=offset, textcoords="offset points", ha=horizontal, va=vertical, fontsize=8, color=INK)
-        axis.scatter([run.result["parameters"] for run in runs[dataset]], [run.test for run in runs[dataset]], s=95, color=BETTER,
-                     edgecolor="white", linewidth=1.2, zorder=3)
-        axis.set_xscale("log")
-        axis.set_xlim(3e4, 3e8)
-        axis.xaxis.set_major_locator(FixedLocator((1e5, 1e6, 1e7, 1e8)))
-        axis.xaxis.set_major_formatter(FuncFormatter(thousands_or_millions))
-        axis.set_ylim(*ranges[dataset])
-        axis.yaxis.set_major_locator(MultipleLocator({"mnist": .2, CIFAR100: 4}.get(dataset, 1)))
-        axis.yaxis.set_major_formatter(PercentFormatter(decimals=1 if dataset == "mnist" else 0))
-        axis.grid(True, which="major", alpha=.5)
-        axis.set_title(IMAGES[dataset], fontsize=10, color=INK)
-    for axis in axes[1]:
-        axis.set_xlabel("Parameters (log scale)")
-    for axis in axes[:, 0]:
-        axis.set_ylabel("Test accuracy")
-    handles = [plt.Line2D([], [], marker="o", ls="", markersize=size, color=color) for size, color in ((8, BETTER), (6, MUTED))]
-    fig.legend(handles, ["growingnn, one dot per seed", "known networks"], loc="upper center", bbox_to_anchor=(.5, .05), ncol=2)
-    fig.subplots_adjust(hspace=.25, wspace=.16)
-    save(fig, SIZES_CHART)
+def chart_results_against_size(data: dict, groups: dict[str, tuple[str, list[tuple[str, str]]]], name: str) -> None:
+    """Final validation loss (left) and next-token accuracy (right) against the final number of parameters.
+    *groups* maps a name to its color and the (start, kind of run) pairs it holds: a dot for every run of
+    the group and a diamond for the mean of all of them."""
+    fig, axes = plt.subplots(1, 2, figsize=(10.5, 4.4), gridspec_kw={"wspace": .25})
+    measures = (("final_validation_loss", "Validation loss after the last epoch\n(lower is better)"),
+                ("final_validation_accuracy", "Next-token accuracy on the validation set\n(higher is better)"))
+    for axis, (measure, label) in zip(axes, measures):
+        for color, members in groups.values():
+            runs = [run for start, kind in members for run in runs_of(data, start, kind)]
+            sizes = [run["parameters"] / 1000 for run in runs]
+            values = [run[measure] for run in runs]
+            axis.scatter(sizes, values, s=30, color=color, alpha=.55, linewidth=0, zorder=2)
+            axis.scatter(mean(sizes), mean(values), s=90, marker="D", color=color, edgecolor=INK, lw=1, zorder=3)
+        axis.set_xlabel("Parameters after the last generation (thousands)")
+        axis.set_ylabel(label)
+        axis.set_xlim(0, 115)
+        axis.grid(True, alpha=.5)
+        axis.set_axisbelow(True)
+    handles = [plt.Line2D([], [], marker="o", ls="", markersize=8, color=color) for color, _ in groups.values()]
+    labels = list(groups)
+    handles += [plt.Line2D([], [], marker="o", ls="", markersize=5, color=MUTED, alpha=.55),
+                plt.Line2D([], [], marker="D", ls="", markersize=7, color="white", markeredgecolor=INK)]
+    labels += ["one run", "mean of all runs of the group"]
+    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(.5, .02), ncol=3, fontsize=8.3)
+    save(fig, name)
 
 
-def chart_against_rocket(runs: dict[str, list[FinishedRun]]) -> None:
-    """One row per dataset: the difference to ROCKET of every seed and of the mean, with the accuracies beside it."""
-    fig, axes = plt.subplots(2, 1, figsize=(5.2, 6.6), sharex=True, height_ratios=(len(UNIVARIATE), len(MULTIVARIATE)))
-    for axis, datasets, title in zip(axes, (UNIVARIATE, MULTIVARIATE), ("One variable (UCR)", "Several variables (UEA)")):
-        rows = sorted(datasets, key=lambda dataset: -mean(differences_to_rocket(runs[dataset])))
-        for row, dataset in enumerate(rows):
-            differences = differences_to_rocket(runs[dataset])
-            average = mean(differences)
-            color = MUTED if not is_clear(differences) else BETTER if average > 0 else WORSE
-            axis.scatter(differences, [row] * len(differences), s=20, color=color, alpha=.35, linewidth=0, zorder=2)
-            axis.scatter([average], [row], s=70, color=color, edgecolor="white", linewidth=1.2, zorder=3)
-            texts = (mean_result(runs[dataset], "test_accuracy"), mean_result(runs[dataset], "rocket_test_accuracy"))
-            columns = [f"{texts[0]:.1f}%", f"{texts[1]:.1f}%", f"{average:+.1f}".replace("+0.0", "0.0"), str(runs[dataset][0].result["training_series"]),
-                       f"{mean(run.result['growth_actions'] for run in runs[dataset]):.1f}"]
-            for position, text in zip(COLUMN_POSITIONS, columns):
-                axis.text(position, row, text, transform=axis.get_yaxis_transform(), ha="right", va="center", fontsize=8, color=INK)
-        axis.axvline(0, color=INK, lw=1, zorder=1)
-        axis.set_yticks(range(len(rows)), rows, fontsize=8, color=INK)
-        axis.set_ylim(len(rows) - .5, -.7)
-        axis.tick_params(axis="y", length=0)
-        axis.grid(True, axis="x", alpha=.5)
-        axis.set_title(title, loc="left", fontsize=9, color=MUTED)
-    for position, header in zip(COLUMN_POSITIONS, ("growingnn", "ROCKET", "difference", "training\nseries", "actions")):
-        axes[0].text(position, -.95, header, transform=axes[0].get_yaxis_transform(), ha="right", va="bottom", fontsize=8, color=MUTED)
-    axes[1].set_xlabel("Test accuracy of growingnn minus ROCKET, percentage points\n← ROCKET better          growingnn better →")
-    fig.subplots_adjust(hspace=.12)
-    save(fig, ROCKET_CHART)
+def chart_candidates_by_generation(data: dict) -> None:
+    """One panel per start network: how many candidate actions each search generated from the network it
+    started from (the root of the search tree), search by search, for every run."""
+    fig, axes = plt.subplots(1, 3, figsize=(11, 3.7), sharey=True, gridspec_kw={"wspace": .08})
+    for axis, (start, name) in zip(axes, STARTS.items()):
+        for kind in KINDS:
+            for seed in SEEDS:
+                candidates = [search["candidates"] for search in run_of(data, start, kind, seed)["searches"]]
+                axis.plot(range(len(candidates)), candidates, color=KIND_COLOR[kind], lw=1.4, ls=SEED_LINE[seed], marker="o", markersize=3)
+        axis.set_title(name, fontsize=9.5, color=INK)
+        axis.set_xlabel("Search after generation")
+        axis.set_xticks(range(data["generations"] - 1))
+        axis.grid(True, alpha=.5)
+        axis.set_axisbelow(True)
+    axes[0].set_ylabel("Candidate actions generated\nfrom the root of the search")
+    handles = [plt.Line2D([], [], color=KIND_COLOR[kind], lw=1.8) for kind in KINDS]
+    handles += [plt.Line2D([], [], color=MUTED, lw=1.4, ls=SEED_LINE[seed]) for seed in SEEDS]
+    labels = [KINDS[kind] for kind in KINDS] + [f"seed {seed}" for seed in SEEDS]
+    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(.5, -.04), ncol=5, fontsize=8.5)
+    save(fig, CANDIDATES_BY_GENERATION_CHART)
 
 
-COLUMN_POSITIONS = (1.19, 1.36, 1.55, 1.70, 1.85)  # of the text columns right of the plot, in widths of the plot
+def chart_training(data: dict) -> None:
+    """One panel per start: the validation loss per epoch of its six runs, a mark where a new action came."""
+    length = data["epochs_per_generation"]
+    fig, axes = plt.subplots(1, 3, figsize=(11, 3.7), gridspec_kw={"wspace": .22})
+    for axis, (start, name) in zip(axes, STARTS.items()):
+        for seed in SEEDS:
+            for kind in KINDS:
+                losses = run_of(data, start, kind, seed)["validation_loss"]
+                axis.plot(range(1, len(losses) + 1), losses, color=KIND_COLOR[kind], lw=1.3, ls=SEED_LINE[seed])
+            losses = run_of(data, start, WITH, seed)["validation_loss"]
+            for generation, kind in enumerate(chosen_kinds(run_of(data, start, WITH, seed))):
+                if kind in NEW_STEPS:
+                    end = length * (generation + 1)
+                    axis.scatter(end + .5, losses[end], marker=STEP_MARKER[kind], s=34, zorder=4, linewidth=1,
+                                 facecolor=INK if kind == ATTENTION else "white", edgecolor=INK)
+        axis.set_title(name, fontsize=9.5, color=INK, pad=24)
+        axis.set_xlabel(f"Epoch ({length} per generation)")
+    mark_generations(axes, data)
+    axes[0].set_ylabel("Validation loss (lower is better)")
+    handles = [plt.Line2D([], [], color=BLUE, lw=1.8), plt.Line2D([], [], color=ORANGE, lw=1.8)]
+    handles += [plt.Line2D([], [], marker=STEP_MARKER[kind], ls="", markersize=6, markeredgecolor=INK,
+                           color=INK if kind == ATTENTION else "white") for kind in NEW_STEPS]
+    handles += [plt.Line2D([], [], color=MUTED, lw=1.4, ls=SEED_LINE[seed]) for seed in SEEDS]
+    labels = [KINDS[WITHOUT], KINDS[WITH]] + [f"{name} added" for name in NEW_STEPS.values()] + [f"seed {seed}" for seed in SEEDS]
+    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(.5, -.03), ncol=7, fontsize=8.2)
+    save(fig, TRAINING_CHART)
+
+
+# The action types of ACTION_TYPES_CHART, top to bottom: the class of the action in history.json, and for
+# Add neurons whether it widened the token vector. The new actions come first.
+ACTION_TYPES = {
+    ("AddResAttentionLayer", None): "Attention action",
+    ("AddResFeedForwardLayer", None): "Feed-forward action",
+    ("AddNeurons", True): "Add neurons: token vector",
+    ("AddNeurons", False): "Add neurons: inner layer",
+    ("AddResLinearLayer", None): "Residual linear layer",
+    ("AddSeqLinearLayer", None): "Linear layer in the path",
+    ("ResidualBlockAction", None): "Copy of a block",
+    ("WidenConv", None): "Wider convolution",
+}
+NEW_ACTION_TYPES = 2  # the first two of ACTION_TYPES
+
+
+def action_type(row: dict) -> tuple[str, bool | None]:
+    name = row["action"].split()[0]
+    return name, (row["kind"] == TOKEN_VECTOR) if name == "AddNeurons" else None
+
+
+def loss_changes_by_action_type(data: dict) -> dict[tuple, list[dict]]:
+    """Every action of all 18 runs, by ACTION_TYPES: the kind of run and the fall of the training loss and of
+    the validation loss from the end of the generation before the action to the end of the generation after it."""
+    length = data["epochs_per_generation"]
+    found = {key: [] for key in ACTION_TYPES}
+    for run in data["runs"].values():
+        rows = run["generations"]
+        for generation in range(len(rows) - 1):
+            end, next_end = length * (generation + 1) - 1, length * (generation + 2) - 1
+            found[action_type(rows[generation])].append({
+                "kind": run["actions"],
+                "training": run["train_loss"][end] - run["train_loss"][next_end],
+                "validation": rows[generation]["validation_loss"] - rows[generation + 1]["validation_loss"]})
+    return found
+
+
+def chart_loss_change_by_action_type(data: dict) -> None:
+    """One row per action type: the mean fall of the training and of the validation loss over the next
+    generation (bars) and every single action (dots)."""
+    found = loss_changes_by_action_type(data)
+    bar_color = {"training": "#d9d7d0", "validation": tint_of(PURPLE, .35)}
+    dot_color = {"training": MUTED, "validation": PURPLE}
+    names = {"training": "Training loss", "validation": "Validation loss"}
+    fig, axis = plt.subplots(figsize=(9.6, 6.2))
+    random = np.random.default_rng(0)
+    for row, applied in enumerate(found.values()):
+        for offset, measure in zip((-.19, .19), names):
+            falls = [one[measure] for one in applied]
+            axis.barh(row + offset, mean(falls), height=.36, color=bar_color[measure])
+            axis.scatter(falls, row + offset + random.uniform(-.11, .11, len(falls)), s=12, zorder=3, linewidth=0, color=dot_color[measure])
+    axis.axhline(NEW_ACTION_TYPES - .5, color=INK, lw=.8, ls=(0, (4, 3)))
+    axis.text(.51, NEW_ACTION_TYPES - .58, "new actions \u2191", ha="right", va="bottom", fontsize=8, color=INK)
+    axis.text(.2, NEW_ACTION_TYPES - .42, "actions growingnn already had \u2193", ha="right", va="top", fontsize=8, color=INK)
+    axis.axvline(0, color=INK, lw=1)
+    axis.set_yticks(range(len(found)), [f"{name}  ({len(applied)})" for name, applied in zip(ACTION_TYPES.values(), found.values())], fontsize=9, color=INK)
+    for label in axis.get_yticklabels()[:NEW_ACTION_TYPES]:
+        label.set_fontweight("bold")
+    axis.invert_yaxis()
+    axis.set_xlim(-.03, .52)
+    axis.set_xlabel("Fall of the loss over the next generation (higher is better)")
+    axis.set_title("Training- and validation-loss change by action type", fontsize=10.5, color=INK)
+    axis.grid(True, axis="x", alpha=.6)
+    axis.set_axisbelow(True)
+    for side in ("top", "right"):
+        axis.spines[side].set_visible(True)
+    handles = [plt.Rectangle((0, 0), 1, 1, facecolor=bar_color[measure]) for measure in names]
+    handles += [plt.Line2D([], [], marker="o", ls="", markersize=4.5, color=dot_color[measure]) for measure in names]
+    labels = [f"{name}, mean" for name in names.values()] + [f"{name}, one action" for name in names.values()]
+    axis.legend(handles, labels, loc="lower right", fontsize=8, frameon=True, framealpha=.95, ncol=2)
+    save(fig, ACTION_TYPES_CHART)
+
+
+# ---------------------------------------------------------------- networks made and drawn by growingnn
+
+def module_names(captured) -> set[str]:
+    return {node.name for node in captured.gm.graph.nodes if node.op == "call_module"}
+
+
+def network_after(captured, action_class: str):
+    """A copy of *captured* after the last candidate of *action_class* (a class name) that growingnn offers,
+    the one nearest the output, and the layers that action added."""
+    after = copy.deepcopy(captured)
+    candidates = [action for action in gnn.list_candidate_actions(after, experiment_020.ACTIONS[WITH])
+                  if type(action).__name__ == action_class]
+    candidates[-1].execute(after)
+    return after, module_names(after) - module_names(captured)
+
+
+def chart_growingnn_example() -> None:
+    """The one-token start network, after an attention action and then after a feed-forward action, each
+    drawn by gnn.draw_architecture, side by side at the same scale."""
+    start = gnn.capture_model(experiment_020.STARTS[ONE_TOKEN].build(), (1, experiment_020.SEQUENCE_LENGTH), torch.long)
+    with_attention, attention_layers = network_after(start, "AddResAttentionLayer")
+    with_both, feed_forward_layers = network_after(with_attention, "AddResFeedForwardLayer")
+    colors = {**{name: LAYER_FILL[ATTENTION] for name in attention_layers}, **{name: LAYER_FILL[FEED_FORWARD] for name in feed_forward_layers}}
+    panels = {"start network": start, "after an attention action": with_attention, "then after a feed-forward action": with_both}
+    with tempfile.TemporaryDirectory() as folder:
+        images = {title: plt.imread(gnn.draw_architecture(network, Path(folder) / f"network_{index}.png", colors=colors))
+                  for index, (title, network) in enumerate(panels.items())}
+    tallest = max(image.shape[0] for image in images.values())
+    widths = [image.shape[1] + 40 for image in images.values()]
+    inches_per_pixel = 1 / 150
+    fig, axes = plt.subplots(1, 3, figsize=(sum(widths) * inches_per_pixel, tallest * inches_per_pixel + .5),
+                             gridspec_kw={"wspace": 0, "width_ratios": widths})
+    for axis, (title, image), width in zip(axes, images.items(), widths):
+        axis.imshow(image, extent=(0, image.shape[1], image.shape[0], 0))
+        axis.set_xlim(-20, width - 20)
+        axis.set_ylim(tallest, 0)
+        axis.set_title(title, fontsize=13, color=INK)
+        axis.axis("off")
+    save(fig, GROWINGNN_EXAMPLE_CHART)
+
+
+def draw_box(axis, center: tuple[float, float], size: tuple[float, float], text: str, new_layer: bool) -> None:
+    """A box of STEPS_CHART: a new layer with weights (orange) or an operation without weights (gray)."""
+    color = ORANGE if new_layer else MUTED
+    corner = (center[0] - size[0] / 2, center[1] - size[1] / 2)
+    axis.add_patch(plt.Rectangle(corner, *size, facecolor=tint(ORANGE, .16) if new_layer else "#f4f3ef", edgecolor=color, lw=1.4, zorder=2))
+    axis.text(*center, text, ha="center", va="center", fontsize=8.5, color=INK, zorder=3, linespacing=1.35)
+
+
+def draw_path(axis, points: list[tuple[float, float]]) -> None:
+    """A line through *points* that ends in an arrow."""
+    xs, ys = zip(*points[:-1])
+    axis.plot(xs, ys, color=MUTED, lw=1.3, zorder=1, solid_capstyle="round")
+    axis.annotate("", xy=points[-1], xytext=points[-2], arrowprops={"arrowstyle": "-|>", "color": MUTED, "lw": 1.3, "shrinkA": 0, "shrinkB": 0}, zorder=1)
+
+
+def draw_sum(axis, center: tuple[float, float]) -> None:
+    """The sum that ends a step, with what leaves it."""
+    axis.add_patch(plt.Circle(center, .32, facecolor="white", edgecolor=MUTED, lw=1.4, zorder=2))
+    axis.text(*center, "+", ha="center", va="center", fontsize=13, color=INK, zorder=3)
+    draw_path(axis, [(center[0] + .32, center[1]), (center[0] + 1.3, center[1])])
+    axis.text(center[0] + .85, center[1] - .3, "x + branch", ha="center", va="top", fontsize=8.5, color=INK)
+
+
+def draw_step_frame(axis, title: str, sum_at: float, lowest: float) -> None:
+    """What both panels of STEPS_CHART share: the title, the token vectors on the left and the path that
+    carries them past the step to the sum."""
+    axis.set_title(title, fontsize=10, color=INK, loc="left", weight="bold")
+    draw_box(axis, (1.5, 2.0), (2.7, 1.1), "token vectors x\none for each token", new_layer=False)
+    draw_path(axis, [(1.5, 2.55), (1.5, 4.2), (sum_at, 4.2), (sum_at, 2.32)])
+    axis.text((1.5 + sum_at) / 2, 4.3, "x goes on unchanged", ha="center", va="bottom", fontsize=8, color=MUTED)
+    axis.set_xlim(0, 19.2)
+    axis.set_ylim(lowest, 4.8)
+    axis.set_aspect("equal")
+    axis.axis("off")
+
+
+def chart_two_new_steps() -> None:
+    """How the attention action and the feed-forward action are built."""
+    lowest = (-.75, 1.2)  # the attention action has a path below its boxes
+    fig, (attention, feed_forward) = plt.subplots(2, 1, figsize=(9.4, 5.9), height_ratios=[4.8 - bottom for bottom in lowest],
+                                                  gridspec_kw={"hspace": .14, "left": .01, "right": .99, "top": .95, "bottom": .1})
+    draw_step_frame(attention, "Attention action", sum_at=17.4, lowest=lowest[0])
+    draw_box(attention, (5.05, 2.95), (3.1, 1.1), f"query layer, {HEAD_WIDTH} wide\nstarts at zero", new_layer=True)
+    draw_box(attention, (5.05, 1.05), (3.1, 1.1), f"key layer\n{HEAD_WIDTH} wide", new_layer=True)
+    draw_box(attention, (9.15, 2.0), (3.8, 1.6), "weights:\nhow much a token reads\nitself and earlier tokens", new_layer=False)
+    draw_box(attention, (12.8, 2.0), (2.6, 1.1), "weighted average\nof token vectors", new_layer=False)
+    draw_box(attention, (15.6, 2.0), (2.3, 1.1), "output layer\nstarts at zero", new_layer=True)
+    for row in (2.95, 1.05):
+        draw_path(attention, [(2.85, 2.0), (3.15, 2.0), (3.15, row), (3.5, row)])
+        draw_path(attention, [(6.6, row), (6.9, row), (6.9, 2.0 + (row - 2.0) * .45), (7.25, 2.0 + (row - 2.0) * .45)])
+    draw_path(attention, [(11.05, 2.0), (11.5, 2.0)])
+    draw_path(attention, [(1.5, 1.45), (1.5, -.15), (12.8, -.15), (12.8, 1.45)])
+    attention.text(7.2, -.26, "the token vectors that are averaged", ha="center", va="top", fontsize=8, color=MUTED)
+    draw_path(attention, [(14.1, 2.0), (14.45, 2.0)])
+    draw_path(attention, [(16.75, 2.0), (17.08, 2.0)])
+    draw_sum(attention, (17.4, 2.0))
+
+    draw_step_frame(feed_forward, "Feed-forward action", sum_at=13.5, lowest=lowest[1])
+    draw_box(feed_forward, (5.2, 2.0), (3.4, 1.1), f"inner layer\n{FEED_FORWARD_RATIO} times as wide as x", new_layer=True)
+    draw_box(feed_forward, (8.75, 2.0), (1.9, 1.1), "SiLU\nactivation", new_layer=False)
+    draw_box(feed_forward, (11.55, 2.0), (2.3, 1.1), "output layer\nstarts at zero", new_layer=True)
+    draw_path(feed_forward, [(2.85, 2.0), (3.5, 2.0)])
+    draw_path(feed_forward, [(6.9, 2.0), (7.8, 2.0)])
+    draw_path(feed_forward, [(9.7, 2.0), (10.4, 2.0)])
+    draw_path(feed_forward, [(12.7, 2.0), (13.18, 2.0)])
+    draw_sum(feed_forward, (13.5, 2.0))
+    handles = [plt.Rectangle((0, 0), 1, 1, facecolor=tint(ORANGE, .16), edgecolor=ORANGE, lw=1.4),
+               plt.Rectangle((0, 0), 1, 1, facecolor="#f4f3ef", edgecolor=MUTED, lw=1.4)]
+    fig.legend(handles, ["new layer with weights", "operation without weights"], loc="upper center", bbox_to_anchor=(.5, .09), ncol=2, fontsize=8.5)
+    save(fig, STEPS_CHART)
 
 
 # ---------------------------------------------------------------- tables
 
-def millions(number: float) -> str:
-    return f"{number / 1e6:.2f}M"
-
-
-def simulation_table(runs: dict[str, list[FinishedRun]]) -> str:
-    """How the searches of every part were set up; epochs and minutes come from the recorded settings."""
-    columns = {"MNIST, Fashion-MNIST": ("mnist", "fashion_mnist"), "CIFAR-10": ("cifar10",), "Time series": TIME_SERIES, "CIFAR-100": (CIFAR100,)}
-    settings = {name: [runs[dataset][0].settings for dataset in datasets] for name, datasets in columns.items()}
-    epochs = {name: {setting["simulationEpochs"] for setting in found} for name, found in settings.items()}
-    minutes = {name: sorted({setting["simulationTimeSec"] // 60 for setting in found}) for name, found in settings.items()}
-    assert all(len(found) == 1 for found in epochs.values()), "one number of epochs per column"
-    rows = [f"| | {' | '.join(columns)} |", "| --- |" + " --- |" * len(columns),
-            "| Search algorithm |" + " Monte Carlo 2 |" * len(columns),
-            f"| Training of every candidate | {' | '.join(f'{found.pop()} epochs' for found in epochs.values())} |",
-            "| Training data for it | 10% of the images | 10% of the images | all series | 10% of the images |",
-            "| How the data is picked | CCS | Moderate | stratified random | Moderate |",
-            "| Scoring function | validation accuracy | validation accuracy | validation loss: 1 / (loss + 1) | validation accuracy |",
-            f"| Time for one search | {' | '.join(' and '.join(map(str, found)) + ' minutes' for found in minutes.values())} |"]
+def runs_table(data: dict) -> str:
+    rows = ["| Start network | What it is | Parameters |", "| --- | --- | ---: |"]
+    descriptions = {
+        ONE_TOKEN: "token vector 4 wide, a norm and the output layer; it reads only the current token",
+        CONVOLUTION_4: "token vector 4 wide, one convolution over 3 tokens and one feed-forward action (the start of Experiment 018)",
+        CONVOLUTION_32: "the same network with a token vector 32 wide",
+    }
+    for start, name in STARTS.items():
+        rows.append(f"| **{name}** | {descriptions[start]} | {thousands(run_of(data, start, WITHOUT, 1)['generations'][0]['parameters'])} |")
     return "\n".join(rows)
 
 
-def image_results_table(runs: dict[str, list[FinishedRun]]) -> str:
-    rows = ["| Dataset | After 10 epochs | After growing | After the finish | Parameters at the start | Parameters at the end, per seed |",
-            "| --- | ---: | ---: | ---: | ---: | --- |"]
-    for dataset, name in EASY_IMAGES.items():
-        finished = runs[dataset]
-        accuracies = " | ".join(f"{mean_result(finished, value):.2f}%" for value in ("test_accuracy_before_growth", "test_accuracy_after_growth", "test_accuracy"))
-        rows.append(f"| {name} | {accuracies} | {millions(finished[0].result['starting_parameters'])} "
-                    f"| {', '.join(millions(run.result['parameters']) for run in finished)} |")
+def results_table(data: dict) -> str:
+    rows = ["| Start network | Loss without | Loss with | Seed 1 | Seed 2 | Seed 3 | Parameters without | Parameters with | Helps by the rule |",
+            "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |"]
+    for start, name in STARTS.items():
+        without, with_new = runs_of(data, start, WITHOUT), runs_of(data, start, WITH)
+        differences = " | ".join(f"{-final_difference(data, start, seed):+.3f}" for seed in SEEDS)
+        rows.append(f"| **{name}** | {mean(run['final_validation_loss'] for run in without):.3f} "
+                    f"| {mean(run['final_validation_loss'] for run in with_new):.3f} | {differences} "
+                    f"| {thousands(mean(run['parameters'] for run in without))} | {thousands(mean(run['parameters'] for run in with_new))} "
+                    f"| {'**yes**' if data['helps_by_the_rule'][start] else '**no**'} |")
     return "\n".join(rows)
 
 
-def cifar100_table(runs: list[FinishedRun]) -> str:
-    rows = ["| | After 10 epochs | After growing | After the finish | Parameters at the start | Parameters at the end |", "| --- | ---: | ---: | ---: | ---: | ---: |"]
-    for run in runs:
-        accuracies = " | ".join(f"{100 * run.result[value]:.2f}%" for value in ("test_accuracy_before_growth", "test_accuracy_after_growth", "test_accuracy"))
-        rows.append(f"| Seed {run.seed} | {accuracies} | {millions(run.result['starting_parameters'])} | {millions(run.result['parameters'])} |")
+def regression_table(regression: dict) -> str:
+    """One row per seed of the CIFAR-10 regression, this branch next to the code before it."""
+    rows = ["| Seed | Validation before | Validation on this branch | Difference | Test before | Test on this branch | Parameters before | Parameters on this branch |",
+            "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
+    before, after = (regression_accuracy(regression, code) for code in (MAIN, BRANCH))
+    test = {code: [regression["seeds"][str(seed)][code]["test_accuracy"] for seed in SEEDS] for code in REGRESSION_NAMES}
+    size = {code: [regression["seeds"][str(seed)][code]["parameters"][-1] for seed in SEEDS] for code in REGRESSION_NAMES}
+    columns = [before, after, test[MAIN], test[BRANCH], size[MAIN], size[BRANCH]]
+    for name, row in [*zip(map(str, SEEDS), zip(*columns)), ("**Mean**", [mean(column) for column in columns])]:
+        rows.append(f"| {name} | {row[0]:.1%} | {row[1]:.1%} | {100 * (row[1] - row[0]):+.1f} | {row[2]:.1%} | {row[3]:.1%} "
+                    f"| {thousands(row[4])} | {thousands(row[5])} |")
     return "\n".join(rows)
 
 
-def series_methods_table(accuracies: dict[str, tuple[float, ...]], rank_table: np.ndarray) -> str:
-    """The accuracy of every method on every dataset, ours in green where no method is better, then the means."""
-    rows = [f"| Dataset | {' | '.join(SERIES_METHODS)} |", "| --- |" + " ---: |" * len(SERIES_METHODS)]
-    for dataset, row in accuracies.items():
-        cells = [f"{accuracy:.1f}" for accuracy in row]
-        if round(row[-1], 4) == max(round(accuracy, 4) for accuracy in row):
-            cells[-1] = f":g[{cells[-1]}]:"
-        rows.append(f"| {dataset} | {' | '.join(cells)} |")
-    means = np.array(list(accuracies.values())).mean(axis=0)
-    rows.append(f"| **Mean accuracy** | {' | '.join(f'**{value:.1f}**' for value in means)} |")
-    rows.append(f"| **Mean rank** (1 is best) | {' | '.join(f'**{value:.2f}**' for value in rank_table.mean(axis=0))} |")
+def merge_table(data: dict) -> str:
+    """One row per change that merging the branch brings, with what the experiment measured for it."""
+    effects = new_step_effects(data)
+    differences = final_differences(data, STARTS)
+    lower = [difference for difference in differences if difference < 0]
+    first = {step: effects_of(effects, step, first=True) for step in NEW_STEPS}
+    attention_gains = [change for change in first[ATTENTION] if change < 0]
+    net = {step: -mean(one["change"] for one in effects if one["kind"] == step) for step in NEW_STEPS}
+    rows = ["| Change on the branch | What it did to the results | Merge to main? |", "| --- | --- | --- |"]
+    rows.append(f"| **Attention action** as an action, off by default (`gnn.Actions(attention=True)` turns it on) "
+                f"| taken in 8 of 9 runs, always as the first new action; the next generation gained {net[ATTENTION]:.3f} more than its pair on average; "
+                f"the first one of a run {gain_span(attention_gains)} in {len(attention_gains)} of {len(first[ATTENTION])} runs | **yes**, as an option |")
+    rows.append(f"| **Feed-forward action** as an action, off by default (`gnn.Actions(feed_forward=True)`) "
+                f"| taken in 8 of 9 runs, always after an attention action; {net[FEED_FORWARD]:.3f} more than its pair on average; "
+                f"the first one of a run {gain_span(first[FEED_FORWARD])} in all {len(first[FEED_FORWARD])} runs; never tested without attention | **yes**, as an option |")
+    rows.append(f"| **Both actions on by default** | final loss {gain_span(lower)} lower in {len(lower)} of 9 pairs, "
+                f"{max(differences):+.3f} in the ninth; the rule asked for every pair | **no**, not yet |")
+    rows.append("| Changes to code that every network uses: the actions that change layers skip the query and key of an attention action "
+                "| none: a network without an attention action gets the same candidates as before; "
+                f"the CIFAR-10 regression passed ({mean(regression_accuracy(data['regression'], BRANCH)):.1%}, at least {data['regression']['lowest_passing_mean']:.1%} was needed) | **yes** |")
     return "\n".join(rows)
 
 
-def times(ratio: float) -> str:
-    """A ratio for people: two digits are enough."""
-    return f"{ratio:.0f}" if ratio >= 10 else f"{ratio:.1f}"
+def gain_span(changes: list[float]) -> str:
+    """"smallest to largest" of the gains in *changes* (a change below zero is a gain)."""
+    return span([-change for change in changes])
 
 
-def signed(value: float, decimals: int) -> str:
-    """A difference with its sign; a difference that rounds to zero has none."""
-    return f"{value:+.{decimals}f}" if round(value, decimals) else f"{0:.{decimals}f}"
+# ---------------------------------------------------------------- the report
+
+def report(data: dict) -> str:
+    smallest = data["smallest_difference_that_counts"]
+    convolution_starts = (CONVOLUTION_4, CONVOLUTION_32)
+    lower = [difference for difference in final_differences(data, STARTS) if difference < 0]
+    convolution_gains = [-difference for difference in final_differences(data, convolution_starts) if difference < 0]
+    one_token_gains = [-difference for difference in final_differences(data, [ONE_TOKEN])]
+    missed_difference = final_difference(data, CONVOLUTION_4, 2)
+    bigger = {start: mean(run["parameters"] for run in runs_of(data, start, WITH)) / mean(run["parameters"] for run in runs_of(data, start, WITHOUT)) - 1
+              for start in convolution_starts}
+    seed_spread = max(spread_between_seeds(data, start, kind) for start in convolution_starts for kind in KINDS
+                      if (start, kind) != (CONVOLUTION_4, WITH))  # there one seed took no new action
+    one_token_without, one_token_with = runs_of(data, ONE_TOKEN, WITHOUT), runs_of(data, ONE_TOKEN, WITH)
+    found = generations_after_the_actions(data)
 
 
-def finish_run_table(runs: dict[str, list[FinishedRun]], accuracy: str) -> str:
-    """One row for every run and a mean for every dataset, in a frame that scrolls. Gains above zero are green."""
-    rows = [":scroll-table:", "| Dataset | Seed | End of growing | After the finish | Gain, pp |", "| --- | ---: | ---: | ---: | ---: |"]
-    for dataset, finished in runs.items():
-        effects = effects_of_the_finish(finished, accuracy)
-        average = FinishEffect(mean(effect.before for effect in effects), mean(effect.after for effect in effects))
-        for label, effect, bold in (*((run.seed, effect, "") for run, effect in zip(finished, effects)), ("mean", average, "**")):
-            gain = signed(effect.gain, 2)
-            cells = (IMAGES.get(dataset, dataset), str(label), f"{effect.before:.2f}%", f"{effect.after:.2f}%")
-            rows.append("| " + " | ".join(f"{bold}{cell}{bold}" for cell in cells) + f" | {f':g[{gain}]:' if gain[0] == '+' else gain} |")
-    return "\n".join(rows)
+    effects = new_step_effects(data)
+    net = {step: mean(one["change"] for one in effects if one["kind"] == step) for step in NEW_STEPS}
+    after_attention, after_feed_forward = (mean(one["change"] for one in found[step]) for step in NEW_STEPS)
+    pace_attention, pace_feed_forward = (mean(one["reference"] for one in found[step]) for step in NEW_STEPS)
+    other_old = found[BLOCK_COPY] + found[OTHER]
+    first_action = {(start, kind): change_in_the_first_generation_after(data, start, kind) for start in (ONE_TOKEN, CONVOLUTION_32) for kind in KINDS}
+    lead_32 = mean_difference_after_each_generation(data, CONVOLUTION_32)
+    last_generation_32 = {kind: mean(run["generations"][-2]["validation_loss"] - run["generations"][-1]["validation_loss"]
+                                     for run in runs_of(data, CONVOLUTION_32, kind)) for kind in KINDS}
+    made_one_token = difference_made_after(data, ONE_TOKEN)
+    widenings_before_attention = [chosen_kinds(run)[:first_generation_with(run, ATTENTION)].count(TOKEN_VECTOR)
+                                  for run in runs_of(data, CONVOLUTION_4, WITH) if first_generation_with(run, ATTENTION) is not None]
+    one_token_level = [run["generations"][generation]["validation_loss"] for run in one_token_without for generation in range(5, data["generations"])]
+    attention_at_32 = HEAD_WIDTH * 32 * 2 + 2 * HEAD_WIDTH + 32 * 32 + 32
+    feed_forward_at_32 = 2 * FEED_FORWARD_RATIO * 32 * 32 + FEED_FORWARD_RATIO * 32 + 32
+    assert {one["added"] for one in found[ATTENTION] + found[FEED_FORWARD]} >= {attention_at_32, feed_forward_at_32}
 
+    missed = run_of(data, CONVOLUTION_4, WITH, 2)
+    copies = {kind: sum(chosen_kinds(run).count(BLOCK_COPY) for start in convolution_starts for run in runs_of(data, start, kind)) for kind in KINDS}
+    last_candidates = {kind: [run["searches"][-1]["candidates"] for start in convolution_starts for run in runs_of(data, start, kind)] for kind in KINDS}
+    size_point = {(start, kind): mean_point(data, start, kind, "final_validation_loss") for start in STARTS for kind in KINDS}
+    size_accuracy = {(start, kind): mean_point(data, start, kind, "final_validation_accuracy") for start in STARTS for kind in KINDS}
+    slope, intercept = line_through_the_runs_with_the_new_actions(data, "final_validation_loss")
+    above_line = [size_point[(start, WITHOUT)][1] - (slope * size_point[(start, WITHOUT)][0] + intercept) for start in convolution_starts]
+    assert all(distance > 0 for distance in above_line)
+    assert all(abs(size_point[(start, WITH)][1] - (slope * size_point[(start, WITH)][0] + intercept)) < .02 for start in STARTS)
+    assert min((point[1], key) for key, point in size_point.items())[1] == (CONVOLUTION_32, WITH)
+    assert max((point[1], key) for key, point in size_accuracy.items())[1] == (CONVOLUTION_32, WITH)
+    growth = {start: size_point[(start, WITH)][0] * 1000 / run_of(data, start, WITH, 1)["generations"][0]["parameters"] for start in STARTS}
+    missed_closest = min(missed["searches"], key=attention_place)
+    by_type = loss_changes_by_action_type(data)
+    type_fall = {key: mean(one["validation"] for one in applied) for key, applied in by_type.items()}
+    type_training_fall = {key: mean(one["training"] for one in applied) for key, applied in by_type.items()}
+    new_types, old_types = list(ACTION_TYPES)[:NEW_ACTION_TYPES], list(ACTION_TYPES)[NEW_ACTION_TYPES:]
+    widening_type = ("AddNeurons", True)
+    other_old_types = [key for key in old_types if key != widening_type]
+    assert all(one[measure] > 0 for key in new_types for one in by_type[key] for measure in ("training", "validation"))
+    last_widening = max(generation for run in data["runs"].values() for generation, kind in enumerate(chosen_kinds(run)) if kind == TOKEN_VECTOR)
 
-def size_against(ours: float, theirs: float) -> str:
-    """Our number of parameters next to that of a known network, in words."""
-    if max(ours, theirs) / min(ours, theirs) < 1.1:
-        return "the same size"
-    return f"{times(theirs / ours)}× smaller" if ours < theirs else f"{times(ours / theirs)}× larger"
+    regression = data["regression"]
+    before, after = (regression_accuracy(regression, code) for code in (MAIN, BRANCH))
+    limit, allowed = regression["lowest_passing_mean"], mean(before) - regression["lowest_passing_mean"]
+    first_seed = regression["seeds"]["1"][BRANCH]["parameters"]
+    small_until = 7  # the generation up to which seed 1 on this branch stayed below 6,000 parameters
+    small_size = first_seed[small_until * regression["epochs_per_generation"]]
+    other_sizes = [regression["seeds"][str(seed)][code]["parameters"][small_until * regression["epochs_per_generation"]]
+                   for code in REGRESSION_NAMES for seed in SEEDS if (code, seed) != (BRANCH, 1)]
+    assert small_size < 6000 < first_seed[(small_until + 1) * regression["epochs_per_generation"]]
 
-
-def sizes_table(runs: dict[str, list[FinishedRun]]) -> str:
-    rows = ["| Dataset | growingnn | The smallest network that is as good | A larger network with similar accuracy |", "| --- | --- | --- | --- |"]
-    for label, dataset, accuracy, parameters in networks_to_compare(runs):
-        cells = [f"{name}: {their_accuracy:.2f}%, {millions(size)}. **Ours is {size_against(parameters, size)}**" for name, size, their_accuracy
-                 in (smallest_network_as_good(dataset, accuracy), similar_larger_network(dataset, accuracy, parameters))]
-        rows.append(f"| {label} | {accuracy:.2f}%, {millions(parameters)} | {' | '.join(cells)} |")
-    return "\n".join(rows)
-
-
-def network_pictures(pictures: dict[str, str], runs: dict[str, list[FinishedRun]]) -> str:
-    """The pictures of three networks under each other, each in a frame that scrolls sideways, with a line above it."""
-    blocks = []
-    for name, picture in pictures.items():
-        run = next(run for finished in runs.values() for run in finished if run.name == name)
-        size = (f"{millions(run.result['starting_parameters'])} → {millions(run.result['parameters'])} parameters" if run.searches
-                else f"{millions(run.result['parameters'])} parameters, it never grew")
-        blocks.append(f"**{run.result['dataset']}:** {run.test:.1f}% test accuracy, {size}\n\n"
-                      f":wide[![The grown network for {run.result['dataset']}](/assets/experiments/{picture})]:")
-    return "\n\n".join(blocks)
-
-
-def baseline_table(runs: dict[str, list[FinishedRun]]) -> str:
-    """The numbers a later version is compared with, and a known result that is still better."""
-    rows = ["| Task | Test accuracy | Parameters | Hours per run (search) | Next goal |", "| --- | ---: | ---: | ---: | --- |"]
-    for dataset, goal in NEXT_GOALS.items():
-        name, parameters, accuracy = known_network(dataset, goal)
-        rows.append(f"| {IMAGES[dataset]} {baseline_columns([runs[dataset]])} | {name}: {accuracy:.2f}%, {millions(parameters)} |")
-        assert accuracy > mean_result(runs[dataset], "test_accuracy")
-    for label, datasets in (("Time series, one variable (12 datasets)", UNIVARIATE), ("Time series, several variables (6)", MULTIVARIATE)):
-        rocket = mean(mean_result(runs[dataset], "rocket_test_accuracy") for dataset in datasets)
-        rows.append(f"| {label} {baseline_columns([runs[dataset] for dataset in datasets])} | ROCKET: {rocket:.2f}% |")
-    return "\n".join(rows)
-
-
-def baseline_columns(groups: list[list[FinishedRun]]) -> str:
-    """Mean accuracy, parameters and hours; every dataset counts the same."""
-    accuracy = mean(mean_result(group, "test_accuracy") for group in groups)
-    parameters = mean(mean(run.result["parameters"] for run in group) for group in groups)
-    hours, share = (mean(mean(getattr(run, value) for run in group) for group in groups) for value in ("hours", "search_share"))
-    return f"| {accuracy:.2f}% | {millions(parameters)} | {hours:.1f} ({share:.0%})"
-
-
-# ---------------------------------------------------------------- the page
-
-def check_setup(runs: dict[str, list[FinishedRun]]) -> None:
-    """What the Setup says about the search and the learning rate, against the settings and histories of all runs."""
-    for run in (run for finished in runs.values() for run in finished):
-        is_image = run.result["dataset"] in IMAGES
-        assert run.settings["simulationAlgorithm"].endswith(".montecarlo_alg_2"), run.name
-        weights = {"weight_acc": float(is_image), "weight_loss": float(not is_image), "weight_time": 0, "weight_countW": 0}
-        assert run.settings["scoreWeights"] == weights, "the score is the accuracy or the loss alone; time and size count nothing"
-        assert all([len(scores) for scores in finalists(search)] == [2, 2, 2, 2] for search in run.searches), run.name
-        highest = .1 if is_image else .025
-        assert run.growth["lr"][0] == highest and run.finish["lr"][0] == highest / 2 and round(run.finish["lr"][-1], 3) == .001
-        if len(run.growth["lr"]) >= run.planned_growth_epochs - 1:
-            lowest_while_growing = .03 if is_image else .007
-            assert abs(run.growth["lr"][-1] - lowest_while_growing) < .005, run.name
-        assert not run.finish["action_name"] and run.result["test_accuracy"] == run.finish["test_acc"][-1], run.name
-        assert is_image or len(run.finish["lr"]) == 150, "no time series finish stopped early"
-    for dataset, examples in (("mnist", 55_000), ("fashion_mnist", 55_000), ("cifar10", 45_000), (CIFAR100, 45_000)):
-        assert all(run.settings["simulationSetSize"] == examples // 10 for run in runs[dataset])
-
-
-def check_effects_of_actions(older: list[FinishedRun], ours: list[FinishedRun]) -> None:
-    """What the text says about the jumps after actions in the older setup and in this experiment."""
-    assert [run.seed for run in older] == [1, 2] and {run.growth["param_count"][0] for run in older} == {904}
-    for run in (*older, *ours):
-        assert run.settings["simulationAlgorithm"].endswith(".montecarlo_alg_2"), run.name
-    before, after = (mean(getattr(effect, value) for effect in effects_of_actions(older)) for value in ("gain_before", "gain_after"))
-    assert after > 3 * before, "the older setup jumps after an action"
-    before, after = (mean(getattr(effect, value) for effect in effects_of_actions(ours)) for value in ("gain_before", "gain_after"))
-    assert after < before, "this experiment does not"
-
-
-def check_claims(runs: dict[str, list[FinishedRun]], networks: dict, older: list[FinishedRun]) -> None:
-    """Statements of the text that are written by hand; an error when the results do not support one."""
-    check_setup(runs)
-    check_effects_of_actions(older, runs["cifar10"])
-    assert [len(runs[dataset]) for dataset in IMAGES] == [3, 3, 3, 2]
-    assert {dataset for dataset in TIME_SERIES if len(runs[dataset]) == 9} == {"RacketSports", "UWaveGestureLibrary"}
-    for dataset in IMAGES:  # every phase adds accuracy on average
-        assert (mean_result(runs[dataset], "test_accuracy_before_growth") < mean_result(runs[dataset], "test_accuracy_after_growth")
-                < mean_result(runs[dataset], "test_accuracy"))
-    assert {len(run.growth["lr"]) < run.planned_growth_epochs - 1 for run in runs["mnist"][1:]} == {True}, "MNIST seeds 2 and 3 ended early"
-    dip = runs["fashion_mnist"][0].finish["val_acc"]
-    assert dip[15] < .71 and dip[14] > .93 and dip[16] > .93, "Fashion-MNIST seed 1 drops for one epoch of the finish"
-
-    changes = changes_after_actions([run for dataset in EASY_IMAGES for run in runs[dataset]])
-    assert max(changes, key=lambda name: len(changes[name])) == "WidenConv"
-    assert max(changes, key=lambda name: mean(change[1] for change in changes[name])) == "AddSeqConvLayer"
-
-    seed_1, seed_2 = runs[CIFAR100]
-    assert convolutions_per_stage(networks["layers"][seed_2.name])[1:] == [CONVOLUTIONS_PER_STAGE_AT_START] * 2
-    assert min(convolutions_per_stage(networks["layers"][seed_1.name])) > CONVOLUTIONS_PER_STAGE_AT_START, "seed 1 grew in every stage"
-    assert seed_1.test > seed_2.test
-    for run in runs[CIFAR100]:
-        differences = best_finalist_against_the_network(run)
-        assert min(differences[:18]) >= 0 > max(differences[18:]), "from search 18 on even the best candidate is below the network"
-    large = max(runs["cifar10"], key=lambda run: run.result["parameters"])
-    assert large.seed == 2 and large.test < runs["cifar10"][2].test, "the largest CIFAR-10 network is not the best one"
-    assert Counter(large.growth["action_name"])["WidenConv"] == 11 and len(large.growth["action_name"]) == 14
-
-    losses = losses_when_an_action_is_applied(runs)
-    assert sum(loss > 1 for loss in losses.values()) == 4
-    assert len(first_seeds_that_grew(runs)) == 12 and {run.seed for run in first_seeds_that_grew(runs)} == {1}
-    assert sum(finish_gain(finished) > 0 for finished in runs.values()) == 19
-    for finished in runs.values():
-        test, training = effects_of_the_finish(finished, "test_acc"), effects_of_the_finish(finished, "train_acc")
-        assert [100 * run.result["test_accuracy_after_growth"] for run in finished] == [effect.before for effect in test]
-        assert mean(effect.gain for effect in training) >= 0, "the finish never lowers the mean training accuracy"
-        assert finish_gain(finished) > 0 or not is_clear([effect.gain for effect in test]), "no dataset is clearly worse after the finish"
-    gains = [finish_gain(runs[dataset]) for dataset in IMAGES]
-    assert gains == sorted(gains), "on images the finish adds more the harder the task is"
-    assert mean(run.finish["seconds"] for dataset in TIME_SERIES for run in runs[dataset]) < 60
-    assert all(run.growth["val_acc"][-1] == 1 for dataset in TIME_SERIES for run in runs[dataset] if not run.searches)
-
-    rank_table = ranks_per_dataset(accuracy_of_every_method(runs))
-    mean_ranks = dict(zip(SERIES_METHODS, rank_table.mean(axis=0)))
-    difference = critical_difference(*rank_table.shape)
-    assert friedman_p_value(rank_table) < .05
-    clear = {pair for pair in combinations(SERIES_METHODS, 2) if abs(mean_ranks[pair[0]] - mean_ranks[pair[1]]) > difference}
-    assert clear == {("Encoder", "ROCKET")}, "the only clear difference"
-    assert sorted(mean_ranks, key=mean_ranks.get)[:2] == ["ROCKET", "growingnn"]
-    assert mean_ranks["FCN"] - mean_ranks["growingnn"] < .1, "growingnn and FCN are level"
-    for _, dataset, accuracy, parameters in networks_to_compare(runs):
-        assert smallest_network_as_good(dataset, accuracy)[1] < parameters, "on every dataset a smaller network is about as good"
-        better = [name for name, size, theirs in KNOWN_NETWORKS[dataset] if size < parameters and theirs > accuracy]
-        assert dataset == "mnist" or {"ResNet-20", "DenseNet-BC"} & set(better), "and on all but MNIST one is better"
-
-    never_grew = {dataset: sum(not run.searches for run in runs[dataset]) for dataset in STOPPED_BEFORE_GROWING}
-    assert never_grew == STOPPED_BEFORE_GROWING, never_grew
-    assert min(differences_to_rocket(runs["NATOPS"])) > 0
-    assert mean(mean(differences_to_rocket(runs[dataset])) for dataset in MULTIVARIATE if dataset != "NATOPS") < -1, "NATOPS makes the two equal"
-    drawn = {name.split("_seed")[0] for name in networks["pictures"]}
-    assert all(mean(differences_to_rocket(runs[dataset])) > 0 for dataset in drawn)
-    assert [dataset for dataset in drawn if is_clear(differences_to_rocket(runs[dataset]))] == ["Strawberry"]
-    assert not next(run for run in runs["ToeSegmentation2"] if run.name in networks["pictures"]).searches
-
-
-STOPPED_BEFORE_GROWING = {"Coffee": 10, "GunPoint": 10, "Plane": 10, "DiatomSizeReduction": 9, "ToeSegmentation2": 9}
-# 1 - "Default rate" of Earthquakes in the summary table of the UCR archive (DataSummary.csv).
-EARTHQUAKES_LARGEST_CLASS = 74.82
-SEARCHED_RUN = "Strawberry_seed3"  # the run whose searches are drawn; its network is drawn too
-
-
-def means_without(accuracies: dict[str, tuple[float, ...]], left_out: str) -> dict[str, float]:
-    """The mean accuracy of every method when one dataset is not counted."""
-    kept = [row for dataset, row in accuracies.items() if dataset != left_out]
-    return dict(zip(SERIES_METHODS, np.array(kept).mean(axis=0)))
-
-
-def report(runs: dict[str, list[FinishedRun]], networks: dict, older: list[FinishedRun]) -> str:
-    cifar10, (seed_1, seed_2) = runs["cifar10"], runs[CIFAR100]
-    older_effects, our_effects = effects_of_actions(older), effects_of_actions(cifar10)
-    older_early = mean(effect.gain_after for effect in older_effects if effect.accuracy < 60)
-    older_late = mean(effect.gain_after for effect in older_effects if effect.accuracy > 80)
-    every_run = [run for finished in runs.values() for run in finished]
-    series_runs = [run for dataset in TIME_SERIES for run in runs[dataset]]
-    searches = [search for run in every_run for search in run.searches]
-    series_searches = [search for run in series_runs for search in run.searches]
-    changes = changes_after_actions([run for dataset in EASY_IMAGES for run in runs[dataset]])
-    widened, added = changes["WidenConv"], changes["AddSeqConvLayer"]
-    actions = sum(map(len, changes.values()))
-    early = sum(action == "AddSeqConvLayer" and generation < 3 for dataset in EASY_IMAGES for run in runs[dataset]
-                for generation, action in zip(run.growth["action_generation"], run.growth["action_name"]))
-    losses = losses_when_an_action_is_applied(runs)
-
-    averages = {dataset: mean(differences_to_rocket(runs[dataset])) for dataset in TIME_SERIES}
-    clear = [dataset for dataset in TIME_SERIES if is_clear(differences_to_rocket(runs[dataset]))]
-    better, worse = ([dataset for dataset in clear if (averages[dataset] > 0) == wins] for wins in (True, False))
-    group_means = {(group, value): mean(mean_result(runs[dataset], value) for dataset in group)
-                   for group in (UNIVARIATE, MULTIVARIATE) for value in ("test_accuracy", "rocket_test_accuracy")}
-    learned_by_heart = sum(run.finish["val_acc"][-1] == 1 for run in series_runs)  # the finish "validates" on its training series
-    accuracies = accuracy_of_every_method(runs)
-    rank_table = ranks_per_dataset(accuracies)
-    without_diatom = means_without(accuracies, "DiatomSizeReduction")
-    against_fcn = [row[-1] - row[SERIES_METHODS.index("FCN")] for row in accuracies.values()]
-    never_grew = sum(not run.searches for run in series_runs)
-    finish_effects = {dataset: effects_of_the_finish(finished, "test_acc") for dataset, finished in runs.items()}
-    test_gains = [effect.gain for effects in finish_effects.values() for effect in effects]
-    rose, fell = sum(gain > 0 for gain in test_gains), sum(gain < 0 for gain in test_gains)
-    clearly_better = sum(is_clear([effect.gain for effect in effects]) for effects in finish_effects.values())  # none is clearly worse
-    fell_on_average = [dataset for dataset, finished in runs.items() if finish_gain(finished) < 0]
-    gain_never_grew, gain_grew = (mean(effect.gain for run, effect in zip(series_runs, effects_of_the_finish(series_runs, "test_acc"))
-                                       if bool(run.searches) == grew) for grew in (False, True))
-    closer_together = sum(np.std([effect.after for effect in effects]) < np.std([effect.before for effect in effects])
-                          for effects in finish_effects.values())
-    finish_minutes = [mean(run.finish["seconds"] for run in runs[dataset]) / 60 for dataset in IMAGES]
-    series_parameters = mean(mean(run.result["parameters"] for run in runs[dataset]) for dataset in UNIVARIATE)
-    alike = sum(map(measured_all_candidates_alike, searches))
-    leaders = mean(map(leader_was_chosen, series_searches))
-    score_range = mean(max(candidate["score"] for candidate in search["candidates"]) - min(candidate["score"] for candidate in search["candidates"])
-                       for search in series_searches)
-
-    sizes = {label: parameters for label, _, _, parameters in networks_to_compare(runs)}
-    added_convolutions = {run.seed: [count - CONVOLUTIONS_PER_STAGE_AT_START for count in convolutions_per_stage(networks["layers"][run.name])]
-                          for run in (seed_1, seed_2)}
-    large, small = cifar10[1], cifar10[2]
-    two_largest = sum(sorted(layer["parameters"] for layer in networks["layers"][large.name].values())[-2:])
-    widening = [share_added_by_widening(run) for run in cifar10]
-    drawn = [int(name.split("_seed")[1]) for name in networks["pictures"]]
-    resnet = "[ResNet-20 has 0.27M and ResNet-110 has 1.7M parameters](https://arxiv.org/abs/1512.03385)"
-    return f"""# Experiment 020: how good are the networks we grow, from MNIST to CIFAR-100?
+    return f"""# Experiment 020: an attention action and a feed-forward action for language models
 
 ## Context
 
-This experiment does two things:
+growingnn grows a language model on TinyStories: it trains the network for a while, a search tries many possible changes (actions) for a short time and applies the best one, and this repeats. Until now no action let a token read the tokens before it, and the networks grown this way stayed small and weak ([Experiment 018](/experiments/experiment-018-tinystories-growth-settings)). This branch adds two actions, the **attention action** and the **feed-forward action**. This experiment runs the same growing training without and with them and compares the results.
 
-- **It measures how good growingnn is today.** The growing algorithm is not changed. It runs at full length on {len(PART_OF)} datasets, from easy to hard: small images, time series and CIFAR-100. The Summary says what works, what stands out and what to improve, with numbers that later versions can be compared with.
-- **It tests one addition after the growing: the finish.** The learning rate schedule is reset, and the grown network trains on with a structure that no longer changes.
+> [!NOTE] **Result.** With the two new actions growingnn grew better language models in {len(lower)} of 9 pairs of runs. The final validation loss was {span(convolution_gains)} lower from the two convolution starts, at about the same size, and {span(one_token_gains)} lower from the smallest start. In the ninth pair the search never chose a new action and the two runs ended the same.
 
-> [!IMPORTANT] **These runs started too big, and their generations were too short, to show what growing does.** The idea of growingnn is to grow a small network into a big one. On CIFAR-10 our start network already had {millions(cifar10[0].result['starting_parameters'])} parameters, about as many as ResNet-20. It reached {mean_result(cifar10, 'test_accuracy_before_growth'):.1f}% test accuracy in the first 10 epochs, before anything had grown; the final networks reach {mean_result(cifar10, 'test_accuracy'):.1f}%. In {never_grew} of {len(series_runs)} time series runs the start network reached the target alone and never grew. The final accuracies in this report hold, but they say little about what growing adds. **The next experiments must start with a small network, and train every generation until the accuracy levels off** (Figure 5).
+> [!NOTE] **What to merge.** Both actions are worth merging as options, off by default; merging changes no existing run. They should not be on by default yet: the rule fixed before the runs asked for a gain with every seed from every start, and one pair missed it. The CIFAR-10 regression, which checks that growing image networks did not get worse, passed (section 6).
+
+## 1. The two new actions
+
+Both new actions add a **branch beside the main path** of the network: the branch reads the token vectors at one point, and its result is added back to them. Both start by changing nothing, so right after the action the network computes exactly what it did before and keeps what it has learned. Both are off by default; `gnn.Actions(attention=True, feed_forward=True)` turns them on.
+
+- The **attention action** (`AddResAttentionLayer`) lets every token read all the tokens before it. Until now no action could do that: a token saw only itself, or the few neighbours a convolution covers.
+- The **feed-forward action** (`AddResFeedForwardLayer`) adds a wide layer with an activation, which works on every token alone.
+
+![How the attention action and the feed-forward action are built](/assets/experiments/{STEPS_CHART})
+
+> [!CAPTION] Figure 1. What each new action adds. x is the token vectors at one point of the main path of the network, one vector for each token. Orange boxes are new layers with weights, gray boxes are operations without weights. Both branches end in a sum: the token vectors go on unchanged, and the result of the branch is added to them.
+
+**Attention action.** The query layer and the key layer turn every token vector into {HEAD_WIDTH} numbers each. The query of a reading token times the key of a read token gives the weight. A token reads only itself and the tokens before it, because a language model must not see the tokens it has to predict. Query and key are first turned by an angle that grows with the position of their token (rotary positions), so a weight can depend on how far back a token is. Every token gets the weighted average of the token vectors, and the output layer writes it back. The output layer starts at zero, and so does the query layer: at first every token reads the plain average of the tokens so far.
+
+**Feed-forward action.** The inner layer makes the token vector {FEED_FORWARD_RATIO} times as wide, the activation (SiLU) bends it, and the output layer, which starts at zero, brings it back. Every token is handled alone.
+
+**A head stays {HEAD_WIDTH} wide.** No other action widens, removes or attaches a layer to the query and the key. A network gets more attention from more attention actions, not from wider ones.
+
+![The one-token start network before and after the two new actions, drawn by growingnn](/assets/experiments/{GROWINGNN_EXAMPLE_CHART})
+
+> [!CAPTION] Figure 2. The same three networks as growingnn makes and draws them: the one-token start network, the same network after an attention action, and then after a feed-forward action. The actions are taken from `gnn.list_candidate_actions` and applied with `action.execute`; the pictures are drawn with `gnn.draw_architecture`. Orange: layers added by the attention action; green: added by the feed-forward action. "module" is a layer, with the shape of its weight (outputs, inputs); "function" is an operation without weights; `nary_add` is the sum where a branch is added to the token vectors.
 
 ## Setup
 
-Every run has two phases:
+Each run grows a network for {data['generations']} generations of {data['epochs_per_generation']} epochs; after every generation but the last the search applies one action. A run is done **without the new actions** (the actions growingnn already had: make a layer wider, add a linear layer or a norm, copy a block, widen a convolution) or **with the new actions** (the same plus the two new ones). Both kinds start from three start networks on seeds 1, 2 and 3: 18 runs. The two runs of one start and seed form a **pair**: they are the same training until the first search.
 
-1. **Growing.** After every generation the search picks one action that makes the network bigger.
-2. **The finish.** Training continues from the structure and the weights the network has after the last generation. The network no longer grows, and the learning rate schedule is reset (Table 1). Nothing else changes, except on time series.
+{runs_table(data)}
 
-> [!NOTE] **On time series the finish also trains on the validation series.** While the network grows, a third of the training series is kept for validation; the finish adds it to the training data. So this phase has no validation set, and its gain comes from longer training and more data together. The test series were never trained on or used for a choice, so the test accuracies hold.
+> [!CAPTION] Table 1. The three start networks, all small for this task. The network describes every token by a few numbers, its **token vector**; its width is how many numbers that is.
 
-| | Part 1: easy images | Part 2: time series | Part 3: hard images |
-| --- | --- | --- | --- |
-| Datasets | MNIST, Fashion-MNIST, CIFAR-10 | 12 with one variable (UCR archive), 6 with several (UEA archive) | CIFAR-100 |
-| Why these | tasks we know: does everything work at full length? | very little data, next to a method that is hard to beat | 100 classes, and twice as many generations as CIFAR-10 |
-| Training examples | 55,000, 55,000 and 45,000 | {min(run.result['training_series'] for run in series_runs)} to {max(run.result['training_series'] for run in series_runs)} | 45,000 |
-| Parameters at the start | {', '.join(millions(runs[dataset][0].result['starting_parameters']) for dataset in ('mnist', 'fashion_mnist'))} and {millions(cifar10[0].result['starting_parameters'])} | {millions(min(run.result['starting_parameters'] for run in series_runs))} to {millions(max(run.result['starting_parameters'] for run in series_runs))} | {millions(seed_1.result['starting_parameters'])} |
-| Growing | up to 6, 10 and 15 generations of 10 epochs | up to 6 generations of 15 epochs | 30 generations of 10 epochs |
-| Growing ends early at | 99.5%, 95% and 93% validation accuracy | 100% | 90% (never reached) |
-| Learning rate while growing | 0.1 → about 0.03 | 0.025 → about 0.007 | 0.1 → about 0.03 |
-| Finish | 30, 60 and 100 epochs | 150 epochs | 100 epochs |
-| Learning rate in the finish | 0.05 → 0.001 | 0.0125 → 0.001 | 0.05 → 0.001 |
-| Seeds | 3 | 10 | 2 |
+| Setting | Value |
+| --- | --- |
+| Data | all of TinyStories, a 1,024-token tokenizer, windows of 256 tokens |
+| Training | {data['generations']} generations of {data['epochs_per_generation']} epochs, 100,000 windows an epoch, batch 128, AdamW, one cosine learning rate from 0.01 to 0.0001 over the run |
+| Search | Monte Carlo for 5 minutes (longer until every candidate was tried once); the best {FINALISTS} are measured again and the best of them is applied |
+| Score of a candidate | its validation loss after a short training of 78 steps; the size of the network does not count |
 
-> [!CAPTION] Table 1. The three parts. Every start network is a residual network with two convolutions in each of its two or three stages. All accuracies are test accuracies after the last epoch, unless a figure says otherwise. {len(series_runs)} of 180 time series runs finished. Tiny ImageNet and ImageNet were planned for Part 3 but have no results.
+> [!CAPTION] Table 2. Settings, the same for every run.
 
-**How the simulation was set up**
+**The rule, fixed before any run:** from one start the new actions help when the runs with them end at least {smallest} lower on average, and lower with every seed. They go on by default only if they help from every start.
 
-{simulation_table(runs)}
+## 2. What does each kind of action bring?
 
-> [!CAPTION] Table 2. The simulation: how the search tests an action before one is chosen. Every dataset has one fixed setting, taken from earlier experiments. The score does not count the size of the network. A search takes longer than its time when it has not measured every candidate once by then.
+![Fall of the training and validation loss after each kind of action](/assets/experiments/{ACTION_TYPES_CHART})
 
-## Part 1: easy images
+> [!CAPTION] Figure 3. Every action that the search chose in all 18 runs, one row per kind of action, the new actions above the dashed line; in brackets how many times it was chosen. Bars: the mean fall of the loss from the end of the generation before the action to the end of the generation after it; dots: each single action. Training loss is the mean over the last epoch of a generation, validation loss is measured after it.
 
-**What we check: how accurate are the grown networks?**
+**Answer: apart from making the token vector wider, the two new actions bring the largest fall of all: {type_fall[new_types[0]]:.3f} of validation loss in the next generation after an attention action and {type_fall[new_types[1]]:.3f} after a feed-forward action. The other old actions bring {span([type_fall[key] for key in other_old_types], digits=3)}.**
 
-![MNIST: training accuracy, validation accuracy and parameters](/assets/experiments/{IMAGE_HISTORY_CHARTS['mnist']})
+- **Making the token vector wider falls most ({type_fall[widening_type]:.3f})**, but it came only in the first {last_widening + 1} searches of a run, while the loss still falls fast anyway, and it adds the most parameters. Compared with its paired run in the same generation, which takes the pace of the moment out, an attention action gained {-net[ATTENTION]:.3f} more than its pair and a feed-forward action {-net[FEED_FORWARD]:.3f}, while the other old actions gained the same as their pair ({-mean(one['change'] for one in other_old):.3f} against {-mean(one['reference'] for one in other_old):.3f}).
+- **Training and validation loss fall by the same amount** for every kind of action (for the attention action {type_training_fall[new_types[0]]:.3f} and {type_fall[new_types[0]]:.3f}), so what an action brings is not overfitting.
+- **Every single new action lowered the loss**, the training and the validation loss: no dot of the two top rows is left of zero.
+- **The cleanest case is the first search**, where both networks of a pair are still the same. From the 32-wide start the loss fell by {-first_action[(CONVOLUTION_32, WITH)]:.2f} in the next generation after the attention action, and by {-first_action[(CONVOLUTION_32, WITHOUT)]:.2f} after the old action that the other run chose; from the one-token start {-first_action[(ONE_TOKEN, WITH)]:.2f} against {-first_action[(ONE_TOKEN, WITHOUT)]:.2f}.
+- **The new actions are cheap:** at a token vector 32 wide an attention action adds {thousands(attention_at_32)} parameters and a feed-forward action {thousands(feed_forward_at_32)}; making the token vector wider adds {whole_span([one['added'] for one in found[TOKEN_VECTOR]])}.
+- **Neither action was tested alone:** the search always took the attention action first, so every feed-forward action came after one.
 
-> [!CAPTION] Figure 1. MNIST, one color per seed. A gray line is the end of a generation (10 epochs), where an action is applied; the shaded part is the finish. Seeds 2 and 3 reached their target early, so their lines have a gap. The legend gives the final test accuracy and the number of parameters. Low values are cut off.
+## 3. Do the networks end better with the new actions?
 
-![Fashion-MNIST: training accuracy, validation accuracy and parameters](/assets/experiments/{IMAGE_HISTORY_CHARTS['fashion_mnist']})
+![Final validation loss without and with the new actions](/assets/experiments/{FINAL_CHART})
 
-> [!CAPTION] Figure 2. Fashion-MNIST, drawn like Figure 1. The deep drop of seed 1 in the finish lasted one epoch.
+> [!CAPTION] Figure 4. Validation loss after the last epoch: the mean of three seeds (bars) and each seed (dots), with the mean and the mean size of the networks at the bottom of each bar. From each dot of a run with the new actions a line leads to the number of new actions (attention and feed-forward actions) that the search took in that run.
 
-![CIFAR-10: training accuracy, validation accuracy and parameters](/assets/experiments/{IMAGE_HISTORY_CHARTS['cifar10']})
+**Answer: yes, in {len(lower)} of 9 pairs.**
 
-> [!CAPTION] Figure 3. CIFAR-10, drawn like Figure 1.
+- **Convolution starts:** {span(convolution_gains)} lower, at about the same size ({bigger[CONVOLUTION_4]:.0%} and {bigger[CONVOLUTION_32]:.0%} more parameters). Seeds of the same kind differ by at most {seed_spread:.2f}, so the gain is several times the noise.
+- **One-token start:** {span(one_token_gains)} lower. Without the new actions these networks stayed at {whole_span([run['parameters'] for run in one_token_without])} parameters: the old actions had nothing useful to add to a network that reads one token. With them they grew to {whole_span([run['parameters'] for run in one_token_with])}.
+- **The miss:** in the 4-wide convolution start, seed 2, the search never chose a new action; the pair ended {missed_difference:+.3f} apart. So by the rule the new actions help from two of three starts.
 
-{image_results_table(runs)}
+{results_table(data)}
 
-> [!CAPTION] Table 3. Mean test accuracy of three seeds, and the size of the networks.
+> [!CAPTION] Table 3. Final validation loss (means of three seeds), the gain of each pair (loss without minus loss with; above zero is better) and the mean size. The test loss gives the same answer in every pair.
 
-**Answer: good, at the level of a small standard network.** Accuracy rises while the network grows and again in the finish. For comparison: {resnet}. [They reach](https://arxiv.org/abs/1708.04896) {RESNET_20['fashion_mnist']:.2f}% and {RESNET_110['fashion_mnist']:.2f}% on Fashion-MNIST, {RESNET_20['cifar10']:.2f}% and {RESNET_110['cifar10']:.2f}% on CIFAR-10.
+## 4. When does the gain come?
 
-**What we check: which actions did the search choose, and what followed?**
+![Validation loss during training](/assets/experiments/{TRAINING_CHART})
 
-![Change of training and validation accuracy after every type of action](/assets/experiments/{ACTIONS_CHART})
+> [!CAPTION] Figure 5. Validation loss after every epoch, all 18 runs; blue without the new actions, orange with them, line style for the seed. A triangle marks an attention action, a square a feed-forward action, placed where the search took it. Gray lines are generation boundaries. Each panel has its own scale.
 
-> [!CAPTION] Figure 4. All {actions} actions of the nine runs. Bars are means, dots are single actions. The change is measured from the end of the generation that chose the action to the end of the next one.
+**Answer: in a jump right after a new action. Between the jumps both kinds of runs improve at the same pace.**
 
-**Answer: mostly widening and new convolutions, and nothing broke.** Widening a layer was chosen most ({len(widened)} of {actions}). New sequential convolutions were followed by the largest gain, {mean(change[1] for change in added):+.1f} pp validation accuracy against {mean(change[1] for change in widened):+.1f} pp for widening, but {early} of the {len(added)} were chosen in the first three generations, when every action is followed by a larger gain. Over the whole experiment, {sum(loss == 0 for loss in losses.values())} of {len(losses)} actions left the validation accuracy exactly as it was at the moment they were applied, and 4 cost more than 1 pp.
+- **One-token start:** the runs without the new actions level off after generation 4, at {span(one_token_level)}. The runs with them keep falling, mostly after the search made the token vector wider through the output layer of a new branch ({-made_one_token[TOKEN_VECTOR]:.2f} of the {-mean(final_differences(data, [ONE_TOKEN])):.2f} gain).
+- **32-wide convolution start:** the attention action at the first search gives a lead at once. The lead is largest after generation {lead_32.index(min(lead_32))} ({-min(lead_32):.2f}) and shrinks to {-lead_32[-1]:.2f}: in the last generation the runs without the new actions still fell by {last_generation_32[WITHOUT]:.3f}, the runs with them by {last_generation_32[WITH]:.3f}. With longer training part of the lead may close.
+- **4-wide convolution start:** the search first made the token vector wider ({whole_span(widenings_before_attention).replace(' to ', ' or ')} times), then took the attention action. In seed 3 the attention action took the place of a widening and the run was behind for one generation, then ahead once the widening came.
 
-**What we check: does training speed up after an action?**
+![How many candidate actions each search generated](/assets/experiments/{CANDIDATES_BY_GENERATION_CHART})
 
-![CIFAR-10 accuracy per epoch in the older setup and in this experiment](/assets/experiments/{JUMPS_CHART})
+> [!CAPTION] Figure 6. For every run, how many candidate actions the search generated from the network it started from (the root of its search tree), search by search. One panel per start network; blue without the new actions, orange with them, line style for the seed.
 
-> [!CAPTION] Figure 5. CIFAR-10 while the network grows: training accuracy (solid) and validation accuracy (dotted), one color per seed. Top: two runs of our older setup. Bottom: this experiment. Gray lines are the ends of the generations, where an action is applied; the numbers above count the generations. Growing code, search algorithm and training recipe are the same. Besides the start network and the generations, only the length of a search (25 against 20 minutes) and the way its images are picked differ.
+The number of candidates grows with the network: every new layer is one more place where an action can go, and a copy of a block brings a second set of layers at once. From the convolution starts the last search had {whole_span(last_candidates[WITH])} candidates with the new actions and {whole_span(last_candidates[WITHOUT])} without them: the runs without them copied a block more often ({copies[WITHOUT]} against {copies[WITH]} times), so taking the new actions did not make the searches bigger. When there were more candidates than the 5 minutes of a search could try, the search went on until each was tried once.
 
-**Answer: not here, because the start network was too big and the generations were too short.** In [Experiment 013](/experiments/experiment-013-monte-carlo-2) every action was followed by a visible jump, and the older setup still shows this today: the training accuracy rose by {mean(effect.gain_before for effect in older_effects):.1f} pp in the five epochs before an action and by {mean(effect.gain_after for effect in older_effects):.1f} pp in the five after it. In this experiment it was {mean(effect.gain_before for effect in our_effects):.1f} pp before and {mean(effect.gain_after for effect in our_effects):.1f} pp after. So the algorithm did not get worse; the setup hides what it does:
+## 5. Which start gives the best result for its size?
 
-- **The start network was too big.** It had {mean(map(accuracy_before_the_first_action, cifar10)):.0f}% training accuracy before the first action, against {accuracy_before_the_first_action(older[0]):.0f}% and {accuracy_before_the_first_action(older[1]):.0f}% in the older setup. The less there is left to learn, the less an action can add: in the older setup an action brought {older_early:.1f} pp while the accuracy was below 60%, but only {older_late:.1f} pp above 80%.
-- **The actions were small for the network.** A typical action made it {median(effect.growth for effect in our_effects):.1f} times larger, against {median(effect.growth for effect in older_effects):.1f} times in the older setup.
-- **The generations were too short.** After 10 epochs the network was still improving by itself, so the effect of an action is lost in that improvement. After 30 epochs the curve is almost flat, and a jump stands out.
+![Final loss and accuracy against the size of the network](/assets/experiments/{SIZE_CHART})
 
-The start size and the generation length changed together, so we do not know how much each one did. A small start also has a price: the older runs ended growing at {100 * older[0].growth['val_acc'][-1]:.0f}% and {100 * older[1].growth['val_acc'][-1]:.0f}% validation accuracy, ours at {100 * min(run.growth['val_acc'][-1] for run in cifar10):.0f} to {100 * max(run.growth['val_acc'][-1] for run in cifar10):.0f}%.
+> [!CAPTION] Figure 7. Each start network and each kind of run, after the last generation: validation loss (left) and next-token accuracy, how often the most likely next token is the right one (right), against the number of parameters. One color for each start network and kind of run. A dot is one run (one seed), a diamond with a black edge the mean of its three seeds.
 
-## Part 2: time series
+![The same results in two colors: without and with the new actions](/assets/experiments/{SIZE_BY_KIND_CHART})
 
-**What we check: how do the networks learn, and what do they look like?**
+> [!CAPTION] Figure 8. The same runs in two groups: blue without the new actions, orange with them, all three start networks together. A dot is one run, the diamond the mean of the 9 runs of its group.
 
-![Training and validation accuracy on time series](/assets/experiments/{SERIES_HISTORY_CHART})
+**Answer: the 32-wide convolution start with the new actions gave the best loss ({size_point[(CONVOLUTION_32, WITH)][1]:.2f}) and accuracy ({size_accuracy[(CONVOLUTION_32, WITH)][1]:.3f}), at {size_point[(CONVOLUTION_32, WITH)][0]:.0f} thousand parameters. Starting from the smallest network did not give more for the same size: with the new actions the means of the three starts lie almost on one straight line, about {-slope:.3f} lower loss for every thousand more parameters.**
 
-> [!CAPTION] Figure 6. Seed 1 of the 12 datasets where that run got at least one action. Gray lines are the ends of the generations (15 epochs), the shaded part is the finish, which has no validation data. Values below 40% are cut off.
+- **The two small starts end alike.** With the new actions the one-token start ended at {size_point[(ONE_TOKEN, WITH)][1]:.2f} with {size_point[(ONE_TOKEN, WITH)][0]:.0f} thousand parameters, the 4-wide convolution start at {size_point[(CONVOLUTION_4, WITH)][1]:.2f} with {size_point[(CONVOLUTION_4, WITH)][0]:.0f} thousand. The one-token start grew {growth[ONE_TOKEN]:.0f} times its size and reached the same place.
+- **Without the new actions both convolution starts end above that line**, {span(above_line, digits=2)} worse in loss than a run with the new actions of the same size. The one-token runs without them stayed far smaller ({size_point[(ONE_TOKEN, WITHOUT)][0]:.0f} thousand parameters) and far worse ({size_point[(ONE_TOKEN, WITHOUT)][1]:.2f}).
+- **What decides the size is mostly the start and the 9 actions**, since the score of the search does not count parameters. The runs did not end at the same size, so this experiment cannot say which start is best at one fixed size. Within the sizes reached, the result follows the size, not the start.
 
-**The data.** A series goes into the network like an image of height 1: one channel per variable, as wide as the series is long, normalized with the mean and deviation of the training series. We use the official training and test series of the archives. In every epoch the network sees about 512 series, each changed at random: scaled, and (except for the three spectra Coffee, OliveOil and Strawberry) stretched or squeezed in a short window.
+## 6. Does growingnn still grow image networks as well as before?
 
-{network_pictures(networks["pictures"], runs)}
+The branch also touches code that every network uses, so before merging we ran the usual CIFAR-10 growth regression on it: a network with {thousands(first_seed[0])} parameters grows for {regression['generations']} generations of {regression['epochs_per_generation']} epochs, with the actions that make it bigger and without the two new ones. The reference is the same regression with the same search and seeds before the branch ([Experiment 045](/experiments/experiment-024-search-variants)). A run counts by its validation accuracy, as the mean of the last {REGRESSION_LAST_EPOCHS} epochs.
 
-> [!CAPTION] Figure 7. The most accurate of our ten networks on three datasets where growingnn is on average better than ROCKET (seeds {drawn[0]}, {drawn[1]} and {drawn[2]}), from input to output; scroll a picture sideways to see all of it. Gray: layer of the start network. Orange: start layer that was widened. Blue: layer added while growing. "weight (32, 1, 1, 7)" is a convolution with 32 output channels, 1 input channel and a 1 × 7 kernel, so it reads 7 time steps.
+**The rule, fixed before the runs:** the branch passes when its three seeds reach at least {limit:.1%} on average. That is the mean of the reference minus {100 * allowed:.1f} points, twice the standard error that chance alone gives between two means of three runs.
 
-**Answer: small networks already learn these datasets completely.** {learned_by_heart} of {len(series_runs)} final networks classify every training series correctly, so a bigger network has little left to learn. Growing stops when all held-out series are right, and on five datasets that happened before the first action in {sum(STOPPED_BEFORE_GROWING.values())} of 50 runs. ToeSegmentation2 is one of them, so its best network is simply the start network.
+![CIFAR-10 regression on this branch and before it](/assets/experiments/{REGRESSION_CHART})
 
-**What we check: how does growingnn compare with other known methods?**
+> [!CAPTION] Figure 9. The three CIFAR-10 runs on this branch (purple) and the three before it (gray), line style for the seed. Left: validation accuracy, each point the mean of the last {REGRESSION_LAST_EPOCHS} epochs. Right: number of parameters. Gray vertical lines are generation boundaries ({regression['epochs_per_generation']} epochs each); one action is applied at each.
 
-{series_methods_table(accuracies, rank_table)}
+{regression_table(regression)}
 
-> [!CAPTION] Table 4. Test accuracy in percent on the 12 datasets with one variable. Green: no method is better than growingnn. growingnn and ROCKET are our runs; FCN, ResNet and Encoder are published means of ten runs on the same series ([paper](https://arxiv.org/abs/1809.04356), [results](https://github.com/hfawaz/dl-4-tsc)).
+> [!CAPTION] Table 4. The CIFAR-10 regression, seed by seed. Validation accuracy is the mean of the last {REGRESSION_LAST_EPOCHS} epochs, the difference is in points; test accuracy is measured once at the end.
 
-![Critical difference diagram of five methods](/assets/experiments/{CRITICAL_DIFFERENCE_CHART})
+**Answer: the branch passes, with {mean(after):.1%} against the {limit:.1%} it needed. But its mean is {100 * (mean(before) - mean(after)):.1f} points below the reference, all of it from one weak seed, and three seeds can show only a loss of about {100 * allowed:.0f} points or more.**
 
-> [!CAPTION] Figure 8. Critical difference diagram: every method at its mean rank from Table 4, the best on the left. A thick bar joins methods that do not differ clearly (Nemenyi test, 5% level). The Friedman test says that the methods are not all equal (p = {friedman_p_value(rank_table):.3f}).
+- **Seeds 2 and 3 ended like the reference or better** ({100 * (after[1] - before[1]):+.1f} and {100 * (after[2] - before[2]):+.1f} points).
+- **Seed 1 ended at {after[0]:.1%}**, below all {len(regression['earlier_boltzmann_runs'])} earlier runs of this regression with the Boltzmann search, 3 with the same scoring and 12 with 10 scoring epochs all the time ({min(regression['earlier_boltzmann_runs']):.1%} to {max(regression['earlier_boltzmann_runs']):.1%}). Its search kept choosing small actions: in generation {small_until} the network still had {thousands(small_size)} parameters, the other five runs {whole_span(other_sizes)}. In both groups the smaller network ended lower, so its size is the likely reason.
+- **We found no sign that the branch caused it.** The first search had the same {regression['seeds']['1']['first_search_candidates']} candidates as in the reference with every seed, and no search of the three runs was offered a new action. The same seed does not repeat a run exactly, so a pair of runs can differ a lot by chance. Whether seed 1 was only bad luck was not tested; that needs more runs.
 
-**Answer: behind ROCKET, and level with the known neural networks.** Our mean accuracy is higher than that of FCN and ResNet mostly because both fail on DiatomSizeReduction. Without that dataset it is {without_diatom['growingnn']:.1f}% against {without_diatom['ResNet']:.1f}% for ResNet, and FCN is better than growingnn on {sum(value < -1e-4 for value in against_fcn)} datasets and worse on {sum(value > 1e-4 for value in against_fcn)}. The only clear difference in the diagram is ROCKET against the Encoder. Our highest score on Earthquakes means little: always guessing the larger class already gives [{EARTHQUAKES_LARGEST_CLASS:.1f}%](https://www.cs.ucr.edu/~eamonn/time_series_data_2018/).
+## Summary: what this branch brings
 
-![Difference to ROCKET on 18 time series datasets](/assets/experiments/{ROCKET_CHART})
+{merge_table(data)}
 
-> [!CAPTION] Figure 9. All 18 datasets: test accuracy of growingnn minus that of ROCKET, which trains a linear classifier on 10,000 random convolutions. Small dots are seeds, large dots are means. Gray: the seeds do not decide who is better (95% confidence interval).
+> [!CAPTION] Table 5. What each change on the branch did to the results, and whether to merge it. "More than its pair": how much more the run with the new actions gained in the generation after the action than the run without them (section 2).
 
-**Answer: ROCKET is still ahead.** growingnn is clearly better on {len(better)} datasets ({', '.join(better)}) and clearly worse on {len(worse)}. The largest win is NATOPS, where all ten seeds beat ROCKET, by {averages['NATOPS']:.1f} pp on average. That one dataset is why the two are equal on the six with several variables ({group_means[MULTIVARIATE, 'test_accuracy']:.1f}% and {group_means[MULTIVARIATE, 'rocket_test_accuracy']:.1f}%).
-
-**What we check: how does the simulation choose?**
-
-![Every action the search tried in one run](/assets/experiments/{SEARCH_CHART})
-
-> [!CAPTION] Figure 10. The five searches of one run ({SEARCHED_RUN.split('_')[0]}, seed {SEARCHED_RUN[-1]}, the network in Figure 7). Every dot is one action the search tried, further right is better. The best four (blue and green) are measured twice more, and the winner of these new measurements is chosen, so it is not always the dot furthest right.
-
-**Answer: it sorts out bad actions, but it does not focus.** A tree search should spend its time on the promising actions. Here every action gets the same: in {alike} of all {len(searches)} searches no candidate was measured more than once more often than another. The likely reason is the exploration weight (1.0), which is large next to scores that differ by only {score_range:.2f} between the best and the worst. The last step is close to a draw: the leader of the search was chosen in {leaders:.0%} of the time series searches, and a blind pick from four would give 25%.
-
-## Part 3: hard images
-
-**What we check: how accurate are the networks after 30 generations?**
-
-![CIFAR-100: training accuracy, validation accuracy and parameters](/assets/experiments/{IMAGE_HISTORY_CHARTS[CIFAR100]})
-
-> [!CAPTION] Figure 11. CIFAR-100, drawn like Figure 1.
-
-{cifar100_table(runs[CIFAR100])}
-
-> [!CAPTION] Table 5. Test accuracy and size of both CIFAR-100 networks.
-
-For comparison: {resnet}, and they reach {RESNET_20[CIFAR100]:.2f}% and {RESNET_110[CIFAR100]:.2f}%.
-
-**Answer: good, but it depends on where the network grows.** Seed 1 put {added_convolutions[1][1] + added_convolutions[1][2]} of its {sum(added_convolutions[1])} new convolutions into the later parts of the network, which have more channels and work on smaller images, and came close to ResNet-110. Seed 2 put all {sum(added_convolutions[2])} into the first part and ended {seed_1.test - seed_2.test:.0f} pp lower. These are only two seeds, so this is a likely reason, not a proven one.
-
-## How good is the finish?
-
-**What we check: how much better is a network after the finish than at the end of growing?** The end of growing is the last epoch of the last generation. In the finish the network only trains and no longer grows. Every row is one run.
-
-**Training accuracy**
-
-{finish_run_table(runs, "train_acc")}
-
-> [!CAPTION] Table 6. Training accuracy of all {len(every_run)} runs, with the mean of every dataset; scroll inside the table to see them all. Green: higher after the finish. It is measured while the network trains, on images and series that are changed at random, so it can be lower than the test accuracy. On time series the finish also trains on the validation series.
-
-**Test accuracy**
-
-{finish_run_table(runs, "test_acc")}
-
-> [!CAPTION] Table 7. Test accuracy of the same runs, laid out like Table 6. Small test sets move in large steps: one of the {runs['Coffee'][0].result['test_series']} test series of Coffee is {100 / runs['Coffee'][0].result['test_series']:.1f} pp.
-
-![Mean gain of the finish on every dataset](/assets/experiments/{FINISH_CHART})
-
-> [!CAPTION] Figure 12. The mean gain from the finish on every dataset, from Tables 6 and 7. Blue: clearly better after the finish. Gray: the seeds do not decide (95% confidence interval; CIFAR-100 has only two seeds, so there even a large gain can stay gray).
-
-**Answer: good. It improves most networks, makes no dataset clearly worse, and costs little.** The test accuracy rose in {rose} of {len(every_run)} runs, stayed the same in {len(every_run) - rose - fell} and fell in {fell}. The mean rose on 19 of {len(PART_OF)} datasets, clearly so on {clearly_better}.
-
-- **On images it adds more the harder the task is:** {', '.join(f"{signed(finish_gain(runs[dataset]), 2)} pp on {name}" for dataset, name in IMAGES.items())}. On CIFAR-10 it takes {mean(run.finish['seconds'] for run in cifar10) / 60:.0f} minutes of a run of {mean(run.hours for run in cifar10):.1f} hours.
-- **On time series the largest gains are partly a repair.** In {never_grew} runs growing stopped before the first action, half of them after {median(len(run.growth['train_acc']) for run in series_runs if not run.searches):.0f} epochs or fewer, so these networks had hardly been trained. The finish added {gain_never_grew:.1f} pp there, against {gain_grew:.1f} pp in the {len(series_runs) - never_grew} runs that grew. A part of both gains comes from the validation series it also trains on.
-- **It makes the result depend less on the seed.** On {closer_together} of {len(PART_OF)} datasets the seeds are closer together after the finish.
-- **More training accuracy does not always help.** On {', '.join(fell_on_average[:-1])} and {fell_on_average[-1]} the training accuracy did not fall, but the mean test accuracy did, by {min(-finish_gain(runs[dataset]) for dataset in fell_on_average):.1f} to {max(-finish_gain(runs[dataset]) for dataset in fell_on_average):.1f} pp. The seeds do not decide whether these drops are real.
-
-We did not compare the finish with growing for as many epochs more, or with training on without resetting the learning rate.
-
-## How small are the networks?
-
-**What we check: do known networks need more parameters for the same accuracy?**
-
-![Accuracy and parameters of our networks and of known networks](/assets/experiments/{SIZES_CHART})
-
-> [!CAPTION] Figure 13. Test accuracy and parameters of our final networks (blue, one dot per seed) and of known networks (gray). Further left is smaller, further up is more accurate. The gray results are published ones, from networks that were trained differently.
-
-**Answer: the large ones do, but the best small ones do not.** On CIFAR-10 our networks are as accurate as ResNet-50 with {times(known_network('cifar10', 'ResNet-50')[1] / sizes['CIFAR-10'])} times fewer parameters. But ResNet-20 is only {mean_result(cifar10, 'test_accuracy') - RESNET_20['cifar10']:.1f} pp less accurate, and it is {times(sizes['CIFAR-10'] / known_network('cifar10', 'ResNet-20')[1])} times smaller than ours.
-
-> [!NOTE] **Where we should aim: LeNet-5, ResNet-20 and DenseNet-BC.** On Fashion-MNIST, CIFAR-10 and CIFAR-100, ResNet-20 or DenseNet-BC is both smaller and more accurate than our networks are on average. On MNIST, LeNet-5 is smaller, but {mean_result(runs['mnist'], 'test_accuracy') - known_network('mnist', 'LeNet-5')[2]:.1f} pp less accurate.
-
-{sizes_table(runs)}
-
-> [!CAPTION] Table 8. Our networks (means of the seeds, both seeds for CIFAR-100) next to two known networks each. "As good" means at most 1 pp less accurate, "similar" at most 1 pp apart. ResNet-18 was used without its last stage. Sources of all known networks: [CapsNet and its CNN](https://arxiv.org/abs/1710.09829), [LeNet-5](http://yann.lecun.com/exdb/mnist/), [Fashion-MNIST list](https://github.com/zalandoresearch/fashion-mnist), [ResNet-20, ResNet-110 and WRN-28-10](https://arxiv.org/abs/1708.04896), [DenseNet-BC](https://arxiv.org/abs/1608.06993), [ResNet-1001](https://arxiv.org/abs/1605.07146), [VGG-16 on CIFAR-10](https://arxiv.org/abs/1608.08710), [ResNet-50 and ResNet-101 on CIFAR-10](https://github.com/kuangliu/pytorch-cifar), [CIFAR-100 list](https://github.com/weiaicunzai/pytorch-cifar100).
-
-On the 12 time series datasets with one variable our networks have {millions(series_parameters)} parameters on average: {times(SERIES_NETWORK_PARAMETERS['Encoder'] / series_parameters)} times fewer than the Encoder, about as many as ResNet ({millions(SERIES_NETWORK_PARAMETERS['ResNet'])}) and {times(series_parameters / SERIES_NETWORK_PARAMETERS['FCN'])} times more than FCN.
-
-**Why did CIFAR-10 grow so large?** Because the score counts only accuracy, a big action costs the search nothing. Widening a layer brought {min(widening):.0%} to {max(widening):.0%} of all new parameters. In seed 2 it was chosen 11 times out of 14, and two layers with 7 × 7 kernels now hold {two_largest / large.result['parameters']:.0%} of its {millions(large.result['parameters'])} parameters. That did not pay off: seed 3 reached {small.test:.1f}% with {millions(small.result['parameters'])}, seed 2 {large.test:.1f}%.
-
-## Summary: the state of growingnn today
-
-{baseline_table(runs)}
-
-> [!CAPTION] Table 9. The numbers to beat: means over the seeds and datasets of this version, with a known result that is still better.
-
-**What works**
-
-- The same algorithm grows good networks for images and for time series. With one variable they are level with FCN and ResNet, networks that people designed.
-- Actions do not disturb what the network has learned: {sum(loss == 0 for loss in losses.values()) / len(losses):.0%} of them changed nothing at the moment they were applied.
-- The finish is worth keeping: more accuracy on 19 of {len(PART_OF)} datasets, for {min(finish_minutes):.0f} to {max(finish_minutes):.0f} minutes of training on images and less than one on time series.
-
-**What stands out**
-
-- Our networks are much smaller than large networks with a similar accuracy: {times(known_network('mnist', 'CNN of the CapsNet paper')[1] / sizes['MNIST'])} times smaller than the CNN of the CapsNet paper on MNIST and {times(known_network('cifar10', 'ResNet-50')[1] / sizes['CIFAR-10'])} times smaller than ResNet-50 on CIFAR-10. But the best small networks are smaller still: on CIFAR-10, ResNet-20 has {times(sizes['CIFAR-10'] / known_network('cifar10', 'ResNet-20')[1])} times fewer parameters than ours.
-- On NATOPS every seed beats ROCKET, by {averages['NATOPS']:.1f} pp on average.
-
-**What to improve**
-
-- **Start small, and give every generation time.** This comes first: as long as the start network learns most of the task alone, it is hard to see whether any other change makes growing better.
-- **The search does not focus.** It measures good and bad actions equally often. A smaller exploration weight could help.
-- **The search ignores size.** ResNet-20 and DenseNet-BC show that much smaller networks can be as good or better; that is where we should aim. The score should count parameters.
-- **The search can get stuck in one part of the network,** as in the weaker CIFAR-100 seed.
-- **Late searches on CIFAR-100 test too roughly.** From generation 18 on, even the best candidate came out of its short test training worse than the network it was copied from.
-- **The search takes {mean(run.search_share for run in cifar10):.0%} of the time** on CIFAR-10 and CIFAR-100.
-- **Time series:** ROCKET is ahead ({group_means[UNIVARIATE, 'rocket_test_accuracy']:.1f}% against {group_means[UNIVARIATE, 'test_accuracy']:.1f}% with one variable), and in {never_grew} of {len(series_runs)} runs the network never grew, because all held-out series were already right.
-- **Not measured yet:** the same networks trained for the same time without growing.
+- **The new actions make grown language models better when the search takes them:** {gain_span(lower)} lower final loss in {len(lower)} of 9 pairs, at the same size from the convolution starts. The search took them by itself, the attention action always first.
+- **The one run that took no new action** missed it narrowly: in its best search the attention action was at place {missed_closest[ATTENTION]['place']} of {missed_closest['candidates']}, only {missed_closest[ATTENTION]['behind_first']:.3f} behind the best candidate, just outside the best {FINALISTS} that the search measures again.
+- **Merge both as options, off by default.** Merging changes no run that does not turn them on. Before turning them on by default: help the search choose between candidates whose scores are this close, and test on a second task (on images the two actions are not offered at all).
+- **Growing image networks passed its check:** {mean(after):.1%} on CIFAR-10 against {mean(before):.1%} before the branch, above the limit of {limit:.1%}. One of the three seeds ended far lower than usual, and a loss smaller than about {100 * allowed:.0f} points could not be seen.
 """
 
 
-# ---------------------------------------------------------------- the snapshot
-
-def snapshot_of(run: FinishedRun, networks: dict) -> dict:
-    """What the report uses of one run, with the histories that its charts draw."""
-    kept = {**run.result, "test_accuracy_per_generation": run.growth["test_acc"], "training_accuracy_after_growth": run.growth["train_acc"][-1], "growth_epochs": len(run.growth["val_acc"]),
-            "accuracy_on_training_or_validation_at_the_end": run.finish["val_acc"][-1], "search_share_of_time": round(run.search_share, 4),
-            "searches": [{"candidates": len(search["candidates"]), "seconds": round(search["durationSec"]),
-                          "fewest_and_most_measurements": [min(measurements_per_candidate(search)), max(measurements_per_candidate(search))],
-                          "leader_was_chosen": leader_was_chosen(search)} for search in run.searches]}
-    is_image = run.result["dataset"] in IMAGES
-    if is_image or run.seed == 1:  # seed 1 is drawn for the time series; their finish has no validation data
-        kept["training_accuracy_per_epoch"] = {"growth": run.growth["train_acc"], "finish": run.finish["train_acc"]}
-        kept["validation_accuracy_per_epoch"] = {"growth": run.growth["val_acc"], **({"finish": run.finish["val_acc"]} if is_image else {})}
-    if is_image:
-        kept["parameters_per_epoch"] = run.growth["param_count"]
-        kept["best_candidate_minus_network_pp"] = [round(value, 3) for value in best_finalist_against_the_network(run)]
-        kept["convolutions_per_stage"] = convolutions_per_stage(networks["layers"][run.name])
-    if run.name == SEARCHED_RUN:
-        kept["candidates_of_every_search"] = [[{key: candidate.get(key) for key in ("action", "score", "finalistScores", "chosen")}
-                                               for candidate in search["candidates"]] for search in run.searches]
-    return kept
-
-
-def draw_charts(runs: dict[str, list[FinishedRun]], older: list[FinishedRun]) -> None:
-    for dataset in IMAGES:
-        chart_image_history(dataset, runs[dataset])
-    chart_action_types(changes_after_actions([run for dataset in EASY_IMAGES for run in runs[dataset]]))
-    chart_older_setup_and_this_one(older, runs["cifar10"])
-    chart_time_series_history(first_seeds_that_grew(runs))
-    chart_critical_difference(ranks_per_dataset(accuracy_of_every_method(runs)))
-    chart_against_rocket(runs)
-    chart_searches_of_one_run(next(run for finished in runs.values() for run in finished if run.name == SEARCHED_RUN))
-    chart_finish_gains(runs)
-    chart_accuracy_and_size(runs)
-
-
 def main() -> None:
-    runs, networks, older = read_all_runs(), read_json(NETWORKS), read_older_setup_runs()
-    check_claims(runs, networks, older)
-    draw_charts(runs, older)
-    REPORT.write_text(report(runs, networks, older), encoding="utf-8")
-    rank_table = ranks_per_dataset(accuracy_of_every_method(runs))
-    changes = changes_after_actions([run for dataset in EASY_IMAGES for run in runs[dataset]])
-    SNAPSHOT.write_text(json.dumps({
-        "scripts": ["experiments/exp025_1_images.py", "experiments/exp025_2_time_series.py", "experiments/exp025_3_hard_images.py"],
-        "results": RUNS.relative_to(ROOT).as_posix(),
-        "not_finished": ["RacketSports_seed10", "UWaveGestureLibrary_seed10", "tiny_imagenet", "imagenet"],
-        "published": {"source": "arXiv 1708.04896, Table 1, with random erasing", "resnet_20": RESNET_20, "resnet_110": RESNET_110},
-        "published_time_series": {"source": "github.com/hfawaz/dl-4-tsc, results/results-uea.csv, means of ten runs", "methods": PUBLISHED_METHODS,
-                                  "accuracy": PUBLISHED_SERIES_RESULTS, "parameters": SERIES_NETWORK_PARAMETERS},
-        "friedman_nemenyi": {"methods": SERIES_METHODS, "mean_ranks": [round(float(value), 4) for value in rank_table.mean(axis=0)],
-                             "friedman_p": friedman_p_value(rank_table), "critical_difference": critical_difference(*rank_table.shape)},
-        "known_networks": KNOWN_NETWORKS, "next_goals": NEXT_GOALS,
-        "accuracy_changes_after_actions_on_easy_images_pp": {name: [[round(value, 3) for value in change] for change in found] for name, found in changes.items()},
-        "older_setup": {"results": OLDER_SETUP_RUNS.relative_to(ROOT).as_posix(), "code": (OLDER_SETUP_RUNS.parent / "code_version.txt").read_text(encoding="utf-8").split()[-1],
-                        "runs": {run.name: {"epochs_per_generation": run.epochs_per_generation, "training_accuracy_per_epoch": run.growth["train_acc"],
-                                            "validation_accuracy_per_epoch": run.growth["val_acc"], "parameters_per_epoch": run.growth["param_count"]}
-                                 for run in older}},
-        "runs": {run.name: snapshot_of(run, networks) for finished in runs.values() for run in finished},
-    }, indent=1), encoding="utf-8")
+    data = collected()
+    check_claims(data)
+    check_regression_claims(data["regression"])
+    chart_regression(data["regression"])
+    chart_loss_change_by_action_type(data)
+    chart_final_loss(data)
+    chart_training(data)
+    chart_candidates_by_generation(data)
+    chart_results_against_size(data, {f"{STARTS[start]}, {KINDS[kind]}": (color, [(start, kind)]) for (start, kind), color in GROUP_COLOR.items()},
+                               SIZE_CHART)
+    chart_results_against_size(data, {KINDS[kind]: (KIND_COLOR[kind], [(start, kind) for start in STARTS]) for kind in KINDS},
+                               SIZE_BY_KIND_CHART)
+    chart_two_new_steps()
+    chart_growingnn_example()
+    REPORT.write_text(report(data), encoding="utf-8")
+    SNAPSHOT.write_text(json.dumps(data, indent=1), encoding="utf-8")
     print(f"wrote {REPORT.relative_to(ROOT)}")
 
 

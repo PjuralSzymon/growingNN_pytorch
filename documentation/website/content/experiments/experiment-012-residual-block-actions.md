@@ -57,7 +57,7 @@ The enabled arm finishes lower on MNIST and CIFAR-10, but higher on CIFAR-100. O
 No residual-block action appears among the 228 decisions. The accuracy differences therefore cannot be attributed to applying a duplicate or removal; the other search trajectories also differ.
 
 
-Script: `experiments/train_cifar10_exp012_0_residual_block_actions.py`.
+Script: `experiments/exp012_0_residual_block_actions.py`.
 
 ## Part 2: how a duplicated block should start
 
@@ -105,7 +105,7 @@ Figure 6 shows the final test accuracy of every run, grouped by dataset and by a
 **On CIFAR-10, quasi-identity has the best mean, 4.8 pp above the runs without block actions**, and copy is also above them. On CIFAR-100 all four arms end within about 3 pp and the runs without block actions are slightly ahead. With three seeds and seed spreads of up to 20 pp, these differences are not yet reliable, but quasi-identity is never worse than the other two initializers by more than 0.5 pp, which is why it became the default.
 
 
-Script: `experiments/train_cifar10_exp012_1_residual_block_action_grading.py`.
+Script: `experiments/exp012_1_residual_block_action_grading.py`.
 
 ## Part 3: longer runs on four datasets — the action is offered but almost never chosen
 
@@ -117,7 +117,7 @@ We then let the search run longer (up to 30 generations of 10 epochs) from the r
 
 The search did evaluate the block actions in every dataset, but it **never chose one on MNIST, CIFAR-10 or CIFAR-100**, and only twice on Tiny ImageNet. With the action almost never applied, these runs cannot tell whether duplicating a block helps; final accuracy differences between the runs come from other choices of the search. The starter was the same as in Part 2 (one residual block), so the structure is not what changed. The search settings were: Part 3 scored candidates on 128 simulation images instead of 256, with 10-epoch instead of 5-epoch generations. And even in Part 2 the duplicate was picked in only 3 of 18 runs, so seeing none here can also be chance. This is why Part 4 applies the action directly instead of waiting for the search to pick it.
 
-Script: `experiments/train_cifar10_exp012_2_residual_block_multidataset.py`.
+Script: `experiments/exp012_2_residual_block_multidataset.py`.
 
 ## Part 4: testing the duplicate directly
 
@@ -171,7 +171,7 @@ Only six block actions were applied in ten enabled growing runs; no merge was ap
 Side-input support increased availability but not selection. The best final-accuracy step never applied a block action, so its result does not demonstrate the duplicate's benefit. Large score variation is consistent with unreliable selection; it does not prove that every winning candidate won by luck.
 
 
-Script: `experiments/train_cifar10_exp012_3_duplicate_action_design.py`.
+Script: `experiments/exp012_3_duplicate_action_design.py`.
 
 ## Summary
 

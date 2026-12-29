@@ -70,7 +70,7 @@ MCTS_UCB1_USE_SQRT = False  # False: legacy sum + log(N)/n; True: mean + sqrt(lo
 MCTS_PROPAGATE_ROLLOUT_VALUE = False  # montecarlo_alg only (False: return node.value; True: latest rollout); montecarlo_alg_2 always propagates the rollout
 
 # Boltzmann search (BS, growingnn/simulation/simulation_algorithms/boltzmann_search_alg.py), the default search.
-# The values are those of report 023 (Experiment 033); the scoring epochs are the growing ones of report 027.
+# The values are those of report 023 (Experiment 033); the scoring epochs are the growing ones of report 024.
 # A rollout measures one action. A search does BS_ROLLOUTS_PER_ACTION times as many as there are possible
 # actions, at most BS_MAX_ROLLOUTS; the CIFAR-10 searches of report 023 needed at most 540.
 BS_MAX_ROLLOUTS = 1000

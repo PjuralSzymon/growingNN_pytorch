@@ -1,6 +1,6 @@
 """Build the Experiment 021 report: growing a small language model along fixed lists of actions.
 
-Script exp024 grew the network along seven hand-made lists of actions (no search). It ran twice: before
+Script exp021 grew the network along seven hand-made lists of actions (no search). It ran twice: before
 and after AddNeurons with ratio 2.0 was fixed to make the two copies of a neuron differ (commit
 4fec4f4, the only change in growingnn/ between the two). The report is about the runs after the fix;
 RUNS holds them. BEFORE_FIX is the recorded result of the first time: the same seven lists, the end
@@ -632,7 +632,7 @@ def main() -> None:
     chart_final_loss(summary, before)
     REPORT.write_text(report(summary, before, changes), encoding="utf-8")
     runs = {name: {key: value for key, value in run.items() if key != "gpu"} for name, run in summary["runs"].items()}
-    SNAPSHOT.write_text(json.dumps({"script": "experiments/exp024_tinystories_fixed_action_lists.py --grown-only",
+    SNAPSHOT.write_text(json.dumps({"script": "experiments/exp021_tinystories_fixed_action_lists.py --grown-only",
                                     "results": RUNS.relative_to(ROOT).as_posix(),
                                     "before_the_fix_and_from_scratch": BEFORE_FIX.relative_to(ROOT).as_posix(),
                                     "status": summary.get("status"), "done": summary.get("done"), "total": summary.get("total"),

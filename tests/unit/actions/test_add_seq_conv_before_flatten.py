@@ -15,7 +15,7 @@ if str(_REPO_ROOT) not in sys.path:
 
 from growingnn.actions.add_seq_conv_layer import AddSeqConvLayer
 from growingnn.core.traced_model import TracedModel
-from experiments.train_mnist_exp001_slope_model_depth import MediumMnistNet
+from experiments.exp001_slope_model_depth import MediumMnistNet
 
 
 def _conv2d_modules(gm: fx.GraphModule) -> list[str]:

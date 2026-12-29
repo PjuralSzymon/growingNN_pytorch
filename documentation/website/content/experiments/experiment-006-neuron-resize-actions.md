@@ -2,7 +2,7 @@
 
 This grid is inconclusive. It cannot decide whether AddNeurons / DelNeurons should stay on. We need a rerun after we know more about simulation set size, simulation time, and the simulation algorithm.
 
-Script: `experiments/train_mnist_exp006_neuron_resize_actions.py`
+Script: `experiments/exp006_neuron_resize_actions.py`
 
 Package: `sequential_halving_beam`, `120 s` budget, `big` MNIST starter, four groups (`none`, `add11_del01`, `add15_del05`, `add20_del09`), three seeds. `12` / `12` cells finished.
 

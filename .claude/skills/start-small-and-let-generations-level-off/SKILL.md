@@ -17,7 +17,7 @@ growingnn grows a **small network into a big one**. A run can only show that whe
 This is a rule of the user (22 December 2026). Do not break it to reach a better final accuracy or to
 save time. If an experiment seems to need a big start network or short generations, ask the user first.
 
-## Why: the mistake of Experiment 025 (report 020)
+## Why: the mistake of Experiment 025
 
 Experiment 025 started with networks that were already big and trained only 10 epochs per generation.
 The jumps after actions, which we knew from Experiment 013, were gone. It looked like a bug in

@@ -1,6 +1,6 @@
 """Build the Experiment 017 report: growing a small language model on TinyStories.
 
-The small language model (script ``experiments/exp020_tinystories_lfm_growth.py``) and a CIFAR-10 check
+The small language model (script ``experiments/exp017_tinystories_lfm_growth.py``) and a CIFAR-10 check
 that image classifiers still grow as well as before. It reads only run files, so it can be rerun while
 the language model is still training: a running start is drawn up to its last epoch.
 

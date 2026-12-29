@@ -1,6 +1,6 @@
 """Build the Experiment 018 report: training settings for growing a TinyStories language model.
 
-The runs come from ``experiments/exp021_tinystories_growth_settings.py``. The generator reads only run
+The runs come from ``experiments/exp018_tinystories_growth_settings.py``. The generator reads only run
 files (``summary.json`` and each run's board). The final run was stopped by hand, so it has no result;
 the report shows its first ``FINAL_SHOWN_EPOCHS`` epochs. ``generate_experiment_018_architectures.py``
 draws the networks.

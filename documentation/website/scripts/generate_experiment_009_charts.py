@@ -435,7 +435,7 @@ def write_architecture_images(
     repo = SITE.parents[1]
     if str(repo) not in sys.path:
         sys.path.insert(0, str(repo))
-    from experiments.train_cifar10_exp009_best_reference import initial_graph
+    from experiments.exp009_best_reference import initial_graph
     from growingnn.actions.registry import generate_all_actions
     from growingnn.core.config import RunningConfig
     from growingnn.core.traced_model import TracedModel

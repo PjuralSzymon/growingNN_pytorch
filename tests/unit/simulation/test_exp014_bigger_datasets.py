@@ -6,7 +6,7 @@ import torch
 
 from growingnn.core.config import RunningConfig
 from growingnn.core.traced_model import TracedModel
-from experiments import train_cifar10_exp014_bigger_datasets as exp014
+from experiments import exp014_bigger_datasets as exp014
 
 
 @pytest.mark.parametrize('dataset, size, classes', [('cifar10', 32, 10), ('cifar100', 32, 100), ('tiny_imagenet', 64, 200)])
