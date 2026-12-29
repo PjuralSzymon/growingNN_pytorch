@@ -411,9 +411,17 @@ def train(job: Job, folder: Path, quick_check: bool) -> dict:
 
 # Results ---------------------------------------------------------------------------------------
 
+def temporary_file_of_this_process(path: Path) -> Path:
+    """Where this process writes *path* before it renames the file into place. The name carries the number of the
+    process: two jobs that write the same file at the same moment each have their own temporary file, and neither
+    finds its file gone (Experiment 035 failed that way on a shared progress.tmp)."""
+    return path.with_name(f"{path.name}.{os.getpid()}.tmp")
+
+
 def write_json(path: Path, data) -> None:
+    """Writes *data* through a temporary file and a rename, so a reader never sees half a file."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(".tmp")
+    temporary = temporary_file_of_this_process(path)
     temporary.write_text(json.dumps(data, indent=2), encoding="utf-8")
     os.replace(temporary, path)
 

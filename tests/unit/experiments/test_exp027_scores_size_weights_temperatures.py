@@ -219,22 +219,60 @@ def _no_code_version():
     return "not read in this test"
 
 
-def test_every_finished_run_is_published_at_once_with_its_progress_and_the_summary(tmp_path, monkeypatch):
+def test_every_finished_run_is_published_at_once_and_the_summary_can_be_built_while_others_still_run(tmp_path, monkeypatch):
     monkeypatch.setattr(experiment, "train", _result_without_training)
     monkeypatch.setattr(experiment.exp026, "code_version", _no_code_version)
     jobs = [experiment.Job("mnist", "accuracy", 0.0, 0.0025, 1), experiment.Job("mnist", "accuracy", 0.0, 0.005, 1)]
 
     experiment.run_jobs(jobs[:1], tmp_path, quick_check=False)
 
-    after_the_first = json.loads((tmp_path / "summary.json").read_text(encoding="utf-8"))
-    assert (after_the_first["status"], after_the_first["done"]) == ("running", 1)
     progress = json.loads((jobs[0].folder(tmp_path) / "progress.json").read_text(encoding="utf-8"))
     assert progress["status"] == "finished" and progress["run"] == jobs[0].name
     assert (jobs[0].folder(tmp_path) / "run.json").exists()
+    after_the_first = experiment.summary(tmp_path)
+    assert (after_the_first["status"], after_the_first["done"]) == ("running", 1)
 
     experiment.run_jobs(jobs, tmp_path, quick_check=False)
 
-    assert json.loads((tmp_path / "summary.json").read_text(encoding="utf-8"))["done"] == 2
+    assert experiment.summary(tmp_path)["done"] == 2
+
+
+def test_jobs_write_only_into_the_folders_of_their_own_runs_so_parallel_jobs_share_no_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(experiment, "train", _result_without_training)
+    monkeypatch.setattr(experiment.exp026, "code_version", _no_code_version)
+    job = experiment.Job("mnist", "accuracy", 0.0, 0.0025, 1)
+
+    experiment.run_jobs([job], tmp_path, quick_check=False)
+
+    written = [path for path in tmp_path.rglob("*") if path.is_file()]
+    assert written and all(job.folder(tmp_path) in path.parents for path in written)
+    assert not list(tmp_path.rglob("*.tmp"))
+
+
+class _ProcessNumber:
+    """Stands in for os.getpid: the number of a process."""
+
+    def __init__(self, number: int) -> None:
+        self.number = number
+
+    def __call__(self) -> int:
+        return self.number
+
+
+def test_two_processes_that_write_the_same_file_use_different_temporary_files(tmp_path, monkeypatch):
+    names = []
+    for number in (101, 202):
+        monkeypatch.setattr(experiment.exp026.os, "getpid", _ProcessNumber(number))
+        names.append(experiment.exp026.temporary_file_of_this_process(tmp_path / "summary.json").name)
+
+    assert names == ["summary.json.101.tmp", "summary.json.202.tmp"]
+
+
+def test_write_json_leaves_the_data_and_no_temporary_file(tmp_path):
+    experiment.exp026.write_json(tmp_path / "progress.json", {"status": "running"})
+
+    assert json.loads((tmp_path / "progress.json").read_text(encoding="utf-8")) == {"status": "running"}
+    assert [path.name for path in tmp_path.iterdir()] == ["progress.json"]
 
 
 def test_the_first_generation_check_says_how_far_the_start_network_gets_and_whether_its_curve_is_flat():

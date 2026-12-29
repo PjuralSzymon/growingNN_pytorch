@@ -75,10 +75,13 @@ together and not by one of them, and the settings that look best have to be conf
 Results: <output>/<dataset>/<score>/parameters_<weight>/temperature_<temperature>/seed_<n>/ with run.json (the
 result, every epoch of the training and the validation, the parameters of every epoch, every action with the accuracy
 before and after it), history.pt, board (shows a running run epoch by epoch and keeps every measurement of every
-search), progress.json and code_version.txt (the commit and the uncommitted changes). <output>/summary.json is
-rewritten after every finished run of every job: how many of the 672 runs are done, every finished run, and for every
-setting the means and the comparisons of the rule so far. A finished run is not trained again, so a stopped job
-continues with the same command.
+search), progress.json and code_version.txt (the commit and the uncommitted changes): 35 files for a run of 15
+generations. Every job writes only into the folders of its own runs, so jobs that run at the same time share no
+file. A finished run is not trained again, so a stopped job continues with the same command.
+
+<output>/summary.json is built on request, with ``--summary``, at any time during the experiment or after it: how
+many of the 672 runs are done, every finished run, and for every setting the means and the comparisons of the rule
+so far. The jobs do not write it: it is one file for all of them, and building it reads every finished run.
 
 Run from the repository root. One job trains the runs it is given one after the other on one GPU; jobs that are
 given different runs can run at the same time:
@@ -87,6 +90,7 @@ given different runs can run at the same time:
     python -u -m experiments.exp027_scores_size_weights_temperatures --quick-check
     python -u -m experiments.exp027_scores_size_weights_temperatures --first-generation
     python -u -m experiments.exp027_scores_size_weights_temperatures --datasets cifar10 --scores accuracy --seeds 1
+    python -u -m experiments.exp027_scores_size_weights_temperatures --summary
 
 ``--jobs`` prints one command per run, seed by seed, so that every finished seed is a whole grid. A command with
 fewer filters trains more runs in one job. ``--quick-check`` trains every chosen run for 3 generations of 1 epoch
@@ -306,6 +310,8 @@ def summary(output: Path) -> dict:
 
 
 def run_jobs(jobs: list[Job], output: Path, quick_check: bool) -> None:
+    """Trains *jobs* one after the other. Everything a run writes goes into its own folder: jobs that run at the
+    same time must not share a file, so the summary of all runs is not written here (``--summary`` builds it)."""
     for job in jobs:
         folder = job.folder(output)
         if (folder / "run.json").exists():
@@ -322,7 +328,6 @@ def run_jobs(jobs: list[Job], output: Path, quick_check: bool) -> None:
         exp026.write_json(folder / "run.json", result)
         exp026.write_json(folder / "progress.json", {"status": "finished", "run": job.name, "started_at": started,
                                                      "seconds": result["seconds"]})
-        exp026.write_json(output / "summary.json", summary(output))
         exp026.log(f"{job.name}: {result['judged_by']} {result['measure_of_the_last_epochs']:.4f}, "
                    f"{result['parameters']:,} parameters, {result['seconds']} s")
 
@@ -414,7 +419,8 @@ def main() -> None:
     parser.add_argument("--first-generation", action="store_true",
                         help="only the first generation of every chosen dataset, into <output>/first_generation")
     parser.add_argument("--jobs", action="store_true", help="print one launch command per run")
-    parser.add_argument("--summary", action="store_true", help="rewrite summary.json from the finished runs")
+    parser.add_argument("--summary", action="store_true",
+                        help="build summary.json from the runs finished so far; the jobs do not write it")
     arguments = parser.parse_args()
     known_temperatures = {temperature for name in arguments.datasets for temperature in DATASETS[name].temperatures}
     if arguments.temperatures is not None and not set(arguments.temperatures) <= known_temperatures:
