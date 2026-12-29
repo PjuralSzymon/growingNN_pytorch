@@ -1,11 +1,11 @@
-"""Experiment 046 grows every dataset with five scorings of the Boltzmann search and publishes every run as it
+"""Experiment 026 grows every dataset with five scorings of the Boltzmann search and publishes every run as it
 finishes."""
 
 import json
 
 import pytest
 
-import experiments.exp046_score_normalization_probe as experiment
+import experiments.exp026_score_normalization_probe as experiment
 
 
 def test_the_reference_scores_by_the_datasets_own_part_and_the_others_by_the_log_accuracy_difference():

@@ -26,6 +26,7 @@ The folders in `experiments/output/` are not in git and keep their old names. Th
 | `exp020_1_cifar10_regression.py` | `exp044_1_cifar10_regression.py` | `train_cifar10/runs/exp044_1_cifar10_regression` |
 | `exp021_tinystories_fixed_action_lists.py` | `exp024_tinystories_fixed_action_lists.py` | `llm/runs/exp024_tinystories_fixed_action_lists` |
 | `exp022_difference_of_copied_neurons.py` | `exp024_1_difference_of_copied_neurons.py` | `exp024_1_difference_of_copied_neurons` |
+| `exp026_score_normalization_probe.py` | `exp046_score_normalization_probe.py` | `exp046_score_normalization_probe` |
 | `exp022_1_add_neurons_regression.py` | `train_cifar10_exp036_add_neurons_regression.py` | `train_cifar10/runs/exp036_add_neurons_regression` |
 
 The scripts of Experiments 001 to 016 kept their number and only lost the words before it: `train_mnist_exp001_slope_model_depth.py` is now `exp001_slope_model_depth.py`. The scripts `exp025_*` kept their names.
@@ -41,3 +42,4 @@ These experiments keep their old numbers in the text of the reports.
 | 028 (calculated difference on CIFAR-10) | 022 | taken off the branch, see `core-changes-without-an-experiment.md` |
 | 035 and 037 | 024 | commit `d542638` |
 | 045 | 024 | commit `c5b66d4` |
+| 038 (size weight in the score, CIFAR-10) | 026 | branch `work/score-normalization` |

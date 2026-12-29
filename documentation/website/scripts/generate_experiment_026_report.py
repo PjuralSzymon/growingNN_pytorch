@@ -1,13 +1,13 @@
 """Build the report of Experiment 038 (how much the size of a network should count in the score of a search), with
-the probe of Experiment 046.
+the probe of Experiment 026.
 
-Experiment 038 trained 11 settings of the score with two searches on three seeds on CIFAR-10 (66 runs). Experiment 046
+Experiment 038 trained 11 settings of the score with two searches on three seeds on CIFAR-10 (66 runs). Experiment 026
 trained the log accuracy difference with four small size weights against the old score on six datasets, one seed.
 This script reads what the runs wrote (the result of every run, its history, and every candidate of every search),
 draws the charts and writes the report and its data snapshot. The run output is not in git: when it is not on this
 machine, the same report is built from the snapshot.
 
-    python documentation/website/scripts/generate_experiment_038_report.py
+    python documentation/website/scripts/generate_experiment_026_report.py
 """
 
 from __future__ import annotations
@@ -29,30 +29,30 @@ from matplotlib.ticker import FixedLocator, FuncFormatter, MultipleLocator, Null
 
 ROOT = Path(__file__).resolve().parents[3]
 ASSETS = ROOT / "documentation/website/app/public/assets/experiments"
-REPORT = ROOT / "documentation/website/content/experiments/experiment-038-size-weight-in-the-score.md"
-SNAPSHOT = ROOT / "documentation/website/data/experiments/experiment-038-size-weight-in-the-score.json"
+REPORT = ROOT / "documentation/website/content/experiments/experiment-026-size-weight-in-the-score.md"
+SNAPSHOT = ROOT / "documentation/website/data/experiments/experiment-026-size-weight-in-the-score.json"
 RUNS_038 = ROOT / "experiments/output/exp038_parameter_weight_in_the_score"
 RUNS_046 = ROOT / "experiments/output/exp046_score_normalization_probe"
-LEARNING_PARTS_CHART = "038-learning-parts.png"
-SIZE_PART_CHART = "038-size-part-and-weight.png"
-BY_WEIGHT_CHART = "038-learning-parts-by-size-weight.png"
-GRID_CHART = "038-accuracy-and-size.png"
-SIZE_WEIGHT_CHART = "038-effect-of-the-size-weight.png"
-TRAINING_CHART = "038-training.png"
-PRICE_CHART = "038-price-of-a-doubling.png"
-PROBE_CHART = "038-probe-on-six-datasets.png"
-BREAKING_CHART = "038-actions-that-break-the-network.png"
-BREAKING_WITH_WEIGHT_CHART = "038-actions-that-break-the-network-with-a-size-weight.png"
-TINYSTORIES_HISTORY_CHART = "038-probe-tinystories-histories.png"
-TINYSTORIES_CHART = "038-probe-tinystories.png"
-TINYSTORIES_SCORES_CHART = "038-probe-tinystories-scores.png"
-TEMPERATURE_CHART = "038-scores-in-temperatures.png"
+LEARNING_PARTS_CHART = "026-learning-parts.png"
+SIZE_PART_CHART = "026-size-part-and-weight.png"
+BY_WEIGHT_CHART = "026-learning-parts-by-size-weight.png"
+GRID_CHART = "026-accuracy-and-size.png"
+SIZE_WEIGHT_CHART = "026-effect-of-the-size-weight.png"
+TRAINING_CHART = "026-training.png"
+PRICE_CHART = "026-price-of-a-doubling.png"
+PROBE_CHART = "026-probe-on-six-datasets.png"
+BREAKING_CHART = "026-actions-that-break-the-network.png"
+BREAKING_WITH_WEIGHT_CHART = "026-actions-that-break-the-network-with-a-size-weight.png"
+TINYSTORIES_HISTORY_CHART = "026-probe-tinystories-histories.png"
+TINYSTORIES_CHART = "026-probe-tinystories.png"
+TINYSTORIES_SCORES_CHART = "026-probe-tinystories-scores.png"
+TEMPERATURE_CHART = "026-scores-in-temperatures.png"
 
 EXPERIMENT_038, EXPERIMENT_046 = "038", "046"
 BOLTZMANN, MONTE_CARLO_2 = "boltzmann", "monte_carlo_2"
 SEARCHES = {BOLTZMANN: "Boltzmann search", MONTE_CARLO_2: "Monte Carlo 2"}
 # the scores of the candidates for every generation, one chart for each simulation algorithm
-DISTRIBUTION_CHARTS = {BOLTZMANN: "038-scores-by-generation-boltzmann.png", MONTE_CARLO_2: "038-scores-by-generation-monte-carlo-2.png"}
+DISTRIBUTION_CHARTS = {BOLTZMANN: "026-scores-by-generation-boltzmann.png", MONTE_CARLO_2: "026-scores-by-generation-monte-carlo-2.png"}
 
 # The figures, the numbered sections and the tables in the order of the report. The text takes every number from
 # here, so a figure, a section or a table can be moved or removed without counting again.
@@ -1448,6 +1448,12 @@ def log_loss_difference_part(loss_of_the_root: float, loss_after: float) -> floa
     return min(1.0, max(0.0, 0.5 + 0.5 * math.log2(loss_of_the_root / loss_after)))
 
 
+def log_accuracy_part(accuracy: float) -> float:
+    """A learning part that the report proposes and growingnn does not have: the accuracy smoothed by the logarithm of
+    the log accuracy difference."""
+    return math.log1p(LOGARITHM_SCALE * accuracy) / math.log1p(LOGARITHM_SCALE)
+
+
 def red(text: str) -> str:
     """*text* in red on the website. It must not hold a "]", which ends the marker."""
     assert "]" not in text, text
@@ -1460,6 +1466,10 @@ def proposed_rows() -> list[str]:
     rows = [
         ("**Not part of this experiment**",
          f"The rows below were not tested. After the results of Section {SECTION['difference_parts']} they are worth testing.", ""),
+        ("**log accuracy**",
+         f"$\\log(1 + 100 \\times {ACCURACY_AFTER}) \\,/\\, \\log(101)$: the accuracy itself, with no difference, smoothed by the same logarithm. "
+         "It lies between 0 and 1, spreads the low accuracies and pulls the high ones together",
+         f"0% gives 0; 10%, {log_accuracy_part(.10):.2f}; 47%, {log_accuracy_part(.47):.2f}; 80%, {log_accuracy_part(.80):.2f}"),
         ("**accuracy difference from the root**",
          f"$0.5 + 0.5 \\times ({ACCURACY_AFTER} - {ACCURACY_ROOT})$, where ${ACCURACY_ROOT}$ is the accuracy of the network before the action "
          "(the root of the search). The two differences above count from the accuracy right after the action, so they see only the scoring "
@@ -1518,7 +1528,7 @@ def settings_table(data: dict) -> str:
     series_starts = sorted(starts[dataset] for dataset in TIME_SERIES)
     probe = runs_with(data, experiment=EXPERIMENT_046)
     return "\n".join([
-        "| Setting | Experiment 038 | Probe (Experiment 046) |",
+        "| Setting | Experiment 038 | Probe (Experiment 026) |",
         "| --- | --- | --- |",
         "| Data | CIFAR-10: 45,000 training images (random crop, flip, random erasing), 5,000 validation images "
         "| CIFAR-10, CIFAR-100, TinyStories and three time series (Strawberry, ECG5000, Epilepsy) |",
@@ -1708,11 +1718,11 @@ def report(data: dict, known: dict) -> str:
     old_score_spread = median_of(float(np.std(column(one, 5))) for one in tinystories_old["searches"])
     # how many temperatures apart the scores of each dataset and score lie at the proposed temperature that fits best
     best_fits = [spread / best_temperature(spread) for _dataset, _score, spread in spreads_in_the_probe(data)]
-    return f"""# Experiment 038: how much should the size of a network count in the score of a search?
+    return f"""# Experiment 026: how much should the size of a network count in the score of a search?
 
 ## Context
 
-growingnn grows a small network step by step. After every generation of training, a **simulation algorithm** tries the possible changes (actions) for a short time, gives every changed network (a **candidate**) a **score**, and applies the best action; one such round is a **search**. We want a network that is as small as possible and still learns its task, so the score has a part for how well a candidate learns and a part for how small it is, joined by a weight. Experiment 038 tests a new size part and two new learning parts on CIFAR-10. A short probe on six datasets (Experiment 046) looks at where to go next.
+growingnn grows a small network step by step. After every generation of training, a **simulation algorithm** tries the possible changes (actions) for a short time, gives every changed network (a **candidate**) a **score**, and applies the best action; one such round is a **search**. We want a network that is as small as possible and still learns its task, so the score has a part for how well a candidate learns and a part for how small it is, joined by a weight. Experiment 038 tests a new size part and two new learning parts on CIFAR-10. A short probe on six datasets (Experiment 026) looks at where to go next.
 
 > [!NOTE] **Result.** Without a size weight the accuracy is still the best: {percent(accuracy_of(both_searches[ACCURACY]))} with {thousands(parameters_of(both_searches[ACCURACY]))} parameters (means of six runs), against {percent(accuracy_of(both_searches[LOG_DIFFERENCE]))} with {thousands(parameters_of(both_searches[LOG_DIFFERENCE]))} for the log accuracy difference and {percent(accuracy_of(both_searches[DIFFERENCE]))} with {thousands(parameters_of(both_searches[DIFFERENCE]))} for the accuracy difference. With a size weight the log accuracy difference is the best: {percent(accuracy_of(with_weight[LOG_DIFFERENCE]))} with {thousands(parameters_of(with_weight[LOG_DIFFERENCE]))} parameters at the weight {IN_BETWEEN_WEIGHT:g}, against {percent(accuracy_of(with_weight[ACCURACY]))} with {thousands(parameters_of(with_weight[ACCURACY]))} for the accuracy. But every tested size weight was too high: the weights to test next lie between 0 and 0.1.
 
@@ -1754,7 +1764,7 @@ The accuracy is tested with five size weights and each of the two difference par
 
 > [!CAPTION] Table {TABLE['scorings']}. The 11 scorings of Experiment 038. The accuracy with the size weight 0 is the score that growingnn used on CIFAR-10 before. Only the size weights 0, 0.25 and 1 ran with all three learning parts.
 
-**The probe (Experiment 046)** trains the log accuracy difference with four small size weights, and the old score of each dataset, on six datasets with one seed. It was made to show a direction, not to decide anything.
+**The probe (Experiment 026)** trains the log accuracy difference with four small size weights, and the old score of each dataset, on six datasets with one seed. It was made to show a direction, not to decide anything.
 
 {settings_table(data)}
 
@@ -1855,7 +1865,7 @@ With the size weight {IN_BETWEEN_WEIGHT:g} the accuracy stops growing at the fir
 - **These actions bring less:** in the runs without a size weight, the generation after them raised the accuracy by {100 * mean(action["gain_in_the_next_generation"] for action in broke_or_kept[False]):.1f} points, against {min(gain_after_kept):.1f} to {max(gain_after_kept):.1f} after the others. They are also smaller ({median_of(action["size_ratio"] for action in broke_or_kept[False]):.2f} times the network against {median_of(action["size_ratio"] for action in broke_or_kept[True]):.2f}, median), which is why the two difference parts grow smaller networks even without a size weight.
 - **How to repair it:** count the rise from the accuracy of the network before the action. Then the difference orders the candidates exactly as the accuracy does.
 
-## Part 2: the probe on six datasets (Experiment 046)
+## Part 2: the probe on six datasets (Experiment 026)
 
 ### {SECTION['probe']}. Do small size weights next to the log accuracy difference grow small networks that are still good?
 

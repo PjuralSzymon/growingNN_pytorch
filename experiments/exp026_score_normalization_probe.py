@@ -1,4 +1,4 @@
-"""Experiment 046: does scoring how much a candidate learns, with a small weight for its size, grow small networks that
+"""Experiment 026: does scoring how much a candidate learns, with a small weight for its size, grow small networks that
 are still good, on images, text and time series?
 
 The goal of growingnn is a network as small as possible that still learns its task well, grown from a very small
@@ -14,7 +14,7 @@ tried two other parts of the score:
   accuracy difference, 0.25 gave networks of 7 to 9 thousand parameters at about 60%.
 
 So the interesting weights lie between 0 and 0.25. This experiment probes them, next to the log accuracy difference,
-and compares them with the score we had, on four kinds of data. The new actions of Experiment 044 (attention and
+and compares them with the score we had, on four kinds of data. The new actions of Experiment 020 (attention and
 feed-forward steps) are on in every run; the search offers them only where the data is a sequence of vectors, which
 here means TinyStories.
 
@@ -32,14 +32,14 @@ The datasets, each from a start network that is clearly too small:
     cifar10      the CIFAR-10 growth regression: 904 parameters, 10 generations of 30 epochs, SGD at 0.1 with one
                  cosine over 450 epochs, a CCS simulation set of 10% of the training images
     cifar100     the same with 100 classes (1,624 parameters at the start)
-    tinystories  the 4-wide convolution start of Experiment 044 (8,328 parameters) on all of TinyStories, 10
+    tinystories  the 4-wide convolution start of Experiment 020 (8,328 parameters) on all of TinyStories, 10
                  generations of 10 epochs of 100,000 windows, AdamW at 0.01 with one cosine to 0.0001
     strawberry, ecg5000, epilepsy  time series of Experiment 025.2 (two classes of spectra; 5 classes of heart
                  beats; 4 classes of movements measured in 3 directions), a start network with widths (4, 8, 16), 10
                  generations of 15 epochs, SGD at 0.025, every series in the simulation set
 
 The search is the Boltzmann search, the default of growingnn, with its defaults on the images and the time series. On
-TinyStories it scores a candidate after 2 epochs on 5,000 windows (78 steps), as Experiment 044, and makes at most 400
+TinyStories it scores a candidate after 2 epochs on 5,000 windows (78 steps), as Experiment 020, and makes at most 400
 measurements in one search: its default of 1,000 would take hours for every search.
 
 The rule, fixed before the first run. A run counts by its validation accuracy as the mean of the last 10 epochs (on
@@ -58,15 +58,15 @@ far. A finished run is not trained again, so a stopped job continues with the sa
 Run from the repository root. One job trains the runs it is given one after the other on one GPU; jobs that are
 given different runs can run at the same time:
 
-    python -u -m experiments.exp046_score_normalization_probe --datasets cifar10 --seeds 1
-    python -u -m experiments.exp046_score_normalization_probe --datasets tinystories --scorings reference --seeds 1
-    python -u -m experiments.exp046_score_normalization_probe --jobs
-    python -u -m experiments.exp046_score_normalization_probe --quick-check
+    python -u -m experiments.exp026_score_normalization_probe --datasets cifar10 --seeds 1
+    python -u -m experiments.exp026_score_normalization_probe --datasets tinystories --scorings reference --seeds 1
+    python -u -m experiments.exp026_score_normalization_probe --jobs
+    python -u -m experiments.exp026_score_normalization_probe --quick-check
 
 ``--jobs`` prints one command per dataset and seed. ``--quick-check`` trains every chosen run for 3 generations of
 1 epoch with searches of 24 short measurements, into <output>/quick_check, to see that everything works; run it once
 before the long jobs, since it also downloads the data. The time series need the ``aeon`` package (pip install aeon).
-TinyStories needs the tokenized data of Experiment 044 in experiments/data/tinystories; when it is missing, the first
+TinyStories needs the tokenized data of Experiment 020 in experiments/data/tinystories; when it is missing, the first
 TinyStories run downloads and tokenizes it, so start one TinyStories job alone first.
 """
 
@@ -96,7 +96,7 @@ import growingnn as gnn  # noqa: E402
 import growingnn.core.config as growingnn_config  # noqa: E402
 from experiments import exp025_2_time_series as time_series  # noqa: E402
 from experiments import exp025_common as growth_of_exp025  # noqa: E402
-from experiments import exp044_tinystories_attention_and_feed_forward_actions as exp044  # noqa: E402
+from experiments import exp020_tinystories_attention_and_feed_forward_actions as exp020  # noqa: E402
 
 DRAW_ARCHITECTURE_PDFS = False  # no architecture PDFs: they take time and need Graphviz's `dot`
 growingnn_config.DRAW_ARCHITECTURE_PDFS = DRAW_ARCHITECTURE_PDFS
@@ -274,24 +274,24 @@ def train_images(job: Job, search: gnn.BoltzmannSearch, training: Training, fold
 
 # TinyStories -----------------------------------------------------------------------------------
 
-TINYSTORIES_START = "convolution_width4"  # of Experiment 044, 8,328 parameters
+TINYSTORIES_START = "convolution_width4"  # of Experiment 020, 8,328 parameters
 
 
 def train_tinystories(job: Job, search: gnn.BoltzmannSearch, training: Training, folder: Path,
                       quick_check: bool) -> dict:
-    settings = exp044.QUICK_CHECK if quick_check else exp044.FULL_LENGTH
+    settings = exp020.QUICK_CHECK if quick_check else exp020.FULL_LENGTH
     gnn.seed_all(job.seed)
-    model = exp044.STARTS[TINYSTORIES_START].build()
-    train, val, test = exp044.tinystories_loaders(exp044.tinystories_tokens(), job.seed, settings.epoch_windows)
+    model = exp020.STARTS[TINYSTORIES_START].build()
+    train, val, test = exp020.tinystories_loaders(exp020.tinystories_tokens(), job.seed, settings.epoch_windows)
     _grown, history = gnn.train_generations(
         model, train, val, test=test,
         generations=training.generations,
         epochs=training.epochs,
-        task=gnn.NextTokenTask(exp044.VOCABULARY_SIZE),
+        task=gnn.NextTokenTask(exp020.VOCABULARY_SIZE),
         criterion=nn.CrossEntropyLoss(),
-        optimizer=torch.optim.AdamW(model.parameters(), lr=exp044.LEARNING_RATE, weight_decay=0.0),
-        max_grad_norm=exp044.MAX_GRADIENT_NORM,
-        learning_rate=gnn.Cosine(start=exp044.LEARNING_RATE, end=exp044.LEARNING_RATE / exp044.LEARNING_RATE_FALL),
+        optimizer=torch.optim.AdamW(model.parameters(), lr=exp020.LEARNING_RATE, weight_decay=0.0),
+        max_grad_norm=exp020.MAX_GRADIENT_NORM,
+        learning_rate=gnn.Cosine(start=exp020.LEARNING_RATE, end=exp020.LEARNING_RATE / exp020.LEARNING_RATE_FALL),
         search=search,
         simulation_set=gnn.SimulationSet("stratified_random", size=settings.simulation_set_windows, seed=job.seed),
         actions=ACTIONS,
@@ -366,8 +366,8 @@ def search_of(job: Job, training: Training) -> gnn.BoltzmannSearch:
 
 
 def board_of(job: Job, folder: Path) -> gnn.Board:
-    return gnn.Board(folder / "board", name=f"Experiment 046, {job.name}", dataset=job.dataset,
-                     experiment_id=f"exp046_{job.name}")
+    return gnn.Board(folder / "board", name=f"Experiment 026, {job.name}", dataset=job.dataset,
+                     experiment_id=f"exp026_{job.name}")
 
 
 def train(job: Job, folder: Path, quick_check: bool) -> dict:
@@ -500,7 +500,7 @@ def job_commands() -> list[str]:
     for dataset, settings in DATASETS.items():
         for seed in SEEDS:
             hours = settings.eden_hours * len(SCORINGS)
-            lines.append(f"python -u -m experiments.exp046_score_normalization_probe --datasets {dataset} "
+            lines.append(f"python -u -m experiments.exp026_score_normalization_probe --datasets {dataset} "
                          f"--seeds {seed}    # about {hours:.0f} h")
     return lines
 

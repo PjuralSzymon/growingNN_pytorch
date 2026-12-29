@@ -1,8 +1,8 @@
-# Experiment 038: how much should the size of a network count in the score of a search?
+# Experiment 026: how much should the size of a network count in the score of a search?
 
 ## Context
 
-growingnn grows a small network step by step. After every generation of training, a **simulation algorithm** tries the possible changes (actions) for a short time, gives every changed network (a **candidate**) a **score**, and applies the best action; one such round is a **search**. We want a network that is as small as possible and still learns its task, so the score has a part for how well a candidate learns and a part for how small it is, joined by a weight. Experiment 038 tests a new size part and two new learning parts on CIFAR-10. A short probe on six datasets (Experiment 046) looks at where to go next.
+growingnn grows a small network step by step. After every generation of training, a **simulation algorithm** tries the possible changes (actions) for a short time, gives every changed network (a **candidate**) a **score**, and applies the best action; one such round is a **search**. We want a network that is as small as possible and still learns its task, so the score has a part for how well a candidate learns and a part for how small it is, joined by a weight. Experiment 038 tests a new size part and two new learning parts on CIFAR-10. A short probe on six datasets (Experiment 026) looks at where to go next.
 
 > [!NOTE] **Result.** Without a size weight the accuracy is still the best: 78.3% with 224,259 parameters (means of six runs), against 76.4% with 84,556 for the log accuracy difference and 69.0% with 97,409 for the accuracy difference. With a size weight the log accuracy difference is the best: 59.3% with 7,645 parameters at the weight 0.25, against 51.2% with 1,487 for the accuracy. But every tested size weight was too high: the weights to test next lie between 0 and 0.1.
 
@@ -23,6 +23,7 @@ w is the **size weight**. Both parts lie between 0 and 1, and a higher score is 
 | **log accuracy difference** | the same difference of the two accuracies, smoothed by a logarithm: $0.5 + 0.5 \times \log(1 + 100 \times (\text{accuracy}_{\text{after}} - \text{accuracy}_{\text{before}})) \,/\, \log(101)$ for a rise; a fall of the same size lies as far below 0.5. The logarithm spreads the small differences and flattens the large ones | no change 0.5; a rise of 1 point 0.575; 5 points 0.694; 10 points 0.760; a fall of 1 point 0.425 |
 | **size part** | $1 \,/\, (1 + \log_2(\text{parameters}_{\text{after}} \,/\, \text{parameters}_{\text{before}}))$: the parameters of the candidate after the action, and of the network before the search | a candidate that adds nothing 1; twice as large 0.5; four times as large 0.33 |
 | :r[**Not part of this experiment**]: | :r[The rows below were not tested. After the results of Section 5 they are worth testing.]: |  |
+| :r[**log accuracy**]: | :r[$\log(1 + 100 \times \text{accuracy}_{\text{after}}) \,/\, \log(101)$: the accuracy itself, with no difference, smoothed by the same logarithm. It lies between 0 and 1, spreads the low accuracies and pulls the high ones together]: | :r[0% gives 0; 10%, 0.52; 47%, 0.84; 80%, 0.95]: |
 | :r[**accuracy difference from the root**]: | :r[$0.5 + 0.5 \times (\text{accuracy}_{\text{after}} - \text{accuracy}_{\text{root}})$, where $\text{accuracy}_{\text{root}}$ is the accuracy of the network before the action (the root of the search). The two differences above count from the accuracy right after the action, so they see only the scoring training. Within one search this one orders the candidates as the accuracy does]: | :r[network at 60%: a candidate that ends at 61% gets 0.505; at 54%, 0.47]: |
 | :r[**log accuracy difference from the root**]: | :r[the same difference from the root, smoothed by the logarithm of the log accuracy difference. It spreads the candidates that end close to the network]: | :r[network at 60%: a candidate that ends at 61% gets 0.575; at 54%, 0.289]: |
 | :r[**log loss**]: | :r[$1 \,/\, (1 + \log_2(1 + \text{loss}_{\text{after}}))$: the formula of the size part with the loss of the candidate after its scoring training. No accuracy]: | :r[loss 0 gives 1; loss 1, 0.5; loss 3, 0.33; loss 7, 0.25]: |
@@ -30,13 +31,13 @@ w is the **size weight**. Both parts lie between 0 and 1, and a higher score is 
 
 > [!CAPTION] Table 1. The parts of the score. Each scoring uses one of the three learning parts with the weight 1. The size part and the two difference parts are new. The red rows are not part of this experiment: the results of Section 5 make them worth testing.
 
-![Example candidates of one network in each of the three learning parts](/assets/experiments/038-learning-parts.png)
+![Example candidates of one network in each of the three learning parts](/assets/experiments/026-learning-parts.png)
 
 > [!CAPTION] Figure 1. An example, not a measurement: a network with 60% accuracy and its candidates, which end the scoring training at 54% on average. Each panel shows how many candidates get which score in one learning part; the bracket spans the middle 90%. The diamond is one more candidate: its action lowers the accuracy to 35% first, and it ends at 53%.
 
 The accuracy is the old score: a candidate that reaches 56% gets 0.56. The accuracy difference gives 0.5 for no change and pulls the candidates together (0.06 wide instead of 0.12); the log accuracy difference spreads them apart (0.25 wide). Both differences count from the accuracy right after the action, so the candidate with the diamond is in the middle by accuracy and first by both differences (Section 5).
 
-![The accuracy a candidate must gain to make up for its size, for four size weights](/assets/experiments/038-size-part-and-weight.png)
+![The accuracy a candidate must gain to make up for its size, for four size weights](/assets/experiments/026-size-part-and-weight.png)
 
 > [!CAPTION] Figure 2. What the size weight asks. Across: the size of a candidate, as a multiple of the network before the search (log scale). Up: how many points of accuracy the candidate must gain to make up for its size, when the learning part is the accuracy. The numbers are the points for a candidate twice as large.
 
@@ -58,9 +59,9 @@ The accuracy is tested with five size weights and each of the two difference par
 
 > [!CAPTION] Table 2. The 11 scorings of Experiment 038. The accuracy with the size weight 0 is the score that growingnn used on CIFAR-10 before. Only the size weights 0, 0.25 and 1 ran with all three learning parts.
 
-**The probe (Experiment 046)** trains the log accuracy difference with four small size weights, and the old score of each dataset, on six datasets with one seed. It was made to show a direction, not to decide anything.
+**The probe (Experiment 026)** trains the log accuracy difference with four small size weights, and the old score of each dataset, on six datasets with one seed. It was made to show a direction, not to decide anything.
 
-| Setting | Experiment 038 | Probe (Experiment 046) |
+| Setting | Experiment 038 | Probe (Experiment 026) |
 | --- | --- | --- |
 | Data | CIFAR-10: 45,000 training images (random crop, flip, random erasing), 5,000 validation images | CIFAR-10, CIFAR-100, TinyStories and three time series (Strawberry, ECG5000, Epilepsy) |
 | Start network | one convolution and one residual block, 8 channels: 904 parameters | 904 (CIFAR-10), 1,624 (CIFAR-100), 8,328 (TinyStories), 3,646 to 3,736 (time series) |
@@ -83,11 +84,11 @@ The accuracy is tested with five size weights and each of the two difference par
 
 The three learning parts can be compared at the size weights 0, 0.25 and 1: only these ran with all three. The size weights 0.1 and 0.5 ran with the accuracy alone and come in Section 2.
 
-![The three learning parts at the size weights 0, 0.25 and 1: accuracy, parameters and time](/assets/experiments/038-learning-parts-by-size-weight.png)
+![The three learning parts at the size weights 0, 0.25 and 1: accuracy, parameters and time](/assets/experiments/026-learning-parts-by-size-weight.png)
 
 > [!CAPTION] Figure 3. The three learning parts at the size weights 0, 0.25 and 1, with the Boltzmann search (left) and Monte Carlo 2 (right). Top: validation accuracy as the mean of the last 10 epochs. Middle: parameters at the end (log scale). Bottom: the time of the whole run in hours, on the same kind of GPU; each search of Monte Carlo 2 has a fixed time of 25 minutes. Dots are the three seeds; the line with the number is their mean.
 
-![Validation accuracy against parameters of every run with the size weight 0, 0.25 or 1, and the mean of each learning part](/assets/experiments/038-accuracy-and-size.png)
+![Validation accuracy against parameters of every run with the size weight 0, 0.25 or 1, and the mean of each learning part](/assets/experiments/026-accuracy-and-size.png)
 
 > [!CAPTION] Figure 4. The same runs in one picture: validation accuracy against parameters at the end. A small mark is a run. A large mark is the mean of the six runs of one learning part at one size weight (both simulation algorithms). The shape is the size weight. The best place is the upper left: high accuracy with few parameters.
 
@@ -100,7 +101,7 @@ The three learning parts can be compared at the size weights 0, 0.25 and 1: only
 
 ### 2. How does the size weight change each of the three?
 
-![Validation accuracy and parameters against the size weight, for each learning part](/assets/experiments/038-effect-of-the-size-weight.png)
+![Validation accuracy and parameters against the size weight, for each learning part](/assets/experiments/026-effect-of-the-size-weight.png)
 
 > [!CAPTION] Figure 5. Each learning part against its size weight, with the Boltzmann search (left) and Monte Carlo 2 (right). Top: validation accuracy as the mean of the last 10 epochs. Bottom: parameters at the end (log scale). Small dots are the three seeds, a line joins their means. The accuracy ran with five size weights, the two difference parts with three. The gray band marks the size weights between 0 and 0.1, which were not tested.
 
@@ -108,7 +109,7 @@ The three learning parts can be compared at the size weights 0, 0.25 and 1: only
 
 With the weight 0.1 the accuracy ends at 52.0% and 55.2% instead of 76.6% and 79.9%, with 1,805 and 2,419 parameters. The two difference parts were not tested between 0 and 0.25 at all.
 
-![Training accuracy and parameters of every epoch for four scorings](/assets/experiments/038-training.png)
+![Training accuracy and parameters of every epoch for four scorings](/assets/experiments/026-training.png)
 
 > [!CAPTION] Figure 6. Training accuracy (top) and parameters (bottom, log scale) of every epoch, for the accuracy and the log accuracy difference without a size weight (solid) and with the size weight 0.25 (dashed), as the mean of three seeds (for the parameters the geometric mean), with the Boltzmann search (left) and Monte Carlo 2 (right). Gray vertical lines are the generation boundaries (30 epochs a generation); one action is applied at each of them.
 
@@ -118,11 +119,11 @@ With the size weight 0.25 the accuracy stops growing at the first search: the ne
 
 **What we check.** A simulation algorithm only compares the candidates of one search with each other. So what counts is how far apart they lie: the **spread** of a score is its standard deviation over the candidates of one search. The two figures show the measured version of Figure 1 for the search after every generation.
 
-![The scores of the candidates for every generation, Boltzmann search](/assets/experiments/038-scores-by-generation-boltzmann.png)
+![The scores of the candidates for every generation, Boltzmann search](/assets/experiments/026-scores-by-generation-boltzmann.png)
 
 > [!CAPTION] Figure 7. Boltzmann search: how many candidates get which score, for each learning part (columns) in the search after each generation (rows), in the runs without a size weight, the three seeds together. The number in a panel is the **spread**: the standard deviation of the scores of the candidates of one search (the median of the three seeds). A larger spread means that the candidates lie further apart. The dashed line at 0.5 is a candidate whose accuracy does not change.
 
-![The scores of the candidates for every generation, Monte Carlo 2](/assets/experiments/038-scores-by-generation-monte-carlo-2.png)
+![The scores of the candidates for every generation, Monte Carlo 2](/assets/experiments/026-scores-by-generation-monte-carlo-2.png)
 
 > [!CAPTION] Figure 8. The same with Monte Carlo 2.
 
@@ -143,7 +144,7 @@ With the size weight 0.25 the accuracy stops growing at the first search: the ne
 
 **What we check.** A size weight is a price for size: next to the accuracy, a candidate twice as large as the network must gain 100 × w × 0.5 points of accuracy to win against a candidate that adds nothing. Figure 9 compares this price with what the candidates of the simulations show.
 
-![The candidates of the searches scored by accuracy alone, and what two size weights ask of them](/assets/experiments/038-price-of-a-doubling.png)
+![The candidates of the searches scored by accuracy alone, and what two size weights ask of them](/assets/experiments/026-price-of-a-doubling.png)
 
 > [!CAPTION] Figure 9. The candidates of the searches that were scored by the accuracy alone (Boltzmann search, three seeds; the 24 of 27 searches that have a candidate adding under 10%; 650 candidates). Across: how many times larger the candidate is than the network before the search. Up: its accuracy after the scoring training (the mean of its measurements), in points above the best candidate of the same search that adds under 10% (pale dots). A candidate must lie above the green line of a size weight to win.
 
@@ -168,11 +169,11 @@ With the size weight 0.25 the accuracy stops growing at the first search: the ne
 
 **What we check.** Both difference parts count the rise during the scoring training from the accuracy right after the action. So an action that lowers the accuracy first gets its way back counted as a rise. Figure 10 counts how many of the chosen actions lowered the accuracy, and by how much, in the runs without a size weight. Figure 11 does the same for the runs with a size weight.
 
-![How many chosen actions lowered the accuracy by more than 1, 2, 3 and more points, for each learning part, without a size weight](/assets/experiments/038-actions-that-break-the-network.png)
+![How many chosen actions lowered the accuracy by more than 1, 2, 3 and more points, for each learning part, without a size weight](/assets/experiments/026-actions-that-break-the-network.png)
 
 > [!CAPTION] Figure 10. The runs with the size weight 0 only. Measured on the actions that the simulations chose: 54 with each learning part (both simulation algorithms, three seeds, 9 actions a run). A dot is how many of them lowered the validation accuracy by more than the number of points across, at the moment the action was applied, before any training. The number above the first dot of a line is its count for more than 1 point.
 
-![The same counts for the runs with the size weights 0.25 and 1](/assets/experiments/038-actions-that-break-the-network-with-a-size-weight.png)
+![The same counts for the runs with the size weights 0.25 and 1](/assets/experiments/026-actions-that-break-the-network-with-a-size-weight.png)
 
 > [!CAPTION] Figure 11. The same for the runs with a size weight: 0.25 and 1, the two that ran with all three learning parts (54 chosen actions with each learning part and weight). The accuracy also ran with the size weights 0.1 and 0.5: 0 and 1 of its chosen actions lowered the accuracy by more than 1 point.
 
@@ -182,13 +183,13 @@ With the size weight 0.25 the accuracy stops growing at the first search: the ne
 - **These actions bring less:** in the runs without a size weight, the generation after them raised the accuracy by 1.9 points, against 4.3 to 4.8 after the others. They are also smaller (1.20 times the network against 1.47, median), which is why the two difference parts grow smaller networks even without a size weight.
 - **How to repair it:** count the rise from the accuracy of the network before the action. Then the difference orders the candidates exactly as the accuracy does.
 
-## Part 2: the probe on six datasets (Experiment 046)
+## Part 2: the probe on six datasets (Experiment 026)
 
 ### 6. Do small size weights next to the log accuracy difference grow small networks that are still good?
 
 **What we check.** The probe tries smaller size weights next to the log accuracy difference (0, 0.05, 0.1 and 0.15) on six datasets: two image sets, a language model (TinyStories) and three time series. On every dataset one more run uses the old score of that dataset. Every run has one seed, so the probe shows a direction and decides nothing. A good result ends with fewer parameters than the old score and the same accuracy.
 
-![Parameters at the end of every run of the probe](/assets/experiments/038-probe-on-six-datasets.png)
+![Parameters at the end of every run of the probe](/assets/experiments/026-probe-on-six-datasets.png)
 
 > [!CAPTION] Figure 12. The probe: parameters at the end of every run (log scale), one panel for each dataset. Blue: the old score. Orange: the log accuracy difference with the size weight written below. The number at a dot is the validation accuracy (on TinyStories the validation loss, where lower is better). Hollow dots are the runs that were still training: CIFAR-100 with 0.05 after 270 of 300 epochs, Strawberry with 0.15 after 105 of 150 epochs. Dashed line: the start network.
 
@@ -211,7 +212,7 @@ With the size weight 0.25 the accuracy stops growing at the first search: the ne
 
 ### 7. Why did TinyStories not grow?
 
-![TinyStories in the probe: training accuracy and parameters of every epoch, for all five runs](/assets/experiments/038-probe-tinystories-histories.png)
+![TinyStories in the probe: training accuracy and parameters of every epoch, for all five runs](/assets/experiments/026-probe-tinystories-histories.png)
 
 > [!CAPTION] Figure 13. TinyStories in the probe: training accuracy (top) and parameters (bottom, log scale) of every epoch, one line for each of the five runs: the old score (blue) and the log accuracy difference with the size weights 0, 0.05, 0.1 and 0.15 (orange, one line style each). Gray vertical lines are the generation boundaries (10 epochs a generation); one action is applied at each of them.
 
@@ -219,7 +220,7 @@ With the old score the training accuracy rises from 15.7% to 41.0% and the netwo
 
 **What we check.** First whether the search could tell the candidates apart and which ones it chose (Figure 14), then what the chosen actions did to the network (Figure 15).
 
-![The scores of the TinyStories candidates for every generation, with the old score and with the log accuracy difference, and the chosen candidates](/assets/experiments/038-probe-tinystories-scores.png)
+![The scores of the TinyStories candidates for every generation, with the old score and with the log accuracy difference, and the chosen candidates](/assets/experiments/026-probe-tinystories-scores.png)
 
 > [!CAPTION] Figure 14. TinyStories in the probe, drawn like Figure 7: how many candidates get which value of the learning part, with the old score (left, one run) and with the log accuracy difference (right, its four runs together), in the search after each generation (rows). A black triangle is a candidate that the search chose. The dashed line at 0.5 is a candidate whose accuracy does not change. The number in a panel is the spread: the standard deviation over the candidates of one search (the median of the searches in the panel).
 
@@ -227,7 +228,7 @@ With the old score the training accuracy rises from 15.7% to 41.0% and the netwo
 - **The search chose the top of the distribution every time:** all 36 chosen candidates lie between 0.73 and 0.80, in the upper of the two groups.
 - **But the upper group is not a group of good actions.** A value of 0.73 to 0.80 is a rise of 7.0 to 14.8 points of accuracy within the 78 training steps of a scoring training. For comparison, with the old score the largest gain in the whole first epoch after an action was 4.0 points of training accuracy.
 
-![TinyStories in the probe: validation accuracy of every epoch and right after every action](/assets/experiments/038-probe-tinystories.png)
+![TinyStories in the probe: validation accuracy of every epoch and right after every action](/assets/experiments/026-probe-tinystories.png)
 
 > [!CAPTION] Figure 15. TinyStories in the probe: validation accuracy of every epoch with the old score (blue) and with the log accuracy difference (orange, the mean of its four runs with the size weights 0 to 0.15). A triangle is the accuracy right after an action was applied, before any training; a thin line joins it to the accuracy before the action. Gray vertical lines are the generation boundaries (10 epochs a generation).
 
@@ -240,7 +241,7 @@ With the old score the training accuracy rises from 15.7% to 41.0% and the netwo
 
 **What we check.** This is not why TinyStories did not grow. The Boltzmann search prefers better candidates by a fixed temperature, 0.0025, which was chosen for accuracies on CIFAR-10. How strongly it prefers them depends on how many temperatures apart the scores lie, so Figure 16 counts the scores in temperatures.
 
-![How far the scores of the candidates lie from the middle of their search, in temperatures, for every generation](/assets/experiments/038-scores-in-temperatures.png)
+![How far the scores of the candidates lie from the middle of their search, in temperatures, for every generation](/assets/experiments/026-scores-in-temperatures.png)
 
 > [!CAPTION] Figure 16. How far the score of every candidate lies from the middle candidate (the median) of its search, counted in temperatures of the Boltzmann search (0.0025), in the search after each generation (rows). Left: the accuracy on CIFAR-10 (Experiment 038, three seeds). Middle and right: the TinyStories searches of Figure 14. The gray band reaches 10 temperatures to each side. The number in a panel is the spread, counted in temperatures. The right column has a wider axis; candidates beyond an axis are counted at its end.
 
