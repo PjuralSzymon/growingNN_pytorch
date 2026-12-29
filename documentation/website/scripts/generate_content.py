@@ -164,6 +164,8 @@ def inline_markup(value: str, pages: list[Page]) -> str:
     value = value.replace(":g+:", '<span class="green-plus">+</span>')
     # A highlighted value, for example the best one in a table row: :g[98.4]:
     value = re.sub(r":g\[([^\]]+)\]:", r'<span class="green-value">\1</span>', value)
+    # Text in red, for example the cells of a table row that is proposed and was not tested: :r[not tested]:
+    value = re.sub(r":r\[([^\]]+)\]:", r'<span class="red-text">\1</span>', value)
     # An image that is wider than the page scrolls sideways instead of being shrunk: :wide[![alt](source)]:
     value = re.sub(r":wide\[(<img [^>]*>)\]:", r'<span class="wide-image" tabindex="0">\1</span>', value)
     return value

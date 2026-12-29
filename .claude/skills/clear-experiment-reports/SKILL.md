@@ -73,6 +73,33 @@ In an experiment with stages, the links between them matter as much as the resul
 - **No script or result paths** in the text or captions; keep them in the generator and the data
   snapshot.
 
+## No walls of text
+
+People read a report through its figures: they look at a picture that shows a concept or a result,
+and then read the few lines around it. A long stretch of text with no figure is not read.
+
+- **Every check is built around a figure or a table.** A section that has none gets one: draw the
+  idea (a small example of the mechanism, next to the measured counts), or fold the section into a
+  neighbour.
+- **Around a figure:** one or two sentences before it, the caption, the bold answer, and at most
+  three bullets of one or two sentences. What does not fit goes into the figure, into a table, or
+  out of the report.
+- **Several settings with their values are a table**, not a sentence or a numbered list. The plan
+  for the next experiment is such a table: setting, value, why.
+- **A caption says what is drawn.** What it means goes into the answer.
+- **A number drawn on a chart says what it is**, on the chart ("spread 0.019", not "0.019") and in
+  the caption.
+- **Long text only where it is really needed**: a derivation, or a definition that nothing can draw.
+- **Check it on the rendered page.** A screen that shows only text is a wall. Counting the words
+  between two figures or tables finds them: above about 200, cut.
+
+Example (Experiment 038, 29 December 2026). One screen of the report held a table caption of 96
+words, an answer, four bullets, then a whole section with an answer, four more bullets and no figure,
+then a "What we check" paragraph of 110 words: 640 words between two figures. The repair: the section
+without a figure got one (two example candidates, one of which breaks the network, next to how many
+chosen actions did so), every list of bullets went down to two or three short ones, and the
+seven-point plan for the next experiment became a table. The longest stretch is now about 220 words.
+
 ## Make it easy to understand
 
 - Plain words and short sentences. Explain a term the first time it appears, and use one name for
@@ -125,7 +152,8 @@ In an experiment with stages, the links between them matter as much as the resul
 1. Read only the headings, answers and summary. Do they tell the whole story?
 2. For each figure, table and paragraph: would the reader miss it? If not, remove it.
 3. Is every choice followed by what it was used for?
-4. When the report has a generator, change the generator and regenerate, so the next run does not
+4. Scroll the page. Does any screen show only text? Then it is a wall of text: see above.
+5. When the report has a generator, change the generator and regenerate, so the next run does not
    undo the edit. Then open the page and check that the figures, tables and notes render.
 
 Related skills: `generation-aligned-charts` for training charts, `live-experiment-results` for a
