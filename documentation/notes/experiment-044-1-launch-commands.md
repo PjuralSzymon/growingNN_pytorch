@@ -1,6 +1,6 @@
 # Experiment 044.1: launch commands for Eden
 
-Written on 28 December 2026. The experiment is written and unit-tested; it has not run anywhere, not even its quick check.
+Written on 28 December 2026. It ran on 28 December 2026 at commit `30f0622`, all three seeds finished, and the branch passed: 74.9% on average (63.0%, 80.0% and 81.7%). The result is in section 6 of report 044.
 
 Experiment 044.1 asks whether growingnn still grows a CIFAR-10 network as well with the code of the branch `work/new-attention-actions` (main merged in at `f7b7e4d`). It is main's CIFAR-10 growth regression, unchanged: the Boltzmann search with scoring epochs growing from 3 to 17, on seeds 1, 2 and 3. The script is `experiments/exp044_1_cifar10_regression.py`; its docstring holds the rule fixed before the first run.
 

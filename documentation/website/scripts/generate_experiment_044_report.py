@@ -1,8 +1,9 @@
 """Build the Experiment 044 report: growing a TinyStories language model without and with the two new actions.
 
 Script exp044 ran the same growing training without and with the attention action and the feed-forward
-step, from three start networks on three seeds (18 runs). This script reads what the runs wrote, draws
-the charts and writes the report and its data snapshot. The run output is not in git: when it is not
+step, from three start networks on three seeds (18 runs). Script exp044_1 ran the CIFAR-10 growth
+regression on the same branch (3 runs); its reference runs come from the snapshot of report 027. This
+script reads what the runs wrote, draws the charts and writes the report and its data snapshot. The run output is not in git: when it is not
 on this machine, the same report is built from the snapshot.
 
     pipenv run python documentation/website/scripts/generate_experiment_044_report.py
@@ -38,6 +39,9 @@ REPORT = ROOT / "documentation/website/content/experiments/experiment-044-attent
 SNAPSHOT = ROOT / "documentation/website/data/experiments/experiment-044-attention-and-feed-forward-actions.json"
 RUNS = ROOT / "experiments/output/exp044_tinystories_attention_and_feed_forward_actions"
 SCRIPT = "experiments/exp044_tinystories_attention_and_feed_forward_actions.py"
+REGRESSION_RUNS = ROOT / "experiments/output/exp044_1_cifar10_regression"
+REGRESSION_SCRIPT = "experiments/exp044_1_cifar10_regression.py"
+EARLIER_REGRESSION_RUNS = ROOT / "documentation/website/data/experiments/experiment-027-search-variants.json"
 FINAL_CHART = "044-final-loss.png"
 TRAINING_CHART = "044-training.png"
 ACTION_TYPES_CHART = "044-loss-change-by-action-type.png"
@@ -46,6 +50,7 @@ CANDIDATES_BY_GENERATION_CHART = "044-candidates-by-generation.png"
 SIZE_BY_KIND_CHART = "044-results-against-size-two-colors.png"
 STEPS_CHART = "044-two-new-actions.png"
 GROWINGNN_EXAMPLE_CHART = "044-growingnn-drawings.png"
+REGRESSION_CHART = "044-cifar10-regression.png"
 
 SEEDS = (1, 2, 3)
 ONE_TOKEN, CONVOLUTION_4, CONVOLUTION_32 = "one_token_width4", "convolution_width4", "convolution_width32"
@@ -67,11 +72,15 @@ NEW_STEP_CANDIDATES = {ATTENTION: "Add Res Attention Layer Action", FEED_FORWARD
 # check_claims compares this with the widths that the searches recorded.
 TOKEN_VECTOR_SHARE = .8
 FINALISTS = 4  # the search measures its best four candidates again and takes the best of them
+REGRESSION_LAST_EPOCHS = 10  # a CIFAR-10 run counts by its mean validation accuracy of this many last epochs
+BRANCH, MAIN = "this_branch", "before_the_branch"
+REGRESSION_NAMES = {BRANCH: "this branch", MAIN: "before the branch (Experiment 045)"}
 HEAD_WIDTH, FEED_FORWARD_RATIO = 16, 4  # ATTENTION_HEAD_WIDTH and FEED_FORWARD_WIDTH_RATIO of growingnn
 
 # Same palette as the other reports (checked with the dataviz validator); the numbers are also in tables.
 BLUE, ORANGE, GREEN, PURPLE = "#2a78d6", "#eb6834", "#1baf7a", "#7b5cc4"
 INK, MUTED, GRID, LINE = "#0b0b0b", "#6b6a66", "#e4e3df", "#cccccc"
+REGRESSION_COLOR = {BRANCH: PURPLE, MAIN: "#8a8983"}
 KIND_COLOR = {WITHOUT: BLUE, WITH: ORANGE}
 SEED_LINE = {1: "-", 2: "--", 3: ":"}
 STEP_MARKER = {ATTENTION: "^", FEED_FORWARD: "s"}
@@ -198,12 +207,77 @@ def collected_from_run_output() -> dict:
     }
 
 
+def first_search_candidates(actions: list[str]) -> list[str]:
+    """The candidates of a search without the random seeds in their texts, cut to the length report 027 kept."""
+    return sorted(re.sub(r"\d{6,}", "seed", action.strip(" ()"))[:60] for action in actions)
+
+
+def collected_regression_run(seed: int, earlier: dict) -> dict:
+    """The CIFAR-10 run of *seed* on this branch next to *earlier*, the run of the same seed before the branch."""
+    folder = next(REGRESSION_RUNS.glob(f"*/seed_{seed}/run.json")).parent
+    run, epochs = read_json(folder / "run.json"), read_json(folder / "board/metrics/training.json")["epochs"]
+    searches = [read_json(folder / "board/simulations" / f"simulation_gen_{generation}.json")["candidates"]
+                for generation in range(len(run["actions"]))]
+    names = {candidate["name"] for candidates in searches for candidate in candidates}
+    first = first_search_candidates([candidate["action"] for candidate in searches[0]])
+    return {
+        BRANCH: {"validation_accuracy": [epoch["valAcc"] for epoch in epochs], "parameters": [epoch["paramCount"] for epoch in epochs],
+                 "test_accuracy": run["final_test_accuracy"], "actions": run["actions"]},
+        MAIN: {"validation_accuracy": earlier["val_acc"], "parameters": earlier["parameters"],
+               "test_accuracy": earlier["final_test_accuracy"], "actions": earlier["actions"]},
+        "new_actions_offered": bool(names & set(NEW_STEP_CANDIDATES.values())),
+        "first_search_candidates": len(first),
+        "same_first_search": first == first_search_candidates([one["action"] for one in earlier["searches"][0]["actions"]]),
+    }
+
+
+def collected_regression() -> dict:
+    """The CIFAR-10 regression on this branch, its reference and the limit fixed before the runs."""
+    summary = read_json(REGRESSION_RUNS / "summary.json")
+    training = read_json(next(REGRESSION_RUNS.glob("*/seed_*/board/main.json")))["trainingParameters"]
+    boltzmann = [run for run in read_json(EARLIER_REGRESSION_RUNS)
+                 if run["dataset"] == "cifar10" and run["search"] in ("default", "growing")]
+    earlier = {run["seed"]: run for run in boltzmann if run["search"] == "growing"}
+    return {
+        "script": REGRESSION_SCRIPT, "results": REGRESSION_RUNS.relative_to(ROOT).as_posix(), "status": summary["status"],
+        "generations": training["totalGenerations"], "epochs_per_generation": training["epochsPerGeneration"],
+        "lowest_passing_mean": summary["lowest_passing_mean"], "branch_passes": summary["branch_passes"],
+        "earlier_boltzmann_runs": [last_epochs_mean(run["val_acc"]) for run in boltzmann],
+        "seeds": {str(seed): collected_regression_run(seed, earlier[seed]) for seed in SEEDS},
+    }
+
+
 def collected() -> dict:
-    """From the run output when it is on this machine, from the snapshot otherwise. Both go through JSON,
-    so the charts and tables get the same data either way."""
-    if RUNS.is_dir():
-        return json.loads(json.dumps(collected_from_run_output()))
-    return read_json(SNAPSHOT)
+    """From the run output when it is on this machine, from the snapshot otherwise, for each of the two
+    experiments. Both go through JSON, so the charts and tables get the same data either way."""
+    data = collected_from_run_output() if RUNS.is_dir() else read_json(SNAPSHOT)
+    data["regression"] = collected_regression() if REGRESSION_RUNS.is_dir() else read_json(SNAPSHOT)["regression"]
+    return json.loads(json.dumps(data))
+
+
+# ---------------------------------------------------------------- what the CIFAR-10 regression says
+
+def last_epochs_mean(accuracy: list[float]) -> float:
+    return statistics.fmean(accuracy[-REGRESSION_LAST_EPOCHS:])
+
+
+def regression_accuracy(regression: dict, code: str) -> list[float]:
+    """The result of every seed with the code of *code*: validation accuracy, mean of the last epochs."""
+    return [last_epochs_mean(regression["seeds"][str(seed)][code]["validation_accuracy"]) for seed in SEEDS]
+
+
+def check_regression_claims(regression: dict) -> None:
+    assert regression["status"] == "complete" and regression["branch_passes"]
+    accuracy = regression_accuracy(regression, BRANCH)
+    assert mean(accuracy) >= regression["lowest_passing_mean"]
+    assert accuracy[0] < min(regression["earlier_boltzmann_runs"]) and len(regression["earlier_boltzmann_runs"]) == 15
+    for pair in regression["seeds"].values():
+        assert pair["same_first_search"] and not pair["new_actions_offered"]
+    # in both groups the order of the seeds by size is their order by accuracy
+    for code in REGRESSION_NAMES:
+        sizes = [regression["seeds"][str(seed)][code]["parameters"][-1] for seed in SEEDS]
+        results = regression_accuracy(regression, code)
+        assert sorted(range(len(SEEDS)), key=sizes.__getitem__) == sorted(range(len(SEEDS)), key=results.__getitem__)
 
 
 # ---------------------------------------------------------------- what the runs say
@@ -437,6 +511,30 @@ def mark_generations(axes, data: dict) -> None:
         top.set_xticks([length * (generation + .5) for generation in range(generations)], [str(generation) for generation in range(generations)])
         top.tick_params(length=0, labelsize=7, colors=MUTED)
         top.set_xlabel("Generation", fontsize=8, color=MUTED)
+
+
+def chart_regression(regression: dict) -> None:
+    """The CIFAR-10 runs on this branch and before it: validation accuracy (left) and parameters (right) per epoch."""
+    fig, (accuracy_axis, size_axis) = plt.subplots(1, 2, figsize=(11, 3.9), gridspec_kw={"wspace": .2})
+    for code, color in REGRESSION_COLOR.items():
+        for seed in SEEDS:
+            run = regression["seeds"][str(seed)][code]
+            accuracy = run["validation_accuracy"]
+            smooth = [100 * statistics.fmean(accuracy[max(0, end - REGRESSION_LAST_EPOCHS):end]) for end in range(1, len(accuracy) + 1)]
+            epochs = range(1, len(accuracy) + 1)
+            accuracy_axis.plot(epochs, smooth, color=color, lw=1.6, ls=SEED_LINE[seed])
+            size_axis.plot(epochs, run["parameters"], color=color, lw=1.6, ls=SEED_LINE[seed])
+    mark_generations((accuracy_axis, size_axis), regression)
+    size_axis.set_yscale("log")
+    accuracy_axis.set_ylabel(f"Validation accuracy, mean of {REGRESSION_LAST_EPOCHS} epochs (%)")
+    size_axis.set_ylabel("Parameters (log scale)")
+    for axis in (accuracy_axis, size_axis):
+        axis.set_xlabel(f"Epoch ({regression['epochs_per_generation']} per generation)")
+    handles = [plt.Line2D([], [], color=color, lw=1.8) for color in REGRESSION_COLOR.values()]
+    handles += [plt.Line2D([], [], color=INK, lw=1.4, ls=SEED_LINE[seed]) for seed in SEEDS]
+    labels = [REGRESSION_NAMES[code] for code in REGRESSION_COLOR] + [f"seed {seed}" for seed in SEEDS]
+    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(.5, -.03), ncol=5, fontsize=8.2)
+    save(fig, REGRESSION_CHART)
 
 
 def label_bar(axis, x: float, height: float, text: str) -> None:
@@ -805,6 +903,20 @@ def results_table(data: dict) -> str:
     return "\n".join(rows)
 
 
+def regression_table(regression: dict) -> str:
+    """One row per seed of the CIFAR-10 regression, this branch next to the code before it."""
+    rows = ["| Seed | Validation before | Validation on this branch | Difference | Test before | Test on this branch | Parameters before | Parameters on this branch |",
+            "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
+    before, after = (regression_accuracy(regression, code) for code in (MAIN, BRANCH))
+    test = {code: [regression["seeds"][str(seed)][code]["test_accuracy"] for seed in SEEDS] for code in REGRESSION_NAMES}
+    size = {code: [regression["seeds"][str(seed)][code]["parameters"][-1] for seed in SEEDS] for code in REGRESSION_NAMES}
+    columns = [before, after, test[MAIN], test[BRANCH], size[MAIN], size[BRANCH]]
+    for name, row in [*zip(map(str, SEEDS), zip(*columns)), ("**Mean**", [mean(column) for column in columns])]:
+        rows.append(f"| {name} | {row[0]:.1%} | {row[1]:.1%} | {100 * (row[1] - row[0]):+.1f} | {row[2]:.1%} | {row[3]:.1%} "
+                    f"| {thousands(row[4])} | {thousands(row[5])} |")
+    return "\n".join(rows)
+
+
 def merge_table(data: dict) -> str:
     """One row per change that merging the branch brings, with what the experiment measured for it."""
     effects = new_step_effects(data)
@@ -823,7 +935,8 @@ def merge_table(data: dict) -> str:
     rows.append(f"| **Both actions on by default** | final loss {gain_span(lower)} lower in {len(lower)} of 9 pairs, "
                 f"{max(differences):+.3f} in the ninth; the rule asked for every pair | **no**, not yet |")
     rows.append("| Changes to code that every network uses: the actions that change layers skip the query and key of an attention action "
-                "| none: a network without an attention action gets the same candidates as before | **yes**, after the CIFAR-10 regression |")
+                "| none: a network without an attention action gets the same candidates as before; "
+                f"the CIFAR-10 regression passed ({mean(regression_accuracy(data['regression'], BRANCH)):.1%}, at least {data['regression']['lowest_passing_mean']:.1%} was needed) | **yes** |")
     return "\n".join(rows)
 
 
@@ -888,6 +1001,16 @@ def report(data: dict) -> str:
     assert all(one[measure] > 0 for key in new_types for one in by_type[key] for measure in ("training", "validation"))
     last_widening = max(generation for run in data["runs"].values() for generation, kind in enumerate(chosen_kinds(run)) if kind == TOKEN_VECTOR)
 
+    regression = data["regression"]
+    before, after = (regression_accuracy(regression, code) for code in (MAIN, BRANCH))
+    limit, allowed = regression["lowest_passing_mean"], mean(before) - regression["lowest_passing_mean"]
+    first_seed = regression["seeds"]["1"][BRANCH]["parameters"]
+    small_until = 7  # the generation up to which seed 1 on this branch stayed below 6,000 parameters
+    small_size = first_seed[small_until * regression["epochs_per_generation"]]
+    other_sizes = [regression["seeds"][str(seed)][code]["parameters"][small_until * regression["epochs_per_generation"]]
+                   for code in REGRESSION_NAMES for seed in SEEDS if (code, seed) != (BRANCH, 1)]
+    assert small_size < 6000 < first_seed[(small_until + 1) * regression["epochs_per_generation"]]
+
     return f"""# Experiment 044: an attention action and a feed-forward action for language models
 
 ## Context
@@ -896,7 +1019,7 @@ growingnn grows a language model on TinyStories: it trains the network for a whi
 
 > [!NOTE] **Result.** With the two new actions growingnn grew better language models in {len(lower)} of 9 pairs of runs. The final validation loss was {span(convolution_gains)} lower from the two convolution starts, at about the same size, and {span(one_token_gains)} lower from the smallest start. In the ninth pair the search never chose a new action and the two runs ended the same.
 
-> [!NOTE] **What to merge.** Both actions are worth merging as options, off by default; merging changes no existing run. They should not be on by default yet: the rule fixed before the runs asked for a gain with every seed from every start, and one pair missed it.
+> [!NOTE] **What to merge.** Both actions are worth merging as options, off by default; merging changes no existing run. They should not be on by default yet: the rule fixed before the runs asked for a gain with every seed from every start, and one pair missed it. The CIFAR-10 regression, which checks that growing image networks did not get worse, passed (section 6).
 
 ## 1. The two new actions
 
@@ -1003,21 +1126,44 @@ The number of candidates grows with the network: every new layer is one more pla
 - **Without the new actions both convolution starts end above that line**, {span(above_line, digits=2)} worse in loss than a run with the new actions of the same size. The one-token runs without them stayed far smaller ({size_point[(ONE_TOKEN, WITHOUT)][0]:.0f} thousand parameters) and far worse ({size_point[(ONE_TOKEN, WITHOUT)][1]:.2f}).
 - **What decides the size is mostly the start and the 9 actions**, since the score of the search does not count parameters. The runs did not end at the same size, so this experiment cannot say which start is best at one fixed size. Within the sizes reached, the result follows the size, not the start.
 
+## 6. Does growingnn still grow image networks as well as before?
+
+The branch also touches code that every network uses, so before merging we ran the usual CIFAR-10 growth regression on it: a network with {thousands(first_seed[0])} parameters grows for {regression['generations']} generations of {regression['epochs_per_generation']} epochs, with the actions that make it bigger and without the two new ones. The reference is the same regression with the same search and seeds before the branch ([Experiment 045](/experiments/experiment-027-search-variants)). A run counts by its validation accuracy, as the mean of the last {REGRESSION_LAST_EPOCHS} epochs.
+
+**The rule, fixed before the runs:** the branch passes when its three seeds reach at least {limit:.1%} on average. That is the mean of the reference minus {100 * allowed:.1f} points, twice the standard error that chance alone gives between two means of three runs.
+
+![CIFAR-10 regression on this branch and before it](/assets/experiments/{REGRESSION_CHART})
+
+> [!CAPTION] Figure 9. The three CIFAR-10 runs on this branch (purple) and the three before it (gray), line style for the seed. Left: validation accuracy, each point the mean of the last {REGRESSION_LAST_EPOCHS} epochs. Right: number of parameters. Gray vertical lines are generation boundaries ({regression['epochs_per_generation']} epochs each); one action is applied at each.
+
+{regression_table(regression)}
+
+> [!CAPTION] Table 4. The CIFAR-10 regression, seed by seed. Validation accuracy is the mean of the last {REGRESSION_LAST_EPOCHS} epochs, the difference is in points; test accuracy is measured once at the end.
+
+**Answer: the branch passes, with {mean(after):.1%} against the {limit:.1%} it needed. But its mean is {100 * (mean(before) - mean(after)):.1f} points below the reference, all of it from one weak seed, and three seeds can show only a loss of about {100 * allowed:.0f} points or more.**
+
+- **Seeds 2 and 3 ended like the reference or better** ({100 * (after[1] - before[1]):+.1f} and {100 * (after[2] - before[2]):+.1f} points).
+- **Seed 1 ended at {after[0]:.1%}**, below all {len(regression['earlier_boltzmann_runs'])} earlier runs of this regression with the Boltzmann search, 3 with the same scoring and 12 with 10 scoring epochs all the time ({min(regression['earlier_boltzmann_runs']):.1%} to {max(regression['earlier_boltzmann_runs']):.1%}). Its search kept choosing small actions: in generation {small_until} the network still had {thousands(small_size)} parameters, the other five runs {whole_span(other_sizes)}. In both groups the smaller network ended lower, so its size is the likely reason.
+- **We found no sign that the branch caused it.** The first search had the same {regression['seeds']['1']['first_search_candidates']} candidates as in the reference with every seed, and no search of the three runs was offered a new action. The same seed does not repeat a run exactly, so a pair of runs can differ a lot by chance. Whether seed 1 was only bad luck was not tested; that needs more runs.
+
 ## Summary: what this branch brings
 
 {merge_table(data)}
 
-> [!CAPTION] Table 4. What each change on the branch did to the results, and whether to merge it. "More than its pair": how much more the run with the new actions gained in the generation after the action than the run without them (section 2).
+> [!CAPTION] Table 5. What each change on the branch did to the results, and whether to merge it. "More than its pair": how much more the run with the new actions gained in the generation after the action than the run without them (section 2).
 
 - **The new actions make grown language models better when the search takes them:** {gain_span(lower)} lower final loss in {len(lower)} of 9 pairs, at the same size from the convolution starts. The search took them by itself, the attention action always first.
 - **The one run that took no new action** missed it narrowly: in its best search the attention action was at place {missed_closest[ATTENTION]['place']} of {missed_closest['candidates']}, only {missed_closest[ATTENTION]['behind_first']:.3f} behind the best candidate, just outside the best {FINALISTS} that the search measures again.
-- **Merge both as options, off by default.** Merging changes no run that does not turn them on. Before turning them on by default: help the search choose between candidates whose scores are this close, and test on a second task (on images the two actions are not offered at all). The CIFAR-10 regression has not been run on this branch yet.
+- **Merge both as options, off by default.** Merging changes no run that does not turn them on. Before turning them on by default: help the search choose between candidates whose scores are this close, and test on a second task (on images the two actions are not offered at all).
+- **Growing image networks passed its check:** {mean(after):.1%} on CIFAR-10 against {mean(before):.1%} before the branch, above the limit of {limit:.1%}. One of the three seeds ended far lower than usual, and a loss smaller than about {100 * allowed:.0f} points could not be seen.
 """
 
 
 def main() -> None:
     data = collected()
     check_claims(data)
+    check_regression_claims(data["regression"])
+    chart_regression(data["regression"])
     chart_loss_change_by_action_type(data)
     chart_final_loss(data)
     chart_training(data)

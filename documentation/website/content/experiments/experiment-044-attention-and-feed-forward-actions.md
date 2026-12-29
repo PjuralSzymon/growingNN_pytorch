@@ -6,7 +6,7 @@ growingnn grows a language model on TinyStories: it trains the network for a whi
 
 > [!NOTE] **Result.** With the two new actions growingnn grew better language models in 8 of 9 pairs of runs. The final validation loss was 0.14 to 0.28 lower from the two convolution starts, at about the same size, and 1.15 to 1.30 lower from the smallest start. In the ninth pair the search never chose a new action and the two runs ended the same.
 
-> [!NOTE] **What to merge.** Both actions are worth merging as options, off by default; merging changes no existing run. They should not be on by default yet: the rule fixed before the runs asked for a gain with every seed from every start, and one pair missed it.
+> [!NOTE] **What to merge.** Both actions are worth merging as options, off by default; merging changes no existing run. They should not be on by default yet: the rule fixed before the runs asked for a gain with every seed from every start, and one pair missed it. The CIFAR-10 regression, which checks that growing image networks did not get worse, passed (section 6).
 
 ## 1. The two new actions
 
@@ -121,6 +121,31 @@ The number of candidates grows with the network: every new layer is one more pla
 - **Without the new actions both convolution starts end above that line**, 0.10 to 0.13 worse in loss than a run with the new actions of the same size. The one-token runs without them stayed far smaller (15 thousand parameters) and far worse (3.94).
 - **What decides the size is mostly the start and the 9 actions**, since the score of the search does not count parameters. The runs did not end at the same size, so this experiment cannot say which start is best at one fixed size. Within the sizes reached, the result follows the size, not the start.
 
+## 6. Does growingnn still grow image networks as well as before?
+
+The branch also touches code that every network uses, so before merging we ran the usual CIFAR-10 growth regression on it: a network with 904 parameters grows for 10 generations of 30 epochs, with the actions that make it bigger and without the two new ones. The reference is the same regression with the same search and seeds before the branch ([Experiment 045](/experiments/experiment-027-search-variants)). A run counts by its validation accuracy, as the mean of the last 10 epochs.
+
+**The rule, fixed before the runs:** the branch passes when its three seeds reach at least 72.4% on average. That is the mean of the reference minus 6.2 points, twice the standard error that chance alone gives between two means of three runs.
+
+![CIFAR-10 regression on this branch and before it](/assets/experiments/044-cifar10-regression.png)
+
+> [!CAPTION] Figure 9. The three CIFAR-10 runs on this branch (purple) and the three before it (gray), line style for the seed. Left: validation accuracy, each point the mean of the last 10 epochs. Right: number of parameters. Gray vertical lines are generation boundaries (30 epochs each); one action is applied at each.
+
+| Seed | Validation before | Validation on this branch | Difference | Test before | Test on this branch | Parameters before | Parameters on this branch |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 78.8% | 63.0% | -15.9 | 77.9% | 65.1% | 88,688 | 48,968 |
+| 2 | 75.0% | 80.0% | +5.0 | 74.2% | 80.1% | 58,848 | 117,536 |
+| 3 | 81.9% | 81.7% | -0.3 | 83.3% | 83.0% | 192,832 | 271,200 |
+| **Mean** | 78.6% | 74.9% | -3.7 | 78.5% | 76.1% | 113,456 | 145,901 |
+
+> [!CAPTION] Table 4. The CIFAR-10 regression, seed by seed. Validation accuracy is the mean of the last 10 epochs, the difference is in points; test accuracy is measured once at the end.
+
+**Answer: the branch passes, with 74.9% against the 72.4% it needed. But its mean is 3.7 points below the reference, all of it from one weak seed, and three seeds can show only a loss of about 6 points or more.**
+
+- **Seeds 2 and 3 ended like the reference or better** (+5.0 and -0.3 points).
+- **Seed 1 ended at 63.0%**, below all 15 earlier runs of this regression with the Boltzmann search, 3 with the same scoring and 12 with 10 scoring epochs all the time (67.6% to 81.9%). Its search kept choosing small actions: in generation 7 the network still had 5,888 parameters, the other five runs 21,424 to 168,672. In both groups the smaller network ended lower, so its size is the likely reason.
+- **We found no sign that the branch caused it.** The first search had the same 16 candidates as in the reference with every seed, and no search of the three runs was offered a new action. The same seed does not repeat a run exactly, so a pair of runs can differ a lot by chance. Whether seed 1 was only bad luck was not tested; that needs more runs.
+
 ## Summary: what this branch brings
 
 | Change on the branch | What it did to the results | Merge to main? |
@@ -128,10 +153,11 @@ The number of candidates grows with the network: every new layer is one more pla
 | **Attention action** as an action, off by default (`gnn.Actions(attention=True)` turns it on) | taken in 8 of 9 runs, always as the first new action; the next generation gained 0.067 more than its pair on average; the first one of a run 0.08 to 0.14 in 7 of 8 runs | **yes**, as an option |
 | **Feed-forward action** as an action, off by default (`gnn.Actions(feed_forward=True)`) | taken in 8 of 9 runs, always after an attention action; 0.078 more than its pair on average; the first one of a run 0.04 to 0.16 in all 8 runs; never tested without attention | **yes**, as an option |
 | **Both actions on by default** | final loss 0.14 to 1.30 lower in 8 of 9 pairs, +0.012 in the ninth; the rule asked for every pair | **no**, not yet |
-| Changes to code that every network uses: the actions that change layers skip the query and key of an attention action | none: a network without an attention action gets the same candidates as before | **yes**, after the CIFAR-10 regression |
+| Changes to code that every network uses: the actions that change layers skip the query and key of an attention action | none: a network without an attention action gets the same candidates as before; the CIFAR-10 regression passed (74.9%, at least 72.4% was needed) | **yes** |
 
-> [!CAPTION] Table 4. What each change on the branch did to the results, and whether to merge it. "More than its pair": how much more the run with the new actions gained in the generation after the action than the run without them (section 2).
+> [!CAPTION] Table 5. What each change on the branch did to the results, and whether to merge it. "More than its pair": how much more the run with the new actions gained in the generation after the action than the run without them (section 2).
 
 - **The new actions make grown language models better when the search takes them:** 0.14 to 1.30 lower final loss in 8 of 9 pairs, at the same size from the convolution starts. The search took them by itself, the attention action always first.
 - **The one run that took no new action** missed it narrowly: in its best search the attention action was at place 6 of 193, only 0.002 behind the best candidate, just outside the best 4 that the search measures again.
-- **Merge both as options, off by default.** Merging changes no run that does not turn them on. Before turning them on by default: help the search choose between candidates whose scores are this close, and test on a second task (on images the two actions are not offered at all). The CIFAR-10 regression has not been run on this branch yet.
+- **Merge both as options, off by default.** Merging changes no run that does not turn them on. Before turning them on by default: help the search choose between candidates whose scores are this close, and test on a second task (on images the two actions are not offered at all).
+- **Growing image networks passed its check:** 74.9% on CIFAR-10 against 78.6% before the branch, above the limit of 72.4%. One of the three seeds ended far lower than usual, and a loss smaller than about 6 points could not be seen.
