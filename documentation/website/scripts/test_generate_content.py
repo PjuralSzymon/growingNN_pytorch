@@ -34,6 +34,19 @@ def test_inline_markup_highlights_a_value_in_green() -> None:
     assert rendered == 'ours: <span class="green-value">98.4</span>, theirs: 98.2'
 
 
+def test_inline_markup_writes_text_in_red() -> None:
+    """The :r[...]: marker should become red text, also around bold text."""
+
+    # Arrange
+    markdown = ":r[**log loss** was not tested]:"
+
+    # Act
+    rendered = inline_markup(markdown, [])
+
+    # Assert
+    assert rendered == '<span class="red-text"><strong>log loss</strong> was not tested</span>'
+
+
 def test_markdown_renderer_renders_table() -> None:
     """A Markdown table should become semantic responsive HTML."""
 
